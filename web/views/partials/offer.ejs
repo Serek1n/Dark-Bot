@@ -1,6 +1,6 @@
 <%# What is paid on the Dark platform and for how much: the kinds of promotion (prices in DARK Coins), the steps, the
     DARK Coins tariffs in rubles with «Купить». Shown on the home page (before signing in) and on /communities/promote.
-    Locals: C (communities), plat, tariffs, rate, R (rubShop); steps (bool), faq (bool), contact (string). %>
+    Locals: C (communities), plat, tariffs, R (rubShop); steps (bool), faq (bool), contact (string). %>
 <% const fmt = (n) => Number(n || 0).toLocaleString('ru-RU'); const ICON = { bump: 'trend', pin: 'pin', highlight: 'star', featured: 'heart' }; %>
     <section class="pr-section" aria-labelledby="pr-kinds">
       <h2 id="pr-kinds">Что можно купить</h2>
@@ -40,12 +40,6 @@
               <a class="btn" href="/wallet?pick=<%= t.key %>#rub">Купить</a>
             </div>
           <% }) %>
-          <div class="cm-tariff">
-            <span class="cm-tariff-name">Своя сумма</span>
-            <b class="cm-tariff-coins"><%= fmt(R.MIN_RUB) %>–<%= fmt(R.MAX_RUB) %> <small>₽</small></b>
-            <span class="cm-tariff-price">1 ₽ = <%= String(rate).replace('.', ',') %> DARK Coins</span>
-            <a class="btn btn-secondary" href="/wallet?pick=custom#rub">Пополнить</a>
-          </div>
         </div>
       </section>
     <% } %>

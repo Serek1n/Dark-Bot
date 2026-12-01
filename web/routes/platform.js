@@ -62,10 +62,10 @@ router.get('/', signedIn, ownerOnly, async (req, res) => {
   const PST = ['all', 'paid', 'created', 'canceled', 'chargeback'];
   const pay = { status: PST.includes(String(req.query.ps)) ? String(req.query.ps) : 'all', user: /^\d{15,25}$/.test(String(req.query.pu || '').trim()) ? String(req.query.pu).trim() : '', page: Math.max(0, Math.min(1000, Number(req.query.pp) || 0)) };
   const payWhere = {}; if (pay.status !== 'all') payWhere.status = pay.status; if (pay.user) payWhere.userId = pay.user;
-  const [rubPackages, rubRate, rubStats, payRows, payTotal] = await Promise.all([rubShop.packages(), rubShop.rate(), rubShop.stats(),
+  const [rubPackages, rubStats, payRows, payTotal] = await Promise.all([rubShop.packages(), rubShop.stats(),
     db().RubOrder.findAll({ where: payWhere, order: [['id', 'DESC']], limit: 50, offset: pay.page * 50 }), db().RubOrder.count({ where: payWhere })]);
   Object.assign(users, await getUsers([...new Set(payRows.map((o) => o.userId))].filter((id) => !users[id])).catch(() => ({})));
-  res.render('platform/index', { rubPackages, rubRate, rubStats, payRows, payTotal, pay, rubOn: rubShop.enabled(), RUB: rubShop, callbackUrl: `${(process.env.WEB_BASE_URL || '').replace(/\/+$/, '')}/pay/platega/callback`, ping: req.query.ping ? { ok: req.query.ping === 'ok', text: String(req.query.pt || '').slice(0, 300) } : null, title: 'Платформа DARK', tab, state, decide, badId: Boolean(raw) && !userId, settings, pending, reports, listed, byId, badReviews, reviewReasons, top, log, users, userId, balance: userId ? await coins().balanceOf(userId) : null,
+  res.render('platform/index', { rubPackages, rubStats, payRows, payTotal, pay, rubOn: rubShop.enabled(), RUB: rubShop, callbackUrl: `${(process.env.WEB_BASE_URL || '').replace(/\/+$/, '')}/pay/platega/callback`, ping: req.query.ping ? { ok: req.query.ping === 'ok', text: String(req.query.pt || '').slice(0, 300) } : null, title: 'Платформа DARK', tab, state, decide, badId: Boolean(raw) && !userId, settings, pending, reports, listed, byId, badReviews, reviewReasons, top, log, users, userId, balance: userId ? await coins().balanceOf(userId) : null,
     key: coins().newKey(), C: cm(), earn, EARN: coins().EARN_DEFAULTS, packages, held, orders, emitted, frozen, tg: shop().enabled(), tgStatus: await shop().status(true), done: req.query.done || null, error: req.query.err ? String(req.query.err).slice(0, 200) : null });
 });
 
@@ -138,7 +138,7 @@ router.post('/config', signedIn, ownerOnly, act(async (req) => {
   const rubShop = require('../../bot/modules/rubShop');
   const rv = {};
   for (const k of Object.keys(rubShop.PACKAGE_DEFAULTS)) rv[k] = { coins: req.body[`rcoins_${k}`], rub: req.body[`rprice_${k}`], on: req.body[`ron_${k}`] === 'on' };
-  try { await rubShop.setPackages(req.user.id, rv, req.body.rubRate); } catch (e) { if (e instanceof rubShop.PayError) throw new (coins().CoinError)(e.message); throw e; }
+  try { await rubShop.setPackages(req.user.id, rv); } catch (e) { if (e instanceof rubShop.PayError) throw new (coins().CoinError)(e.message); throw e; }
 }, 'settings', 'settings'));
 
 // «Платежи»: are the Platega keys accepted; one order asked again (its callback was lost)

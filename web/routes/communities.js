@@ -23,8 +23,8 @@ router.get('/', async (req, res) => {
 // «Продвижение»: what each kind of promotion gives and costs in DARK Coins, and the DARK Coins tariffs in rubles
 router.get('/promote', async (req, res) => {
   const rub = require('../../bot/modules/rubShop');
-  const [plat, tariffs, rate] = await Promise.all([cm().platform(), rub.packages().catch(() => ({})), rub.rate().catch(() => 1)]);
-  res.render('communities/promote', { title: 'Продвижение сервера', C: cm(), plat, tariffs: Object.values(tariffs).filter((t) => t.on), rate, R: rub });
+  const [plat, tariffs] = await Promise.all([cm().platform(), rub.packages().catch(() => ({}))]);
+  res.render('communities/promote', { title: 'Продвижение сервера', C: cm(), plat, tariffs: Object.values(tariffs).filter((t) => t.on), R: rub });
 });
 
 // the catalog's pictures kept by the bot (bot/modules/communityMedia.js): WebP only, cached for a month

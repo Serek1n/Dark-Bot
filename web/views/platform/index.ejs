@@ -327,7 +327,7 @@
           <div class="card pf-sec" id="rubpacks">
             <h2>Тарифы в рублях (Platega)</h2>
             <% if (rubOn) { %><p class="pf-tg ok">Ключи Platega заданы. Проверка и заказы — во вкладке <a href="<%= tabUrl('payments') %>">Платежи</a>.</p><% } else { %><p class="pf-tg bad"><b>Оплата не подключена.</b> Задайте PLATEGA_MERCHANT_ID и PLATEGA_SECRET в .env — до этого кнопка «Оплатить» показывает заглушку.</p><% } %>
-            <p class="hint pf-note">Одна оплата — не больше <%= fmt(RUB.MAX_RUB) %> ₽ (требование платёжной системы для новых проектов), своя сумма — от <%= RUB.MIN_RUB %> ₽.</p>
+            <p class="hint pf-note">Одна оплата — не больше <%= fmt(RUB.MAX_RUB) %> ₽ — требование платёжной системы для новых проектов.</p>
             <div class="pf-packs">
               <% Object.values(rubPackages).forEach((p) => { %>
                 <div class="pf-pack<%= p.on ? '' : ' off' %>">
@@ -337,8 +337,7 @@
                 </div>
               <% }) %>
             </div>
-            <label class="pf-field" for="rubRate"><span>Своя сумма: монет за 1 ₽</span><span class="pf-input"><input id="rubRate" type="number" name="rubRate" min="0.01" max="100" step="0.01" value="<%= rubRate %>" /><em>монет</em></span></label>
-          </div>
+            </div>
           <% if (tg) { %>
           <div class="card pf-sec" id="packs">
             <h2>Пакеты Telegram Stars</h2>

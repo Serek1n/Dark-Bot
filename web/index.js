@@ -142,8 +142,8 @@ app.use(require('./middleware/platformQueue')); // «Платформа DARK» w
 // the DARK Coins tariffs in rubles) — the payment provider asks that it is visible before signing in.
 app.get('/', async (req, res) => {
   const cm = require('../bot/modules/communities'); const rub = require('../bot/modules/rubShop');
-  const [plat, tariffs, rate] = await Promise.all([cm.platform().catch(() => null), rub.packages().catch(() => ({})), rub.rate().catch(() => 1)]);
-  res.render('login', { offer: plat ? { C: cm, plat, tariffs: Object.values(tariffs).filter((t) => t.on), rate, R: rub, contact: process.env.CONTACT_INFO || '' } : null });
+  const [plat, tariffs] = await Promise.all([cm.platform().catch(() => null), rub.packages().catch(() => ({}))]);
+  res.render('login', { offer: plat ? { C: cm, plat, tariffs: Object.values(tariffs).filter((t) => t.on), R: rub, contact: process.env.CONTACT_INFO || '' } : null });
 });
 app.use('/', legalRoutes); // public pages: /terms and /privacy (required by Discord for the app profile)
 // Rate limits: sign-in attempts per address, and any change made in the panel per user.

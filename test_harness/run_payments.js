@@ -34,15 +34,14 @@ const ejs = require('ejs');
     const e = await fail(() => rub.setPackages(OWNER, { ...vals, xl: { coins: 50000, rub: 10001, on: true } }));
     assert(e && /10 000/.test(e.message), e?.message);
     assert(await fail(() => rub.setPackages(U, vals)), 'not the owner');
-    await rub.setPackages(OWNER, { ...vals, xl: { coins: 12000, rub: 10000, on: true } }, '1.5');
-    assert((await rub.packages()).xl.rub === 10000 && await rub.rate() === 1.5, 'saved');
+    await rub.setPackages(OWNER, { ...vals, xl: { coins: 12000, rub: 10000, on: true } });
+    assert((await rub.packages()).xl.rub === 10000, 'saved');
   });
-  await test('a sum of one\'s own: from 50 to 10 000 ₽, coins by the rate', async () => {
-    assert(/от 50/.test((await fail(() => rub.quote({ pkg: 'custom', amount: 49 }))).message), 'too small');
-    assert(/10 000/.test((await fail(() => rub.quote({ pkg: 'custom', amount: 10001 }))).message), 'too big');
-    const q = await rub.quote({ pkg: 'custom', amount: '10 000' });
-    assert(q.amount === 10000 && q.coins === 15000, JSON.stringify(q));
+  await test('only the tariffs are sold: no sum of one\'s own, an unknown tariff is refused', async () => {
+    assert(/Такого тарифа нет/.test((await fail(() => rub.quote({ pkg: 'custom', amount: 500 }))).message), 'no custom sum');
     assert(await fail(() => rub.quote({ pkg: 'nope' })), 'unknown tariff');
+    const q = await rub.quote({ pkg: 'xl' });
+    assert(q.amount === 10000 && q.coins === 12000, JSON.stringify(q));
   });
 
   // ---- the stub ----
@@ -90,9 +89,8 @@ const ejs = require('ejs');
   });
   await test('CANCELED closes an unpaid order; the return page asks Platega when the callback is late', async () => {
     answer = { transactionId: 'tx-2', status: 'PENDING', url: 'https://pay.form.example/?id=tx-2', expiresIn: '00:15:00' };
-    const { order: o2 } = await rub.createPayment(U, { pkg: 'custom', amount: 500 });
-    assert(o2.coins === 750 && o2.amount === 500, 'custom sum by the rate');
-    const r = await rub.handleCallback(H(), { id: 'tx-2', amount: 500, currency: 'RUB', status: 'CANCELED', payload: `rub:${o2.id}` });
+    const { order: o2 } = await rub.createPayment(U, { pkg: 'l' });
+    const r = await rub.handleCallback(H(), { id: 'tx-2', amount: o2.amount, currency: 'RUB', status: 'CANCELED', payload: `rub:${o2.id}` });
     await o2.reload(); assert(r.result === 'canceled' && o2.status === 'canceled', r.result);
     answer = { transactionId: 'tx-3', status: 'PENDING', redirect: 'https://pay.form.example/?id=tx-3' };
     const { order: o3 } = await rub.createPayment(U, { pkg: 'm' });
@@ -157,7 +155,8 @@ const ejs = require('ejs');
   const srv = app.listen(0); const root = `http://127.0.0.1:${srv.address().port}`;
   await test('wallet: tariffs with names, coins, a price in ₽ and «Оплатить»; a sum of one\'s own up to 10 000 ₽', async () => {
     const html = await (await fetch(`${root}/wallet`)).text();
-    for (const t of ['Купить DARK Coins за рубли', 'Старт', '99 ₽', 'Оплатить 99 ₽', 'Своя сумма', 'max="10000"', 'action="/wallet/pay"']) assert(html.includes(t), 'missing ' + t);
+    for (const t of ['Купить DARK Coins за рубли', 'Старт', '99 ₽', 'Оплатить 99 ₽', 'action="/wallet/pay"']) assert(html.includes(t), 'missing ' + t);
+    assert(!html.includes('Своя сумма') && !html.includes('name="amount"'), 'no sum of one\'s own');
     assert(!html.includes('Купить за Telegram Stars') && !html.includes('action="/wallet/buy"'), 'no Stars on the wallet');
   });
   await test('wallet: «Оплатить» without the keys is clickable and shows the stub message', async () => {
@@ -166,10 +165,10 @@ const ejs = require('ejs');
     const html = await (await fetch(root + r.headers.get('location').replace(/#.*/, ''))).text();
     assert(html.includes('Оплата пока недоступна'), 'stub shown');
   });
-  await test('wallet: a sum above the limit is refused with the reason', async () => {
+  await test('wallet: a forged «sum of one\'s own» is refused', async () => {
     process.env.PLATEGA_MERCHANT_ID = 'merchant-uuid'; process.env.PLATEGA_SECRET = 'secret-key';
     const r = await fetch(`${root}/wallet/pay`, { method: 'POST', body: new URLSearchParams({ pkg: 'custom', amount: '15000' }), redirect: 'manual' });
-    assert(/err=/.test(r.headers.get('location')) && decodeURIComponent(r.headers.get('location')).replace(/\u00a0/g, ' ').includes('10 000'), decodeURIComponent(r.headers.get('location')));
+    assert(/err=/.test(r.headers.get('location')) && decodeURIComponent(r.headers.get('location')).includes('Такого тарифа нет'), decodeURIComponent(r.headers.get('location')));
     delete process.env.PLATEGA_MERCHANT_ID; delete process.env.PLATEGA_SECRET;
   });
   await test('/platform «Платежи» is for the platform owners only; the owner sees stats, Platega and the orders', async () => {
@@ -199,7 +198,7 @@ const ejs = require('ejs');
   });
   await test('home page, before signing in: below the first screen — what is paid, the prices in DARK Coins and in ₽, «Купить», payment answers', async () => {
     const cm = require('../bot/modules/communities');
-    const offer = { C: cm, plat: await cm.platform(), tariffs: Object.values(await rub.packages()), rate: 1, R: rub, contact: '@grzxfttl' };
+    const offer = { C: cm, plat: await cm.platform(), tariffs: Object.values(await rub.packages()), R: rub, contact: '@grzxfttl' };
     const html = await ejs.renderFile(path.join(__dirname, '..', 'web', 'views', 'login.ejs'), { user: null, season: null, offer });
     const hero = html.indexOf('class="login-page"'); const sec = html.indexOf('id="offer"');
     assert(sec > hero && html.includes('href="#offer"'), 'the offer is a section after the first screen, linked from it');
@@ -213,7 +212,7 @@ const ejs = require('ejs');
   });
   await test('promotion page: each kind with its price in DARK Coins, the steps, the tariffs in ₽ with «Купить»', async () => {
     const cm = require('../bot/modules/communities');
-    const html = await ejs.renderFile(path.join(__dirname, '..', 'web', 'views', 'communities', 'promote.ejs'), { title: 'x', C: cm, plat: await cm.platform(), tariffs: Object.values(await rub.packages()), rate: 1, R: rub, user: null });
+    const html = await ejs.renderFile(path.join(__dirname, '..', 'web', 'views', 'communities', 'promote.ejs'), { title: 'x', C: cm, plat: await cm.platform(), tariffs: Object.values(await rub.packages()), R: rub, user: null });
     for (const k of Object.values(cm.PROMOS)) assert(html.includes(k.label), k.label);
     assert(html.includes('id="tariffs"') && html.includes('99 ₽') && html.includes('href="/wallet?pick=s#rub"') && html.includes('>Купить<') && html.includes('Как это работает'), 'tariffs and steps');
   });

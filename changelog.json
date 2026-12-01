@@ -1,6 +1,25 @@
 [
  {
   "bot": "3.22.3",
+  "panel": "3.43.1",
+  "date": "2026-12-02",
+  "botChanges": [],
+  "panelChanges": [
+   "Убрана «Своя сумма»: DARK Coins продаются только тарифами",
+   "Кошелёк, главная и страница продвижения показывают четыре тарифа",
+   "Из настроек платформы убран курс своей суммы"
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "«Custom amount» removed: DARK Coins are sold only as tariffs",
+    "The wallet, the home page and the promotion page show the four tariffs",
+    "The custom-amount rate is gone from the platform settings"
+   ]
+  }
+ },
+ {
+  "bot": "3.22.3",
   "panel": "3.43.0",
   "date": "2026-12-02",
   "botChanges": [],

@@ -52,13 +52,6 @@
             <button class="btn" type="submit"<%= frozen ? ' disabled' : '' %>>Оплатить <%= fmt(p.rub) %> ₽</button>
           </form>
         <% }) %>
-        <form method="post" action="/wallet/pay" class="wl-tariff wl-custom<%= pick === 'custom' ? ' picked' : '' %>">
-          <input type="hidden" name="pkg" value="custom" />
-          <span class="wl-tariff-name">Своя сумма</span>
-          <label class="wl-amount"><span class="sr-only">Сумма в рублях</span><input type="number" name="amount" min="<%= R.MIN_RUB %>" max="<%= R.MAX_RUB %>" step="1" required placeholder="Сумма" title="От <%= R.MIN_RUB %> до <%= fmt(R.MAX_RUB) %> ₽" inputmode="numeric" /><em>₽</em></label>
-          <span class="muted wl-rate">1 ₽ = <%= String(rubRate).replace('.', ',') %> DARK Coins</span>
-          <button class="btn" type="submit"<%= frozen ? ' disabled' : '' %>>Оплатить</button>
-        </form>
       </div>
       <p class="hint" style="margin-bottom:0">Цена указана полностью, без скрытых комиссий. После нажатия «Оплатить» откроется платёжная форма Platega; монеты придут на кошелёк аккаунта Discord, с которого вы вошли. <%= rubOn ? '' : 'Оплата в рублях ещё подключается — кнопка покажет, когда она заработает.' %> Вопросы по оплате: <a href="/terms">условия</a>.</p>
       <% if (rubOrders.length) { const RST = { created: 'не оплачен', paid: 'оплачен', canceled: 'отменён', chargeback: 'возврат' }; %>

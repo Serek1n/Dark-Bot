@@ -1,7 +1,7 @@
 // Buying DARK Coins for rubles through Platega (https://docs.platega.com).
 //
-// 1. On the site (/wallet, the tariffs are also shown on the home page) a signed-in Discord user picks a tariff — a fixed
-//    package or a sum of his own — sees its price in rubles and presses «Оплатить». An order is made for HIS wallet.
+// 1. On the site (/wallet, the tariffs are also shown on the home page) a signed-in Discord user picks a tariff, sees
+//    its price in rubles and presses «Оплатить». An order is made for HIS wallet.
 // 2. Platega creates the payment (POST /v2/transaction/process) and answers with the address of its payment form; the
 //    person goes there (a link: the site's forms may only post to the site itself) and pays by SBP or card.
 // 3. Platega calls back (POST to our URL with X-MerchantId and X-Secret): CONFIRMED credits the coins once — keyed by the
@@ -9,7 +9,7 @@
 //    late callback does not keep the person waiting.
 // Without PLATEGA_MERCHANT_ID and PLATEGA_SECRET the whole path is still shown and clickable, and «Оплатить» answers that
 // payment is not available yet (a stub).
-// Limits of the provider for new projects: one operation at most 10 000 ₽, a top-up of one's own sum included.
+// Limits of the provider for new projects: one operation at most 10 000 ₽.
 const crypto = require('crypto');
 const { Op } = require('sequelize');
 const logger = require('../utils/logger');
@@ -20,9 +20,7 @@ const coins = () => require('./darkCoins');
 let fetchImpl = (...a) => fetch(...a);
 
 const MAX_RUB = 10000; // one operation, set by the provider
-const MIN_RUB = 50; // a sum of one's own, at least
 const ORDERS_PER_HOUR = 6;
-const DEFAULT_RATE = 1; // DARK Coins for one ruble, for a sum of one's own
 const PACKAGE_DEFAULTS = {
   s: { coins: 100, rub: 99 },
   m: { coins: 550, rub: 490 },
@@ -50,12 +48,7 @@ async function packages() {
   }
   return out;
 }
-async function rate() {
-  const row = await db().PlatformSetting.findOne({ where: { key: 'rub_rate' } });
-  const v = Number(row?.value);
-  return v > 0 && v <= 100 ? v : DEFAULT_RATE;
-}
-async function setPackages(actorId, values, newRate = null) {
+async function setPackages(actorId, values) {
   if (!coins().isPlatformOwner(actorId)) throw new PayError('Это может только владелец платформы.');
   const cur = await packages();
   for (const k of Object.keys(PACKAGE_DEFAULTS)) {
@@ -66,24 +59,11 @@ async function setPackages(actorId, values, newRate = null) {
     cur[k] = { key: k, title: TITLE[k], coins: c, rub: r, on: Boolean(v.on) };
   }
   await db().PlatformSetting.upsert({ key: 'rub_packages', value: JSON.stringify(cur) });
-  if (newRate !== null && newRate !== undefined && newRate !== '') {
-    const n = Number(newRate);
-    if (!(n > 0 && n <= 100)) throw new PayError('Курс — от 0.01 до 100 монет за рубль.');
-    await db().PlatformSetting.upsert({ key: 'rub_rate', value: String(n) });
-  }
   return cur;
 }
 
-/** What a choice costs: { packageKey, coins, amount } or a PayError. body: { pkg } or { pkg: 'custom', amount }. */
-async function quote({ pkg, amount }) {
-  if (pkg === 'custom') {
-    const rub = Math.trunc(Number(String(amount ?? '').replace(/\s/g, '').replace(',', '.')));
-    if (!(rub >= MIN_RUB)) throw new PayError(`Своя сумма — от ${MIN_RUB} ₽.`);
-    if (rub > MAX_RUB) throw new PayError(`Не больше ${MAX_RUB.toLocaleString('ru-RU')} ₽ за одну оплату.`);
-    const c = Math.floor(rub * await rate());
-    if (c < 1) throw new PayError('Слишком маленькая сумма.');
-    return { packageKey: 'custom', coins: c, amount: rub };
-  }
+/** What a tariff costs: { packageKey, coins, amount } or a PayError. Only the platform's tariffs are sold (no sum of one's own). */
+async function quote({ pkg }) {
   const p = (await packages())[pkg];
   if (!p || !p.on) throw new PayError('Такого тарифа нет.');
   return { packageKey: p.key, coins: p.coins, amount: p.rub };
@@ -244,4 +224,4 @@ async function recheck(orderId) {
   return check(order.id, order.userId);
 }
 
-module.exports = { stats, ping, recheck, PayError, MAX_RUB, MIN_RUB, PACKAGE_DEFAULTS, TITLE, enabled, packages, rate, setPackages, quote, createPayment, credit, applyStatus, handleCallback, check, _setFetch: (f) => { fetchImpl = f; } };
+module.exports = { stats, ping, recheck, PayError, MAX_RUB, PACKAGE_DEFAULTS, TITLE, enabled, packages, setPackages, quote, createPayment, credit, applyStatus, handleCallback, check, _setFetch: (f) => { fetchImpl = f; } };
