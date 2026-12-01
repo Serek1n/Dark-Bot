@@ -1,5 +1,28 @@
 [
  {
+  "bot": "3.22.3",
+  "panel": "3.42.2",
+  "date": "2026-12-01",
+  "botChanges": [
+   "Покупка DARK Coins за звёзды Telegram выключена: монеты покупают за рубли"
+  ],
+  "panelChanges": [
+   "Карточки продвижения в панели снова ровные: отступы, кнопка на всю ширину",
+   "Кошелёк и «Платформа DARK» без блоков Telegram Stars",
+   "Условия и политика конфиденциальности описывают оплату в рублях через Platega"
+  ],
+  "en": {
+   "botChanges": [
+    "Buying DARK Coins for Telegram Stars is off: coins are bought for rubles"
+   ],
+   "panelChanges": [
+    "The panel's promotion cards are tidy again: padding, a full-width button",
+    "The wallet and «DARK Platform» without Telegram Stars blocks",
+    "The terms and the privacy policy describe paying in rubles through Platega"
+   ]
+  }
+ },
+ {
   "bot": "3.22.2",
   "panel": "3.42.1",
   "date": "2026-12-01",

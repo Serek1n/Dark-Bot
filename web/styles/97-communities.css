@@ -543,15 +543,15 @@ html.lb-lock { overflow: hidden; }
 .cm-page .pf-freeze { flex-direction: row; }
 @media (max-width: 600px) { .cm-page .pf-packs { grid-template-columns: 1fr; } }
 /* the catalog: promotion and the DARK Coins tariffs, folded until opened */
-.cm-promo { padding: 0; margin-top: 8px; }
-.cm-promo > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; padding: 16px 20px; cursor: pointer; list-style: none; }
-.cm-promo > summary::-webkit-details-marker { display: none; }
-.cm-promo > summary::after { content: '▾'; color: var(--fog); transition: transform .2s; margin-left: auto; }
-.cm-promo[open] > summary::after { transform: rotate(180deg); }
-.cm-promo-title { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--paper); }
-.cm-promo-from { font-size: var(--fs-13); }
-.cm-promo-body { padding: 0 20px 18px; display: flex; flex-direction: column; gap: 12px; }
-.cm-promo-body p { margin: 0; }
+.cm-sell { padding: 0; margin-top: 8px; }
+.cm-sell > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; padding: 16px 20px; cursor: pointer; list-style: none; }
+.cm-sell > summary::-webkit-details-marker { display: none; }
+.cm-sell > summary::after { content: '▾'; color: var(--fog); transition: transform .2s; margin-left: auto; }
+.cm-sell[open] > summary::after { transform: rotate(180deg); }
+.cm-sell-title { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--paper); }
+.cm-sell-from { font-size: var(--fs-13); }
+.cm-sell-body { padding: 0 20px 18px; display: flex; flex-direction: column; gap: 12px; }
+.cm-sell-body p { margin: 0; }
 .cm-tariffs { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
 .cm-tariff { display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: var(--r-14); background: var(--panel-raised); border: 1px solid var(--hairline); }
 .cm-tariff-name { font-size: var(--fs-13); color: var(--fog); }
@@ -559,3 +559,11 @@ html.lb-lock { overflow: hidden; }
 .cm-tariff-coins small { font-size: var(--fs-12); color: var(--fog); font-weight: 500; }
 .cm-tariff-price { font-weight: 600; margin-bottom: 6px; }
 .cm-tariff .btn { margin-top: auto; justify-content: center; }
+/* the panel's promotion cards: one height, the price, the term and the wallet in line, a full-width button */
+.cm-promo { min-width: 0; }
+.cm-promo > b { font-size: var(--fs-16); color: var(--paper); }
+.cm-promo .cm-price { margin-top: 4px; }
+.cm-promo select, .cm-promo .cm-once { width: 100%; min-height: 44px; }
+.cm-promo .btn { width: 100%; margin-top: 4px; }
+.cm-promo-card .cm-promos + .econ-sub { margin-top: 24px; }
+.cm-show-grid.wl-one { grid-template-columns: minmax(0, 1fr); }

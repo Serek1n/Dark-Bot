@@ -129,7 +129,7 @@
           <div><small>Ваш кошелёк</small><b><%= fmt(balance) %></b><a href="/wallet">Пополнить ›</a></div>
           <div><small>Кошелёк сервера</small><b><%= fmt(serverBalance) %></b><% if (pendingServer) { %><span class="muted">+<%= fmt(pendingServer) %> ожидает</span><% } else { %><span class="muted">награды каталога</span><% } %></div>
         </div>
-        <p class="hint" style="margin-top:0">DARK Coins — валюта платформы, не связана с монетами серверов. Ваш кошелёк пополняется ежедневным бонусом, голосами и покупкой за Telegram Stars. Кошелёк сервера — наградами каталога: <b>+<%= earn.join %></b> за каждого, кто вошёл через каталог и остался (через <%= earn.holdHours %> ч), задания и недельный топ. Продвижение включается сразу и выключается само.</p>
+        <p class="hint" style="margin-top:0">DARK Coins — валюта платформы, не связана с монетами серверов. Ваш кошелёк пополняется ежедневным бонусом, голосами и покупкой за рубли (картой или по СБП). Кошелёк сервера — наградами каталога: <b>+<%= earn.join %></b> за каждого, кто вошёл через каталог и остался (через <%= earn.holdHours %> ч), задания и недельный топ. Продвижение включается сразу и выключается само.</p>
         <% if (!c || c.status !== 'published') { %><p class="hint cm-promo-wait">Продвижение можно купить, когда карточка сервера опубликована в каталоге.</p><% } %>
         <div class="cm-promos">
           <% Object.entries(C.PROMOS).forEach(([k, p]) => { const active = c && c.promo[k]; %>

@@ -91,9 +91,9 @@
       <% } %>
     <% } %>
     <% if (tariffs.length) { const low = Math.min(...tariffs.map((t) => t.rub)); %>
-      <details class="card cm-promo">
-        <summary><span class="cm-promo-title"><%- C.icon('bolt', 16) %><span>Продвинуть свой сервер</span></span><span class="muted cm-promo-from">DARK Coins от <%= fmt(low) %> ₽</span></summary>
-        <div class="cm-promo-body" id="tariffs">
+      <details class="card cm-sell">
+        <summary><span class="cm-sell-title"><%- C.icon('bolt', 16) %><span>Продвинуть свой сервер</span></span><span class="muted cm-sell-from">DARK Coins от <%= fmt(low) %> ₽</span></summary>
+        <div class="cm-sell-body" id="tariffs">
           <p class="muted">Поднять сервер в каталоге, выделить карточку или закрепить её можно за DARK Coins — валюту платформы Dark. Оплата картой или по СБП, цена указана полностью.</p>
           <div class="cm-tariffs">
             <% tariffs.forEach((t) => { %>

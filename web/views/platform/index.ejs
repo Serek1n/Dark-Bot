@@ -31,7 +31,7 @@
         <span class="pf-meter" role="meter" aria-label="Выдано сегодня" aria-valuemin="0" aria-valuemax="<%= limit %>" aria-valuenow="<%= Number(emitted) || 0 %>"><i style="width:<%= pct %>%"></i></span>
         <span>Выдано сегодня автоматически</span>
       </a>
-      <a class="pf-stat pf-tgstat <%= tgStatus.ok ? 'ok' : 'bad' %>" href="<%= tabUrl('settings') %>#packs"><b><i aria-hidden="true"></i><%= tgStatus.ok ? 'Подключён' : 'Не работает' %></b><span>Telegram Stars</span></a>
+<% if (tg) { %>      <a class="pf-stat pf-tgstat <%= tgStatus.ok ? 'ok' : 'bad' %>" href="<%= tabUrl('settings') %>#packs"><b><i aria-hidden="true"></i><%= tgStatus.ok ? 'Подключён' : 'Не работает' %></b><span>Telegram Stars</span></a><% } %>
     </div>
 
     <nav class="mh-tabs pf-tabs" aria-label="Разделы платформы">
@@ -246,6 +246,7 @@
               <label class="pf-field" for="pr_<%= k %>"><span><%= p.label %></span><span class="pf-input"><input id="pr_<%= k %>" type="number" name="price_<%= k %>" min="1" max="1000000" value="<%= settings.prices[k] %>" /><em><%= p.perDay ? 'монет в день' : 'монет' %></em></span></label>
             <% }) %>
           </div>
+          <% if (tg) { %>
           <div class="card pf-sec" id="packs">
             <h2>Пакеты Telegram Stars</h2>
             <% if (tgStatus.ok) { %><p class="pf-tg ok">Бот подключён: <b>@<%= tgStatus.username %></b>. Покупки работают.</p><% } else { %><p class="pf-tg bad"><b>Покупки не работают.</b> <%= tgStatus.error %></p><% } %>
@@ -259,6 +260,7 @@
               <% }) %>
             </div>
           </div>
+          <% } %>
         </div>
         <div class="card pf-sec" id="rubpacks">
           <h2>Тарифы в рублях (Platega)</h2>

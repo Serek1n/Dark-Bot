@@ -112,6 +112,16 @@ const ejs = require('ejs');
     assert(cb > 0 && guard > 0 && cb < guard, 'order');
   });
 
+  await test('Telegram Stars are off: no Stars shop even with a token, no order can be made', async () => {
+    process.env.TELEGRAM_BOT_TOKEN = '1234567890:AAHtestTokenTestTokenTestTokenTest';
+    const shop = require('../bot/modules/telegramShop');
+    assert(!shop.enabled() && shop.startTelegramShop() === false, 'off');
+    const e = await fail(() => shop.createOrder(U, 's'));
+    assert(e && /не подключена/.test(e.message), e?.message);
+    assert((await shop.status(true)).off, 'status says off');
+    delete process.env.TELEGRAM_BOT_TOKEN;
+  });
+
   // ---- the pages ----
   delete process.env.PLATEGA_MERCHANT_ID; delete process.env.PLATEGA_SECRET;
   const app = express(); app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views'));
@@ -122,6 +132,7 @@ const ejs = require('ejs');
   await test('wallet: tariffs with names, coins, a price in ₽ and «Оплатить»; a sum of one\'s own up to 10 000 ₽', async () => {
     const html = await (await fetch(`${root}/wallet`)).text();
     for (const t of ['Купить DARK Coins за рубли', 'Старт', '99 ₽', 'Оплатить 99 ₽', 'Своя сумма', 'max="10000"', 'action="/wallet/pay"']) assert(html.includes(t), 'missing ' + t);
+    assert(!html.includes('Купить за Telegram Stars') && !html.includes('action="/wallet/buy"'), 'no Stars on the wallet');
   });
   await test('wallet: «Оплатить» without the keys is clickable and shows the stub message', async () => {
     const r = await fetch(`${root}/wallet/pay`, { method: 'POST', body: new URLSearchParams({ pkg: 's' }), redirect: 'manual' });
@@ -151,8 +162,8 @@ const ejs = require('ejs');
     const cm = require('../bot/modules/communities');
     const data = await cm.catalog({ sort: 'popular' });
     const html = await ejs.renderFile(tpl, { title: 'x', ...data, f: { q: '', category: '', sort: 'popular', tag: '', size: '', min: '', fav: '' }, C: cm, favCount: 0, tariffs: Object.values(await rub.packages()), rate: 1, R: rub, user: null });
-    const d = html.indexOf('<details class="card cm-promo">');
-    assert(d > 0 && !/<details class="card cm-promo" open/.test(html), 'folded');
+    const d = html.indexOf('<details class="card cm-sell">');
+    assert(d > 0 && !/<details class="card cm-sell" open/.test(html), 'folded');
     assert(html.indexOf('id="tariffs"') > d && html.includes('99 ₽') && html.includes('href="/wallet?pick=s#rub"') && html.includes('>Купить<'), 'tariffs inside');
   });
 

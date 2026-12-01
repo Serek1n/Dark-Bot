@@ -149,9 +149,9 @@ fs.rmSync(process.env.MEDIA_DIR, { recursive: true, force: true });
 
   await test('legal pages tell what is really kept and link to «Мои данные»', async () => {
     const p = await (await fetch(base + '/privacy')).text();
-    ['хеш IP-адреса', 'копия текста этого сообщения', 'через 14 дней', 'Telegram', 'href="/me"', '18+', 'не связан с Discord'].forEach((s) => assert(p.includes(s), 'privacy: ' + s));
+    ['хеш IP-адреса', 'копия текста этого сообщения', 'через 14 дней', 'Platega', 'href="/me"', '18+', 'не связан с Discord'].forEach((s) => assert(p.includes(s), 'privacy: ' + s));
     const t = await (await fetch(base + '/terms')).text();
-    ['DARK Coins', 'не имеют денежной стоимости', 'Каталог сообществ', 'азартные игры', 'не связан с Discord'].forEach((s) => assert(t.includes(s), 'terms: ' + s));
+    ['DARK Coins', 'не имеют денежной стоимости', 'Каталог сообществ', '10 000 ₽', 'азартные игры', 'не связан с Discord'].forEach((s) => assert(t.includes(s), 'terms: ' + s));
   });
 
   server.close();

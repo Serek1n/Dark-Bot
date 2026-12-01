@@ -6,6 +6,7 @@
 process.env.DATABASE_PATH = './data/test_darkcoins.sqlite';
 process.env.BOT_OWNER_IDS = '700000000000000001';
 process.env.TELEGRAM_BOT_TOKEN = '"bot1234567890:AAHtestTokenTestTokenTestTokenTest"'; // quotes and a "bot" prefix are forgiven
+process.env.TELEGRAM_STARS_ENABLED = '1'; // Stars are off by default; the old path is still tested
 const path = require('path');
 const stub = (rel, exports) => { const f = require.resolve(path.join('..', 'web', rel)); require.cache[f] = { id: f, filename: f, loaded: true, exports }; };
 stub('middleware/ensureGuildAccess.js', { ensureGuildAccess: (q, s, n) => n() });

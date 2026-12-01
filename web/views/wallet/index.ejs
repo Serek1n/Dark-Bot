@@ -69,7 +69,7 @@
         </table></div>
       <% } %>
     </div>
-    <div class="cm-show-grid">
+    <div class="cm-show-grid<%= tg ? '' : ' wl-one' %>">
       <div class="card">
         <div class="appeal-status"><h2>Баланс</h2><span class="cm-balance"><b><%= fmt(balance) %></b> <span>DARK Coins</span></span></div>
         <div class="wl-daily">
@@ -84,6 +84,7 @@
         </ul>
         <p class="hint" style="margin:0">Награды за голоса и входы приходят через <%= earn.holdHours %> ч: так платформа отсеивает накрутку.</p>
       </div>
+      <% if (tg) { %>
       <div class="card">
         <h2>Купить за Telegram Stars</h2>
         <% if (!tg) { %>
@@ -101,6 +102,7 @@
           <p class="hint" style="margin-bottom:0">Оплата звёздами Telegram в нашем боте. Монеты придут на кошелёк того аккаунта Discord, с которого вы вошли сюда. Покупка окончательная, звёзды не возвращаются. Если монеты не пришли — команда /paysupport в боте.</p>
         <% } %>
       </div>
+      <% } %>
     </div>
     <% if (pending.length) { %>
       <div class="card">
@@ -120,7 +122,7 @@
         </table></div>
       <% } %>
       <% if (orders.length) { %>
-        <h3 class="econ-sub">Заказы в Telegram</h3>
+        <h3 class="econ-sub">Прежние заказы за звёзды Telegram</h3>
         <div class="table-scroll"><table>
           <thead><tr><th>№</th><th>Создан</th><th>Пакет</th><th>Состояние</th><th></th></tr></thead>
           <tbody><% orders.forEach((o) => { %><tr><td>#<%= o.id %></td><td class="nowrap"><%= when(o.createdAt) %></td><td class="nowrap"><%= fmt(o.coins) %> · <%= fmt(o.stars) %> ⭐</td><% const live = o.status === 'created' && Date.now() - new Date(o.createdAt).getTime() < 86400000; %><td><%= o.status === 'created' && !live ? 'истёк' : (OST[o.status] || o.status) %></td><td><% if (live) { %><a class="btn btn-secondary" href="/wallet?order=<%= o.id %>">Оплатить</a><% } %></td></tr><% }) %></tbody>

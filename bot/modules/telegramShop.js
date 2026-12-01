@@ -16,7 +16,10 @@ const coins = () => require('./darkCoins');
 let fetchImpl = (...a) => fetch(...a);
 // the token as @BotFather gives it; quotes, spaces and a pasted "bot" prefix are forgiven
 const token = () => String(process.env.TELEGRAM_BOT_TOKEN || '').trim().replace(/^['"]|['"]$/g, '').trim().replace(/^bot(?=\d)/i, '');
-const enabled = () => Boolean(token());
+// Buying for Telegram Stars is switched off: DARK Coins are bought for rubles (bot/modules/rubShop.js). It comes back only
+// with TELEGRAM_STARS_ENABLED=1 next to the token.
+const starsOn = () => /^(1|on|true|yes)$/i.test(String(process.env.TELEGRAM_STARS_ENABLED || '').trim());
+const enabled = () => starsOn() && Boolean(token());
 let botUsername = (process.env.TELEGRAM_BOT_USERNAME || '').replace(/^@/, '') || null;
 
 const PACKAGE_DEFAULTS = {
@@ -71,6 +74,7 @@ async function username() {
  */
 let statusCache = null;
 async function status(force = false) {
+  if (!starsOn()) return { ok: false, off: true, error: 'Покупка за звёзды выключена: DARK Coins покупают за рубли.' };
   if (!enabled()) return { ok: false, error: 'TELEGRAM_BOT_TOKEN не задан в .env.' };
   if (!force && statusCache && Date.now() - statusCache.at < 60000) return statusCache.value;
   let value;

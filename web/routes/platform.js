@@ -129,7 +129,7 @@ router.post('/config', signedIn, ownerOnly, act(async (req) => {
   const prices = {};
   for (const k of Object.keys(cm().PROMOS)) prices[k] = req.body[`price_${k}`];
   await cm().setPlatform(req.user.id, { prices, premoderation: req.body.premoderation === 'on' });
-  await shop().setPackages(req.user.id, packagesOf(req.body));
+  if (shop().enabled()) await shop().setPackages(req.user.id, packagesOf(req.body)); // the Stars packages: only while they are on
   const rubShop = require('../../bot/modules/rubShop');
   const rv = {};
   for (const k of Object.keys(rubShop.PACKAGE_DEFAULTS)) rv[k] = { coins: req.body[`rcoins_${k}`], rub: req.body[`rprice_${k}`], on: req.body[`ron_${k}`] === 'on' };
