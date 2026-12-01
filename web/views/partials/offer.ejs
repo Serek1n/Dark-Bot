@@ -1,0 +1,62 @@
+<%# What is paid on the Dark platform and for how much: the kinds of promotion (prices in DARK Coins), the steps, the
+    DARK Coins tariffs in rubles with «Купить». Shown on the home page (before signing in) and on /communities/promote.
+    Locals: C (communities), plat, tariffs, rate, R (rubShop); steps (bool), faq (bool), contact (string). %>
+<% const fmt = (n) => Number(n || 0).toLocaleString('ru-RU'); const ICON = { bump: 'trend', pin: 'pin', highlight: 'star', featured: 'heart' }; %>
+    <section class="pr-section" aria-labelledby="pr-kinds">
+      <h2 id="pr-kinds">Что можно купить</h2>
+      <div class="pr-kinds">
+        <% Object.entries(C.PROMOS).forEach(([k, p]) => { %>
+          <div class="card pr-kind">
+            <span class="pr-kind-ic"><%- C.icon(ICON[k] || 'bolt', 20) %></span>
+            <b><%= p.label %></b>
+            <p><%= p.desc %></p>
+            <span class="pr-kind-price"><b><%= fmt(plat.prices[k]) %></b> <%= p.perDay ? 'DARK Coins в день' : 'DARK Coins разово' %></span>
+          </div>
+        <% }) %>
+      </div>
+    </section>
+
+    <% if (locals.steps !== false) { %>
+    <section class="pr-section" aria-labelledby="pr-how">
+      <h2 id="pr-how">Как это работает</h2>
+      <ol class="pr-steps">
+        <li><b>Добавьте сервер в каталог</b><span>Панель сервера → «Сообщество»: описание, теги, картинки.</span></li>
+        <li><b>Пополните DARK Coins</b><span>Тарифы ниже или ежедневный бонус и голоса в каталоге.</span></li>
+        <li><b>Выберите продвижение</b><span>Там же, в разделе «Продвижение»: вид, срок и кошелёк.</span></li>
+      </ol>
+    </section>
+    <% } %>
+
+    <% if (tariffs.length) { %>
+      <section class="pr-section" id="tariffs" aria-labelledby="pr-coins">
+        <h2 id="pr-coins">DARK Coins за рубли</h2>
+        <p class="muted pr-lead">Оплата картой или по СБП. Цена указана полностью, одна оплата — до <%= fmt(R.MAX_RUB) %> ₽. Монеты придут на кошелёк вашего аккаунта Discord сразу после оплаты.</p>
+        <div class="cm-tariffs">
+          <% tariffs.forEach((t) => { %>
+            <div class="cm-tariff">
+              <span class="cm-tariff-name"><%= t.title %></span>
+              <b class="cm-tariff-coins"><%= fmt(t.coins) %> <small>DARK Coins</small></b>
+              <span class="cm-tariff-price"><%= fmt(t.rub) %> ₽</span>
+              <a class="btn" href="/wallet?pick=<%= t.key %>#rub">Купить</a>
+            </div>
+          <% }) %>
+          <div class="cm-tariff">
+            <span class="cm-tariff-name">Своя сумма</span>
+            <b class="cm-tariff-coins"><%= fmt(R.MIN_RUB) %>–<%= fmt(R.MAX_RUB) %> <small>₽</small></b>
+            <span class="cm-tariff-price">1 ₽ = <%= String(rate).replace('.', ',') %> DARK Coins</span>
+            <a class="btn btn-secondary" href="/wallet?pick=custom#rub">Пополнить</a>
+          </div>
+        </div>
+      </section>
+    <% } %>
+    <% if (locals.faq) { %>
+      <section class="pr-section" aria-labelledby="pr-faq">
+        <h2 id="pr-faq">Об оплате</h2>
+        <div class="pr-faq">
+          <div><b>За что я плачу?</b><p>За DARK Coins — внутреннюю валюту платформы Dark. Ими оплачивают продвижение сервера в каталоге сообществ. Сам бот и панель бесплатны.</p></div>
+          <div><b>Как оплатить?</b><p>Войдите через Discord, выберите тариф и нажмите «Купить» — откроется защищённая платёжная форма Platega: банковская карта или СБП.</p></div>
+          <div><b>Когда придут монеты?</b><p>Сразу после подтверждения оплаты, на кошелёк вашего аккаунта Discord. Их видно в разделе «Кошелёк DARK Coins».</p></div>
+          <div><b>Можно вернуть деньги?</b><p>Покупка окончательная, кроме случаев, когда возврат требует закон. Если монеты не пришли, напишите нам: <%= locals.contact || 'администрации платформы' %>. Подробнее — в <a href="/terms">условиях</a>.</p></div>
+        </div>
+      </section>
+    <% } %>

@@ -6087,5 +6087,21 @@
  "Выберите продвижение⟦0⟧⟦1⟧Там же, в разделе «Продвижение»: вид, срок и кошелёк.": "Choose the promotion⟦0⟧⟦1⟧In the same place, the «Promotion» section: the kind, the term and the wallet.",
  "DARK Coins за рубли": "DARK Coins for rubles",
  "Оплата картой или по СБП. Цена указана полностью, одна оплата — до ⟦0⟧ ₽. Монеты придут на кошелёк вашего аккаунта Discord сразу после оплаты.": "Pay by card or SBP. The price is shown in full, one payment is up to ⟦0⟧ ₽. The coins arrive in your Discord account's wallet right after payment.",
- "Продвижение поднимает сервер в каталоге на оплаченный срок и не гарантирует новых участников · ⟦0⟧Условия": "Promotion lifts the server in the catalog for the paid term and does not guarantee new members · ⟦0⟧Terms"
+ "Продвижение поднимает сервер в каталоге на оплаченный срок и не гарантирует новых участников · ⟦0⟧Условия": "Promotion lifts the server in the catalog for the paid term and does not guarantee new members · ⟦0⟧Terms",
+ "Тарифы и продвижение ⟦0⟧↓": "Tariffs and promotion ⟦0⟧↓",
+ "Тарифы и продвижение": "Tariffs and promotion",
+ "Бот Dark и веб-панель бесплатны: уровни, модерация, музыка, оповещения — без оплаты. Платное одно — продвижение вашего сервера в каталоге сообществ. Оно оплачивается DARK Coins, валютой платформы, которую можно купить за рубли.": "The Dark bot and the web panel are free: levels, moderation, music, alerts — no payment. The one paid thing is promoting your server in the community catalog. It is paid with DARK Coins, the platform currency, which can be bought for rubles.",
+ "Открыть кошелёк": "Open the wallet",
+ "Войти через Discord и купить": "Sign in with Discord and buy",
+ "Подробнее о продвижении": "More about promotion",
+ "Об оплате": "About payment",
+ "За что я плачу?": "What do I pay for?",
+ "За DARK Coins — внутреннюю валюту платформы Dark. Ими оплачивают продвижение сервера в каталоге сообществ. Сам бот и панель бесплатны.": "For DARK Coins — the internal currency of the Dark platform. They pay for promoting a server in the community catalog. The bot and the panel themselves are free.",
+ "Как оплатить?": "How do I pay?",
+ "Войдите через Discord, выберите тариф и нажмите «Купить» — откроется защищённая платёжная форма Platega: банковская карта или СБП.": "Sign in with Discord, choose a tariff and press «Buy» — a secure Platega payment form opens: bank card or SBP.",
+ "Когда придут монеты?": "When do the coins arrive?",
+ "Сразу после подтверждения оплаты, на кошелёк вашего аккаунта Discord. Их видно в разделе «Кошелёк DARK Coins».": "Right after the payment is confirmed, in your Discord account's wallet. You see them in «DARK Coins wallet».",
+ "Можно вернуть деньги?": "Can I get a refund?",
+ "Покупка окончательная, кроме случаев, когда возврат требует закон. Если монеты не пришли, напишите нам: ⟦0⟧. Подробнее — в ⟦1⟧условиях⟦2⟧.": "A purchase is final, except where the law requires a refund. If the coins did not arrive, write to us: ⟦0⟧. More in the ⟦1⟧terms⟦2⟧.",
+ "администрации платформы": "the platform administration"
 }

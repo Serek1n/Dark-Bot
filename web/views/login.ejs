@@ -42,7 +42,21 @@
     <% } else { %>
       <a class="btn" href="/auth/login">Войти через Discord</a>
     <% } %>
+    <% if (locals.offer) { %><a class="home-more" href="#offer">Тарифы и продвижение <span aria-hidden="true">↓</span></a><% } %>
     <p class="legal-links"><a href="/terms">Условия использования</a><span aria-hidden="true">·</span><a href="/privacy">Политика конфиденциальности</a></p>
   </div>
+  <% if (locals.offer) { %>
+    <section class="home-offer" id="offer" aria-labelledby="offer-h">
+      <div class="home-offer-in">
+        <h2 id="offer-h" class="home-offer-title">Тарифы и продвижение</h2>
+        <p class="home-offer-lead">Бот Dark и веб-панель бесплатны: уровни, модерация, музыка, оповещения — без оплаты. Платное одно — продвижение вашего сервера в каталоге сообществ. Оно оплачивается DARK Coins, валютой платформы, которую можно купить за рубли.</p>
+        <%- include('partials/offer', Object.assign({ steps: false, faq: true }, offer)) %>
+        <div class="home-offer-cta">
+          <% if (user) { %><a class="btn" href="/wallet#rub">Открыть кошелёк</a><% } else { %><a class="btn" href="/auth/login?next=%2Fwallet">Войти через Discord и купить</a><% } %>
+          <a class="btn btn-secondary" href="/communities/promote">Подробнее о продвижении</a>
+        </div>
+      </div>
+    </section>
+  <% } %>
 </body>
 </html>

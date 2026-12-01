@@ -1,6 +1,25 @@
 [
  {
   "bot": "3.22.3",
+  "panel": "3.42.5",
+  "date": "2026-12-01",
+  "botChanges": [],
+  "panelChanges": [
+   "Главная: под первым экраном — «Тарифы и продвижение», видно и без входа",
+   "Что бесплатно, что платно, цены продвижения в DARK Coins и тарифы в ₽ с «Купить»",
+   "Ответы об оплате: за что платить, как, когда придут монеты, возврат"
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "Home: «Tariffs and promotion» below the first screen, visible without signing in",
+    "What is free and what is paid, promotion prices in DARK Coins, ₽ tariffs with «Buy»",
+    "Payment answers: what you pay for, how, when coins arrive, refunds"
+   ]
+  }
+ },
+ {
+  "bot": "3.22.3",
   "panel": "3.42.4",
   "date": "2026-12-01",
   "botChanges": [],

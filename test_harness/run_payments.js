@@ -157,6 +157,14 @@ const ejs = require('ejs');
     const css = require('../web/styles').stylesheet().text;
     assert(css.includes('#f-communities:checked ~ .feature-panels #p-communities'), 'the description opens on click');
   });
+  await test('home page, before signing in: below the first screen — what is paid, the prices in DARK Coins and in ₽, «Купить», payment answers', async () => {
+    const cm = require('../bot/modules/communities');
+    const offer = { C: cm, plat: await cm.platform(), tariffs: Object.values(await rub.packages()), rate: 1, R: rub, contact: '@grzxfttl' };
+    const html = await ejs.renderFile(path.join(__dirname, '..', 'web', 'views', 'login.ejs'), { user: null, season: null, offer });
+    const hero = html.indexOf('class="login-page"'); const sec = html.indexOf('id="offer"');
+    assert(sec > hero && html.includes('href="#offer"'), 'the offer is a section after the first screen, linked from it');
+    for (const t of ['бесплатны', 'Поднятие', 'DARK Coins в день', '99 ₽', '>Купить<', 'За что я плачу?', 'Platega', '@grzxfttl', 'Войти через Discord и купить']) assert(html.includes(t), 'missing ' + t);
+  });
   await test('catalog: a «Продвинуть сервер» button in the header leads to the promotion page; no price strip in the list', async () => {
     const cm = require('../bot/modules/communities');
     const data = await cm.catalog({ sort: 'popular' });

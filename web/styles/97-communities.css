@@ -578,3 +578,16 @@ html.lb-lock { overflow: hidden; }
 .pr-steps span { color: var(--fog); font-size: var(--fs-14); }
 .pr-section .cm-tariff { background: var(--panel); }
 @media (max-width: 600px) { .cm-hero-act { width: 100%; } .cm-hero-act .btn { flex: 1 1 auto; justify-content: center; } }
+/* the home page under the first screen: what is paid (web/views/partials/offer.ejs) */
+.home-more { font-size: var(--fs-14); color: var(--fog); text-decoration: none; border-bottom: 1px dashed var(--hairline); padding-bottom: 2px; }
+.home-more:hover { color: var(--paper); border-color: var(--ember); }
+.home-offer { position: relative; z-index: 1; padding: 24px 24px 64px; }
+.home-offer-in { max-width: 1040px; margin: 0 auto; }
+.home-offer-title { font-size: var(--fs-34); margin: 0 0 8px; color: var(--paper); text-align: center; }
+.home-offer-lead { max-width: 720px; margin: 0 auto 8px; text-align: center; color: var(--fog); font-size: var(--fs-16); line-height: 1.6; }
+.home-offer-cta { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 28px; }
+.pr-faq { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.pr-faq > div { padding: 16px; border: 1px solid var(--hairline); border-radius: var(--r-14); background: var(--panel); }
+.pr-faq b { color: var(--paper); }
+.pr-faq p { margin: 6px 0 0; color: var(--fog); font-size: var(--fs-14); line-height: 1.55; }
+@media (max-width: 600px) { .home-offer { padding: 16px 16px 48px; } .home-offer-title { font-size: var(--fs-24); } .home-offer-lead { font-size: var(--fs-14); } }
