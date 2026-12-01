@@ -167,7 +167,7 @@ input:hover, select:hover, textarea:hover { border-color: var(--fog-dim); }
 .features { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; max-width: 560px; }
 .feature-chip { cursor: pointer; transition: color .15s, border-color .15s, background .15s; user-select: none; }
 .feature-chip:hover { color: var(--paper); border-color: var(--ember); }
-.feature-panels { width: 100%; min-height: 96px; }
+.feature-panels { width: 100%; }
 .feature-panel { display: none; text-align: left; padding: 14px 16px; border: 1px solid var(--hairline); background: var(--panel); border-radius: var(--r-14); }
 .feature-panel b { display: block; color: var(--paper); margin-bottom: 4px; font-size: var(--fs-15); }
 .feature-panel p { font-size: var(--fs-14) !important; max-width: none !important; }
@@ -195,17 +195,6 @@ input:hover, select:hover, textarea:hover { border-color: var(--fog-dim); }
 #f-communities:checked ~ .feature-list label[for="f-communities"] { color: var(--paper); border-color: var(--ember); background: var(--panel-raised); }
 #f-communities:focus-visible ~ .feature-list label[for="f-communities"] { outline: 2px solid var(--ember); outline-offset: 2px; }
 .feature-radio:checked ~ .feature-panels .feature-hint { display: none; }
-/* the home page: DARK Coins tariffs */
-.home-tariffs { width: 100%; max-width: 940px; display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 8px; }
-.home-tariffs h2 { margin: 0; font-size: var(--fs-22); color: var(--paper); }
-.home-tariffs-lead, .home-tariffs-note { font-size: var(--fs-14) !important; max-width: 560px !important; }
-.home-tariff-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; width: 100%; }
-.home-tariff { display: flex; flex-direction: column; gap: 4px; padding: 14px; border: 1px solid var(--hairline); background: var(--panel); border-radius: var(--r-14); text-align: left; }
-.home-tariff-name { font-size: var(--fs-13); color: var(--fog); }
-.home-tariff-coins { font-size: var(--fs-20); color: var(--ember); line-height: 1.2; }
-.home-tariff-coins small { font-size: var(--fs-12); color: var(--fog); font-weight: 500; }
-.home-tariff-price { font-size: var(--fs-16); font-weight: 600; color: var(--paper); margin-bottom: 6px; }
-.home-tariff .btn { margin-top: auto !important; padding: 10px 14px !important; font-size: var(--fs-14) !important; justify-content: center; }
 
 /* ============================================================
    Tables: mono tabular numbers, long text wrapping

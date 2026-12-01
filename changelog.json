@@ -1,6 +1,25 @@
 [
  {
   "bot": "3.22.2",
+  "panel": "3.42.1",
+  "date": "2026-12-01",
+  "botChanges": [],
+  "panelChanges": [
+   "Тарифы DARK Coins переехали с главной в каталог сообществ — в свёрнутый блок",
+   "«Продвинуть свой сервер» в конце каталога: цены в ₽ и «Купить» открываются по нажатию",
+   "На главной в описании «Сообществ» — ссылка «Продвижение и тарифы»"
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "DARK Coins tariffs moved from the home page into the community catalog, folded",
+    "«Promote your server» at the end of the catalog: ₽ prices and «Buy» open on press",
+    "The home page's «Communities» description links to «Promotion and tariffs»"
+   ]
+  }
+ },
+ {
+  "bot": "3.22.2",
   "panel": "3.42.0",
   "date": "2026-12-01",
   "botChanges": [],

@@ -90,6 +90,31 @@
         </nav>
       <% } %>
     <% } %>
+    <% if (tariffs.length) { const low = Math.min(...tariffs.map((t) => t.rub)); %>
+      <details class="card cm-promo">
+        <summary><span class="cm-promo-title"><%- C.icon('bolt', 16) %><span>Продвинуть свой сервер</span></span><span class="muted cm-promo-from">DARK Coins от <%= fmt(low) %> ₽</span></summary>
+        <div class="cm-promo-body" id="tariffs">
+          <p class="muted">Поднять сервер в каталоге, выделить карточку или закрепить её можно за DARK Coins — валюту платформы Dark. Оплата картой или по СБП, цена указана полностью.</p>
+          <div class="cm-tariffs">
+            <% tariffs.forEach((t) => { %>
+              <div class="cm-tariff">
+                <span class="cm-tariff-name"><%= t.title %></span>
+                <b class="cm-tariff-coins"><%= fmt(t.coins) %> <small>DARK Coins</small></b>
+                <span class="cm-tariff-price"><%= fmt(t.rub) %> ₽</span>
+                <a class="btn btn-secondary" href="/wallet?pick=<%= t.key %>#rub">Купить</a>
+              </div>
+            <% }) %>
+            <div class="cm-tariff">
+              <span class="cm-tariff-name">Своя сумма</span>
+              <b class="cm-tariff-coins"><%= fmt(R.MIN_RUB) %>–<%= fmt(R.MAX_RUB) %> <small>₽</small></b>
+              <span class="cm-tariff-price">1 ₽ = <%= String(rate).replace('.', ',') %> DARK Coins</span>
+              <a class="btn btn-secondary" href="/wallet?pick=custom#rub">Пополнить</a>
+            </div>
+          </div>
+          <p class="hint">Нужен вход через Discord: монеты придут на кошелёк вашего аккаунта сразу после оплаты.</p>
+        </div>
+      </details>
+    <% } %>
     <p class="hint" style="text-align:center;">Сообщества добавляют их администраторы · Dark</p>
   </main>
 </body>

@@ -6045,12 +6045,6 @@
  "Музыка в голосовом канале из YouTube, SoundCloud и плейлистов Spotify. Панель с кнопками: пауза, пропуск, громкость, повтор, очередь — и свои плейлисты, которые можно сохранить.": "Music in a voice channel from YouTube, SoundCloud and Spotify playlists. A panel with buttons: pause, skip, volume, repeat, queue — and your own playlists you can save.",
  "Бот сам пишет в канал сервера, когда выходит новое видео на YouTube или начинается стрим на Twitch.": "The bot posts in a server channel when a new YouTube video comes out or a Twitch stream starts.",
  "Каталог серверов с ботом Dark: найдите сообщество по интересам, почитайте отзывы и проголосуйте. Владельцы продвигают свои серверы в каталоге за DARK Coins.": "A catalog of servers with the Dark bot: find a community by interest, read reviews and vote. Owners promote their servers in the catalog with DARK Coins.",
- "Открыть каталог →": "Open the catalog →",
- "DARK Coins — тарифы": "DARK Coins — tariffs",
- "Валюта платформы Dark для продвижения вашего сервера в каталоге сообществ. Оплата картой или по СБП, цена указана полностью.": "The Dark platform currency for promoting your server in the community catalog. Pay by card or SBP; the price is shown in full.",
- "DARK Coins⟦0⟧⟦1⟧ ⟦2⟧⟦3⟧ ₽⟦4⟧ ⟦5⟧Купить": "DARK Coins⟦0⟧⟦1⟧ ⟦2⟧⟦3⟧ ₽⟦4⟧ ⟦5⟧Buy",
- "Своя сумма⟦0⟧ ⟦1⟧⟦2⟧–⟦3⟧ ⟦4⟧₽⟦5⟧⟦6⟧ ⟦7⟧1 ₽ = ⟦8⟧ DARK Coins⟦9⟧ ⟦10⟧Пополнить": "Custom amount⟦0⟧ ⟦1⟧⟦2⟧–⟦3⟧ ⟦4⟧₽⟦5⟧⟦6⟧ ⟦7⟧1 ₽ = ⟦8⟧ DARK Coins⟦9⟧ ⟦10⟧Top up",
- "Нужен вход через Discord: монеты зачисляются на кошелёк вашего аккаунта сразу после оплаты.": "Sign-in with Discord is needed: the coins go to your account's wallet right after payment.",
  "Тарифы в рублях (Platega)": "Tariffs in rubles (Platega)",
  "Ключи Platega заданы: оплата работает. Адрес для колбэков в кабинете Platega: ⟦0⟧⟦1⟧/pay/platega/callback": "Platega keys are set: payments work. Callback address in the Platega dashboard: ⟦0⟧⟦1⟧/pay/platega/callback",
  "Оплата не подключена.⟦0⟧ Задайте PLATEGA_MERCHANT_ID и PLATEGA_SECRET в .env — до этого кнопка «Оплатить» показывает заглушку.": "Payments are not connected.⟦0⟧ Set PLATEGA_MERCHANT_ID and PLATEGA_SECRET in .env — until then the «Pay» button shows a stub.",
@@ -6075,5 +6069,11 @@
  "возврат": "chargeback",
  "Мои оплаты в рублях": "My ruble payments",
  "Тариф": "Tariff",
- "От ⟦0⟧ до ⟦1⟧ ₽": "From ⟦0⟧ to ⟦1⟧ ₽"
+ "От ⟦0⟧ до ⟦1⟧ ₽": "From ⟦0⟧ to ⟦1⟧ ₽",
+ "Продвинуть свой сервер⟦0⟧⟦1⟧⟦2⟧DARK Coins от ⟦3⟧ ₽": "Promote your server⟦0⟧⟦1⟧⟦2⟧DARK Coins from ⟦3⟧ ₽",
+ "Поднять сервер в каталоге, выделить карточку или закрепить её можно за DARK Coins — валюту платформы Dark. Оплата картой или по СБП, цена указана полностью.": "Bumping a server in the catalog, highlighting or pinning its card costs DARK Coins — the Dark platform currency. Pay by card or SBP; the price is shown in full.",
+ "Нужен вход через Discord: монеты придут на кошелёк вашего аккаунта сразу после оплаты.": "Sign-in with Discord is needed: the coins arrive in your account's wallet right after payment.",
+ "Открыть каталог →⟦0⟧ ⟦1⟧Продвижение и тарифы →": "Open the catalog →⟦0⟧ ⟦1⟧Promotion and tariffs →",
+ "DARK Coins⟦0⟧⟦1⟧ ⟦2⟧⟦3⟧ ₽⟦4⟧ ⟦5⟧Купить": "DARK Coins⟦0⟧⟦1⟧ ⟦2⟧⟦3⟧ ₽⟦4⟧ ⟦5⟧Buy",
+ "Своя сумма⟦0⟧ ⟦1⟧⟦2⟧–⟦3⟧ ⟦4⟧₽⟦5⟧⟦6⟧ ⟦7⟧1 ₽ = ⟦8⟧ DARK Coins⟦9⟧ ⟦10⟧Пополнить": "Custom amount⟦0⟧ ⟦1⟧⟦2⟧–⟦3⟧ ⟦4⟧₽⟦5⟧⟦6⟧ ⟦7⟧1 ₽ = ⟦8⟧ DARK Coins⟦9⟧ ⟦10⟧Top up"
 }

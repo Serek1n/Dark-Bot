@@ -137,15 +137,23 @@ const ejs = require('ejs');
   });
   srv.close();
 
-  await test('home page: every feature (and «Сообщества») opens a description; tariffs with prices and «Купить»', async () => {
-    const html = await ejs.renderFile(path.join(__dirname, '..', 'web', 'views', 'login.ejs'), { user: null, season: null, tariffs: Object.values(await rub.packages()), rate: 1, R: rub });
+  await test('home page: every feature (and «Сообщества») opens a description; no tariffs on the home page itself', async () => {
+    const html = await ejs.renderFile(path.join(__dirname, '..', 'web', 'views', 'login.ejs'), { user: null, season: null });
     for (const k of ['levels', 'mod', 'automod', 'rr', 'music', 'alerts', 'communities']) {
       assert(html.includes(`id="f-${k}"`) && html.includes(`for="f-${k}"`) && html.includes(`id="p-${k}"`), 'feature ' + k);
     }
-    assert(html.includes('Сообщества') && html.includes('href="/communities"'), 'communities');
-    assert(html.includes('99 ₽') && html.includes('href="/wallet?pick=s#rub"') && html.includes('>Купить<'), 'tariffs');
+    assert(html.includes('href="/communities"') && html.includes('href="/communities#tariffs"') && !html.includes('₽'), 'communities link, no prices on the home page');
     const css = require('../web/styles').stylesheet().text;
     assert(css.includes('#f-communities:checked ~ .feature-panels #p-communities'), 'the description opens on click');
+  });
+  await test('catalog: the tariffs are folded at its end — a price in ₽ and «Купить» once opened', async () => {
+    const tpl = path.join(__dirname, '..', 'web', 'views', 'communities', 'index.ejs');
+    const cm = require('../bot/modules/communities');
+    const data = await cm.catalog({ sort: 'popular' });
+    const html = await ejs.renderFile(tpl, { title: 'x', ...data, f: { q: '', category: '', sort: 'popular', tag: '', size: '', min: '', fav: '' }, C: cm, favCount: 0, tariffs: Object.values(await rub.packages()), rate: 1, R: rub, user: null });
+    const d = html.indexOf('<details class="card cm-promo">');
+    assert(d > 0 && !/<details class="card cm-promo" open/.test(html), 'folded');
+    assert(html.indexOf('id="tariffs"') > d && html.includes('99 ₽') && html.includes('href="/wallet?pick=s#rub"') && html.includes('>Купить<'), 'tariffs inside');
   });
 
   const bad = results.filter((r) => !r.ok);

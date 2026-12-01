@@ -138,11 +138,7 @@ app.use((req, res, next) => {
 });
 app.use(require('./middleware/platformQueue')); // «Платформа DARK» with the moderation queue for its owners
 
-app.get('/', async (req, res) => {
-  const rub = require('../bot/modules/rubShop');
-  const [packages, rate] = await Promise.all([rub.packages().catch(() => ({})), rub.rate().catch(() => 1)]);
-  res.render('login', { tariffs: Object.values(packages).filter((p) => p.on), rate, R: rub });
-});
+app.get('/', (req, res) => res.render('login'));
 app.use('/', legalRoutes); // public pages: /terms and /privacy (required by Discord for the app profile)
 // Rate limits: sign-in attempts per address, and any change made in the panel per user.
 const loginLimit = rateLimit({ windowMs: 10 * 60_000, max: 30, key: (req) => req.ip, message: 'Слишком много попыток входа. Подождите несколько минут.' });
