@@ -591,3 +591,27 @@ html.lb-lock { overflow: hidden; }
 .pr-faq b { color: var(--paper); }
 .pr-faq p { margin: 6px 0 0; color: var(--fog); font-size: var(--fs-14); line-height: 1.55; }
 @media (max-width: 600px) { .home-offer { padding: 16px 16px 48px; } .home-offer-title { font-size: var(--fs-24); } .home-offer-lead { font-size: var(--fs-14); } }
+/* «Платформа DARK» → «Платежи» */
+.pf-stat.pf-paystat.has > b { color: var(--ember); }
+.pf-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.pf-kpi { display: flex; flex-direction: column; gap: 2px; padding: 16px 20px; border-radius: var(--r-14); background: var(--panel); border: 1px solid var(--hairline); min-width: 0; }
+.pf-kpi > span { font-size: var(--fs-13); color: var(--fog); }
+.pf-kpi > b { font-size: var(--fs-24); font-weight: 500; color: var(--paper); line-height: 1.2; }
+.pf-kpi > small { font-size: var(--fs-12); color: var(--fog); }
+.pf-cb { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 14px; }
+.pf-cb .muted { font-size: var(--fs-13); }
+.pf-cb-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pf-cb-row code { padding: 8px 10px; border-radius: var(--r-10); background: var(--panel-raised); border: 1px solid var(--hairline); overflow-wrap: anywhere; font-size: var(--fs-13); flex: 1 1 260px; min-width: 0; }
+.pf-attn { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 10px; }
+.pf-attn li { display: flex; gap: 12px; align-items: baseline; }
+.pf-attn b { font-size: var(--fs-22); font-weight: 500; color: var(--fog-dim); min-width: 32px; }
+.pf-attn li.has b { color: var(--ember); }
+.pf-attn li.has.bad b { color: var(--danger); }
+.pf-attn span { color: var(--fog); font-size: var(--fs-14); }
+.pf-pay-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 12px; }
+.pf-pay-bar .chips { margin: 0; }
+.pf-pay-find { display: flex !important; flex-direction: row !important; align-items: center; gap: 8px; flex: 0 1 440px; margin: 0; }
+.pf-pay-find .btn { flex: 0 0 auto; width: auto !important; }
+.pf-pay-find input { flex: 1 1 auto; min-width: 0; }
+.pf-txid { font-family: var(--mono, monospace); font-size: var(--fs-12); }
+@media (max-width: 900px) { .pf-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

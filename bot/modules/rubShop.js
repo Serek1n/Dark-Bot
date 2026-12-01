@@ -205,4 +205,43 @@ async function check(orderId, userId) {
   return order;
 }
 
-module.exports = { PayError, MAX_RUB, MIN_RUB, PACKAGE_DEFAULTS, TITLE, enabled, packages, rate, setPackages, quote, createPayment, credit, applyStatus, handleCallback, check, _setFetch: (f) => { fetchImpl = f; } };
+// ---- for the platform's owners (/platform → «Платежи») ----
+
+/** Money that came in: rubles and paid orders today, for 7 and 30 days and all the time; the average check. */
+async function stats(now = new Date()) {
+  const { RubOrder } = db();
+  const dayStart = new Date(now); dayStart.setHours(0, 0, 0, 0);
+  const since = (d) => ({ status: 'paid', paidAt: { [Op.gte]: d } });
+  const [today, week, month, total, n, nToday, open, refunds] = await Promise.all([
+    RubOrder.sum('amount', { where: since(dayStart) }), RubOrder.sum('amount', { where: since(new Date(now - 7 * 86400000)) }),
+    RubOrder.sum('amount', { where: since(new Date(now - 30 * 86400000)) }), RubOrder.sum('amount', { where: { status: 'paid' } }),
+    RubOrder.count({ where: { status: 'paid' } }), RubOrder.count({ where: since(dayStart) }),
+    RubOrder.count({ where: { status: 'created', transactionId: { [Op.ne]: null } } }), RubOrder.count({ where: { status: 'chargeback' } })
+  ]);
+  return { today: today || 0, week: week || 0, month: month || 0, total: total || 0, count: n, countToday: nToday, open, chargebacks: refunds, avg: n ? Math.round((total || 0) / n) : 0 };
+}
+
+/**
+ * Are the shop's keys accepted? Asks Platega about a transaction that cannot exist: «not found» means the keys work,
+ * 401 means they do not. Returns { ok, text }.
+ */
+async function ping() {
+  if (!enabled()) return { ok: false, text: 'Ключи не заданы: впишите PLATEGA_MERCHANT_ID и PLATEGA_SECRET в .env и перезапустите бота.' };
+  try {
+    const res = await fetchImpl(`${apiBase()}/transaction/00000000-0000-0000-0000-000000000000`, { method: 'GET', headers: { 'X-MerchantId': merchantId(), 'X-Secret': secret() } });
+    if (res.status === 401 || res.status === 403) return { ok: false, text: 'Platega не приняла ключи (401): проверьте PLATEGA_MERCHANT_ID и PLATEGA_SECRET.' };
+    if (res.status === 404 || res.ok || res.status === 400) return { ok: true, text: 'Platega отвечает и принимает ключи магазина.' };
+    return { ok: false, text: `Platega ответила ${res.status}. Попробуйте позже.` };
+  } catch (err) {
+    return { ok: false, text: `Platega недоступна: ${err.message}` };
+  }
+}
+
+/** The owner asks Platega about one order again (a lost callback). Returns the order, fresh. */
+async function recheck(orderId) {
+  const order = await db().RubOrder.findByPk(Number(orderId) || 0);
+  if (!order) throw new PayError('Заказ не найден.');
+  return check(order.id, order.userId);
+}
+
+module.exports = { stats, ping, recheck, PayError, MAX_RUB, MIN_RUB, PACKAGE_DEFAULTS, TITLE, enabled, packages, rate, setPackages, quote, createPayment, credit, applyStatus, handleCallback, check, _setFetch: (f) => { fetchImpl = f; } };

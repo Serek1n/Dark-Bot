@@ -1,6 +1,31 @@
 [
  {
   "bot": "3.22.3",
+  "panel": "3.43.0",
+  "date": "2026-12-02",
+  "botChanges": [],
+  "panelChanges": [
+   "Платформа DARK: новая вкладка «Платежи» — выручка за день, 7 и 30 дней, средний чек",
+   "Все заказы в рублях: фильтр по статусу, поиск по покупателю, страницы",
+   "«Проверить подключение» к Platega и адрес колбэка с кнопкой «Скопировать»",
+   "«Проверить статус» заказа: оплата с потерянным колбэком зачисляется",
+   "Шапка платформы: «Оплачено сегодня»; блок звёзд скрыт, пока они выключены",
+   "Настройки: тарифы в рублях встали рядом с каталогом"
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "DARK Platform: a new «Payments» tab — revenue for the day, 7 and 30 days, average check",
+    "All ruble orders: a status filter, search by buyer, pages",
+    "«Check the connection» to Platega and the callback address with a «Copy» button",
+    "«Check status» of an order: a payment whose callback was lost is credited",
+    "Platform header: «Paid today»; the Stars block is hidden while Stars are off",
+    "Settings: the ruble tariffs sit next to the catalog"
+   ]
+  }
+ },
+ {
+  "bot": "3.22.3",
   "panel": "3.42.5",
   "date": "2026-12-01",
   "botChanges": [],

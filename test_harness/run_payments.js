@@ -122,6 +122,32 @@ const ejs = require('ejs');
     delete process.env.TELEGRAM_BOT_TOKEN;
   });
 
+  await test('owner: payment stats (today, 7 / 30 days, all, average), open orders and chargebacks', async () => {
+    const st = await rub.stats();
+    const paid = await RubOrder.findAll({ where: { status: 'paid' } });
+    const total = paid.reduce((x, o) => x + o.amount, 0);
+    assert(st.total === total && st.count === paid.length && st.today === total && st.avg === Math.round(total / paid.length), JSON.stringify(st));
+    assert(typeof st.open === 'number' && typeof st.chargebacks === 'number', 'counts');
+  });
+  await test('owner: «Проверить подключение» tells accepted keys (404 on a made-up payment) from refused ones (401)', async () => {
+    rub._setFetch(async () => ({ ok: false, status: 404, json: async () => ({}) }));
+    assert((await rub.ping()).ok, 'accepted');
+    rub._setFetch(async () => ({ ok: false, status: 401, json: async () => ({}) }));
+    const bad = await rub.ping(); assert(!bad.ok && /401/.test(bad.text), bad.text);
+    delete process.env.PLATEGA_SECRET;
+    assert(/не заданы/.test((await rub.ping()).text), 'no keys');
+    process.env.PLATEGA_SECRET = 'secret-key';
+  });
+  await test('owner: «Проверить статус» of any order asks Platega and credits a payment whose callback was lost', async () => {
+    answer = { transactionId: 'tx-lost', status: 'PENDING', redirect: 'https://pay.form.example/?id=tx-lost' };
+    rub._setFetch(async (url, o) => { const body = o.method === 'GET' ? { status: 'CONFIRMED', paymentDetails: { amount: 99, currency: 'RUB' } } : answer; return { ok: true, status: 200, json: async () => body }; });
+    const { order: lost } = await rub.createPayment(U, { pkg: 's' });
+    const before = await coins.balanceOf(U);
+    const o = await rub.recheck(lost.id);
+    assert(o.status === 'paid' && await coins.balanceOf(U) === before + lost.coins, o.status);
+    assert(await fail(() => rub.recheck(999999)), 'unknown order');
+  });
+
   // ---- the pages ----
   delete process.env.PLATEGA_MERCHANT_ID; delete process.env.PLATEGA_SECRET;
   const app = express(); app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views'));
@@ -145,6 +171,20 @@ const ejs = require('ejs');
     const r = await fetch(`${root}/wallet/pay`, { method: 'POST', body: new URLSearchParams({ pkg: 'custom', amount: '15000' }), redirect: 'manual' });
     assert(/err=/.test(r.headers.get('location')) && decodeURIComponent(r.headers.get('location')).replace(/\u00a0/g, ' ').includes('10 000'), decodeURIComponent(r.headers.get('location')));
     delete process.env.PLATEGA_MERCHANT_ID; delete process.env.PLATEGA_SECRET;
+  });
+  await test('/platform «Платежи» is for the platform owners only; the owner sees stats, Platega and the orders', async () => {
+    const papp = express(); papp.set('view engine', 'ejs'); papp.set('views', path.join(__dirname, '..', 'web', 'views'));
+    papp.use(express.urlencoded({ extended: false })); papp.use('/platform', require('../web/routes/platform'));
+    papp.use((err, req, res, next) => res.status(500).send(String(err.stack)));
+    const ps = papp.listen(0); const pr = `http://127.0.0.1:${ps.address().port}`;
+    try {
+      const stranger = await fetch(`${pr}/platform?tab=payments`, { headers: { 'x-user': U } });
+      assert(stranger.status === 404, 'not for others: ' + stranger.status);
+      const html = await (await fetch(`${pr}/platform?tab=payments`, { headers: { 'x-user': OWNER } })).text();
+      for (const t of ['Платежи', 'Оплачено сегодня', 'Platega', '/pay/platega/callback', 'Проверить подключение', 'Заказы', '₽']) assert(html.includes(t), 'missing ' + t);
+      const ping = await fetch(`${pr}/platform/payments/ping`, { method: 'POST', headers: { 'x-user': U }, redirect: 'manual' });
+      assert(ping.status === 404, 'ping for others refused');
+    } finally { ps.close(); }
   });
   srv.close();
 

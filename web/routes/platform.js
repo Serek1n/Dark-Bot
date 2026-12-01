@@ -16,7 +16,7 @@ function ownerOnly(req, res, next) {
 }
 const go = (q) => `/platform${q ? `?${q}` : ''}`;
 // the page is split into tabs (?tab=…); after an action the owner lands back on the tab it was made from
-const TABS = ['queue', 'catalog', 'coins', 'settings'];
+const TABS = ['queue', 'catalog', 'coins', 'payments', 'settings'];
 const tabOf = (v, def) => (TABS.includes(String(v)) ? String(v) : def);
 // an action of the owner that may fail with a readable reason: back to the page with it
 const act = (fn, done, tab = 'queue') => async (req, res) => {
@@ -58,9 +58,14 @@ router.get('/', signedIn, ownerOnly, async (req, res) => {
   const state = ['published', 'pending', 'hidden', 'blocked'].includes(String(req.query.state)) ? String(req.query.state) : null;
   const decide = Number(req.query.decide) || null;
   const rubShop = require('../../bot/modules/rubShop');
-  const [rubPackages, rubRate, rubPaid] = await Promise.all([rubShop.packages(), rubShop.rate(), db().RubOrder.findAll({ where: { status: 'paid' }, order: [['id', 'DESC']], limit: 30 })]);
-  Object.assign(users, await getUsers([...new Set(rubPaid.map((o) => o.userId))].filter((id) => !users[id])).catch(() => ({})));
-  res.render('platform/index', { rubPackages, rubRate, rubPaid, rubOn: rubShop.enabled(), RUB: rubShop, title: 'Платформа DARK', tab, state, decide, badId: Boolean(raw) && !userId, settings, pending, reports, listed, byId, badReviews, reviewReasons, top, log, users, userId, balance: userId ? await coins().balanceOf(userId) : null,
+  // «Платежи»: the orders in rubles, by state and by person, 50 a page
+  const PST = ['all', 'paid', 'created', 'canceled', 'chargeback'];
+  const pay = { status: PST.includes(String(req.query.ps)) ? String(req.query.ps) : 'all', user: /^\d{15,25}$/.test(String(req.query.pu || '').trim()) ? String(req.query.pu).trim() : '', page: Math.max(0, Math.min(1000, Number(req.query.pp) || 0)) };
+  const payWhere = {}; if (pay.status !== 'all') payWhere.status = pay.status; if (pay.user) payWhere.userId = pay.user;
+  const [rubPackages, rubRate, rubStats, payRows, payTotal] = await Promise.all([rubShop.packages(), rubShop.rate(), rubShop.stats(),
+    db().RubOrder.findAll({ where: payWhere, order: [['id', 'DESC']], limit: 50, offset: pay.page * 50 }), db().RubOrder.count({ where: payWhere })]);
+  Object.assign(users, await getUsers([...new Set(payRows.map((o) => o.userId))].filter((id) => !users[id])).catch(() => ({})));
+  res.render('platform/index', { rubPackages, rubRate, rubStats, payRows, payTotal, pay, rubOn: rubShop.enabled(), RUB: rubShop, callbackUrl: `${(process.env.WEB_BASE_URL || '').replace(/\/+$/, '')}/pay/platega/callback`, ping: req.query.ping ? { ok: req.query.ping === 'ok', text: String(req.query.pt || '').slice(0, 300) } : null, title: 'Платформа DARK', tab, state, decide, badId: Boolean(raw) && !userId, settings, pending, reports, listed, byId, badReviews, reviewReasons, top, log, users, userId, balance: userId ? await coins().balanceOf(userId) : null,
     key: coins().newKey(), C: cm(), earn, EARN: coins().EARN_DEFAULTS, packages, held, orders, emitted, frozen, tg: shop().enabled(), tgStatus: await shop().status(true), done: req.query.done || null, error: req.query.err ? String(req.query.err).slice(0, 200) : null });
 });
 
@@ -135,5 +140,21 @@ router.post('/config', signedIn, ownerOnly, act(async (req) => {
   for (const k of Object.keys(rubShop.PACKAGE_DEFAULTS)) rv[k] = { coins: req.body[`rcoins_${k}`], rub: req.body[`rprice_${k}`], on: req.body[`ron_${k}`] === 'on' };
   try { await rubShop.setPackages(req.user.id, rv, req.body.rubRate); } catch (e) { if (e instanceof rubShop.PayError) throw new (coins().CoinError)(e.message); throw e; }
 }, 'settings', 'settings'));
+
+// «Платежи»: are the Platega keys accepted; one order asked again (its callback was lost)
+router.post('/payments/ping', signedIn, ownerOnly, async (req, res) => {
+  const r = await require('../../bot/modules/rubShop').ping();
+  res.redirect(go(`tab=payments&ping=${r.ok ? 'ok' : 'bad'}&pt=${encodeURIComponent(r.text)}`));
+});
+router.post('/payments/:id(\\d+)/check', signedIn, ownerOnly, async (req, res) => {
+  const rubShop = require('../../bot/modules/rubShop');
+  try {
+    const o = await rubShop.recheck(req.params.id);
+    res.redirect(go(`tab=payments&done=${o.status === 'paid' ? 'paycheck-paid' : 'paycheck'}`));
+  } catch (e) {
+    if (!(e instanceof rubShop.PayError)) throw e;
+    res.redirect(go(`tab=payments&err=${encodeURIComponent(e.message)}`));
+  }
+});
 
 module.exports = router;

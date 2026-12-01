@@ -1327,3 +1327,14 @@
   // the module switches: only with «Настройки сервера»
   if (mine.indexOf('settings.core') < 0) document.querySelectorAll('[data-mod-switch], [data-mod-enable]').forEach(function (x) { x.disabled = true; x.title = 'Включать и выключать модули может участник с правом «Настройки сервера»'; });
 })();
+
+// --- [data-copy]: a button that copies its text (e.g. the Platega callback address) and says so
+(function () {
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-copy]');
+    if (!b) return;
+    var text = b.getAttribute('data-copy');
+    var ok = function () { if (window.flashToast) window.flashToast('Скопировано'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, function () {});
+  });
+})();

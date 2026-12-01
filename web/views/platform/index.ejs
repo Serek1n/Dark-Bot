@@ -5,11 +5,11 @@
   <div class="night-sky"></div>
   <main class="cm-page pf-page">
     <%- include('../partials/page-tools') %>
-    <header class="cm-hero"><div><h1>Платформа DARK</h1><p class="page-intro">Только для владельцев платформы: DARK Coins, цены продвижения, модерация каталога.</p></div><a class="btn btn-secondary" href="/communities">Каталог</a></header>
+    <header class="cm-hero"><div><h1>Платформа DARK</h1><p class="page-intro">Только для владельцев платформы: модерация каталога, DARK Coins, платежи и цены.</p></div><a class="btn btn-secondary" href="/communities">Каталог</a></header>
     <% const fmt = (n) => Number(n || 0).toLocaleString('ru-RU'); const name = (id) => (id ? (users[id] || { name: id }).name : '—');
        const when = (d) => new Date(d).toLocaleString('ru-RU', { timeZone: process.env.TZ || 'Europe/Moscow', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
        const KIND = { grant: 'Начисление', revoke: 'Списание', promo: 'Продвижение', daily: 'Ежедневный бонус', vote: 'Голос', join: 'Вход из каталога', quest: 'Задание', top: 'Топ недели', purchase: 'Покупка', refund: 'Возврат' };
-       const DONE = { review: 'Решение по отзыву применено.', coins: 'Операция проведена.', dup: 'Эта операция уже была проведена — повтор ничего не изменил.', settings: 'Настройки сохранены.', pending: 'Решение по начислению принято.', frozen: 'Состояние кошелька изменено.', moderated: 'Решение сохранено.', report: 'Жалоба закрыта.' };
+       const DONE = { 'paycheck-paid': 'Platega подтвердила оплату — монеты зачислены.', paycheck: 'Статус заказа сверен с Platega.', review: 'Решение по отзыву применено.', coins: 'Операция проведена.', dup: 'Эта операция уже была проведена — повтор ничего не изменил.', settings: 'Настройки сохранены.', pending: 'Решение по начислению принято.', frozen: 'Состояние кошелька изменено.', moderated: 'Решение сохранено.', report: 'Жалоба закрыта.' };
        const STATE = { published: 'Опубликовано', pending: 'Ждёт проверки', hidden: 'Скрыто', blocked: 'Заблокировано' };
        const openReviews = badReviews.filter((r) => r.status !== 'hidden');
        const hiddenReviews = badReviews.filter((r) => r.status === 'hidden');
@@ -17,7 +17,7 @@
        const inbox = queueN + held.length;
        const limit = Number(earn.emissionPerDay) || 0;
        const pct = limit ? Math.min(100, Math.round((Number(emitted) || 0) / limit * 100)) : 0;
-       const TABS = [['queue', 'Очередь', inbox], ['catalog', 'Каталог', listed.length], ['coins', 'DARK Coins', null], ['settings', 'Настройки', null]];
+       const TABS = [['queue', 'Очередь', inbox], ['catalog', 'Каталог', listed.length], ['coins', 'DARK Coins', null], ['payments', 'Платежи', rubStats.open || null], ['settings', 'Настройки', null]];
        const cur = TABS.some((t) => t[0] === tab) ? tab : 'queue';
        const tabUrl = (t) => '/platform?tab=' + t + (userId && t === 'coins' ? '&user=' + encodeURIComponent(userId) : ''); %>
     <% if (error) { %><%- include('../partials/flash', { head: 'Не получилось:', text: error, error: true, param: 'err' }) %><% } %>
@@ -31,7 +31,7 @@
         <span class="pf-meter" role="meter" aria-label="Выдано сегодня" aria-valuemin="0" aria-valuemax="<%= limit %>" aria-valuenow="<%= Number(emitted) || 0 %>"><i style="width:<%= pct %>%"></i></span>
         <span>Выдано сегодня автоматически</span>
       </a>
-<% if (tg) { %>      <a class="pf-stat pf-tgstat <%= tgStatus.ok ? 'ok' : 'bad' %>" href="<%= tabUrl('settings') %>#packs"><b><i aria-hidden="true"></i><%= tgStatus.ok ? 'Подключён' : 'Не работает' %></b><span>Telegram Stars</span></a><% } %>
+      <a class="pf-stat pf-paystat<%= rubStats.countToday ? ' has' : '' %>" href="<%= tabUrl('payments') %>"><b><%= fmt(rubStats.today) %> ₽</b><span>Оплачено сегодня<%= rubStats.countToday ? ' · ' + rubStats.countToday + ' шт.' : '' %><%= rubOn ? '' : ' · оплата не подключена' %></span></a>
     </div>
 
     <nav class="mh-tabs pf-tabs" aria-label="Разделы платформы">
@@ -208,6 +208,7 @@
           </table></div>
         <% } %>
       </div>
+      <% if (tg || orders.length) { %>
       <div class="card">
         <h2>Покупки за звёзды</h2>
         <% if (!orders.length) { %><p class="empty-state">Оплаченных заказов ещё не было.</p><% } else { %>
@@ -215,6 +216,83 @@
             <thead><tr><th>№</th><th>Кто</th><th class="num">Монет</th><th class="num">Звёзд</th><th>Оплачен</th></tr></thead>
             <tbody><% orders.forEach((o) => { %><tr><td class="muted">#<%= o.id %></td><td class="nowrap"><%= name(o.userId) %></td><td class="num"><%= fmt(o.coins) %></td><td class="num"><%= fmt(o.stars) %> ★</td><td class="nowrap"><%= o.paidAt ? when(o.paidAt) : '—' %></td></tr><% }) %></tbody>
           </table></div>
+        <% } %>
+      </div>
+      <% } %>
+    </section>
+
+    <%# ---------- Платежи ---------- %>
+    <section class="pf-panel" id="payments"<%= cur === 'payments' ? '' : ' hidden' %>>
+      <% const RST = { created: 'не оплачен', paid: 'оплачен', canceled: 'отменён', chargeback: 'возврат (chargeback)' };
+         const RCL = { created: 'badge-note', paid: 'badge-unban', canceled: 'badge-mute', chargeback: 'badge-ban' };
+         const PSL = [['all', 'Все'], ['paid', 'Оплаченные'], ['created', 'Не оплаченные'], ['canceled', 'Отменённые'], ['chargeback', 'Возвраты']];
+         const pq = (patch) => { const o = Object.assign({ tab: 'payments', ps: pay.status === 'all' ? '' : pay.status, pu: pay.user, pp: '' }, patch); return '/platform?' + Object.keys(o).filter((k) => o[k] !== '' && o[k] !== null && o[k] !== undefined).map((k) => k + '=' + encodeURIComponent(o[k])).join('&'); }; %>
+      <div class="pf-kpis">
+        <div class="pf-kpi"><span>Сегодня</span><b><%= fmt(rubStats.today) %> ₽</b><small><%= rubStats.countToday %> опл.</small></div>
+        <div class="pf-kpi"><span>7 дней</span><b><%= fmt(rubStats.week) %> ₽</b></div>
+        <div class="pf-kpi"><span>30 дней</span><b><%= fmt(rubStats.month) %> ₽</b></div>
+        <div class="pf-kpi"><span>Всего</span><b><%= fmt(rubStats.total) %> ₽</b><small><%= fmt(rubStats.count) %> опл. · средний чек <%= fmt(rubStats.avg) %> ₽</small></div>
+      </div>
+      <div class="pf-grid">
+        <div class="card">
+          <h2>Platega</h2>
+          <% if (ping) { %><p class="pf-tg <%= ping.ok ? 'ok' : 'bad' %>"><%= ping.text %></p><% } else if (rubOn) { %><p class="pf-tg ok">Ключи заданы. Нажмите «Проверить подключение», чтобы убедиться, что Platega их принимает.</p><% } else { %><p class="pf-tg bad"><b>Оплата не подключена.</b> Впишите PLATEGA_MERCHANT_ID и PLATEGA_SECRET в .env и перезапустите бота — до этого кнопка «Оплатить» показывает заглушку.</p><% } %>
+          <div class="pf-cb">
+            <span class="muted">Адрес для колбэков (кабинет Platega → Настройки → Callback URLs)</span>
+            <span class="pf-cb-row"><code><%= callbackUrl %></code><button type="button" class="btn btn-secondary btn-sm" data-copy="<%= callbackUrl %>">Скопировать</button></span>
+            <% if (!/^https:\/\//.test(callbackUrl)) { %><small class="pf-bad">WEB_BASE_URL должен начинаться с https:// — иначе Platega не сможет прислать колбэк.</small><% } %>
+          </div>
+          <form method="post" action="/platform/payments/ping"><button class="btn btn-secondary" type="submit">Проверить подключение</button></form>
+        </div>
+        <div class="card">
+          <h2>Требует внимания</h2>
+          <ul class="pf-attn">
+            <li class="<%= rubStats.open ? 'has' : '' %>"><b><%= fmt(rubStats.open) %></b><span>заказов ждут оплаты. Если человек заплатил, а монеты не пришли — откройте заказ и нажмите «Проверить статус».</span></li>
+            <li class="<%= rubStats.chargebacks ? 'has bad' : '' %>"><b><%= fmt(rubStats.chargebacks) %></b><span>возвратов через банк (chargeback). Монеты за них стоит списать вручную во вкладке DARK Coins.</span></li>
+          </ul>
+          <p class="hint pf-note">Тарифы и курс своей суммы — во вкладке <a href="<%= tabUrl('settings') %>#rubpacks">Настройки</a>.</p>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Заказы <span class="pf-count"><%= fmt(payTotal) %></span></h2>
+        <div class="pf-pay-bar">
+          <nav class="chips" aria-label="Статус заказа"><% PSL.forEach(([k, l]) => { %><a class="chip <%= pay.status === k ? 'active' : '' %>" href="<%= pq({ ps: k === 'all' ? '' : k }) %>"><%= l %></a><% }) %></nav>
+          <form method="get" action="/platform" class="pf-pay-find">
+            <input type="hidden" name="tab" value="payments" /><% if (pay.status !== 'all') { %><input type="hidden" name="ps" value="<%= pay.status %>" /><% } %>
+            <input name="pu" type="text" inputmode="numeric" value="<%= pay.user %>" placeholder="ID покупателя в Discord" aria-label="ID покупателя" />
+            <button class="btn btn-secondary" type="submit">Найти</button>
+            <% if (pay.user) { %><a class="btn btn-secondary" href="<%= pq({ pu: '' }) %>">Сбросить</a><% } %>
+          </form>
+        </div>
+        <% if (!payRows.length) { %>
+          <p class="empty-state"><%= pay.status !== 'all' || pay.user ? 'Таких заказов нет.' : 'Заказов в рублях ещё не было.' %></p>
+        <% } else { %>
+          <div class="table-scroll"><table class="pf-table">
+            <thead><tr><th>№</th><th>Создан</th><th>Покупатель</th><th>Тариф</th><th class="num">Монет</th><th class="num">Сумма</th><th>Статус</th><th>Оплачен</th><th>Платёж Platega</th><th></th></tr></thead>
+            <tbody>
+              <% payRows.forEach((o) => { %>
+                <tr>
+                  <td class="muted">#<%= o.id %></td>
+                  <td class="nowrap"><%= when(o.createdAt) %></td>
+                  <td class="nowrap"><a href="/platform?tab=coins&amp;user=<%= o.userId %>"><%= name(o.userId) %></a></td>
+                  <td class="nowrap"><%= o.packageKey === 'custom' ? 'Своя сумма' : (RUB.TITLE[o.packageKey] || o.packageKey) %></td>
+                  <td class="num"><%= fmt(o.coins) %></td>
+                  <td class="num nowrap"><%= fmt(o.amount) %> ₽</td>
+                  <td class="nowrap"><span class="badge <%= RCL[o.status] || '' %>"><%= RST[o.status] || o.status %></span></td>
+                  <td class="nowrap"><%= o.paidAt ? when(o.paidAt) : '—' %></td>
+                  <td class="muted pf-txid" title="<%= o.transactionId || '' %>"><%= o.transactionId ? o.transactionId.slice(0, 8) + '…' : '—' %></td>
+                  <td class="nowrap"><% if (o.status === 'created' && o.transactionId) { %><form method="post" action="/platform/payments/<%= o.id %>/check"><button class="btn btn-secondary btn-sm" type="submit">Проверить статус</button></form><% } %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table></div>
+          <% const pages = Math.max(1, Math.ceil(payTotal / 50)); if (pages > 1) { %>
+            <div class="btn-row">
+              <% if (pay.page > 0) { %><a class="btn btn-secondary" href="<%= pq({ pp: pay.page - 1 }) %>">← Новее</a><% } %>
+              <span class="muted" style="align-self:center">Страница <%= pay.page + 1 %> из <%= pages %></span>
+              <% if (pay.page < pages - 1) { %><a class="btn btn-secondary" href="<%= pq({ pp: pay.page + 1 }) %>">Старше →</a><% } %>
+            </div>
+          <% } %>
         <% } %>
       </div>
     </section>
@@ -246,6 +324,21 @@
               <label class="pf-field" for="pr_<%= k %>"><span><%= p.label %></span><span class="pf-input"><input id="pr_<%= k %>" type="number" name="price_<%= k %>" min="1" max="1000000" value="<%= settings.prices[k] %>" /><em><%= p.perDay ? 'монет в день' : 'монет' %></em></span></label>
             <% }) %>
           </div>
+          <div class="card pf-sec" id="rubpacks">
+            <h2>Тарифы в рублях (Platega)</h2>
+            <% if (rubOn) { %><p class="pf-tg ok">Ключи Platega заданы. Проверка и заказы — во вкладке <a href="<%= tabUrl('payments') %>">Платежи</a>.</p><% } else { %><p class="pf-tg bad"><b>Оплата не подключена.</b> Задайте PLATEGA_MERCHANT_ID и PLATEGA_SECRET в .env — до этого кнопка «Оплатить» показывает заглушку.</p><% } %>
+            <p class="hint pf-note">Одна оплата — не больше <%= fmt(RUB.MAX_RUB) %> ₽ (требование платёжной системы для новых проектов), своя сумма — от <%= RUB.MIN_RUB %> ₽.</p>
+            <div class="pf-packs">
+              <% Object.values(rubPackages).forEach((p) => { %>
+                <div class="pf-pack<%= p.on ? '' : ' off' %>">
+                  <label class="checkbox-row pf-pack-sw"><span><%= p.title %></span><input type="checkbox" name="ron_<%= p.key %>" <%= p.on ? 'checked' : '' %> /></label>
+                  <label class="pf-pack-row"><span class="pf-input"><input type="number" name="rcoins_<%= p.key %>" min="1" max="1000000" value="<%= p.coins %>" aria-label="Монет в тарифе «<%= p.title %>»" /><em>монет</em></span></label>
+                  <label class="pf-pack-row"><span class="pf-input"><input type="number" name="rprice_<%= p.key %>" min="1" max="<%= RUB.MAX_RUB %>" value="<%= p.rub %>" aria-label="Цена тарифа «<%= p.title %>» в рублях" /><em>₽</em></span></label>
+                </div>
+              <% }) %>
+            </div>
+            <label class="pf-field" for="rubRate"><span>Своя сумма: монет за 1 ₽</span><span class="pf-input"><input id="rubRate" type="number" name="rubRate" min="0.01" max="100" step="0.01" value="<%= rubRate %>" /><em>монет</em></span></label>
+          </div>
           <% if (tg) { %>
           <div class="card pf-sec" id="packs">
             <h2>Пакеты Telegram Stars</h2>
@@ -260,28 +353,6 @@
               <% }) %>
             </div>
           </div>
-          <% } %>
-        </div>
-        <div class="card pf-sec" id="rubpacks">
-          <h2>Тарифы в рублях (Platega)</h2>
-          <% if (rubOn) { %><p class="pf-tg ok">Ключи Platega заданы: оплата работает. Адрес для колбэков в кабинете Platega: <code><%= (locals.baseUrl || '') %>/pay/platega/callback</code></p><% } else { %><p class="pf-tg bad"><b>Оплата не подключена.</b> Задайте PLATEGA_MERCHANT_ID и PLATEGA_SECRET в .env — до этого кнопка «Оплатить» показывает заглушку.</p><% } %>
-          <p class="hint pf-note">Одна оплата — не больше <%= fmt(RUB.MAX_RUB) %> ₽ (требование платёжной системы для новых проектов), своя сумма — от <%= RUB.MIN_RUB %> ₽.</p>
-          <div class="pf-packs">
-            <% Object.values(rubPackages).forEach((p) => { %>
-              <div class="pf-pack<%= p.on ? '' : ' off' %>">
-                <label class="checkbox-row pf-pack-sw"><span><%= p.title %></span><input type="checkbox" name="ron_<%= p.key %>" <%= p.on ? 'checked' : '' %> /></label>
-                <label class="pf-pack-row"><span class="pf-input"><input type="number" name="rcoins_<%= p.key %>" min="1" max="1000000" value="<%= p.coins %>" aria-label="Монет в тарифе «<%= p.title %>»" /><em>монет</em></span></label>
-                <label class="pf-pack-row"><span class="pf-input"><input type="number" name="rprice_<%= p.key %>" min="1" max="<%= RUB.MAX_RUB %>" value="<%= p.rub %>" aria-label="Цена тарифа «<%= p.title %>» в рублях" /><em>₽</em></span></label>
-              </div>
-            <% }) %>
-          </div>
-          <label class="pf-field" for="rubRate"><span>Своя сумма: монет за 1 ₽</span><span class="pf-input"><input id="rubRate" type="number" name="rubRate" min="0.01" max="100" step="0.01" value="<%= rubRate %>" /><em>монет</em></span></label>
-          <% if (rubPaid.length) { %>
-            <h3 class="pf-sub">Последние оплаты в рублях</h3>
-            <div class="table-scroll"><table>
-              <thead><tr><th>№</th><th>Кто</th><th>Монет</th><th>Сумма</th><th>Оплачен</th></tr></thead>
-              <tbody><% rubPaid.forEach((o) => { %><tr><td class="muted">#<%= o.id %></td><td class="nowrap"><%= name(o.userId) %></td><td class="num"><%= fmt(o.coins) %></td><td class="num"><%= fmt(o.amount) %> ₽</td><td class="nowrap"><%= o.paidAt ? when(o.paidAt) : '—' %></td></tr><% }) %></tbody>
-            </table></div>
           <% } %>
         </div>
         <div class="card pf-sec" id="earn">
