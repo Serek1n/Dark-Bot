@@ -10,7 +10,10 @@
         <h1>Сообщества DARK</h1>
         <p class="page-intro">Серверы Discord, где живёт бот Dark. Найдите своё место, голосуйте за любимые и добавьте свой сервер из панели.</p>
       </div>
-      <% if (locals.user) { %><span class="cm-hero-act"><a class="btn btn-secondary" href="/wallet">Кошелёк DARK Coins</a><a class="btn btn-secondary" href="/dashboard">Добавить свой сервер</a></span><% } else { %><a class="btn btn-secondary" href="/auth/login?next=%2Fcommunities">Войти через Discord</a><% } %>
+      <span class="cm-hero-act">
+        <a class="btn btn-secondary cm-promote-btn" href="/communities/promote"><%- C.icon('bolt', 16) %><span>Продвинуть сервер</span></a>
+        <% if (locals.user) { %><a class="btn btn-secondary" href="/wallet">Кошелёк DARK Coins</a><a class="btn btn-secondary" href="/dashboard">Добавить свой сервер</a><% } else { %><a class="btn btn-secondary" href="/auth/login?next=%2Fcommunities">Войти через Discord</a><% } %>
+      </span>
     </header>
     <% const qs = (patch) => { const o = Object.assign({}, f, { page: '' }, patch); return '/communities?' + Object.keys(o).filter((k) => o[k] && !(k === 'sort' && o[k] === 'popular')).map((k) => k + '=' + encodeURIComponent(o[k])).join('&'); };
        const fmt = (n) => Number(n || 0).toLocaleString('ru-RU'); %>
@@ -89,31 +92,6 @@
           <% if (page < pages) { %><a class="btn btn-secondary" href="<%= qs({ page: page + 1 }) %>">Дальше →</a><% } %>
         </nav>
       <% } %>
-    <% } %>
-    <% if (tariffs.length) { const low = Math.min(...tariffs.map((t) => t.rub)); %>
-      <details class="card cm-sell">
-        <summary><span class="cm-sell-title"><%- C.icon('bolt', 16) %><span>Продвинуть свой сервер</span></span><span class="muted cm-sell-from">DARK Coins от <%= fmt(low) %> ₽</span></summary>
-        <div class="cm-sell-body" id="tariffs">
-          <p class="muted">Поднять сервер в каталоге, выделить карточку или закрепить её можно за DARK Coins — валюту платформы Dark. Оплата картой или по СБП, цена указана полностью.</p>
-          <div class="cm-tariffs">
-            <% tariffs.forEach((t) => { %>
-              <div class="cm-tariff">
-                <span class="cm-tariff-name"><%= t.title %></span>
-                <b class="cm-tariff-coins"><%= fmt(t.coins) %> <small>DARK Coins</small></b>
-                <span class="cm-tariff-price"><%= fmt(t.rub) %> ₽</span>
-                <a class="btn btn-secondary" href="/wallet?pick=<%= t.key %>#rub">Купить</a>
-              </div>
-            <% }) %>
-            <div class="cm-tariff">
-              <span class="cm-tariff-name">Своя сумма</span>
-              <b class="cm-tariff-coins"><%= fmt(R.MIN_RUB) %>–<%= fmt(R.MAX_RUB) %> <small>₽</small></b>
-              <span class="cm-tariff-price">1 ₽ = <%= String(rate).replace('.', ',') %> DARK Coins</span>
-              <a class="btn btn-secondary" href="/wallet?pick=custom#rub">Пополнить</a>
-            </div>
-          </div>
-          <p class="hint">Нужен вход через Discord: монеты придут на кошелёк вашего аккаунта сразу после оплаты.</p>
-        </div>
-      </details>
     <% } %>
     <p class="hint" style="text-align:center;">Сообщества добавляют их администраторы · Dark</p>
   </main>

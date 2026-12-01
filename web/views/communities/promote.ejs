@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: 'Продвижение сервера' }) %></head>
+<body>
+  <div class="night-sky"></div>
+  <main class="cm-page">
+    <%- include('../partials/page-tools') %>
+    <% const fmt = (n) => Number(n || 0).toLocaleString('ru-RU'); const ICON = { bump: 'trend', pin: 'pin', highlight: 'star', featured: 'heart' }; %>
+    <p class="cm-back"><a href="/communities">← Каталог сообществ</a></p>
+    <header class="cm-hero">
+      <div>
+        <h1>Продвижение сервера</h1>
+        <p class="page-intro">Покажите свой сервер большему числу людей в каталоге DARK. Продвижение оплачивается DARK Coins, включается сразу и выключается само в конце срока.</p>
+      </div>
+      <span class="cm-hero-act"><a class="btn" href="/dashboard">Продвинуть мой сервер</a></span>
+    </header>
+
+    <section class="pr-section" aria-labelledby="pr-kinds">
+      <h2 id="pr-kinds">Что можно купить</h2>
+      <div class="pr-kinds">
+        <% Object.entries(C.PROMOS).forEach(([k, p]) => { %>
+          <div class="card pr-kind">
+            <span class="pr-kind-ic"><%- C.icon(ICON[k] || 'bolt', 20) %></span>
+            <b><%= p.label %></b>
+            <p><%= p.desc %></p>
+            <span class="pr-kind-price"><b><%= fmt(plat.prices[k]) %></b> <%= p.perDay ? 'DARK Coins в день' : 'DARK Coins разово' %></span>
+          </div>
+        <% }) %>
+      </div>
+    </section>
+
+    <section class="pr-section" aria-labelledby="pr-how">
+      <h2 id="pr-how">Как это работает</h2>
+      <ol class="pr-steps">
+        <li><b>Добавьте сервер в каталог</b><span>Панель сервера → «Сообщество»: описание, теги, картинки.</span></li>
+        <li><b>Пополните DARK Coins</b><span>Тарифы ниже или ежедневный бонус и голоса в каталоге.</span></li>
+        <li><b>Выберите продвижение</b><span>Там же, в разделе «Продвижение»: вид, срок и кошелёк.</span></li>
+      </ol>
+    </section>
+
+    <% if (tariffs.length) { %>
+      <section class="pr-section" id="tariffs" aria-labelledby="pr-coins">
+        <h2 id="pr-coins">DARK Coins за рубли</h2>
+        <p class="muted pr-lead">Оплата картой или по СБП. Цена указана полностью, одна оплата — до <%= fmt(R.MAX_RUB) %> ₽. Монеты придут на кошелёк вашего аккаунта Discord сразу после оплаты.</p>
+        <div class="cm-tariffs">
+          <% tariffs.forEach((t) => { %>
+            <div class="cm-tariff">
+              <span class="cm-tariff-name"><%= t.title %></span>
+              <b class="cm-tariff-coins"><%= fmt(t.coins) %> <small>DARK Coins</small></b>
+              <span class="cm-tariff-price"><%= fmt(t.rub) %> ₽</span>
+              <a class="btn" href="/wallet?pick=<%= t.key %>#rub">Купить</a>
+            </div>
+          <% }) %>
+          <div class="cm-tariff">
+            <span class="cm-tariff-name">Своя сумма</span>
+            <b class="cm-tariff-coins"><%= fmt(R.MIN_RUB) %>–<%= fmt(R.MAX_RUB) %> <small>₽</small></b>
+            <span class="cm-tariff-price">1 ₽ = <%= String(rate).replace('.', ',') %> DARK Coins</span>
+            <a class="btn btn-secondary" href="/wallet?pick=custom#rub">Пополнить</a>
+          </div>
+        </div>
+      </section>
+    <% } %>
+    <p class="hint" style="text-align:center;">Продвижение поднимает сервер в каталоге на оплаченный срок и не гарантирует новых участников · <a href="/terms">Условия</a></p>
+  </main>
+</body>
+</html>

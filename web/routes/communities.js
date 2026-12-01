@@ -17,9 +17,14 @@ router.get('/', async (req, res) => {
   const favs = await cm().favoriteIds(req.user?.id);
   const data = await cm().catalog({ ...f, minRating: Number(f.min) || 0, favIds: f.fav ? favs : null, page: req.query.page });
   data.items.forEach((c) => { c.fav = favs.has(c.id); });
+  res.render('communities/index', { title: 'Сообщества', ...data, f, C: cm(), favCount: favs.size });
+});
+
+// «Продвижение»: what each kind of promotion gives and costs in DARK Coins, and the DARK Coins tariffs in rubles
+router.get('/promote', async (req, res) => {
   const rub = require('../../bot/modules/rubShop');
-  const [tariffs, rate] = await Promise.all([rub.packages().catch(() => ({})), rub.rate().catch(() => 1)]);
-  res.render('communities/index', { title: 'Сообщества', ...data, f, C: cm(), favCount: favs.size, tariffs: Object.values(tariffs).filter((t) => t.on), rate, R: rub });
+  const [plat, tariffs, rate] = await Promise.all([cm().platform(), rub.packages().catch(() => ({})), rub.rate().catch(() => 1)]);
+  res.render('communities/promote', { title: 'Продвижение сервера', C: cm(), plat, tariffs: Object.values(tariffs).filter((t) => t.on), rate, R: rub });
 });
 
 // the catalog's pictures kept by the bot (bot/modules/communityMedia.js): WebP only, cached for a month

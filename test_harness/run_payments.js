@@ -153,18 +153,21 @@ const ejs = require('ejs');
     for (const k of ['levels', 'mod', 'automod', 'rr', 'music', 'alerts', 'communities']) {
       assert(html.includes(`id="f-${k}"`) && html.includes(`for="f-${k}"`) && html.includes(`id="p-${k}"`), 'feature ' + k);
     }
-    assert(html.includes('href="/communities"') && html.includes('href="/communities#tariffs"') && !html.includes('₽'), 'communities link, no prices on the home page');
+    assert(html.includes('href="/communities"') && html.includes('href="/communities/promote"') && !html.includes('₽'), 'communities link, no prices on the home page');
     const css = require('../web/styles').stylesheet().text;
     assert(css.includes('#f-communities:checked ~ .feature-panels #p-communities'), 'the description opens on click');
   });
-  await test('catalog: the tariffs are folded at its end — a price in ₽ and «Купить» once opened', async () => {
-    const tpl = path.join(__dirname, '..', 'web', 'views', 'communities', 'index.ejs');
+  await test('catalog: a «Продвинуть сервер» button in the header leads to the promotion page; no price strip in the list', async () => {
     const cm = require('../bot/modules/communities');
     const data = await cm.catalog({ sort: 'popular' });
-    const html = await ejs.renderFile(tpl, { title: 'x', ...data, f: { q: '', category: '', sort: 'popular', tag: '', size: '', min: '', fav: '' }, C: cm, favCount: 0, tariffs: Object.values(await rub.packages()), rate: 1, R: rub, user: null });
-    const d = html.indexOf('<details class="card cm-sell">');
-    assert(d > 0 && !/<details class="card cm-sell" open/.test(html), 'folded');
-    assert(html.indexOf('id="tariffs"') > d && html.includes('99 ₽') && html.includes('href="/wallet?pick=s#rub"') && html.includes('>Купить<'), 'tariffs inside');
+    const html = await ejs.renderFile(path.join(__dirname, '..', 'web', 'views', 'communities', 'index.ejs'), { title: 'x', ...data, f: { q: '', category: '', sort: 'popular', tag: '', size: '', min: '', fav: '' }, C: cm, favCount: 0, user: null });
+    assert(html.includes('href="/communities/promote"') && html.indexOf('/communities/promote') < html.indexOf('cm-search') && !html.includes('₽'), 'button in the header, no prices');
+  });
+  await test('promotion page: each kind with its price in DARK Coins, the steps, the tariffs in ₽ with «Купить»', async () => {
+    const cm = require('../bot/modules/communities');
+    const html = await ejs.renderFile(path.join(__dirname, '..', 'web', 'views', 'communities', 'promote.ejs'), { title: 'x', C: cm, plat: await cm.platform(), tariffs: Object.values(await rub.packages()), rate: 1, R: rub, user: null });
+    for (const k of Object.values(cm.PROMOS)) assert(html.includes(k.label), k.label);
+    assert(html.includes('id="tariffs"') && html.includes('99 ₽') && html.includes('href="/wallet?pick=s#rub"') && html.includes('>Купить<') && html.includes('Как это работает'), 'tariffs and steps');
   });
 
   const bad = results.filter((r) => !r.ok);

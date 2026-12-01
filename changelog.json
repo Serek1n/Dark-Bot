@@ -1,6 +1,25 @@
 [
  {
   "bot": "3.22.3",
+  "panel": "3.42.4",
+  "date": "2026-12-01",
+  "botChanges": [],
+  "panelChanges": [
+   "Каталог: кнопка «Продвинуть сервер» в шапке вместо полосы внизу",
+   "Новая страница «Продвижение сервера»: виды продвижения, цены и шаги",
+   "Тарифы DARK Coins в рублях с «Купить» — на странице продвижения"
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "Catalog: a «Promote a server» button in the header instead of a strip at the bottom",
+    "New «Server promotion» page: the kinds of promotion, prices and steps",
+    "DARK Coins tariffs in rubles with «Buy» — on the promotion page"
+   ]
+  }
+ },
+ {
+  "bot": "3.22.3",
   "panel": "3.42.3",
   "date": "2026-12-01",
   "botChanges": [],

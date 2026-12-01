@@ -542,16 +542,7 @@ html.lb-lock { overflow: hidden; }
 }
 .cm-page .pf-freeze { flex-direction: row; }
 @media (max-width: 600px) { .cm-page .pf-packs { grid-template-columns: 1fr; } }
-/* the catalog: promotion and the DARK Coins tariffs, folded until opened */
-.cm-sell { padding: 0; margin-top: 8px; }
-.cm-sell > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; padding: 16px 20px; cursor: pointer; list-style: none; }
-.cm-sell > summary::-webkit-details-marker { display: none; }
-.cm-sell > summary::after { content: '▾'; color: var(--fog); transition: transform .2s; margin-left: auto; }
-.cm-sell[open] > summary::after { transform: rotate(180deg); }
-.cm-sell-title { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--paper); }
-.cm-sell-from { font-size: var(--fs-13); }
-.cm-sell-body { padding: 0 20px 18px; display: flex; flex-direction: column; gap: 12px; }
-.cm-sell-body p { margin: 0; }
+/* «Продвижение сервера» (/communities/promote): the kinds, the steps, the DARK Coins tariffs */
 .cm-tariffs { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
 .cm-tariff { display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: var(--r-14); background: var(--panel-raised); border: 1px solid var(--hairline); }
 .cm-tariff-name { font-size: var(--fs-13); color: var(--fog); }
@@ -567,3 +558,23 @@ html.lb-lock { overflow: hidden; }
 .cm-promo .btn { width: 100%; margin-top: 4px; }
 .cm-promo-card .cm-promos + .econ-sub { margin-top: 24px; }
 .cm-show-grid.wl-one { grid-template-columns: minmax(0, 1fr); }
+.cm-promote-btn { display: inline-flex; align-items: center; gap: 6px; }
+.cm-promote-btn .cm-ic { color: var(--ember); }
+.cm-back { margin: 0 0 8px; font-size: var(--fs-14); }
+.pr-section { margin-top: 28px; }
+.pr-section > h2 { font-size: var(--fs-20); margin: 0 0 12px; }
+.pr-lead { margin: -4px 0 14px; max-width: 720px; }
+.pr-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.pr-kind { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.pr-kind-ic { display: grid; place-items: center; width: 38px; height: 38px; border-radius: var(--r-12); background: var(--ember-tint); color: var(--ember); margin-bottom: 4px; }
+.pr-kind > b { font-size: var(--fs-16); color: var(--paper); }
+.pr-kind p { margin: 0; color: var(--fog); font-size: var(--fs-14); flex: 1; }
+.pr-kind-price { margin-top: 6px; font-size: var(--fs-13); color: var(--fog); }
+.pr-kind-price b { font-size: var(--fs-20); color: var(--ember); }
+.pr-steps { list-style: none; counter-reset: pr; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.pr-steps li { counter-increment: pr; display: flex; flex-direction: column; gap: 4px; padding: 14px 16px 14px 52px; position: relative; border: 1px solid var(--hairline); border-radius: var(--r-14); background: var(--panel); }
+.pr-steps li::before { content: counter(pr); position: absolute; left: 14px; top: 14px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--ember-tint); color: var(--ember); font-weight: 700; font-size: var(--fs-13); }
+.pr-steps b { color: var(--paper); }
+.pr-steps span { color: var(--fog); font-size: var(--fs-14); }
+.pr-section .cm-tariff { background: var(--panel); }
+@media (max-width: 600px) { .cm-hero-act { width: 100%; } .cm-hero-act .btn { flex: 1 1 auto; justify-content: center; } }
