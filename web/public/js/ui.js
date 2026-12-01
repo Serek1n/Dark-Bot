@@ -715,8 +715,8 @@
   });
 })();
 
-// Notices after an action (web/views/partials/flash.ejs): over the page; a success one goes away by itself, an error stays
-// until closed. The query that brought it (?msg=…, ?error=…) is taken out of the address, so a reload does not repeat it.
+// Notices after an action (web/views/partials/flash.ejs): over the page; each goes away by itself (an error later than a
+// success). The query that brought it (?msg=…, ?error=…) is taken out of the address, so a reload does not repeat it.
 // window.flashToast(text, error) shows one from a script (e.g. «Ссылка скопирована»).
 (function () {
   function wire(t) {
@@ -725,11 +725,15 @@
     if (n > 0) t.style.bottom = 'calc(' + (n * 64) + 'px + var(--toast-gap, 24px))';
     var gone = function () { t.classList.add('leaving'); setTimeout(function () { t.remove(); }, 200); };
     t.querySelector('[data-flash-x]').addEventListener('click', gone);
-    if (t.getAttribute('data-flash') === 'ok') {
-      var timer = setTimeout(gone, t.textContent.trim().length > 90 ? 8000 : 4500);
-      t.addEventListener('mouseenter', function () { clearTimeout(timer); });
-      t.addEventListener('mouseleave', function () { timer = setTimeout(gone, 2500); });
-    }
+    // every notice goes away by itself: a success one soon, an error a little later (time to read it); hovering or
+    // focusing it holds it, the cross closes it at once
+    var err = t.getAttribute('data-flash') !== 'ok';
+    var long = t.textContent.trim().length > 90;
+    var timer = setTimeout(gone, err ? (long ? 10000 : 7000) : (long ? 8000 : 4500));
+    var hold = function () { clearTimeout(timer); };
+    var resume = function () { clearTimeout(timer); timer = setTimeout(gone, err ? 4000 : 2500); };
+    t.addEventListener('mouseenter', hold); t.addEventListener('focusin', hold);
+    t.addEventListener('mouseleave', resume); t.addEventListener('focusout', resume);
   }
   window.flashToast = function (text, error) {
     var t = document.createElement('div');

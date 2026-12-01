@@ -1,6 +1,23 @@
 [
  {
   "bot": "3.22.3",
+  "panel": "3.42.3",
+  "date": "2026-12-01",
+  "botChanges": [],
+  "panelChanges": [
+   "Уведомления об ошибках тоже исчезают сами — чуть позже, чем об успехе",
+   "Под курсором уведомление не пропадает; крестик закрывает сразу"
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "Error notices also disappear by themselves — a little later than success ones",
+    "A notice under the cursor stays; the cross closes it at once"
+   ]
+  }
+ },
+ {
+  "bot": "3.22.3",
   "panel": "3.42.2",
   "date": "2026-12-01",
   "botChanges": [
