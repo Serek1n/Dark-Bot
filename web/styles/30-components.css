@@ -155,7 +155,7 @@ input:hover, select:hover, textarea:hover { border-color: var(--fog-dim); }
 
 /* Login: feature list */
 .feature-list { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-width: 520px; margin-top: 4px; }
-.feature-list span {
+.feature-list span, .feature-chip {
   font-size: var(--fs-13);
   color: var(--fog);
   border: 1px solid var(--hairline);
@@ -163,6 +163,49 @@ input:hover, select:hover, textarea:hover { border-color: var(--fog-dim); }
   padding: 6px 12px;
   border-radius: var(--r-pill);
 }
+/* the home page: a chip is pressed — its description opens under the row (radios, no script) */
+.features { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; max-width: 560px; }
+.feature-chip { cursor: pointer; transition: color .15s, border-color .15s, background .15s; user-select: none; }
+.feature-chip:hover { color: var(--paper); border-color: var(--ember); }
+.feature-panels { width: 100%; min-height: 96px; }
+.feature-panel { display: none; text-align: left; padding: 14px 16px; border: 1px solid var(--hairline); background: var(--panel); border-radius: var(--r-14); }
+.feature-panel b { display: block; color: var(--paper); margin-bottom: 4px; font-size: var(--fs-15); }
+.feature-panel p { font-size: var(--fs-14) !important; max-width: none !important; }
+.feature-more { display: inline-block; margin-top: 8px; font-size: var(--fs-14); color: var(--ember); }
+.feature-hint { font-size: var(--fs-13) !important; opacity: .8; }
+#f-levels:checked ~ .feature-panels #p-levels { display: block; }
+#f-levels:checked ~ .feature-list label[for="f-levels"] { color: var(--paper); border-color: var(--ember); background: var(--panel-raised); }
+#f-levels:focus-visible ~ .feature-list label[for="f-levels"] { outline: 2px solid var(--ember); outline-offset: 2px; }
+#f-mod:checked ~ .feature-panels #p-mod { display: block; }
+#f-mod:checked ~ .feature-list label[for="f-mod"] { color: var(--paper); border-color: var(--ember); background: var(--panel-raised); }
+#f-mod:focus-visible ~ .feature-list label[for="f-mod"] { outline: 2px solid var(--ember); outline-offset: 2px; }
+#f-automod:checked ~ .feature-panels #p-automod { display: block; }
+#f-automod:checked ~ .feature-list label[for="f-automod"] { color: var(--paper); border-color: var(--ember); background: var(--panel-raised); }
+#f-automod:focus-visible ~ .feature-list label[for="f-automod"] { outline: 2px solid var(--ember); outline-offset: 2px; }
+#f-rr:checked ~ .feature-panels #p-rr { display: block; }
+#f-rr:checked ~ .feature-list label[for="f-rr"] { color: var(--paper); border-color: var(--ember); background: var(--panel-raised); }
+#f-rr:focus-visible ~ .feature-list label[for="f-rr"] { outline: 2px solid var(--ember); outline-offset: 2px; }
+#f-music:checked ~ .feature-panels #p-music { display: block; }
+#f-music:checked ~ .feature-list label[for="f-music"] { color: var(--paper); border-color: var(--ember); background: var(--panel-raised); }
+#f-music:focus-visible ~ .feature-list label[for="f-music"] { outline: 2px solid var(--ember); outline-offset: 2px; }
+#f-alerts:checked ~ .feature-panels #p-alerts { display: block; }
+#f-alerts:checked ~ .feature-list label[for="f-alerts"] { color: var(--paper); border-color: var(--ember); background: var(--panel-raised); }
+#f-alerts:focus-visible ~ .feature-list label[for="f-alerts"] { outline: 2px solid var(--ember); outline-offset: 2px; }
+#f-communities:checked ~ .feature-panels #p-communities { display: block; }
+#f-communities:checked ~ .feature-list label[for="f-communities"] { color: var(--paper); border-color: var(--ember); background: var(--panel-raised); }
+#f-communities:focus-visible ~ .feature-list label[for="f-communities"] { outline: 2px solid var(--ember); outline-offset: 2px; }
+.feature-radio:checked ~ .feature-panels .feature-hint { display: none; }
+/* the home page: DARK Coins tariffs */
+.home-tariffs { width: 100%; max-width: 940px; display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 8px; }
+.home-tariffs h2 { margin: 0; font-size: var(--fs-22); color: var(--paper); }
+.home-tariffs-lead, .home-tariffs-note { font-size: var(--fs-14) !important; max-width: 560px !important; }
+.home-tariff-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; width: 100%; }
+.home-tariff { display: flex; flex-direction: column; gap: 4px; padding: 14px; border: 1px solid var(--hairline); background: var(--panel); border-radius: var(--r-14); text-align: left; }
+.home-tariff-name { font-size: var(--fs-13); color: var(--fog); }
+.home-tariff-coins { font-size: var(--fs-20); color: var(--ember); line-height: 1.2; }
+.home-tariff-coins small { font-size: var(--fs-12); color: var(--fog); font-weight: 500; }
+.home-tariff-price { font-size: var(--fs-16); font-weight: 600; color: var(--paper); margin-bottom: 6px; }
+.home-tariff .btn { margin-top: auto !important; padding: 10px 14px !important; font-size: var(--fs-14) !important; justify-content: center; }
 
 /* ============================================================
    Tables: mono tabular numbers, long text wrapping

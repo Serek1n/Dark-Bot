@@ -99,6 +99,17 @@ app.get('/healthz', async (req, res) => {
   res.set('Cache-Control', 'no-store').status(dbOk && botOk !== false ? 200 : 503).json({ ok: dbOk && botOk !== false, db: dbOk, bot: botOk });
 });
 app.get('/lang/:lang', panelI18n.switchLanguage);
+// Platega calls back here about a payment (bot/modules/rubShop.js): before the CSRF guard — it is a server, not a browser;
+// it proves itself with the shop's X-MerchantId and X-Secret.
+app.post('/pay/platega/callback', express.json({ limit: '32kb' }), async (req, res) => {
+  try {
+    const r = await require('../bot/modules/rubShop').handleCallback(req.headers, req.body || {});
+    res.status(r.code).json({ ok: r.code === 200, result: r.result });
+  } catch (err) {
+    require('../bot/utils/logger').error('Platega callback failed:', err);
+    res.status(500).json({ ok: false }); // Platega retries
+  }
+});
 app.use(csrfGuard);
 app.use(panelAudit);
 
@@ -127,7 +138,11 @@ app.use((req, res, next) => {
 });
 app.use(require('./middleware/platformQueue')); // «Платформа DARK» with the moderation queue for its owners
 
-app.get('/', (req, res) => res.render('login'));
+app.get('/', async (req, res) => {
+  const rub = require('../bot/modules/rubShop');
+  const [packages, rate] = await Promise.all([rub.packages().catch(() => ({})), rub.rate().catch(() => 1)]);
+  res.render('login', { tariffs: Object.values(packages).filter((p) => p.on), rate, R: rub });
+});
 app.use('/', legalRoutes); // public pages: /terms and /privacy (required by Discord for the app profile)
 // Rate limits: sign-in attempts per address, and any change made in the panel per user.
 const loginLimit = rateLimit({ windowMs: 10 * 60_000, max: 30, key: (req) => req.ip, message: 'Слишком много попыток входа. Подождите несколько минут.' });

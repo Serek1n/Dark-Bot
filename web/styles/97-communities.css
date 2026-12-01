@@ -120,6 +120,21 @@
 .wl-pack .btn { width: 100%; justify-content: center; }
 .cm-show-grid:has(.wl-packs) { grid-template-columns: 1fr 1fr; }
 @media (max-width: 900px) { .cm-show-grid:has(.wl-packs) { grid-template-columns: 1fr; } }
+/* buying for rubles (Platega): the tariffs with their price and «Оплатить» */
+.wl-rub-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.wl-rub-head h2 { margin: 0; }
+.wl-tariffs { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.wl-tariff { display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 16px; border-radius: var(--r-14); background: var(--panel-raised); border: 1px solid var(--hairline); margin: 0; }
+.wl-tariff.picked { border-color: var(--ember); }
+.wl-tariff-name { color: var(--fog); font-size: var(--fs-13); }
+.wl-tariff-coins { font-size: var(--fs-22); color: var(--ember); line-height: 1.2; }
+.wl-tariff-coins small { font-size: var(--fs-12); color: var(--fog); font-weight: 500; }
+.wl-tariff-price { font-size: var(--fs-18); font-weight: 600; margin-bottom: 4px; }
+.wl-tariff .btn { width: 100%; justify-content: center; margin-top: auto; }
+.wl-amount { display: flex; align-items: center; gap: 6px; margin: 0; }
+.wl-amount input { flex: 1 1 auto; min-width: 0; }
+.wl-amount em { font-style: normal; color: var(--fog); }
+.wl-rate { font-size: var(--fs-12); }
 .cm-wallets { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
 .cm-wallets > div { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: var(--r-12); background: var(--panel-raised); }
 .cm-wallets small { color: var(--fog); font-size: var(--fs-12); }

@@ -1,0 +1,208 @@
+// Buying DARK Coins for rubles through Platega (https://docs.platega.com).
+//
+// 1. On the site (/wallet, the tariffs are also shown on the home page) a signed-in Discord user picks a tariff — a fixed
+//    package or a sum of his own — sees its price in rubles and presses «Оплатить». An order is made for HIS wallet.
+// 2. Platega creates the payment (POST /v2/transaction/process) and answers with the address of its payment form; the
+//    person goes there (a link: the site's forms may only post to the site itself) and pays by SBP or card.
+// 3. Platega calls back (POST to our URL with X-MerchantId and X-Secret): CONFIRMED credits the coins once — keyed by the
+//    payment id, in one transaction —, CANCELED closes the order. The return page also asks Platega for the status, so a
+//    late callback does not keep the person waiting.
+// Without PLATEGA_MERCHANT_ID and PLATEGA_SECRET the whole path is still shown and clickable, and «Оплатить» answers that
+// payment is not available yet (a stub).
+// Limits of the provider for new projects: one operation at most 10 000 ₽, a top-up of one's own sum included.
+const crypto = require('crypto');
+const { Op } = require('sequelize');
+const logger = require('../utils/logger');
+
+class PayError extends Error {}
+const db = () => require('../../db');
+const coins = () => require('./darkCoins');
+let fetchImpl = (...a) => fetch(...a);
+
+const MAX_RUB = 10000; // one operation, set by the provider
+const MIN_RUB = 50; // a sum of one's own, at least
+const ORDERS_PER_HOUR = 6;
+const DEFAULT_RATE = 1; // DARK Coins for one ruble, for a sum of one's own
+const PACKAGE_DEFAULTS = {
+  s: { coins: 100, rub: 99 },
+  m: { coins: 550, rub: 490 },
+  l: { coins: 1200, rub: 990 },
+  xl: { coins: 2600, rub: 1990 }
+};
+const TITLE = { s: 'Старт', m: 'Популярный', l: 'Выгодный', xl: 'Максимум' };
+
+const merchantId = () => String(process.env.PLATEGA_MERCHANT_ID || '').trim();
+const secret = () => String(process.env.PLATEGA_SECRET || '').trim();
+const apiBase = () => String(process.env.PLATEGA_API_URL || 'https://api.payplatform.cc').replace(/\/+$/, '');
+const siteBase = () => String(process.env.WEB_BASE_URL || '').replace(/\/+$/, '');
+/** Payments really work: the keys are there. Without them the path is shown with a stub. */
+const enabled = () => Boolean(merchantId() && secret());
+
+/** The tariffs: { key, title, coins, rub, on } — prices in whole rubles, never above MAX_RUB. */
+async function packages() {
+  const row = await db().PlatformSetting.findOne({ where: { key: 'rub_packages' } });
+  let saved = {}; try { saved = JSON.parse(row?.value || '{}'); } catch { /* defaults */ }
+  const out = {};
+  for (const [k, d] of Object.entries(PACKAGE_DEFAULTS)) {
+    const p = saved[k] || {};
+    const c = Math.trunc(Number(p.coins)); const r = Math.trunc(Number(p.rub));
+    out[k] = { key: k, title: TITLE[k], coins: c >= 1 ? c : d.coins, rub: r >= 1 && r <= MAX_RUB ? r : d.rub, on: p.on !== false };
+  }
+  return out;
+}
+async function rate() {
+  const row = await db().PlatformSetting.findOne({ where: { key: 'rub_rate' } });
+  const v = Number(row?.value);
+  return v > 0 && v <= 100 ? v : DEFAULT_RATE;
+}
+async function setPackages(actorId, values, newRate = null) {
+  if (!coins().isPlatformOwner(actorId)) throw new PayError('Это может только владелец платформы.');
+  const cur = await packages();
+  for (const k of Object.keys(PACKAGE_DEFAULTS)) {
+    const v = values[k] || {};
+    const c = Math.trunc(Number(v.coins)); const r = Math.trunc(Number(v.rub));
+    if (!(c >= 1 && c <= 1_000_000)) throw new PayError('Тариф: от 1 до 1 000 000 монет.');
+    if (!(r >= 1 && r <= MAX_RUB)) throw new PayError(`Цена тарифа — от 1 до ${MAX_RUB.toLocaleString('ru-RU')} ₽: больше одной операции платёжная система не принимает.`);
+    cur[k] = { key: k, title: TITLE[k], coins: c, rub: r, on: Boolean(v.on) };
+  }
+  await db().PlatformSetting.upsert({ key: 'rub_packages', value: JSON.stringify(cur) });
+  if (newRate !== null && newRate !== undefined && newRate !== '') {
+    const n = Number(newRate);
+    if (!(n > 0 && n <= 100)) throw new PayError('Курс — от 0.01 до 100 монет за рубль.');
+    await db().PlatformSetting.upsert({ key: 'rub_rate', value: String(n) });
+  }
+  return cur;
+}
+
+/** What a choice costs: { packageKey, coins, amount } or a PayError. body: { pkg } or { pkg: 'custom', amount }. */
+async function quote({ pkg, amount }) {
+  if (pkg === 'custom') {
+    const rub = Math.trunc(Number(String(amount ?? '').replace(/\s/g, '').replace(',', '.')));
+    if (!(rub >= MIN_RUB)) throw new PayError(`Своя сумма — от ${MIN_RUB} ₽.`);
+    if (rub > MAX_RUB) throw new PayError(`Не больше ${MAX_RUB.toLocaleString('ru-RU')} ₽ за одну оплату.`);
+    const c = Math.floor(rub * await rate());
+    if (c < 1) throw new PayError('Слишком маленькая сумма.');
+    return { packageKey: 'custom', coins: c, amount: rub };
+  }
+  const p = (await packages())[pkg];
+  if (!p || !p.on) throw new PayError('Такого тарифа нет.');
+  return { packageKey: p.key, coins: p.coins, amount: p.rub };
+}
+
+async function api(method, path, body) {
+  const res = await fetchImpl(`${apiBase()}${path}`, {
+    method, headers: { 'content-type': 'application/json', 'X-MerchantId': merchantId(), 'X-Secret': secret() },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    logger.warn(`Platega ${method} ${path}: ${res.status} ${data?.code || ''} ${data?.message || ''} trace ${data?.traceId || '-'}`);
+    throw new PayError(res.status === 401 ? 'Платёжная система не приняла ключи магазина — администрация платформы уже видит ошибку.' : 'Платёжная система сейчас не отвечает. Попробуйте через несколько минут.');
+  }
+  return data;
+}
+
+/**
+ * A new payment for a Discord user. Without the keys: PayError with `stub` (the page says payment is not available yet).
+ * Returns { order, url } — url: Platega's payment form, taken from its answer every time (its domain may change).
+ */
+async function createPayment(userId, choice) {
+  const q = await quote(choice || {});
+  if (!coins().isWallet(userId) || String(userId).startsWith('g')) throw new PayError('Неверный пользователь.');
+  if (!enabled()) throw Object.assign(new PayError('Оплата пока недоступна: платёжная система подключается. Попробуйте позже.'), { stub: true });
+  if (!siteBase().startsWith('https://')) throw Object.assign(new PayError('Оплата пока недоступна: у сайта нет адреса https.'), { stub: true });
+  const { RubOrder } = db();
+  if ((await RubOrder.count({ where: { userId: String(userId), createdAt: { [Op.gte]: new Date(Date.now() - 3600000) } } })) >= ORDERS_PER_HOUR) throw new PayError('Слишком много заказов за час. Оплатите уже созданный или подождите.');
+  if (await coins().isFrozen(userId)) throw new PayError('Кошелёк заморожен администрацией платформы.');
+  const order = await RubOrder.create({ userId: String(userId), packageKey: q.packageKey, coins: q.coins, amount: q.amount });
+  let data;
+  try {
+    data = await api('POST', '/v2/transaction/process', {
+      paymentDetails: { amount: q.amount, currency: 'RUB' },
+      description: `${q.coins} DARK Coins — пополнение кошелька, заказ №${order.id}`,
+      return: `${siteBase()}/wallet?paid=${order.id}`,
+      failedUrl: `${siteBase()}/wallet?payfail=${order.id}`,
+      payload: `rub:${order.id}`,
+      orderId: `rub-${order.id}`,
+      // one buyer — one address: the permanent Discord id with a known mail domain (the docs' third way)
+      metadata: { user_email: `${userId}@${process.env.PLATEGA_EMAIL_DOMAIN || 'mail.ru'}`, userId: String(userId) }
+    });
+  } catch (err) {
+    await order.update({ status: 'canceled' }).catch(() => {});
+    throw err;
+  }
+  const url = String(data.redirect || data.url || '');
+  if (!data.transactionId || !/^https:\/\//.test(url)) {
+    await order.update({ status: 'canceled' }).catch(() => {});
+    logger.warn(`Platega answer without a transaction or a form: ${JSON.stringify(data).slice(0, 300)}`);
+    throw new PayError('Платёжная система ответила неполными данными. Попробуйте ещё раз.');
+  }
+  await order.update({ transactionId: String(data.transactionId), payUrl: url.slice(0, 600) });
+  return { order, url };
+}
+
+/** The payment confirmed: the coins once (the order switches to «paid» by a conditional update, in one transaction). */
+async function credit(order, transactionId) {
+  const { RubOrder, inTransaction } = db();
+  return inTransaction(async (t) => {
+    const [changed] = await RubOrder.update({ status: 'paid', paidAt: new Date() }, { where: { id: order.id, status: 'created' }, transaction: t });
+    if (!changed) return { credited: false, duplicate: true };
+    // a purchase is credited even to a frozen wallet: the person paid; spending stays blocked while it is frozen
+    await coins().move(order.userId, order.coins, { kind: 'purchase', opKey: `platega:${String(transactionId).slice(0, 80)}`, note: `Покупка за ${order.amount} ₽ · заказ №${order.id}`, allowFrozen: true }, t);
+    return { credited: true };
+  }).catch((err) => { if (/UNIQUE/i.test(String(err?.message))) return { credited: false, duplicate: true }; throw err; });
+}
+
+/** Applies a status of a payment (from the callback or from a check). Idempotent. Returns what happened. */
+async function applyStatus(order, { status, amount, currency, transactionId }) {
+  if (status === 'CONFIRMED') {
+    if (Math.round(Number(amount) * 100) !== order.amount * 100 || String(currency || 'RUB') !== 'RUB') {
+      logger.warn(`Platega payment ${transactionId}: the sum ${amount} ${currency} does not match order #${order.id} (${order.amount} RUB)`);
+      return 'mismatch';
+    }
+    const r = await credit(order, transactionId);
+    return r.credited ? 'paid' : 'duplicate';
+  }
+  if (status === 'CANCELED') {
+    await db().RubOrder.update({ status: 'canceled' }, { where: { id: order.id, status: 'created' } });
+    return 'canceled';
+  }
+  if (status === 'CHARGEBACKED') {
+    await db().RubOrder.update({ status: 'chargeback' }, { where: { id: order.id } });
+    logger.warn(`Platega chargeback for order #${order.id} (user ${order.userId}, ${order.coins} coins): check the wallet`);
+    return 'chargeback';
+  }
+  return 'ignored';
+}
+
+const same = (a, b) => { const x = Buffer.from(String(a || '')); const y = Buffer.from(String(b || '')); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+
+/** The callback of Platega: { code, result } — code is the HTTP status to answer (Platega retries anything but 200). */
+async function handleCallback(headers, body) {
+  if (!enabled() || !same(headers['x-merchantid'], merchantId()) || !same(headers['x-secret'], secret())) return { code: 401, result: 'unauthorized' };
+  const id = String(body?.id || '');
+  if (!id) return { code: 200, result: 'empty' };
+  const { RubOrder } = db();
+  let order = await RubOrder.findOne({ where: { transactionId: id } });
+  if (!order) { const m = /^rub:(\d+)$/.exec(String(body.payload || '')); if (m) order = await RubOrder.findByPk(Number(m[1])); }
+  if (!order) { logger.warn(`Platega callback for an unknown payment ${id}`); return { code: 200, result: 'unknown' }; }
+  if (!order.transactionId) await order.update({ transactionId: id }).catch(() => {});
+  return { code: 200, result: await applyStatus(order, { status: body.status, amount: body.amount, currency: body.currency, transactionId: id }) };
+}
+
+/** The person came back from the form: ask Platega (a callback may come later). Returns the order, fresh. */
+async function check(orderId, userId) {
+  const { RubOrder } = db();
+  const order = await RubOrder.findOne({ where: { id: Number(orderId) || 0, userId: String(userId) } });
+  if (!order) return null;
+  if (order.status === 'created' && order.transactionId && enabled()) {
+    try {
+      const t = await api('GET', `/transaction/${encodeURIComponent(order.transactionId)}`);
+      await applyStatus(order, { status: t.status, amount: t.paymentDetails?.amount, currency: t.paymentDetails?.currency, transactionId: order.transactionId });
+    } catch (err) { logger.warn(`Platega status of order #${order.id}: ${err.message}`); }
+    await order.reload();
+  }
+  return order;
+}
+
+module.exports = { PayError, MAX_RUB, MIN_RUB, PACKAGE_DEFAULTS, TITLE, enabled, packages, rate, setPackages, quote, createPayment, credit, applyStatus, handleCallback, check, _setFetch: (f) => { fetchImpl = f; } };

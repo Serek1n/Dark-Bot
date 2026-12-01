@@ -16,14 +16,54 @@
       </svg>
     </div>
     <h1>Dark</h1>
-    <p>Уровни, модерация, роли по реакциям, музыка и оповещения вашего сервера — всё в одной панели, без переключения в Discord.</p>
-    <div class="feature-list">
-      <span>Уровни и экономика</span><span>Модерация</span><span>Автомодерация</span><span>Роли по реакциям</span><span>Музыка</span><span>Оповещения</span>
+    <p>Уровни, модерация, роли по реакциям, музыка, оповещения и каталог сообществ — всё в одной панели, без переключения в Discord.</p>
+    <div class="features">
+      <input type="radio" name="feature" id="f-levels" class="sr-only feature-radio" />
+      <input type="radio" name="feature" id="f-mod" class="sr-only feature-radio" />
+      <input type="radio" name="feature" id="f-automod" class="sr-only feature-radio" />
+      <input type="radio" name="feature" id="f-rr" class="sr-only feature-radio" />
+      <input type="radio" name="feature" id="f-music" class="sr-only feature-radio" />
+      <input type="radio" name="feature" id="f-alerts" class="sr-only feature-radio" />
+      <input type="radio" name="feature" id="f-communities" class="sr-only feature-radio" />
+      <div class="feature-list"><label for="f-levels" class="feature-chip">Уровни и экономика</label><label for="f-mod" class="feature-chip">Модерация</label><label for="f-automod" class="feature-chip">Автомодерация</label><label for="f-rr" class="feature-chip">Роли по реакциям</label><label for="f-music" class="feature-chip">Музыка</label><label for="f-alerts" class="feature-chip">Оповещения</label><label for="f-communities" class="feature-chip">Сообщества</label></div>
+      <div class="feature-panels">
+        <p class="feature-hint">Нажмите на функцию, чтобы узнать, что она делает.</p>
+        <div class="feature-panel" id="p-levels"><b>Уровни и экономика</b><p>Опыт за сообщения и время в голосовых каналах, уровни с ролями-наградами и карточки профиля. У сервера своя валюта — монеты и кристаллы: ежедневные награды, переводы, магазин ролей и таблица лидеров.</p></div>
+        <div class="feature-panel" id="p-mod"><b>Модерация</b><p>Команды /mod: предупреждения с баллами и лестницей наказаний, тайм-аут, мут ролью дольше 28 дней, карантин, кик и бан на срок. У каждого наказания номер дела и журнал, а наказанный может подать апелляцию прямо в личных сообщениях.</p></div>
+        <div class="feature-panel" id="p-automod"><b>Автомодерация</b><p>Бот сам удаляет спам, флуд, приглашения, ссылки, капс и запрещённые слова, следит за никами. За нарушение — предупреждение или мут автоматически; каналы и роли можно исключить.</p></div>
+        <div class="feature-panel" id="p-rr"><b>Роли по реакциям</b><p>Участники сами берут роли, нажимая на реакцию под сообщением. Одна реакция может давать несколько ролей; есть режимы «только одна роль из набора» и «реакция снимает роль».</p></div>
+        <div class="feature-panel" id="p-music"><b>Музыка</b><p>Музыка в голосовом канале из YouTube, SoundCloud и плейлистов Spotify. Панель с кнопками: пауза, пропуск, громкость, повтор, очередь — и свои плейлисты, которые можно сохранить.</p></div>
+        <div class="feature-panel" id="p-alerts"><b>Оповещения</b><p>Бот сам пишет в канал сервера, когда выходит новое видео на YouTube или начинается стрим на Twitch.</p></div>
+        <div class="feature-panel" id="p-communities"><b>Сообщества</b><p>Каталог серверов с ботом Dark: найдите сообщество по интересам, почитайте отзывы и проголосуйте. Владельцы продвигают свои серверы в каталоге за DARK Coins.</p><a class="feature-more" href="/communities">Открыть каталог →</a></div>
+      </div>
     </div>
     <% if (user) { %>
       <a class="btn" href="/dashboard">Перейти в панель</a>
     <% } else { %>
       <a class="btn" href="/auth/login">Войти через Discord</a>
+    <% } %>
+    <% if (locals.tariffs && tariffs.length) { const fmt = (n) => Number(n || 0).toLocaleString('ru-RU'); %>
+      <section class="home-tariffs" aria-labelledby="tariffs-h">
+        <h2 id="tariffs-h">DARK Coins — тарифы</h2>
+        <p class="home-tariffs-lead">Валюта платформы Dark для продвижения вашего сервера в каталоге сообществ. Оплата картой или по СБП, цена указана полностью.</p>
+        <div class="home-tariff-grid">
+          <% tariffs.forEach((t) => { %>
+            <div class="home-tariff">
+              <span class="home-tariff-name"><%= t.title %></span>
+              <b class="home-tariff-coins"><%= fmt(t.coins) %> <small>DARK Coins</small></b>
+              <span class="home-tariff-price"><%= fmt(t.rub) %> ₽</span>
+              <a class="btn" href="/wallet?pick=<%= t.key %>#rub">Купить</a>
+            </div>
+          <% }) %>
+          <div class="home-tariff">
+            <span class="home-tariff-name">Своя сумма</span>
+            <b class="home-tariff-coins"><%= fmt(R.MIN_RUB) %>–<%= fmt(R.MAX_RUB) %> <small>₽</small></b>
+            <span class="home-tariff-price">1 ₽ = <%= String(rate).replace('.', ',') %> DARK Coins</span>
+            <a class="btn btn-secondary" href="/wallet?pick=custom#rub">Пополнить</a>
+          </div>
+        </div>
+        <p class="home-tariffs-note">Нужен вход через Discord: монеты зачисляются на кошелёк вашего аккаунта сразу после оплаты.</p>
+      </section>
     <% } %>
     <p class="legal-links"><a href="/terms">Условия использования</a><span aria-hidden="true">·</span><a href="/privacy">Политика конфиденциальности</a></p>
   </div>

@@ -1,0 +1,155 @@
+// Buying DARK Coins for rubles through Platega, and the home page: the whole path is visible (tariff, price, «Оплатить»),
+// a click without the payment keys gives the stub, one operation never exceeds 10 000 ₽ (a sum of one's own included),
+// the payment request is what the docs ask for, the callback is checked by the shop's keys and credits once, and the
+// home page's features open a description when pressed. Platega is faked.
+process.env.DATABASE_PATH = './data/test_payments.sqlite';
+process.env.WEB_BASE_URL = 'https://dark.example';
+process.env.BOT_OWNER_IDS = '100000000000000001';
+delete process.env.PLATEGA_MERCHANT_ID; delete process.env.PLATEGA_SECRET;
+const fs = require('fs'); const path = require('path');
+fs.mkdirSync('./data', { recursive: true });
+['', '-shm', '-wal'].forEach((x) => fs.rmSync(process.env.DATABASE_PATH + x, { force: true }));
+const stub = (rel, exports) => { const f = require.resolve(path.join('..', 'web', rel)); require.cache[f] = { id: f, filename: f, loaded: true, exports }; };
+stub('middleware/ensureAuth.js', { ensureAuth: (q, s, n) => n(), signedIn: (q, s, n) => { q.user = { id: q.get('x-user') || '200000000000000002' }; n(); } });
+stub('discordApi.js', { getBotGuildIds: async () => [], getGuildChannels: async () => [], getGuildRoles: async () => [], getGuild: async (id) => ({ id, name: 'S', icon: null }), getUsers: async (ids) => Object.fromEntries(ids.map((i) => [i, { name: 'n' + i, avatar: '' }])), botApi: {} });
+const express = require('express');
+const ejs = require('ejs');
+
+(async () => {
+  const db = require('../db'); await db.init();
+  const { RubOrder } = db;
+  const rub = require('../bot/modules/rubShop');
+  const coins = require('../bot/modules/darkCoins');
+  const results = [];
+  const test = async (l, f) => { try { await f(); results.push({ l, ok: true }); } catch (e) { results.push({ l, ok: false, e: e.stack.split('\n').slice(0, 3).join(' | ') }); } };
+  const assert = (c, m) => { if (!c) throw new Error(m); };
+  const U = '200000000000000002'; const OWNER = '100000000000000001';
+  const fail = async (f) => { try { await f(); return null; } catch (e) { e.message = String(e.message).replace(/\u00a0/g, ' '); return e; } };
+
+  // ---- the limits ----
+  await test('tariffs: each has a price in rubles, never above 10 000 ₽; the owner cannot set a higher one', async () => {
+    const p = await rub.packages();
+    assert(Object.values(p).every((x) => x.rub >= 1 && x.rub <= 10000 && x.coins > 0 && x.title), JSON.stringify(p));
+    const vals = Object.fromEntries(Object.keys(p).map((k) => [k, { coins: p[k].coins, rub: p[k].rub, on: true }]));
+    const e = await fail(() => rub.setPackages(OWNER, { ...vals, xl: { coins: 50000, rub: 10001, on: true } }));
+    assert(e && /10 000/.test(e.message), e?.message);
+    assert(await fail(() => rub.setPackages(U, vals)), 'not the owner');
+    await rub.setPackages(OWNER, { ...vals, xl: { coins: 12000, rub: 10000, on: true } }, '1.5');
+    assert((await rub.packages()).xl.rub === 10000 && await rub.rate() === 1.5, 'saved');
+  });
+  await test('a sum of one\'s own: from 50 to 10 000 ₽, coins by the rate', async () => {
+    assert(/от 50/.test((await fail(() => rub.quote({ pkg: 'custom', amount: 49 }))).message), 'too small');
+    assert(/10 000/.test((await fail(() => rub.quote({ pkg: 'custom', amount: 10001 }))).message), 'too big');
+    const q = await rub.quote({ pkg: 'custom', amount: '10 000' });
+    assert(q.amount === 10000 && q.coins === 15000, JSON.stringify(q));
+    assert(await fail(() => rub.quote({ pkg: 'nope' })), 'unknown tariff');
+  });
+
+  // ---- the stub ----
+  await test('without the payment keys «Оплатить» answers with the stub and makes no order', async () => {
+    const e = await fail(() => rub.createPayment(U, { pkg: 's' }));
+    assert(e && e.stub && /пока недоступна/.test(e.message), e?.message);
+    assert(await RubOrder.count() === 0, 'no order');
+  });
+
+  // ---- with the keys: the request, the form, the callback ----
+  process.env.PLATEGA_MERCHANT_ID = 'merchant-uuid'; process.env.PLATEGA_SECRET = 'secret-key';
+  const calls = [];
+  let answer = { transactionId: 'tx-1', status: 'PENDING', redirect: 'https://pay.form.example/?id=tx-1', expiresIn: '00:15:00' };
+  let status = { status: 'PENDING', paymentDetails: { amount: 99, currency: 'RUB' } };
+  rub._setFetch(async (url, o) => { calls.push({ url, o }); const body = o.method === 'GET' ? status : answer; return { ok: true, status: 200, json: async () => body }; });
+  let order;
+  await test('the payment request follows the docs: v2 process, the shop\'s headers, RUB, return URLs, metadata.user_email', async () => {
+    const r = await rub.createPayment(U, { pkg: 's' });
+    order = r.order; const c = calls[0]; const b = JSON.parse(c.o.body);
+    assert(c.url === 'https://api.payplatform.cc/v2/transaction/process' && c.o.method === 'POST', c.url);
+    assert(c.o.headers['X-MerchantId'] === 'merchant-uuid' && c.o.headers['X-Secret'] === 'secret-key', 'headers');
+    assert(b.paymentDetails.amount === 99 && b.paymentDetails.currency === 'RUB' && b.payload === `rub:${order.id}`, JSON.stringify(b));
+    assert(b.return === `https://dark.example/wallet?paid=${order.id}` && b.failedUrl === `https://dark.example/wallet?payfail=${order.id}`, 'return urls');
+    assert(b.metadata.user_email === `${U}@mail.ru` && b.metadata.userId === U && b.description.includes('DARK Coins'), JSON.stringify(b.metadata));
+    await order.reload();
+    assert(order.transactionId === 'tx-1' && r.url === 'https://pay.form.example/?id=tx-1' && order.payUrl === r.url, 'form address from the answer');
+  });
+  const H = (o = {}) => ({ 'x-merchantid': 'merchant-uuid', 'x-secret': 'secret-key', ...o });
+  await test('callback: a wrong secret is refused (401) and credits nothing', async () => {
+    const r = await rub.handleCallback(H({ 'x-secret': 'wrong' }), { id: 'tx-1', amount: 99, currency: 'RUB', status: 'CONFIRMED', payload: `rub:${order.id}` });
+    assert(r.code === 401, JSON.stringify(r));
+    assert(await coins.balanceOf(U) === 0, 'nothing credited');
+  });
+  await test('callback: a sum that does not match the order credits nothing', async () => {
+    const r = await rub.handleCallback(H(), { id: 'tx-1', amount: 1, currency: 'RUB', status: 'CONFIRMED', payload: `rub:${order.id}` });
+    assert(r.code === 200 && r.result === 'mismatch' && await coins.balanceOf(U) === 0, JSON.stringify(r));
+  });
+  await test('callback: CONFIRMED credits the coins once; the same callback again changes nothing', async () => {
+    const body = { id: 'tx-1', amount: 99, currency: 'RUB', status: 'CONFIRMED', paymentMethod: 2, payload: `rub:${order.id}` };
+    const r1 = await rub.handleCallback(H(), body);
+    const r2 = await rub.handleCallback(H(), body);
+    await order.reload();
+    assert(r1.result === 'paid' && r2.result === 'duplicate' && order.status === 'paid', `${r1.result} ${r2.result}`);
+    assert(await coins.balanceOf(U) === 100, 'credited once: ' + await coins.balanceOf(U));
+  });
+  await test('CANCELED closes an unpaid order; the return page asks Platega when the callback is late', async () => {
+    answer = { transactionId: 'tx-2', status: 'PENDING', url: 'https://pay.form.example/?id=tx-2', expiresIn: '00:15:00' };
+    const { order: o2 } = await rub.createPayment(U, { pkg: 'custom', amount: 500 });
+    assert(o2.coins === 750 && o2.amount === 500, 'custom sum by the rate');
+    const r = await rub.handleCallback(H(), { id: 'tx-2', amount: 500, currency: 'RUB', status: 'CANCELED', payload: `rub:${o2.id}` });
+    await o2.reload(); assert(r.result === 'canceled' && o2.status === 'canceled', r.result);
+    answer = { transactionId: 'tx-3', status: 'PENDING', redirect: 'https://pay.form.example/?id=tx-3' };
+    const { order: o3 } = await rub.createPayment(U, { pkg: 'm' });
+    status = { status: 'CONFIRMED', paymentDetails: { amount: o3.amount, currency: 'RUB' } };
+    const back = await rub.check(o3.id, U);
+    assert(back.status === 'paid' && calls.some((c) => c.o.method === 'GET' && c.url.endsWith('/transaction/tx-3')), back.status);
+    assert(!(await rub.check(o3.id, '300000000000000003')), 'someone else\'s order is not shown');
+  });
+  await test('an answer without a payment form is refused, the order closed', async () => {
+    answer = { transactionId: 'tx-4', status: 'PENDING', url: 'http://not-https.example' };
+    const e = await fail(() => rub.createPayment(U, { pkg: 's' }));
+    assert(e && /неполными/.test(e.message) && (await RubOrder.findOne({ order: [['id', 'DESC']] })).status === 'canceled', e?.message);
+  });
+  await test('the callback is mounted before the CSRF guard (Platega is a server, not a browser)', async () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'web', 'index.js'), 'utf8');
+    const cb = src.indexOf("app.post('/pay/platega/callback'"); const guard = src.indexOf('app.use(csrfGuard)');
+    assert(cb > 0 && guard > 0 && cb < guard, 'order');
+  });
+
+  // ---- the pages ----
+  delete process.env.PLATEGA_MERCHANT_ID; delete process.env.PLATEGA_SECRET;
+  const app = express(); app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views'));
+  app.use(express.urlencoded({ extended: false }));
+  app.use('/wallet', require('../web/routes/wallet'));
+  app.use((err, req, res, next) => res.status(500).send(String(err.stack)));
+  const srv = app.listen(0); const root = `http://127.0.0.1:${srv.address().port}`;
+  await test('wallet: tariffs with names, coins, a price in ₽ and «Оплатить»; a sum of one\'s own up to 10 000 ₽', async () => {
+    const html = await (await fetch(`${root}/wallet`)).text();
+    for (const t of ['Купить DARK Coins за рубли', 'Старт', '99 ₽', 'Оплатить 99 ₽', 'Своя сумма', 'max="10000"', 'action="/wallet/pay"']) assert(html.includes(t), 'missing ' + t);
+  });
+  await test('wallet: «Оплатить» without the keys is clickable and shows the stub message', async () => {
+    const r = await fetch(`${root}/wallet/pay`, { method: 'POST', body: new URLSearchParams({ pkg: 's' }), redirect: 'manual' });
+    assert(r.status === 302 && /pay=soon/.test(r.headers.get('location')), r.headers.get('location'));
+    const html = await (await fetch(root + r.headers.get('location').replace(/#.*/, ''))).text();
+    assert(html.includes('Оплата пока недоступна'), 'stub shown');
+  });
+  await test('wallet: a sum above the limit is refused with the reason', async () => {
+    process.env.PLATEGA_MERCHANT_ID = 'merchant-uuid'; process.env.PLATEGA_SECRET = 'secret-key';
+    const r = await fetch(`${root}/wallet/pay`, { method: 'POST', body: new URLSearchParams({ pkg: 'custom', amount: '15000' }), redirect: 'manual' });
+    assert(/err=/.test(r.headers.get('location')) && decodeURIComponent(r.headers.get('location')).replace(/\u00a0/g, ' ').includes('10 000'), decodeURIComponent(r.headers.get('location')));
+    delete process.env.PLATEGA_MERCHANT_ID; delete process.env.PLATEGA_SECRET;
+  });
+  srv.close();
+
+  await test('home page: every feature (and «Сообщества») opens a description; tariffs with prices and «Купить»', async () => {
+    const html = await ejs.renderFile(path.join(__dirname, '..', 'web', 'views', 'login.ejs'), { user: null, season: null, tariffs: Object.values(await rub.packages()), rate: 1, R: rub });
+    for (const k of ['levels', 'mod', 'automod', 'rr', 'music', 'alerts', 'communities']) {
+      assert(html.includes(`id="f-${k}"`) && html.includes(`for="f-${k}"`) && html.includes(`id="p-${k}"`), 'feature ' + k);
+    }
+    assert(html.includes('Сообщества') && html.includes('href="/communities"'), 'communities');
+    assert(html.includes('99 ₽') && html.includes('href="/wallet?pick=s#rub"') && html.includes('>Купить<'), 'tariffs');
+    const css = require('../web/styles').stylesheet().text;
+    assert(css.includes('#f-communities:checked ~ .feature-panels #p-communities'), 'the description opens on click');
+  });
+
+  const bad = results.filter((r) => !r.ok);
+  results.forEach((r) => console.log(`${r.ok ? '✅' : '❌'} ${r.l}${r.ok ? '' : '\n   ' + r.e}`));
+  console.log(`\n${results.length - bad.length}/${results.length} passed`);
+  process.exit(bad.length ? 1 : 0);
+})();

@@ -18,12 +18,57 @@
     <% if (done === 'daily') { %><%- include('../partials/flash', { head: 'Бонус получен:', text: '+' + got + ' DARK Coins.', param: 'done,got' }) %><% } %>
     <% if (done === 'held') { %><%- include('../partials/flash', { text: 'Бонус засчитан и ждёт проверки: сегодня платформа уже выдала много монет. Он придёт после решения администрации.', param: 'done,got' }) %><% } %>
     <% if (frozen) { %><div class="card mod-alert"><p style="margin:0">Кошелёк заморожен администрацией платформы: награды не начисляются, тратить нельзя.</p></div><% } %>
+    <% if (paySoon) { %><%- include('../partials/flash', { error: true, head: 'Оплата пока недоступна.', text: 'Платёжная система подключается — скоро можно будет оплатить картой или по СБП. Попробуйте позже.', param: 'pay,pick' }) %><% } %>
+    <% if (rubOrder) { const ro = rubOrder; %>
+      <div class="card wl-order" id="rub-order">
+        <% if (ro.status === 'paid') { %>
+          <div><b>Оплачено: заказ №<%= ro.id %></b><span class="muted">На кошелёк зачислено <%= fmt(ro.coins) %> DARK Coins за <%= fmt(ro.amount) %> ₽.</span></div>
+        <% } else if (ro.status === 'created' && ro.payUrl) { %>
+          <div><b>Заказ №<%= ro.id %>: <%= fmt(ro.coins) %> DARK Coins за <%= fmt(ro.amount) %> ₽</b><span class="muted">Откроется защищённая платёжная форма: карта или СБП. Монеты придут на этот кошелёк сразу после оплаты.</span></div>
+          <a class="btn" href="<%= ro.payUrl %>" rel="noopener noreferrer">Перейти к оплате <%= fmt(ro.amount) %> ₽</a>
+        <% } else { %>
+          <div><b>Заказ №<%= ro.id %> не оплачен</b><span class="muted">Оплата отменена или не прошла — деньги не списаны. Можно выбрать тариф и попробовать снова.</span></div>
+        <% } %>
+      </div>
+    <% } %>
     <% if (order && orderLink) { %>
       <div class="card wl-order">
         <div><b>Заказ №<%= order.id %>: <%= fmt(order.coins) %> DARK Coins за <%= fmt(order.stars) %> ⭐</b><span class="muted">Откройте бота в Telegram — он пришлёт счёт. Заказ действует 24 часа, монеты придут на этот кошелёк сразу после оплаты.</span></div>
         <a class="btn" href="<%= orderLink %>" target="_blank" rel="noopener">Оплатить в Telegram</a>
       </div>
     <% } %>
+    <div class="card wl-rub" id="rub">
+      <div class="wl-rub-head">
+        <h2>Купить DARK Coins за рубли</h2>
+        <span class="muted">Карта или СБП · до <%= fmt(R.MAX_RUB) %> ₽ за одну оплату</span>
+      </div>
+      <div class="wl-tariffs">
+        <% Object.values(rubPackages).filter((p) => p.on).forEach((p) => { %>
+          <form method="post" action="/wallet/pay" class="wl-tariff<%= pick === p.key ? ' picked' : '' %>">
+            <input type="hidden" name="pkg" value="<%= p.key %>" />
+            <span class="wl-tariff-name"><%= p.title %></span>
+            <b class="wl-tariff-coins"><%= fmt(p.coins) %> <small>DARK Coins</small></b>
+            <span class="wl-tariff-price"><%= fmt(p.rub) %> ₽</span>
+            <button class="btn" type="submit"<%= frozen ? ' disabled' : '' %>>Оплатить <%= fmt(p.rub) %> ₽</button>
+          </form>
+        <% }) %>
+        <form method="post" action="/wallet/pay" class="wl-tariff wl-custom<%= pick === 'custom' ? ' picked' : '' %>">
+          <input type="hidden" name="pkg" value="custom" />
+          <span class="wl-tariff-name">Своя сумма</span>
+          <label class="wl-amount"><span class="sr-only">Сумма в рублях</span><input type="number" name="amount" min="<%= R.MIN_RUB %>" max="<%= R.MAX_RUB %>" step="1" required placeholder="Сумма" title="От <%= R.MIN_RUB %> до <%= fmt(R.MAX_RUB) %> ₽" inputmode="numeric" /><em>₽</em></label>
+          <span class="muted wl-rate">1 ₽ = <%= String(rubRate).replace('.', ',') %> DARK Coins</span>
+          <button class="btn" type="submit"<%= frozen ? ' disabled' : '' %>>Оплатить</button>
+        </form>
+      </div>
+      <p class="hint" style="margin-bottom:0">Цена указана полностью, без скрытых комиссий. После нажатия «Оплатить» откроется платёжная форма Platega; монеты придут на кошелёк аккаунта Discord, с которого вы вошли. <%= rubOn ? '' : 'Оплата в рублях ещё подключается — кнопка покажет, когда она заработает.' %> Вопросы по оплате: <a href="/terms">условия</a>.</p>
+      <% if (rubOrders.length) { const RST = { created: 'не оплачен', paid: 'оплачен', canceled: 'отменён', chargeback: 'возврат' }; %>
+        <h3 class="econ-sub">Мои оплаты в рублях</h3>
+        <div class="table-scroll"><table>
+          <thead><tr><th>№</th><th>Создан</th><th>Тариф</th><th>Сумма</th><th>Состояние</th><th></th></tr></thead>
+          <tbody><% rubOrders.forEach((o) => { const live = o.status === 'created' && o.payUrl && Date.now() - new Date(o.createdAt).getTime() < 3600000; %><tr><td>#<%= o.id %></td><td class="nowrap"><%= when(o.createdAt) %></td><td class="nowrap"><%= o.packageKey === 'custom' ? 'Своя сумма' : (R.TITLE[o.packageKey] || o.packageKey) %> · <%= fmt(o.coins) %></td><td class="nowrap"><%= fmt(o.amount) %> ₽</td><td><%= o.status === 'created' && !live ? 'истёк' : (RST[o.status] || o.status) %></td><td><% if (live) { %><a class="btn btn-secondary" href="/wallet?pay=<%= o.id %>#rub-order">Оплатить</a><% } %></td></tr><% }) %></tbody>
+        </table></div>
+      <% } %>
+    </div>
     <div class="cm-show-grid">
       <div class="card">
         <div class="appeal-status"><h2>Баланс</h2><span class="cm-balance"><b><%= fmt(balance) %></b> <span>DARK Coins</span></span></div>

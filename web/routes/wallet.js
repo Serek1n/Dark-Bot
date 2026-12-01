@@ -8,13 +8,18 @@ const { rateLimit } = require('../middleware/rateLimit');
 const router = express.Router();
 const coins = () => require('../../bot/modules/darkCoins');
 const shop = () => require('../../bot/modules/telegramShop');
+const rub = () => require('../../bot/modules/rubShop');
 const db = () => require('../../db');
 const limit = rateLimit({ windowMs: 60 * 1000, max: 15, message: 'Слишком много запросов. Подождите минуту.' });
 const back = (q) => `/wallet${q ? `?${q}` : ''}`;
 
 router.get('/', signedIn, async (req, res) => {
   const me = req.user.id;
-  const { DarkCoinPending, DarkCoinOrder } = db();
+  const { DarkCoinPending, DarkCoinOrder, RubOrder } = db();
+  const [rubPackages, rubRate, rubOrders] = await Promise.all([rub().packages(), rub().rate(), RubOrder.findAll({ where: { userId: me }, order: [['id', 'DESC']], limit: 10 })]);
+  // back from the payment form (or a fresh order): its state, asked from Platega when the callback is late
+  const rubId = Number(req.query.paid || req.query.payfail || req.query.pay) || 0;
+  const rubOrder = rubId ? await rub().check(rubId, me) : null;
   const [balance, log, pending, daily, earn, packages, orders, frozen] = await Promise.all([
     coins().balanceOf(me), coins().history(me, 30),
     DarkCoinPending.findAll({ where: { wallet: me }, order: [['id', 'DESC']], limit: 20 }),
@@ -27,7 +32,7 @@ router.get('/', signedIn, async (req, res) => {
     order = await DarkCoinOrder.findOne({ where: { id: Number(req.query.order) || 0, userId: me, status: 'created' } });
     if (order) orderLink = `https://t.me/${await shop().username().catch(() => null)}?start=${order.token}`;
   }
-  res.render('wallet/index', { order, orderLink, title: 'Кошелёк DARK Coins', balance, log, pending, daily, earn, packages, orders, frozen, tg: shop().enabled() && (await shop().status()).ok,
+  res.render('wallet/index', { rubPackages, rubRate, rubOrders, rubOrder, rubOn: rub().enabled(), R: rub(), pick: String(req.query.pick || ''), paySoon: req.query.pay === 'soon', order, orderLink, title: 'Кошелёк DARK Coins', balance, log, pending, daily, earn, packages, orders, frozen, tg: shop().enabled() && (await shop().status()).ok,
     done: req.query.done || null, got: Number(req.query.got) || 0, error: req.query.err ? String(req.query.err).slice(0, 200) : null });
 });
 
@@ -49,6 +54,19 @@ router.post('/buy', signedIn, limit, async (req, res) => {
   } catch (e) {
     if (!(e instanceof shop().ShopError) && !(e instanceof coins().CoinError)) throw e;
     res.redirect(back(`err=${encodeURIComponent(e.message)}`));
+  }
+});
+
+// «Оплатить» a tariff or a sum of one's own in rubles (Platega). Without the payment keys: the stub message.
+router.post('/pay', signedIn, limit, async (req, res) => {
+  const choice = { pkg: String(req.body.pkg || ''), amount: req.body.amount };
+  try {
+    const { order } = await rub().createPayment(req.user.id, choice);
+    res.redirect(back(`pay=${order.id}#rub`)); // the page shows the link to the form (a form may not redirect to another site)
+  } catch (e) {
+    if (!(e instanceof rub().PayError) && !(e instanceof coins().CoinError)) throw e;
+    if (e.stub) return res.redirect(back(`pay=soon&pick=${encodeURIComponent(choice.pkg)}#rub`));
+    res.redirect(back(`err=${encodeURIComponent(e.message)}#rub`));
   }
 });
 

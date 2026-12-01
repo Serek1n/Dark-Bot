@@ -260,6 +260,28 @@
             </div>
           </div>
         </div>
+        <div class="card pf-sec" id="rubpacks">
+          <h2>Тарифы в рублях (Platega)</h2>
+          <% if (rubOn) { %><p class="pf-tg ok">Ключи Platega заданы: оплата работает. Адрес для колбэков в кабинете Platega: <code><%= (locals.baseUrl || '') %>/pay/platega/callback</code></p><% } else { %><p class="pf-tg bad"><b>Оплата не подключена.</b> Задайте PLATEGA_MERCHANT_ID и PLATEGA_SECRET в .env — до этого кнопка «Оплатить» показывает заглушку.</p><% } %>
+          <p class="hint pf-note">Одна оплата — не больше <%= fmt(RUB.MAX_RUB) %> ₽ (требование платёжной системы для новых проектов), своя сумма — от <%= RUB.MIN_RUB %> ₽.</p>
+          <div class="pf-packs">
+            <% Object.values(rubPackages).forEach((p) => { %>
+              <div class="pf-pack<%= p.on ? '' : ' off' %>">
+                <label class="checkbox-row pf-pack-sw"><span><%= p.title %></span><input type="checkbox" name="ron_<%= p.key %>" <%= p.on ? 'checked' : '' %> /></label>
+                <label class="pf-pack-row"><span class="pf-input"><input type="number" name="rcoins_<%= p.key %>" min="1" max="1000000" value="<%= p.coins %>" aria-label="Монет в тарифе «<%= p.title %>»" /><em>монет</em></span></label>
+                <label class="pf-pack-row"><span class="pf-input"><input type="number" name="rprice_<%= p.key %>" min="1" max="<%= RUB.MAX_RUB %>" value="<%= p.rub %>" aria-label="Цена тарифа «<%= p.title %>» в рублях" /><em>₽</em></span></label>
+              </div>
+            <% }) %>
+          </div>
+          <label class="pf-field" for="rubRate"><span>Своя сумма: монет за 1 ₽</span><span class="pf-input"><input id="rubRate" type="number" name="rubRate" min="0.01" max="100" step="0.01" value="<%= rubRate %>" /><em>монет</em></span></label>
+          <% if (rubPaid.length) { %>
+            <h3 class="pf-sub">Последние оплаты в рублях</h3>
+            <div class="table-scroll"><table>
+              <thead><tr><th>№</th><th>Кто</th><th>Монет</th><th>Сумма</th><th>Оплачен</th></tr></thead>
+              <tbody><% rubPaid.forEach((o) => { %><tr><td class="muted">#<%= o.id %></td><td class="nowrap"><%= name(o.userId) %></td><td class="num"><%= fmt(o.coins) %></td><td class="num"><%= fmt(o.amount) %> ₽</td><td class="nowrap"><%= o.paidAt ? when(o.paidAt) : '—' %></td></tr><% }) %></tbody>
+            </table></div>
+          <% } %>
+        </div>
         <div class="card pf-sec" id="earn">
           <h2>Правила заработка</h2>
           <p class="hint pf-note">Сегодня автоматически выдано: <b><%= fmt(emitted) %></b> из <b><%= fmt(earn.emissionPerDay) %></b>. Сверх предела награды ждут вашего решения.</p>
