@@ -1,5 +1,5 @@
 // Buying DARK Coins for rubles through Platega, and the home page: the whole path is visible (tariff, price, «Оплатить»),
-// a click without the payment keys gives the stub, one operation never exceeds 10 000 ₽ (a sum of one's own included),
+// a click without the payment keys gives the stub, one operation never exceeds 10 000 ₽,
 // the payment request is what the docs ask for, the callback is checked by the shop's keys and credits once, and the
 // home page's features open a description when pressed. Platega is faked.
 process.env.DATABASE_PATH = './data/test_payments.sqlite';
@@ -153,10 +153,11 @@ const ejs = require('ejs');
   app.use('/wallet', require('../web/routes/wallet'));
   app.use((err, req, res, next) => res.status(500).send(String(err.stack)));
   const srv = app.listen(0); const root = `http://127.0.0.1:${srv.address().port}`;
-  await test('wallet: tariffs with names, coins, a price in ₽ and «Оплатить»; a sum of one\'s own up to 10 000 ₽', async () => {
+  await test('wallet: tariffs with names, coins, a price in ₽ and «Оплатить»', async () => {
     const html = await (await fetch(`${root}/wallet`)).text();
     for (const t of ['Купить DARK Coins за рубли', 'Старт', '99 ₽', 'Оплатить 99 ₽', 'action="/wallet/pay"']) assert(html.includes(t), 'missing ' + t);
     assert(!html.includes('Своя сумма') && !html.includes('name="amount"'), 'no sum of one\'s own');
+    assert(!html.replace(/\u00a0/g, ' ').includes('за одну оплату'), 'no limit line for the buyer');
     assert(!html.includes('Купить за Telegram Stars') && !html.includes('action="/wallet/buy"'), 'no Stars on the wallet');
   });
   await test('wallet: «Оплатить» without the keys is clickable and shows the stub message', async () => {

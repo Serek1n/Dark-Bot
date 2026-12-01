@@ -151,7 +151,7 @@ fs.rmSync(process.env.MEDIA_DIR, { recursive: true, force: true });
     const p = await (await fetch(base + '/privacy')).text();
     ['хеш IP-адреса', 'копия текста этого сообщения', 'через 14 дней', 'Platega', 'href="/me"', '18+', 'не связан с Discord'].forEach((s) => assert(p.includes(s), 'privacy: ' + s));
     const t = await (await fetch(base + '/terms')).text();
-    ['DARK Coins', 'не имеют денежной стоимости', 'Каталог сообществ', '10 000 ₽', 'азартные игры', 'не связан с Discord'].forEach((s) => assert(t.includes(s), 'terms: ' + s));
+    ['DARK Coins', 'не имеют денежной стоимости', 'Каталог сообществ', 'Platega', 'азартные игры', 'не связан с Discord'].forEach((s) => assert(t.includes(s), 'terms: ' + s));
   });
 
   server.close();

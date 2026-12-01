@@ -1,6 +1,21 @@
 [
  {
   "bot": "3.22.3",
+  "panel": "3.43.2",
+  "date": "2026-12-02",
+  "botChanges": [],
+  "panelChanges": [
+   "Убрана надпись про лимит 10 000 ₽ за оплату в кошельке, на главной и в условиях"
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "The 10,000 ₽ per payment line is gone from the wallet, the home page and the terms"
+   ]
+  }
+ },
+ {
+  "bot": "3.22.3",
   "panel": "3.43.1",
   "date": "2026-12-02",
   "botChanges": [],
