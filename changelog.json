@@ -1,6 +1,31 @@
 [
  {
   "bot": "3.22.3",
+  "panel": "3.44.0",
+  "date": "2026-12-02",
+  "botChanges": [],
+  "panelChanges": [
+   "Пользовательское соглашение и Политика конфиденциальности — по шаблонам платёжной системы",
+   "Соглашение, п. 2.1: что получает покупатель — DARK Coins и на что они идут",
+   "Новая страница «Поддержка» с контактами; ссылка на неё на главной",
+   "Документы и поддержка — внизу каждой страницы и в меню панели, до и после входа",
+   "Подробные правила и данные бота переехали на /terms/bot и /privacy/bot",
+   "Тестовый вход для модераторов платёжной системы по ссылке с ключом"
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "User Agreement and Privacy Policy follow the payment provider's templates",
+    "The Agreement (2.1) says exactly what a buyer gets: DARK Coins and what they are for",
+    "New «Support» page with contacts; linked from the home page",
+    "Documents and support at the bottom of every page and in the panel menu",
+    "The bot's detailed rules and data moved to /terms/bot and /privacy/bot",
+    "Test sign-in for the payment provider's moderators by a link with a key"
+   ]
+  }
+ },
+ {
+  "bot": "3.22.3",
   "panel": "3.43.2",
   "date": "2026-12-02",
   "botChanges": [],

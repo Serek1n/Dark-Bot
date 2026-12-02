@@ -611,3 +611,18 @@ html.lb-lock { overflow: hidden; }
 .pf-pay-find input { flex: 1 1 auto; min-width: 0; }
 .pf-txid { font-family: var(--mono, monospace); font-size: var(--fs-12); }
 @media (max-width: 900px) { .pf-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* /support: the contacts */
+.sp-contacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 16px 0 8px; }
+.sp-contact { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--hairline); border-radius: var(--r-14); background: var(--panel); min-width: 0; }
+.sp-contact span { font-size: var(--fs-13); color: var(--fog); }
+.sp-contact a, .sp-contact b { font-size: var(--fs-16); overflow-wrap: anywhere; }
+.legal-more { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--hairline-soft); font-size: var(--fs-14); color: var(--fog); }
+/* documents and support on every page */
+.site-footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 10px; margin: 28px 0 8px; font-size: var(--fs-13); color: var(--fog); position: relative; z-index: 1; }
+.site-footer a { color: var(--fog); }
+.site-footer a:hover { color: var(--paper); }
+.nd-docs { display: flex; flex-wrap: wrap; gap: 2px 10px; padding: 6px 12px; font-size: var(--fs-12); }
+.nd-docs a { color: var(--fog); }
+.nd-docs a:hover { color: var(--paper); }
+.home-support { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-14); color: var(--fog); }
+.home-support:hover { color: var(--paper); }

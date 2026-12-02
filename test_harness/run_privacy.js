@@ -148,10 +148,23 @@ fs.rmSync(process.env.MEDIA_DIR, { recursive: true, force: true });
   });
 
   await test('legal pages tell what is really kept and link to «Мои данные»', async () => {
-    const p = await (await fetch(base + '/privacy')).text();
+    const p = await (await fetch(base + '/privacy/bot')).text();
     ['хеш IP-адреса', 'копия текста этого сообщения', 'через 14 дней', 'Platega', 'href="/me"', '18+', 'не связан с Discord'].forEach((s) => assert(p.includes(s), 'privacy: ' + s));
-    const t = await (await fetch(base + '/terms')).text();
+    const t = await (await fetch(base + '/terms/bot')).text();
     ['DARK Coins', 'не имеют денежной стоимости', 'Каталог сообществ', 'Platega', 'азартные игры', 'не связан с Discord'].forEach((s) => assert(t.includes(s), 'terms: ' + s));
+  });
+
+  await test('the payment provider\'s documents: its templates word for word, with the service, the date, 2.1 and the contacts filled in', async () => {
+    process.env.SUPPORT_EMAIL = 'help@darkbot.space'; process.env.SUPPORT_TELEGRAM = '@darksupport';
+    const a = await (await fetch(base + '/terms')).text();
+    for (const x of ['Пользовательское соглашение', 'Редакция от 2 декабря 2026 г.', 'онлайн-сервиса Dark — сайт', '2.1. Сервис предоставляет цифровой товар — DARK Coins', '«AS IS» («как есть»)', '7.4. Для рассмотрения вопроса о возврате Пользователь обязан обратиться в службу поддержки в течение 24 часов с момента оплаты.', '7.6. Пользователь подтверждает, что обязуется не инициировать возврат платежа (chargeback)', 'help@darkbot.space', '@darksupport', 'href="/support"']) assert(a.includes(x), 'agreement: ' + x);
+    assert(!a.includes('ваш сайт') && !a.includes('Укажите актуальную дату') && !a.includes('включая, но не ограничиваясь: информационные материалы'), 'no template placeholders and no generic 2.1');
+    const p = await (await fetch(base + '/privacy')).text();
+    for (const x of ['Политика конфиденциальности', 'Редакция от 2 декабря 2026 г.', 'при использовании сервиса Dark — сайт', 'идентификаторы аккаунта (логин, ID, никнейм и т.п.);', '7.2. Продолжение использования Сервиса после внесения изменений означает согласие Пользователя с новой редакцией Политики.', 'help@darkbot.space']) assert(p.includes(x), 'policy: ' + x);
+    assert(!p.includes('ваш сайт') && !p.includes('Укажите актуальную дату'), 'no placeholders');
+    const sp = await (await fetch(base + '/support')).text();
+    assert(sp.includes('mailto:help@darkbot.space') && sp.includes('https://t.me/darksupport') && sp.includes('номер заказа'), 'support page');
+    delete process.env.SUPPORT_EMAIL; delete process.env.SUPPORT_TELEGRAM;
   });
 
   server.close();

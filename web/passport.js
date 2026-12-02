@@ -10,7 +10,8 @@ function slimUser(p) {
   return {
     id: p.id, username: p.username, global_name: p.global_name || null, avatar: p.avatar || null,
     guilds: slimGuilds(p.guilds), guildsAt: p.guildsAt, guildsOkAt: p.guildsOkAt,
-    accessToken: encrypt(p.accessToken), refreshToken: encrypt(p.refreshToken)
+    accessToken: encrypt(p.accessToken), refreshToken: encrypt(p.refreshToken),
+    ...(p.demo ? { demo: true } : {})
   };
 }
 

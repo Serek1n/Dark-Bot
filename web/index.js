@@ -150,6 +150,7 @@ app.use('/', legalRoutes); // public pages: /terms and /privacy (required by Dis
 const loginLimit = rateLimit({ windowMs: 10 * 60_000, max: 30, key: (req) => req.ip, message: 'Слишком много попыток входа. Подождите несколько минут.' });
 const changeLimit = rateLimit({ windowMs: 60_000, max: 120 });
 app.use('/auth/login', loginLimit);
+app.use('/auth/demo', loginLimit);
 app.use('/auth/callback', loginLimit);
 app.use('/dashboard', (req, res, next) => (req.method === 'GET' || req.method === 'HEAD' ? next() : changeLimit(req, res, next)));
 app.use('/auth', authRoutes);

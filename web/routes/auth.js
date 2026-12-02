@@ -22,6 +22,25 @@ router.get(
   }
 );
 
+// A test access for the payment provider's moderators (who have no account on our servers): with DEMO_LOGIN_KEY in .env
+// (at least 24 characters), /auth/demo/<key> signs in as a separate test user. It has no servers to manage and is never
+// a platform owner: it sees the wallet, the tariffs, payment and the catalog — what an ordinary person sees.
+const DEMO_ID = () => (/^\d{17,20}$/.test(String(process.env.DEMO_USER_ID || '')) ? String(process.env.DEMO_USER_ID) : '100000000000000777');
+function demoKeyOk(given) {
+  const key = String(process.env.DEMO_LOGIN_KEY || '');
+  if (key.length < 24) return false;
+  const a = Buffer.from(String(given || '')); const b = Buffer.from(key);
+  return a.length === b.length && require('crypto').timingSafeEqual(a, b);
+}
+router.get('/demo/:key', (req, res, next) => {
+  if (!demoKeyOk(req.params.key)) return res.status(404).render('error', { message: 'Страница не найдена.' });
+  const user = { id: DEMO_ID(), username: 'test-access', global_name: 'Тестовый доступ', avatar: null, guilds: [], guildsAt: Date.now(), guildsOkAt: Date.now() + 10 * 365 * 86400000, demo: true };
+  req.session.regenerate((err) => {
+    if (err) return next(err);
+    req.login(user, (e) => (e ? next(e) : res.redirect('/wallet')));
+  });
+});
+
 /** The Discord token of this session stops working at Discord too, not only here. Best effort: never holds the logout up. */
 function revokeToken(user) {
   try {
@@ -45,3 +64,4 @@ router.post('/logout', logout);
 
 module.exports = router;
 module.exports.safeNext = safeNext;
+module.exports.demoKeyOk = demoKeyOk;

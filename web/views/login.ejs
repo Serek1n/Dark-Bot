@@ -42,8 +42,9 @@
     <% } else { %>
       <a class="btn" href="/auth/login">Войти через Discord</a>
     <% } %>
+    <a class="home-support" href="/support"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11v-1a6.500 6.500 0 0113 0v1"/><rect x="2.5" y="10.5" width="3.500" height="5" rx="1.200"/><rect x="14" y="10.5" width="3.500" height="5" rx="1.200"/><path d="M16 15.500c0 1.400-1.600 2-4 2"/></svg>Поддержка</a>
     <% if (locals.offer) { %><a class="home-more" href="#offer">Тарифы и продвижение <span aria-hidden="true">↓</span></a><% } %>
-    <p class="legal-links"><a href="/terms">Условия использования</a><span aria-hidden="true">·</span><a href="/privacy">Политика конфиденциальности</a></p>
+    <p class="legal-links"><a href="/terms">Пользовательское соглашение</a><span aria-hidden="true">·</span><a href="/privacy">Политика конфиденциальности</a><span aria-hidden="true">·</span><a href="/support">Поддержка</a></p>
   </div>
   <% if (locals.offer) { %>
     <section class="home-offer" id="offer" aria-labelledby="offer-h">

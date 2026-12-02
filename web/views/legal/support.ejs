@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title }) %></head>
+<body>
+  <div class="night-sky"></div>
+  <main class="legal">
+    <%- include('../partials/page-tools') %>
+    <%- include('../partials/legal-header', { current: 'support' }) %>
+    <h1>Поддержка</h1>
+    <p>Поможем с оплатой и DARK Coins, ботом и панелью, каталогом сообществ. Напишите удобным способом — ответ придёт туда же.</p>
+
+    <% if (contacts.length) { %>
+      <div class="sp-contacts">
+        <% contacts.forEach((c) => { %>
+          <div class="sp-contact"><span><%= c.label %></span><% if (c.href) { %><a href="<%= c.href %>" rel="noopener noreferrer"<%= c.href.startsWith('http') ? ' target=_blank' : '' %>><%= c.value %></a><% } else { %><b><%= c.value %></b><% } %></div>
+        <% }) %>
+      </div>
+    <% } else { %>
+      <p class="legal-meta">Контакты поддержки скоро появятся здесь.</p>
+    <% } %>
+
+    <h2>Вопросы об оплате</h2>
+    <ul>
+      <li>Укажите номер заказа (он есть в «Кошельке DARK Coins» → «Мои оплаты в рублях») и ваш ID в Discord.</li>
+      <li>Если оплата прошла, а монеты не пришли, — проверим платёж и зачислим монеты.</li>
+      <li>Возврат рассматривается по обращению в течение 24 часов с момента оплаты — см. раздел 7 <a href="/terms">Пользовательского соглашения</a>.</li>
+      <li>Пожалуйста, не оформляйте возврат через банк, не написав нам: так вопрос решается быстрее.</li>
+    </ul>
+
+    <h2>Другие вопросы</h2>
+    <ul>
+      <li>Наказание на сервере — подайте апелляцию: <a href="/appeals">«Апелляции»</a>.</li>
+      <li>Свои данные можно скачать или удалить в разделе <a href="/me">«Мои данные»</a>.</li>
+      <li>Документы: <a href="/terms">Пользовательское соглашение</a>, <a href="/privacy">Политика конфиденциальности</a>.</li>
+    </ul>
+  </main>
+</body>
+</html>

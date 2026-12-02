@@ -203,7 +203,7 @@ const ejs = require('ejs');
     const html = await ejs.renderFile(path.join(__dirname, '..', 'web', 'views', 'login.ejs'), { user: null, season: null, offer });
     const hero = html.indexOf('class="login-page"'); const sec = html.indexOf('id="offer"');
     assert(sec > hero && html.includes('href="#offer"'), 'the offer is a section after the first screen, linked from it');
-    for (const t of ['бесплатны', 'Поднятие', 'DARK Coins в день', '99 ₽', '>Купить<', 'За что я плачу?', 'Platega', '@grzxfttl', 'Войти через Discord и купить']) assert(html.includes(t), 'missing ' + t);
+    for (const t of ['бесплатны', 'Поднятие', 'DARK Coins в день', '99 ₽', '>Купить<', 'За что я плачу?', 'Platega', 'href="/support"', 'Войти через Discord и купить']) assert(html.includes(t), 'missing ' + t);
   });
   await test('catalog: a «Продвинуть сервер» button in the header leads to the promotion page; no price strip in the list', async () => {
     const cm = require('../bot/modules/communities');
@@ -216,6 +216,35 @@ const ejs = require('ejs');
     const html = await ejs.renderFile(path.join(__dirname, '..', 'web', 'views', 'communities', 'promote.ejs'), { title: 'x', C: cm, plat: await cm.platform(), tariffs: Object.values(await rub.packages()), R: rub, user: null });
     for (const k of Object.values(cm.PROMOS)) assert(html.includes(k.label), k.label);
     assert(html.includes('id="tariffs"') && html.includes('99 ₽') && html.includes('href="/wallet?pick=s#rub"') && html.includes('>Купить<') && html.includes('Как это работает'), 'tariffs and steps');
+  });
+
+  await test('test access for the payment provider: only with a long DEMO_LOGIN_KEY, a separate user without servers, not an owner', async () => {
+    const auth = require('../web/routes/auth');
+    const app2 = express(); app2.set('view engine', 'ejs'); app2.set('views', path.join(__dirname, '..', 'web', 'views'));
+    let logged = null;
+    app2.use((q, r, n) => { q.session = { regenerate: (cb) => cb() }; q.login = (u, cb) => { logged = u; cb(); }; n(); });
+    app2.use('/auth', auth);
+    const sv = app2.listen(0); const b = `http://127.0.0.1:${sv.address().port}`;
+    try {
+      delete process.env.DEMO_LOGIN_KEY;
+      assert((await fetch(`${b}/auth/demo/anything-anything-anything-1`, { redirect: 'manual' })).status === 404, 'off without a key');
+      process.env.DEMO_LOGIN_KEY = 'short';
+      assert((await fetch(`${b}/auth/demo/short`, { redirect: 'manual' })).status === 404, 'a short key never works');
+      process.env.DEMO_LOGIN_KEY = 'k'.repeat(32);
+      assert((await fetch(`${b}/auth/demo/${'x'.repeat(32)}`, { redirect: 'manual' })).status === 404 && !logged, 'a wrong key');
+      const ok = await fetch(`${b}/auth/demo/${'k'.repeat(32)}`, { redirect: 'manual' });
+      assert(ok.status === 302 && ok.headers.get('location') === '/wallet' && logged && logged.demo && !logged.guilds.length, 'signed in as the test user');
+      assert(!coins.isPlatformOwner(logged.id) && logged.id !== OWNER, 'not an owner');
+    } finally { sv.close(); delete process.env.DEMO_LOGIN_KEY; }
+  });
+  await test('documents and support are linked on every page: home (and «Поддержка» on it), wallet, catalog, panel menu', async () => {
+    const home = await ejs.renderFile(path.join(__dirname, '..', 'web', 'views', 'login.ejs'), { user: null, season: null });
+    assert(home.includes('href="/support"') && home.includes('class="home-support"') && home.includes('Пользовательское соглашение'), 'home');
+    for (const f of ['wallet/index.ejs', 'communities/index.ejs', 'communities/promote.ejs', 'appeals/index.ejs', 'me/index.ejs', 'platform/index.ejs', 'guilds.ejs', 'error.ejs']) {
+      assert(fs.readFileSync(path.join(__dirname, '..', 'web', 'views', f), 'utf8').includes('site-footer'), 'footer on ' + f);
+    }
+    const sb = fs.readFileSync(path.join(__dirname, '..', 'web', 'views', 'partials', 'sidebar.ejs'), 'utf8');
+    assert(sb.includes('href="/terms"') && sb.includes('href="/privacy"') && sb.includes('href="/support"'), 'panel menu');
   });
 
   const bad = results.filter((r) => !r.ok);
