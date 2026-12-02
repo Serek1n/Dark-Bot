@@ -24,7 +24,7 @@ passport.use(
       clientID: process.env.DISCORD_CLIENT_ID,
       clientSecret: process.env.DISCORD_CLIENT_SECRET,
       callbackURL: `${process.env.WEB_BASE_URL}/auth/callback`,
-      scope: ['identify', 'guilds'],
+      scope: ['identify', 'guilds', 'email'], // email: the buyer's contact for purchases (only a verified one is kept)
       state: true // a random value kept in the session and checked on return: a sign-in cannot be forced from another site
     },
     (accessToken, refreshToken, profile, done) => {
@@ -35,6 +35,8 @@ passport.use(
       profile.refreshToken = refreshToken;
       profile.guildsAt = Date.now();
       profile.guildsOkAt = Date.now();
+      // the verified address becomes the person's contact for purchases, unless he typed his own one in the wallet
+      if (profile.email && profile.verified) require('../bot/modules/rubShop').rememberDiscordEmail(profile.id, profile.email).catch(() => {});
       done(null, profile);
     }
   )

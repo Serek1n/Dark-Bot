@@ -19,7 +19,7 @@ const FIELDS = {
   Report: ['reporterId', 'targetId', 'handledBy'], Appeal: ['userId', 'moderatorId'], AppealNote: ['authorId'],
   Community: ['ownerId'], CommunityReview: ['userId'], CommunityReviewReport: ['userId'], CommunityVote: ['userId'],
   CommunityFavorite: ['userId'], CommunityReport: ['userId'], CommunityJoin: ['userId'], CommunityPromotion: ['buyerId'],
-  DarkWallet: ['userId'], DarkCoinTx: ['userId', 'actorId'], DarkCoinPending: ['wallet', 'userId'], DarkDaily: ['userId'], DarkCoinOrder: ['userId'],
+  DarkWallet: ['userId'], DarkCoinTx: ['userId', 'actorId'], DarkCoinPending: ['wallet', 'userId'], DarkDaily: ['userId'], DarkCoinOrder: ['userId'], RubOrder: ['userId'], UserEmail: ['userId'],
   CustomCommand: ['createdBy'], Achievement: ['createdBy'], SavedMessage: ['createdBy'], ScheduledMessage: ['createdBy'], InteractiveMessage: ['createdBy'],
   UserPref: ['userId']
 };
@@ -28,13 +28,13 @@ const ERASE = {
   MemberProfile: 'userId', MemberAchievement: 'userId', MemberSnapshot: 'userId', EconomyTx: 'userId', EconomyEarn: 'userId', EconomyBadge: 'userId',
   EconomyGoalContrib: 'userId', Purchase: 'userId', GiveawayEntry: 'userId', Reminder: 'userId', VoiceRoomPref: 'userId',
   CommunityVote: 'userId', CommunityFavorite: 'userId', CommunityJoin: 'userId', CommunityReviewReport: 'userId', CommunityReport: 'userId',
-  DarkDaily: 'userId', DarkCoinPending: 'userId'
+  DarkDaily: 'userId', DarkCoinPending: 'userId', UserEmail: 'userId'
 };
 // Kept, and why — shown on the page before deleting.
 const KEPT = [
   'записи модерации о вас: предупреждения, наказания, жалобы и апелляции — они нужны серверу для безопасности, удалить их могут администраторы сервера',
   'сделки, подарки и удержания с другими участниками — от них зависят чужие балансы',
-  'заказы DARK Coins, оплаченные в Telegram, и журнал операций кошелька — это учёт платежей и возвратов',
+  'оплаченные заказы DARK Coins (в рублях — вместе с почтой, указанной при покупке) и журнал операций кошелька — это учёт платежей и возвратов',
   'то, что вы настроили для сервера (свои команды, достижения, сообщения) — это данные сервера',
   'кошелёк DARK Coins, если его заморозила модерация платформы'
 ];

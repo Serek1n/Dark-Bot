@@ -268,13 +268,14 @@
           <p class="empty-state"><%= pay.status !== 'all' || pay.user ? 'Таких заказов нет.' : 'Заказов в рублях ещё не было.' %></p>
         <% } else { %>
           <div class="table-scroll"><table class="pf-table">
-            <thead><tr><th>№</th><th>Создан</th><th>Покупатель</th><th>Тариф</th><th class="num">Монет</th><th class="num">Сумма</th><th>Статус</th><th>Оплачен</th><th>Платёж Platega</th><th></th></tr></thead>
+            <thead><tr><th>№</th><th>Создан</th><th>Покупатель</th><th>Почта</th><th>Тариф</th><th class="num">Монет</th><th class="num">Сумма</th><th>Статус</th><th>Оплачен</th><th>Платёж Platega</th><th></th></tr></thead>
             <tbody>
               <% payRows.forEach((o) => { %>
                 <tr>
                   <td class="muted">#<%= o.id %></td>
                   <td class="nowrap"><%= when(o.createdAt) %></td>
                   <td class="nowrap"><a href="/platform?tab=coins&amp;user=<%= o.userId %>"><%= name(o.userId) %></a></td>
+                  <td class="nowrap"><% if (o.email) { %><a href="mailto:<%= o.email %>"><%= o.email %></a><% } else { %>—<% } %></td>
                   <td class="nowrap"><%= o.packageKey === 'custom' ? 'Своя сумма' : (RUB.TITLE[o.packageKey] || o.packageKey) %></td>
                   <td class="num"><%= fmt(o.coins) %></td>
                   <td class="num nowrap"><%= fmt(o.amount) %> ₽</td>

@@ -36,6 +36,27 @@ const siteBase = () => String(process.env.WEB_BASE_URL || '').replace(/\/+$/, ''
 /** Payments really work: the keys are there. Without them the path is shown with a stub. */
 const enabled = () => Boolean(merchantId() && secret());
 
+// ---- the buyer's email: the contact for purchases (refunds, disputes) ----
+const EMAIL_RE = /^[^\s@<>()",;:]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}$/i;
+const cleanEmail = (v) => { const e = String(v || '').trim().toLowerCase(); return EMAIL_RE.test(e) && e.length <= 254 ? e : null; };
+/** The person's email for purchases, or null. */
+async function emailOf(userId) { return (await db().UserEmail.findByPk(String(userId)))?.email || null; }
+/** From the wallet: the person's own address (replaces Discord's). */
+async function setEmail(userId, value) {
+  const email = cleanEmail(value);
+  if (!email) throw new PayError('Похоже, это не адрес почты. Проверьте и попробуйте ещё раз.');
+  await db().UserEmail.upsert({ userId: String(userId), email, source: 'manual' });
+  return email;
+}
+/** At sign-in: Discord's verified address, unless the person set his own. */
+async function rememberDiscordEmail(userId, value) {
+  const email = cleanEmail(value); if (!email) return null;
+  const cur = await db().UserEmail.findByPk(String(userId));
+  if (cur?.source === 'manual') return cur.email;
+  await db().UserEmail.upsert({ userId: String(userId), email, source: 'discord' });
+  return email;
+}
+
 /** The tariffs: { key, title, coins, rub, on } — prices in whole rubles, never above MAX_RUB. */
 async function packages() {
   const row = await db().PlatformSetting.findOne({ where: { key: 'rub_packages' } });
@@ -89,12 +110,15 @@ async function api(method, path, body) {
 async function createPayment(userId, choice) {
   const q = await quote(choice || {});
   if (!coins().isWallet(userId) || String(userId).startsWith('g')) throw new PayError('Неверный пользователь.');
+  // the buyer's contact goes with the order: needed for a refund or a dispute
+  const email = await emailOf(userId);
+  if (!email) throw Object.assign(new PayError('Укажите почту — она нужна для связи по покупке и возврату.'), { needEmail: true });
   if (!enabled()) throw Object.assign(new PayError('Оплата пока недоступна: платёжная система подключается. Попробуйте позже.'), { stub: true });
   if (!siteBase().startsWith('https://')) throw Object.assign(new PayError('Оплата пока недоступна: у сайта нет адреса https.'), { stub: true });
   const { RubOrder } = db();
   if ((await RubOrder.count({ where: { userId: String(userId), createdAt: { [Op.gte]: new Date(Date.now() - 3600000) } } })) >= ORDERS_PER_HOUR) throw new PayError('Слишком много заказов за час. Оплатите уже созданный или подождите.');
   if (await coins().isFrozen(userId)) throw new PayError('Кошелёк заморожен администрацией платформы.');
-  const order = await RubOrder.create({ userId: String(userId), packageKey: q.packageKey, coins: q.coins, amount: q.amount });
+  const order = await RubOrder.create({ userId: String(userId), packageKey: q.packageKey, coins: q.coins, amount: q.amount, email });
   let data;
   try {
     data = await api('POST', '/v2/transaction/process', {
@@ -104,8 +128,8 @@ async function createPayment(userId, choice) {
       failedUrl: `${siteBase()}/wallet?payfail=${order.id}`,
       payload: `rub:${order.id}`,
       orderId: `rub-${order.id}`,
-      // one buyer — one address: the permanent Discord id with a known mail domain (the docs' third way)
-      metadata: { user_email: `${userId}@${process.env.PLATEGA_EMAIL_DOMAIN || 'mail.ru'}`, userId: String(userId) }
+      // the buyer's own address (the docs' first way): one buyer — one address
+      metadata: { user_email: email, userId: String(userId) }
     });
   } catch (err) {
     await order.update({ status: 'canceled' }).catch(() => {});
@@ -224,4 +248,4 @@ async function recheck(orderId) {
   return check(order.id, order.userId);
 }
 
-module.exports = { stats, ping, recheck, PayError, MAX_RUB, PACKAGE_DEFAULTS, TITLE, enabled, packages, setPackages, quote, createPayment, credit, applyStatus, handleCallback, check, _setFetch: (f) => { fetchImpl = f; } };
+module.exports = { emailOf, setEmail, rememberDiscordEmail, cleanEmail, stats, ping, recheck, PayError, MAX_RUB, PACKAGE_DEFAULTS, TITLE, enabled, packages, setPackages, quote, createPayment, credit, applyStatus, handleCallback, check, _setFetch: (f) => { fetchImpl = f; } };

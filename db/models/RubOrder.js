@@ -14,6 +14,7 @@ module.exports = (sequelize) => {
       status: { type: DataTypes.STRING(12), defaultValue: 'created' },
       transactionId: { type: DataTypes.STRING(64), allowNull: true, unique: true },
       payUrl: { type: DataTypes.STRING(600), allowNull: true },
+      email: { type: DataTypes.STRING(254), allowNull: true }, // the buyer's contact at the moment of the order
       paidAt: { type: DataTypes.DATE, allowNull: true }
     },
     { sequelize, modelName: 'RubOrder', tableName: 'rub_orders', indexes: [{ fields: ['userId'] }, { fields: ['status'] }] }

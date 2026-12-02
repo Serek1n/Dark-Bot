@@ -18,6 +18,8 @@
     <% if (done === 'daily') { %><%- include('../partials/flash', { head: 'Бонус получен:', text: '+' + got + ' DARK Coins.', param: 'done,got' }) %><% } %>
     <% if (done === 'held') { %><%- include('../partials/flash', { text: 'Бонус засчитан и ждёт проверки: сегодня платформа уже выдала много монет. Он придёт после решения администрации.', param: 'done,got' }) %><% } %>
     <% if (frozen) { %><div class="card mod-alert"><p style="margin:0">Кошелёк заморожен администрацией платформы: награды не начисляются, тратить нельзя.</p></div><% } %>
+    <% if (needEmail) { %><%- include('../partials/flash', { error: true, head: 'Нужна почта.', text: 'Укажите адрес для связи по покупке — потом снова нажмите «Оплатить».', param: 'need' }) %><% } %>
+    <% if (done === 'email') { %><%- include('../partials/flash', { text: 'Почта сохранена.', param: 'done,email' }) %><% } %>
     <% if (paySoon) { %><%- include('../partials/flash', { error: true, head: 'Оплата пока недоступна.', text: 'Платёжная система подключается — скоро можно будет оплатить картой или по СБП. Попробуйте позже.', param: 'pay,pick' }) %><% } %>
     <% if (rubOrder) { const ro = rubOrder; %>
       <div class="card wl-order" id="rub-order">
@@ -41,6 +43,23 @@
       <div class="wl-rub-head">
         <h2>Купить DARK Coins за рубли</h2>
         <span class="muted">Карта или СБП</span>
+      </div>
+      <div class="wl-email<%= needEmail ? ' need' : '' %>" id="email">
+        <% if (buyerEmail && !editEmail) { %>
+          <span><span class="muted">Почта для связи по покупкам:</span> <b><%= buyerEmail.email %></b><span class="muted"><%= buyerEmail.source === 'discord' ? ' · из Discord' : '' %></span></span>
+          <a class="btn btn-secondary btn-sm" href="/wallet?email=edit#email">Изменить</a>
+        <% } else { %>
+          <form method="post" action="/wallet/email" class="wl-email-form">
+            <label for="wlEmail"><%= needEmail ? 'Перед оплатой укажите почту' : 'Почта для связи по покупкам' %></label>
+            <span class="wl-email-row">
+              <input id="wlEmail" type="email" name="email" required maxlength="254" autocomplete="email" value="<%= buyerEmail ? buyerEmail.email : '' %>" placeholder="name@example.com" />
+              <input type="hidden" name="pick" value="<%= pick %>" />
+              <button class="btn" type="submit">Сохранить</button>
+              <% if (buyerEmail) { %><a class="btn btn-secondary" href="/wallet#rub">Отмена</a><% } %>
+            </span>
+            <small class="muted">Нужна для чека, связи по покупке и возврату. Используем только для этого.</small>
+          </form>
+        <% } %>
       </div>
       <div class="wl-tariffs">
         <% Object.values(rubPackages).filter((p) => p.on).forEach((p) => { %>

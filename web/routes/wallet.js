@@ -16,7 +16,7 @@ const back = (q) => `/wallet${q ? `?${q}` : ''}`;
 router.get('/', signedIn, async (req, res) => {
   const me = req.user.id;
   const { DarkCoinPending, DarkCoinOrder, RubOrder } = db();
-  const [rubPackages, rubOrders] = await Promise.all([rub().packages(), RubOrder.findAll({ where: { userId: me }, order: [['id', 'DESC']], limit: 10 })]);
+  const [rubPackages, buyerEmail, rubOrders] = await Promise.all([rub().packages(), db().UserEmail.findByPk(me), RubOrder.findAll({ where: { userId: me }, order: [['id', 'DESC']], limit: 10 })]);
   // back from the payment form (or a fresh order): its state, asked from Platega when the callback is late
   const rubId = Number(req.query.paid || req.query.payfail || req.query.pay) || 0;
   const rubOrder = rubId ? await rub().check(rubId, me) : null;
@@ -32,7 +32,7 @@ router.get('/', signedIn, async (req, res) => {
     order = await DarkCoinOrder.findOne({ where: { id: Number(req.query.order) || 0, userId: me, status: 'created' } });
     if (order) orderLink = `https://t.me/${await shop().username().catch(() => null)}?start=${order.token}`;
   }
-  res.render('wallet/index', { rubPackages, rubOrders, rubOrder, rubOn: rub().enabled(), R: rub(), pick: String(req.query.pick || ''), paySoon: req.query.pay === 'soon', order, orderLink, title: 'Кошелёк DARK Coins', balance, log, pending, daily, earn, packages, orders, frozen, tg: shop().enabled() && (await shop().status()).ok,
+  res.render('wallet/index', { buyerEmail, needEmail: req.query.need === 'email', editEmail: req.query.email === 'edit', rubPackages, rubOrders, rubOrder, rubOn: rub().enabled(), R: rub(), pick: String(req.query.pick || ''), paySoon: req.query.pay === 'soon', order, orderLink, title: 'Кошелёк DARK Coins', balance, log, pending, daily, earn, packages, orders, frozen, tg: shop().enabled() && (await shop().status()).ok,
     done: req.query.done || null, got: Number(req.query.got) || 0, error: req.query.err ? String(req.query.err).slice(0, 200) : null });
 });
 
@@ -65,8 +65,21 @@ router.post('/pay', signedIn, limit, async (req, res) => {
     res.redirect(back(`pay=${order.id}#rub`)); // the page shows the link to the form (a form may not redirect to another site)
   } catch (e) {
     if (!(e instanceof rub().PayError) && !(e instanceof coins().CoinError)) throw e;
+    if (e.needEmail) return res.redirect(back(`need=email&pick=${encodeURIComponent(choice.pkg)}#rub`));
     if (e.stub) return res.redirect(back(`pay=soon&pick=${encodeURIComponent(choice.pkg)}#rub`));
     res.redirect(back(`err=${encodeURIComponent(e.message)}#rub`));
+  }
+});
+
+// The buyer's email for purchases (refunds, disputes): typed here when Discord gave none, or to change it
+router.post('/email', signedIn, limit, async (req, res) => {
+  try {
+    await rub().setEmail(req.user.id, req.body.email);
+    const pick = String(req.body.pick || '').replace(/[^a-z]/g, '').slice(0, 10);
+    res.redirect(back(`done=email${pick ? `&pick=${pick}` : ''}#rub`));
+  } catch (e) {
+    if (!(e instanceof rub().PayError)) throw e;
+    res.redirect(back(`err=${encodeURIComponent(e.message)}&email=edit#rub`));
   }
 });
 

@@ -1,6 +1,29 @@
 [
  {
   "bot": "3.22.3",
+  "panel": "3.45.0",
+  "date": "2026-12-02",
+  "botChanges": [],
+  "panelChanges": [
+   "Почта покупателя: при входе через Discord берётся подтверждённый email",
+   "Без почты оплатить нельзя — её можно указать или сменить в кошельке",
+   "Почта сохраняется в каждом заказе и передаётся в Platega как контакт покупателя",
+   "Владелец платформы видит почту в списке заказов",
+   "В соглашении п. 10.1 — дословная фраза из шаблона"
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "Buyer's email: the verified Discord email is taken at sign-in",
+    "No payment without an email — it can be set or changed in the wallet",
+    "The email is kept with every order and sent to Platega as the buyer's contact",
+    "The platform owner sees the email in the orders list",
+    "Agreement 10.1 is the template's exact sentence"
+   ]
+  }
+ },
+ {
+  "bot": "3.22.3",
   "panel": "3.44.0",
   "date": "2026-12-02",
   "botChanges": [],

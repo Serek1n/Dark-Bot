@@ -47,15 +47,15 @@
 
 /* Fields */
 label { font-weight: 500; }
-input[type=text], input[type=number], input[type=password], select, textarea {
+input[type=text], input[type=email], input[type=number], input[type=password], select, textarea {
   border-radius: var(--r-10);
   padding: 10px 14px;
   transition: border-color 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
 }
-input[type=text]:hover, input[type=number]:hover, select:hover, textarea:hover { border-color: var(--fog-dim); }
-input[type=text]:focus, input[type=number]:focus, select:focus, textarea:focus { border-color: var(--ember); box-shadow: var(--focus-ring); }
+input[type=text]:hover, input[type=email]:hover, input[type=number]:hover, select:hover, textarea:hover { border-color: var(--fog-dim); }
+input[type=text]:focus, input[type=email]:focus, input[type=number]:focus, select:focus, textarea:focus { border-color: var(--ember); box-shadow: var(--focus-ring); }
 :focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
-input[type=text]:focus-visible, input[type=number]:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; }
+input[type=text]:focus-visible, input[type=email]:focus-visible, input[type=number]:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; }
 
 /* On/off rows look the same everywhere, whether the label is inside or next to the switch */
 .checkbox-row, label.checkbox-row {

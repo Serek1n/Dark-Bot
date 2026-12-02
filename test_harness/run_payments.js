@@ -44,6 +44,18 @@ const ejs = require('ejs');
     assert(q.amount === 10000 && q.coins === 12000, JSON.stringify(q));
   });
 
+  // ---- the buyer's email ----
+  await test('the buyer\'s email: required before paying; a typed one wins over Discord\'s; a bad one is refused', async () => {
+    const e = await fail(() => rub.createPayment(U, { pkg: 's' }));
+    assert(e && e.needEmail && /почту/.test(e.message) && await RubOrder.count() === 0, 'no email — no order: ' + e?.message);
+    assert(await fail(() => rub.setEmail(U, 'not-an-email')), 'bad address');
+    await rub.rememberDiscordEmail(U, 'From.Discord@Example.com');
+    assert(await rub.emailOf(U) === 'from.discord@example.com', 'Discord address kept');
+    await rub.setEmail(U, 'buyer@mail.ru');
+    await rub.rememberDiscordEmail(U, 'other@example.com');
+    assert(await rub.emailOf(U) === 'buyer@mail.ru', 'a typed address is not overwritten by Discord');
+  });
+
   // ---- the stub ----
   await test('without the payment keys «Оплатить» answers with the stub and makes no order', async () => {
     const e = await fail(() => rub.createPayment(U, { pkg: 's' }));
@@ -65,7 +77,7 @@ const ejs = require('ejs');
     assert(c.o.headers['X-MerchantId'] === 'merchant-uuid' && c.o.headers['X-Secret'] === 'secret-key', 'headers');
     assert(b.paymentDetails.amount === 99 && b.paymentDetails.currency === 'RUB' && b.payload === `rub:${order.id}`, JSON.stringify(b));
     assert(b.return === `https://dark.example/wallet?paid=${order.id}` && b.failedUrl === `https://dark.example/wallet?payfail=${order.id}`, 'return urls');
-    assert(b.metadata.user_email === `${U}@mail.ru` && b.metadata.userId === U && b.description.includes('DARK Coins'), JSON.stringify(b.metadata));
+    assert(b.metadata.user_email === 'buyer@mail.ru' && order.email === 'buyer@mail.ru' && b.metadata.userId === U && b.description.includes('DARK Coins'), JSON.stringify(b.metadata));
     await order.reload();
     assert(order.transactionId === 'tx-1' && r.url === 'https://pay.form.example/?id=tx-1' && order.payUrl === r.url, 'form address from the answer');
   });
@@ -159,6 +171,19 @@ const ejs = require('ejs');
     assert(!html.includes('Своя сумма') && !html.includes('name="amount"'), 'no sum of one\'s own');
     assert(!html.replace(/\u00a0/g, ' ').includes('за одну оплату'), 'no limit line for the buyer');
     assert(!html.includes('Купить за Telegram Stars') && !html.includes('action="/wallet/buy"'), 'no Stars on the wallet');
+  });
+  await test('wallet: without an email «Оплатить» asks for it first; the address is saved and shown', async () => {
+    const N = '400000000000000004';
+    const r = await fetch(`${root}/wallet/pay`, { method: 'POST', body: new URLSearchParams({ pkg: 'm' }), redirect: 'manual', headers: { 'x-user': N } });
+    assert(/need=email/.test(r.headers.get('location')), r.headers.get('location'));
+    const page = await (await fetch(`${root}/wallet?need=email&pick=m`, { headers: { 'x-user': N } })).text();
+    assert(page.includes('Перед оплатой укажите почту') && page.includes('action="/wallet/email"'), 'the form');
+    const bad = await fetch(`${root}/wallet/email`, { method: 'POST', body: new URLSearchParams({ email: 'nope' }), redirect: 'manual', headers: { 'x-user': N } });
+    assert(/err=/.test(bad.headers.get('location')), 'refused');
+    const ok = await fetch(`${root}/wallet/email`, { method: 'POST', body: new URLSearchParams({ email: 'Neo@Mail.ru', pick: 'm' }), redirect: 'manual', headers: { 'x-user': N } });
+    assert(/done=email&pick=m/.test(ok.headers.get('location')) && await rub.emailOf(N) === 'neo@mail.ru', ok.headers.get('location'));
+    const after = await (await fetch(`${root}/wallet`, { headers: { 'x-user': N } })).text();
+    assert(after.includes('neo@mail.ru') && after.includes('Изменить'), 'shown');
   });
   await test('wallet: «Оплатить» without the keys is clickable and shows the stub message', async () => {
     const r = await fetch(`${root}/wallet/pay`, { method: 'POST', body: new URLSearchParams({ pkg: 's' }), redirect: 'manual' });
