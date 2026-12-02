@@ -94,23 +94,42 @@ const SPECS = {
       muteRoleId: { type: 'id', def: null },
       quarantineRoleId: { type: 'id', def: null },
       quarantineChannelId: { type: 'id', def: null }, // the one channel a member in quarantine still sees
-      restrictRoles: { type: 'list', max: 10, def: [], item: { label: { type: 'str', max: 40, required: true }, roleId: { type: 'id', def: null } } },
+      restrictRoles: { type: 'list', max: 30, def: [], item: { label: { type: 'str', max: 40, required: true }, roleId: { type: 'id', def: null } } },
+      // v2: every role a punishment gives, each with its kind and its channel denies. The old muteRoleId / quarantineRoleId /
+      // restrictRoles are derived from it (and it from them on an older server) — see modPre / modPost / modBeforeWrite.
+      punishRoles: {
+        type: 'list', max: 30, def: [],
+        item: {
+          id: { type: 'str', max: 40, required: true },
+          roleId: { type: 'id', def: null },
+          kind: { type: 'enum', values: ['role_mute', 'quarantine', 'restrict'], def: 'restrict' },
+          label: { type: 'str', max: 60, def: '' },
+          preset: { type: 'enum', values: ['mute', 'quarantine', 'media', 'voice', 'custom'], def: 'custom' },
+          stripExistingRoles: { type: 'bool', def: false },
+          perms: { type: 'json', def: {} },
+          sortOrder: { type: 'int', min: 0, max: 1000, def: 0 }
+        }
+      },
       defaultPoints: { type: 'int', min: 1, max: 20, def: 1 },
       decayDays: { type: 'int', min: 0, max: 365, def: 0 }, // a warning burns out after so many days (0: the older general rule)
       escalateBy: { type: 'enum', values: ['count', 'points'], def: 'count' },
       ladder: {
-        type: 'list', max: 10, def: [],
+        type: 'list', max: 50, def: [],
         item: {
-          at: { type: 'int', min: 1, max: 100, def: 3 },
+          id: { type: 'str', max: 40, def: '' },
+          at: { type: 'int', min: 1, max: 100, def: 3 }, // the count of warnings or the sum of points (v2 calls it «points»)
           action: { type: 'enum', values: ['timeout', 'role_mute', 'quarantine', 'restrict', 'temprole', 'kick', 'tempban', 'ban'], def: 'timeout' },
           minutes: { type: 'int', min: 0, max: 5256000, def: 60 }, // 0: until lifted (where that makes sense)
-          roleId: { type: 'id', def: null }
+          roleId: { type: 'id', def: null },
+          punishRoleId: { type: 'str', max: 40, def: '' }, // v2: a role of punishRoles (instead of roleId)
+          reason: { type: 'str', max: 200, def: '' },
+          sortOrder: { type: 'int', min: 0, max: 1000, def: 0 }
         }
       },
       autoRevert: { type: 'bool', def: false }, // a removed warning also lifts the soft punishment it triggered
       silentDefault: { type: 'bool', def: false },
       presets: {
-        type: 'list', max: 25, def: [],
+        type: 'list', max: 50, def: [],
         item: {
           label: { type: 'str', max: 60, required: true },
           reason: { type: 'str', max: 300, def: '' },
@@ -137,6 +156,57 @@ const SPECS = {
     }
   }
 };
+
+// ---- modConfig v2: punishRoles[] and the ladder, read from and written back to the older fields ----
+const PERM_PRESETS = {
+  mute: { SendMessages: false, SendMessagesInThreads: false, CreatePublicThreads: false, CreatePrivateThreads: false, AddReactions: false, Speak: false, Connect: false },
+  quarantine: { ViewChannel: false },
+  media: { AttachFiles: false, EmbedLinks: false },
+  voice: { Speak: false, Stream: false, UseVAD: false },
+  custom: {}
+};
+const LEGACY_ID = /^(role_mute_default|quarantine_default|restrict_\d+)$/;
+/** The punish roles an older server has in muteRoleId / quarantineRoleId / restrictRoles. */
+function legacyPunishRoles(c) {
+  const out = [];
+  if (c.muteRoleId) out.push({ id: 'role_mute_default', roleId: c.muteRoleId, kind: 'role_mute', label: 'Мут ролью', preset: 'mute', stripExistingRoles: false, perms: { ...PERM_PRESETS.mute }, sortOrder: 0 });
+  if (c.quarantineRoleId) out.push({ id: 'quarantine_default', roleId: c.quarantineRoleId, kind: 'quarantine', label: 'Карантин', preset: 'quarantine', stripExistingRoles: true, perms: { ...PERM_PRESETS.quarantine }, sortOrder: 1 });
+  (c.restrictRoles || []).forEach((r, i) => { if (r.roleId) out.push({ id: `restrict_${r.roleId}`, roleId: r.roleId, kind: 'restrict', label: r.label, preset: 'custom', stripExistingRoles: false, perms: {}, sortOrder: 2 + i }); });
+  return out;
+}
+/** Before reading: v2 spellings (ladder «points») and ids for entries that have none. */
+function modPre(raw) {
+  if (Array.isArray(raw.ladder)) raw.ladder.forEach((st, i) => { if (st && typeof st === 'object') { if (st.at === undefined && st.points !== undefined) st.at = st.points; if (!st.id) st.id = `step_${i + 1}`; } });
+  if (Array.isArray(raw.punishRoles)) raw.punishRoles.forEach((r, i) => { if (r && typeof r === 'object' && !r.id) r.id = `role_${i + 1}`; });
+}
+/** After reading: an older server gets its punishRoles from the old fields; the lists come sorted. */
+function modPost(c) {
+  if (!c.punishRoles.length) c.punishRoles = legacyPunishRoles(c);
+  c.punishRoles = c.punishRoles.map((r) => ({ ...r, perms: r.perms && typeof r.perms === 'object' ? r.perms : {} })).sort((a, b) => a.sortOrder - b.sortOrder);
+  c.ladder = c.ladder.map((st, i) => ({ ...st, id: st.id || `step_${i + 1}` }));
+  return c;
+}
+/**
+ * Before writing: whichever side the form changed is the truth, the other follows. New punishRoles → the old fields (the
+ * first role_mute and quarantine roles, the restrict ones); new old fields → their entries of punishRoles are rebuilt,
+ * the server's own entries stay.
+ */
+function modBeforeWrite(merged, values, cur) {
+  // a form often sends back everything it read: only a real change counts
+  const same = (k) => JSON.stringify(values[k]) === JSON.stringify(cur[k]);
+  const rolesChanged = 'punishRoles' in values && !same('punishRoles');
+  const legacyChanged = ['muteRoleId', 'quarantineRoleId', 'restrictRoles'].some((k) => k in values && !same(k));
+  if (rolesChanged) {
+    const pr = merged.punishRoles;
+    merged.muteRoleId = pr.find((r) => r.kind === 'role_mute' && r.roleId)?.roleId || null;
+    merged.quarantineRoleId = pr.find((r) => r.kind === 'quarantine' && r.roleId)?.roleId || null;
+    merged.restrictRoles = pr.filter((r) => r.kind === 'restrict' && r.roleId).slice(0, 30).map((r) => ({ label: (r.label || 'Ограничение').slice(0, 40), roleId: r.roleId }));
+  } else if (legacyChanged) {
+    merged.punishRoles = [...merged.punishRoles.filter((r) => !LEGACY_ID.test(r.id)), ...legacyPunishRoles(merged)].slice(0, 30);
+  }
+  return merged;
+}
+SPECS.mod.pre = modPre; SPECS.mod.post = modPost; SPECS.mod.beforeWrite = modBeforeWrite;
 
 // «Где и для кого работает модуль»: one more column, keyed by module
 const SCOPE = { allow: { type: 'ids', max: 50, def: [] }, deny: { type: 'ids', max: 50, def: [] }, exceptRoles: { type: 'ids', max: 20, def: [] }, cooldown: { type: 'int', min: 0, max: 3600, def: 0 } };
@@ -176,7 +246,10 @@ function readFields(fields, o) {
 function read(settings, key) {
   const s = SPECS[key];
   if (!s) throw new Error('Unknown module config: ' + key);
-  return readFields(s.fields, parse(settings?.[s.column]));
+  const raw = parse(settings?.[s.column]);
+  if (s.pre) s.pre(raw);
+  const out = readFields(s.fields, raw);
+  return s.post ? s.post(out) : out;
 }
 const defaults = (key) => readFields(SPECS[key].fields, {});
 
@@ -250,7 +323,9 @@ function fromForm(key, body = {}) {
 function write(settings, key, values) {
   const s = SPECS[key];
   const cur = read(settings, key);
-  settings[s.column] = JSON.stringify({ ...cur, ...values });
+  let merged = { ...cur, ...values };
+  if (s.beforeWrite) merged = s.beforeWrite(merged, values, cur);
+  settings[s.column] = JSON.stringify(merged);
 }
 
 // ---- «Где и для кого работает модуль» ----

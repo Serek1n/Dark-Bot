@@ -10,7 +10,9 @@ module.exports = (sequelize) => {
       name: { type: DataTypes.STRING(60), allowNull: false },
       shareCode: { type: DataTypes.STRING(12), allowNull: true, unique: true },
       plays: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
-      source: { type: DataTypes.STRING, allowNull: true } // where it was imported from (a link), or null
+      source: { type: DataTypes.STRING, allowNull: true }, // where it was imported from (a link), or null
+      scope: { type: DataTypes.STRING(10), allowNull: false, defaultValue: 'personal' }, // personal | guild (a server's shared playlist)
+      guildId: { type: DataTypes.STRING, allowNull: true } // the server of a «guild» playlist
     },
     { sequelize, modelName: 'Playlist', tableName: 'playlists', indexes: [{ unique: true, fields: ['ownerId', 'name'] }] }
   );

@@ -10,7 +10,8 @@ module.exports = (sequelize) => {
       targetType: { type: DataTypes.STRING(8), allowNull: false }, // role | user
       targetId: { type: DataTypes.STRING, allowNull: false },
       scopes: { type: DataTypes.TEXT, allowNull: false, defaultValue: '[]' }, // JSON: ['overview.view', …]
-      presetId: { type: DataTypes.STRING(32), allowNull: true },
+      presetId: { type: DataTypes.STRING(32), allowNull: true }, // a system set (moderator…) or «custom:<GuildPreset id>»
+      syncWithPreset: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false }, // follows the preset when it changes
       updatedBy: { type: DataTypes.STRING, allowNull: true }
     },
     { sequelize, modelName: 'PanelRoleAccess', tableName: 'panel_role_access', indexes: [{ unique: true, fields: ['guildId', 'targetType', 'targetId'] }, { fields: ['guildId'] }] }

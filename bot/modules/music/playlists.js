@@ -71,7 +71,7 @@ async function remove(ownerId, nameOrId) {
 const tracksOf = (playlistId) => PlaylistTrack.findAll({ where: { playlistId }, order: [['position', 'ASC'], ['id', 'ASC']] });
 
 /** Player tracks → rows (a track found by name keeps its query). Returns how many were added. */
-async function addTracks(ownerId, nameOrId, tracks) {
+async function addTracks(ownerId, nameOrId, tracks, addedBy = ownerId) {
   const p = await own(ownerId, nameOrId);
   const have = await PlaylistTrack.count({ where: { playlistId: p.id } });
   const room = MAX_TRACKS - have;
@@ -80,7 +80,9 @@ async function addTracks(ownerId, nameOrId, tracks) {
     playlistId: p.id, position: have + i, title: String(t.title || 'Без названия').slice(0, 300),
     url: t.lazy ? (t.url || null) : t.url || null, source: t.lazy ? 'search' : t.source || 'youtube',
     durationSec: Number(t.durationSec) || require('./player').parseDurationSec(t.duration) || 0,
-    thumbnail: t.thumbnail ? String(t.thumbnail).slice(0, 500) : null, query: t.lazy ? String(t.query || t.title).slice(0, 300) : null
+    thumbnail: t.thumbnail ? String(t.thumbnail).slice(0, 500) : null, query: t.lazy ? String(t.query || t.title).slice(0, 300) : null,
+    artist: t.artist ? String(t.artist).slice(0, 200) : null, album: t.album ? String(t.album).slice(0, 200) : null,
+    addedBy: addedBy ? String(addedBy) : null, addedAt: new Date()
   }));
   await PlaylistTrack.bulkCreate(rows);
   await p.changed('updatedAt', true); await p.save();
@@ -133,7 +135,7 @@ async function copyShared(ownerId, code, name) {
   if (!src) fail('Плейлиста с таким кодом нет (или владелец закрыл доступ).');
   const p = await create(ownerId, name || src.name);
   const rows = await tracksOf(src.id);
-  await PlaylistTrack.bulkCreate(rows.map((r, i) => ({ playlistId: p.id, position: i, title: r.title, url: r.url, source: r.source, durationSec: r.durationSec, thumbnail: r.thumbnail, query: r.query })));
+  await PlaylistTrack.bulkCreate(rows.map((r, i) => ({ playlistId: p.id, position: i, title: r.title, url: r.url, source: r.source, durationSec: r.durationSec, thumbnail: r.thumbnail, query: r.query, artist: r.artist, album: r.album, addedBy: ownerId, addedAt: new Date() })));
   return { playlist: p, count: rows.length };
 }
 

@@ -127,4 +127,42 @@ async function forGuild(guildId) {
 }
 const forget = (guildId) => cache.delete(guildId);
 
-module.exports = { THEMES, TARGETS, BY_KEY, FORMATS, formatsOf, read, applyForm, palette, embedColor, target, forGuild, forget, mix };
+// ---- appearance v2: one object for the whole look (stage 3 of the panel edits it). Older servers keep their v1 look,
+// brandConfig, levelUpEmbed and pollConfig; v2() reads all of them into the new shape, nothing is lost.
+const CARD_DEFAULTS = { background: null, dim: 40, blur: 0, radius: 16, avatarShape: 'circle', barStyle: 'rounded' };
+const CARD_ENUMS = { avatarShape: ['circle', 'rounded', 'square'], barStyle: ['rounded', 'flat', 'segmented'] };
+const int = (v, min, max, def) => { const n = Number(v); return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : def; };
+const hexOr = (v, def = null) => (HEX.test(v || '') ? String(v).toLowerCase() : def);
+
+/** The look in the v2 shape: { version, theme, palette, cardStyle, messageStyle, targets }. */
+function v2(settings) {
+  const raw = parse(settings?.appearance);
+  const v1 = read(settings);
+  const brand = parse(settings?.brandConfig);
+  const polls = parse(settings?.pollConfig);
+  const cs = raw.cardStyle || {};
+  const bg = typeof cs.background === 'string' && /^https:\/\/\S{1,500}$/.test(cs.background) ? cs.background : null;
+  const ms = raw.messageStyle || {};
+  return {
+    version: 2,
+    theme: v1.theme,
+    palette: { ...palette(v1), accent: v1.accent || (THEMES[v1.theme] || THEMES.dark).accent, ...(raw.palette && typeof raw.palette === 'object' ? Object.fromEntries(Object.entries(raw.palette).filter(([, v]) => HEX.test(v || '')).map(([k, v]) => [k, v.toLowerCase()])) : {}) },
+    cardStyle: {
+      background: bg,
+      dim: int(cs.dim, 0, 90, CARD_DEFAULTS.dim),
+      blur: int(cs.blur, 0, 20, CARD_DEFAULTS.blur),
+      radius: int(cs.radius, 0, 40, CARD_DEFAULTS.radius),
+      avatarShape: CARD_ENUMS.avatarShape.includes(cs.avatarShape) ? cs.avatarShape : CARD_DEFAULTS.avatarShape,
+      barStyle: CARD_ENUMS.barStyle.includes(cs.barStyle) ? cs.barStyle : CARD_DEFAULTS.barStyle
+    },
+    messageStyle: {
+      colors: { info: hexOr(ms.colors?.info ?? brand.colorInfo), success: hexOr(ms.colors?.success ?? brand.colorSuccess), warning: hexOr(ms.colors?.warning ?? brand.colorWarning), error: hexOr(ms.colors?.error ?? brand.colorError), mod: hexOr(ms.colors?.mod ?? brand.colorMod), poll: hexOr(ms.colors?.poll ?? polls.color), pollResult: hexOr(ms.colors?.pollResult ?? polls.resultColor) },
+      footer: clean(ms.footer ?? brand.footer, 100),
+      emojiSuccess: clean(ms.emojiSuccess ?? brand.emojiSuccess, 32) || '✅',
+      emojiError: clean(ms.emojiError ?? brand.emojiError, 32) || '❌'
+    },
+    targets: v1.targets
+  };
+}
+
+module.exports = { THEMES, TARGETS, BY_KEY, FORMATS, formatsOf, read, applyForm, palette, embedColor, target, forGuild, forget, mix, v2, CARD_DEFAULTS, CARD_ENUMS };

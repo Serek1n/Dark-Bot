@@ -1,5 +1,38 @@
 [
  {
+  "bot": "3.23.0",
+  "panel": "3.46.0",
+  "date": "2026-12-02",
+  "botChanges": [
+   "Роли наказаний в одном списке: мут ролью, карантин и ограничения — до 30 ролей",
+   "Лестница наказаний — до 50 ступеней, у каждой своя причина",
+   "Старые настройки мута, карантина и ограничений переносятся сами",
+   "Треки плейлиста запоминают исполнителя, альбом, кто и когда добавил",
+   "Основа для мини-игр против участника: статистика по каждой игре"
+  ],
+  "panelChanges": [
+   "Основа для своих пресетов: модерация, автомодерация, причины, экономика, вид, доступ",
+   "Журнал панели готов хранить «было/стало» и откат изменения",
+   "Доступ к панели по роли можно привязать к пресету прав",
+   "Новая схема внешнего вида собирает тему, цвета сообщений и опросов вместе"
+  ],
+  "en": {
+   "botChanges": [
+    "Punishment roles in one list: role mute, quarantine and restrictions — up to 30 roles",
+    "The punishment ladder takes up to 50 steps, each with its own reason",
+    "Older mute, quarantine and restriction settings move over by themselves",
+    "Playlist tracks remember the artist, album, who added them and when",
+    "Groundwork for mini-games against a member: stats for each game"
+   ],
+   "panelChanges": [
+    "Groundwork for own presets: moderation, automod, reasons, economy, look, access",
+    "The panel log can keep «before/after» and roll a change back",
+    "Panel access by role can follow a permission preset",
+    "The new look schema keeps the theme, message and poll colours together"
+   ]
+  }
+ },
+ {
   "bot": "3.22.3",
   "panel": "3.45.0",
   "date": "2026-12-02",
