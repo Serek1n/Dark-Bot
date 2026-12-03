@@ -248,5 +248,53 @@ async function renderGameCard(d) {
   return canvas.encode('png');
 }
 
+/**
+ * The result of a duel: both players side by side — the avatar (when «Аватары в дуэлях» is on), the name and what they got
+ * (a move, a side of the coin, the sum of the dice) — and the winner's word between them.
+ * @param {{ game: string, a: { name: string, avatar?: string, value: string }, b: object, winner: 'a'|'b'|null, sub?: string, colors?: object, avatars?: boolean }} d
+ */
+async function renderDuelCard(d) {
+  ensureFonts();
+  const C = d.colors || COLORS;
+  await prepareStyle(C);
+  const W = 900; const H = 300;
+  const { canvas, ctx } = makeCanvas(W, H);
+  paintCard(ctx, W, H, C);
+  const left = 44; const right = W - 44;
+  const TITLES = { rps: 'ДУЭЛЬ · КАМЕНЬ, НОЖНИЦЫ, БУМАГА', coinflip: 'ДУЭЛЬ · МОНЕТКА', dice: 'ДУЭЛЬ · КУБИКИ', tictactoe: 'ДУЭЛЬ · КРЕСТИКИ-НОЛИКИ' };
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = C.ember; mark(ctx, C, left, 58, TITLES[d.game] || 'ДУЭЛЬ');
+  if (d.sub) { ctx.fillStyle = C.fog; ctx.font = '16px CardSans, CardFallback'; ctx.textAlign = 'right'; ctx.fillText(truncateToWidth(ctx, d.sub, 240), right, 58); ctx.textAlign = 'left'; }
+  const NAMES = { rock: 'Камень', scissors: 'Ножницы', paper: 'Бумага' };
+  const tw = 330; const th = 170; const y = 84;
+  const sides = [['a', left], ['b', right - tw]];
+  for (const [key, x] of sides) {
+    const p = d[key] || {};
+    const won = d.winner === key; const lost = d.winner && !won;
+    const col = won ? GOOD : lost ? C.fog : C.ember;
+    paintTile(ctx, x, y, tw, th, null, `${col}88`, C);
+    let tx = x + 24;
+    if (d.game === 'rps' && NAMES[p.value]) { glyph(ctx, C, p.value, x + 64, y + th / 2, 80, col); tx = x + 120; } else if (d.avatars) {
+      await drawSquareAvatar(ctx, p.avatar, p.name || '?', x + 20, y + (th - 88) / 2, 88, 20, col, 3, C);
+      tx = x + 126;
+    }
+    const w = x + tw - 18 - tx;
+    ctx.fillStyle = C.fog; ctx.font = '15px CardSansBold, CardFallbackBold'; ctx.fillText(truncateToWidth(ctx, String(p.name || '').toUpperCase(), w), tx, y + 66);
+    ctx.fillStyle = C.paper; let px = 34; ctx.font = `${px}px CardSansBold, CardFallbackBold`;
+    const value = NAMES[p.value] || String(p.value ?? '');
+    while (px > 20 && ctx.measureText(value).width > w) { px -= 2; ctx.font = `${px}px CardSansBold, CardFallbackBold`; }
+    ctx.fillText(truncateToWidth(ctx, value, w), tx, y + 108);
+    if (won) { ctx.fillStyle = GOOD; ctx.font = '14px CardSansBold, CardFallbackBold'; ctx.fillText('ПОБЕДА', tx, y + 138); }
+  }
+  const verdict = d.winner ? 'VS' : 'Ничья';
+  ctx.fillStyle = d.winner ? C.fog : C.ember; ctx.textAlign = 'center';
+  let vpx = 34; ctx.font = `${vpx}px CardSansBold, CardFallbackBold`;
+  while (vpx > 18 && ctx.measureText(verdict).width > right - left - tw * 2 - 16) { vpx -= 2; ctx.font = `${vpx}px CardSansBold, CardFallbackBold`; }
+  ctx.fillText(verdict, W / 2, y + th / 2 + 12);
+  ctx.textAlign = 'left';
+  paintWatermark(ctx, W, H, C);
+  return canvas.encode('png');
+}
+
 const { limited } = require('../utils/renderQueue'); // at most a few pictures drawn at once
-module.exports = { openCard, WIDE, renderCompactCard, mark, renderLevelUpCard: limited(renderLevelUpCard), renderGameCard: limited(renderGameCard) };
+module.exports = { openCard, WIDE, renderCompactCard, mark, renderLevelUpCard: limited(renderLevelUpCard), renderGameCard: limited(renderGameCard), renderDuelCard: limited(renderDuelCard) };

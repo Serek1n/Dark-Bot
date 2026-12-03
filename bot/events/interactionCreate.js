@@ -157,6 +157,18 @@ module.exports = {
       return;
     }
 
+    if (require('../modules/funPvp').isPvp(interaction)) { // duels, tic-tac-toe, blackjack, rock-paper-scissors buttons
+      try {
+        await require('../modules/funPvp').handle(interaction);
+      } catch (err) {
+        logger.error('Mini-game button failed:', err);
+        const payload = { embeds: [embeds.error(failureText(interaction, err, 'Не получилось выполнить действие.'))], flags: MessageFlags.Ephemeral };
+        if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});
+        else await interaction.reply(payload).catch(() => {});
+      }
+      return;
+    }
+
     if (require('../modules/music/playlistView').isPlaylistPage(interaction)) { // ◀ ▶ of /playlist show
       try {
         await require('../modules/music/playlistView').handlePlaylistPage(interaction);

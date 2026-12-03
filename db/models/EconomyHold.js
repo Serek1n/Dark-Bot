@@ -12,7 +12,7 @@ module.exports = (sequelize) => {
       currency: { type: DataTypes.STRING, allowNull: false, defaultValue: 'coins' },
       amount: { type: DataTypes.INTEGER, allowNull: false },
       releaseAt: { type: DataTypes.DATE, allowNull: false },
-      status: { type: DataTypes.STRING, allowNull: false, defaultValue: 'held' } // held | released | returned
+      status: { type: DataTypes.STRING, allowNull: false, defaultValue: 'held' } // held | released | returned; a duel's bet: escrow | paid | returned
     },
     { sequelize, modelName: 'EconomyHold', tableName: 'economy_holds', indexes: [{ fields: ['status', 'releaseAt'] }, { fields: ['guildId', 'status'] }] }
   );

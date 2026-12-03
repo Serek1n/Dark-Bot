@@ -34,6 +34,8 @@ module.exports = {
     startGiveawayScheduler(client); // ends giveaways when their time is up
     startReminderScheduler(client); // sends due reminders
     startPollScheduler(client); // posts the results of timed polls
+    // bets of duels held when the bot stopped: their matches are gone, the coins go back to the players
+    require('../modules/funPvp').recoverEscrows().then((n) => { if (n) logger.info(`Returned ${n} held duel bet(s)`); }).catch((err) => logger.warn(`Duel bets return failed: ${err.message}`));
     require('../modules/econ').startEconomyScheduler(); // held transfers, goals, deals, seasons, the central bank's day
     require('../modules/scheduledMessages').startScheduledMessages(); // messages from the panel on a schedule
     // Profiles of bots (the bot itself included) made before /profile, /economy pay and the panel checked for them: out of the top.

@@ -1,5 +1,48 @@
 [
  {
+  "bot": "3.27.0",
+  "panel": "3.51.0",
+  "date": "2026-12-03",
+  "botChanges": [
+   "Дуэли: /rps, /coinflip и /dice с соперником — вызов с кнопками «Принять» и «Отклонить»",
+   "Принять вызов может только соперник, отменить — только тот, кто вызвал",
+   "Ставки обоих замораживаются разом при принятии; победителю — 2 ставки минус налог",
+   "Ничья, отказ, таймаут или перезапуск бота — ставки возвращаются обоим",
+   "Ходы в «камень, ножницы, бумага» скрыты; ход можно сменить, пока соперник не походил",
+   "Новая игра /tictactoe: против бота или дуэль с участником, со ставкой",
+   "Новая игра /blackjack против дилера: «Взять» и «Хватит», со ставкой",
+   "Картинка дуэли с аватарами и именами обоих игроков, кнопка «Реванш»",
+   "/rps без хода — три кнопки; /gamestats — победы, винрейт и дуэли",
+   "В /profile — строка о мини-играх: игры, винрейт, счёт дуэлей"
+  ],
+  "panelChanges": [
+   "«Мини-игры»: раздел «Дуэли» — включение, время на ответ и на ход, правило таймаута",
+   "Переключатели крестиков-ноликов и блэкджека, выплата за победу в блэкджеке",
+   "Таблица «Лучшие игроки» сервера: дуэли, победы, винрейт, серия",
+   "«Оформление → Игры»: переключатель аватаров на картинке дуэли"
+  ],
+  "en": {
+   "botChanges": [
+    "Duels: /rps, /coinflip and /dice with an opponent — a challenge with Accept and Decline",
+    "Only the opponent can accept, only the challenger can cancel",
+    "Both bets are held at once on acceptance; the winner gets 2 bets minus the tax",
+    "A draw, decline, timeout or bot restart returns both bets",
+    "Rock-paper-scissors moves are hidden; a move can change until the opponent moves",
+    "New game /tictactoe: against the bot or a duel with a member, with a bet",
+    "New game /blackjack against the dealer: Hit and Stand, with a bet",
+    "A duel picture with both players' avatars and names, and a Rematch button",
+    "/rps without a move shows three buttons; /gamestats — wins, winrate and duels",
+    "/profile shows a mini-games line: games, winrate, duel score"
+   ],
+   "panelChanges": [
+    "Mini-games: a Duels section — on/off, time to answer and to move, the timeout rule",
+    "Toggles for tic-tac-toe and blackjack, the blackjack win payout",
+    "The server's Top players table: duels, wins, winrate, streak",
+    "Appearance → Games: a toggle for avatars on the duel picture"
+   ]
+  }
+ },
+ {
   "bot": "3.26.0",
   "panel": "3.50.0",
   "date": "2026-12-03",

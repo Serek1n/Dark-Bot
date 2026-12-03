@@ -32,6 +32,24 @@ function judge(player, bot) {
   return BEATS[player] === bot ? 'win' : 'lose';
 }
 
+/** /gamestats: a member's results in the mini-games — games, winrate, duels, the best streak — and the server's top. */
+async function statsReply(interaction, pvp) {
+  if (!interaction.guildId) return interaction.reply({ embeds: [embeds.error('Статистика — только на сервере.')], flags: MessageFlags.Ephemeral });
+  const user = interaction.options.getUser?.('user') || interaction.user;
+  const st = await pvp.statsOf(interaction.guildId, user.id);
+  const TITLES = { rps: 'Камень, ножницы, бумага', coinflip: 'Монетка', dice: 'Кубики', tictactoe: 'Крестики-нолики', blackjack: 'Блэкджек', duel: 'Дуэли' };
+  const e = embeds.baseEmbed().setTitle(`🎮 Мини-игры: ${user.globalName || user.username}`);
+  if (!st.played) e.setDescription('Пока ни одной игры. Начните: /rps, /coinflip, /tictactoe, /blackjack');
+  else {
+    e.setDescription(`Игр: **${st.played}** · побед: **${st.wins}** · поражений: **${st.losses}** · ничьих: **${st.draws}**\nВинрейт: **${st.winrate ?? 0}%** · лучшая серия: **${st.bestStreak}**\nДуэли: **${st.pvpWins}** побед, **${st.pvpLosses}** поражений · монеты: **${st.netCoins > 0 ? '+' : ''}${st.netCoins}**`);
+    const lines = st.byGame.filter((r) => r.played).map((r) => `**${TITLES[r.game] || r.game}** — ${r.played} игр, ${r.wins} побед${r.pvpWins || r.pvpLosses ? ` (дуэли ${r.pvpWins}–${r.pvpLosses})` : ''}`);
+    if (lines.length) e.addFields({ name: 'По играм', value: lines.join('\n').slice(0, 1024) });
+  }
+  const top = await pvp.leaderboard(interaction.guildId, 5);
+  if (top.length) e.addFields({ name: 'Лучшие на сервере', value: top.map((r, i) => `\`${i + 1}.\` <@${r.userId}> — ${r.pvpWins} побед в дуэлях, ${r.wins} всего · ${r.winrate}%`).join('\n').slice(0, 1024) });
+  return interaction.reply({ embeds: [e], flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+}
+
 module.exports = {
   ANSWERS, judge, rollDice, answersOf, lastGame,
   variants: [
@@ -40,10 +58,13 @@ module.exports = {
       data: new SlashCommandBuilder().setName('dice').setDescription('Бросить кубик')
         .addIntegerOption((o) => o.setName('sides').setDescription('Граней у кубика (по умолчанию 6)').setMinValue(2).setMaxValue(1000))
         .addIntegerOption((o) => o.setName('count').setDescription('Сколько кубиков (по умолчанию 1)').setMinValue(1).setMaxValue(10))
+        .addUserOption((o) => o.setName('opponent').setDescription('Соперник для дуэли (без него — игра с ботом)'))
+        .addIntegerOption((o) => o.setName('bet').setDescription('Ставка в дуэли монетами сервера, если ставки включены').setMinValue(1))
     },
     { sub: 'coinflip', data: new SlashCommandBuilder().setName('coinflip').setDescription('Подбросить монетку')
       .addStringOption((o) => o.setName('side').setDescription('На что ставите (для ставки)').addChoices({ name: 'Орёл', value: 'heads' }, { name: 'Решка', value: 'tails' }))
-      .addIntegerOption((o) => o.setName('bet').setDescription('Ставка монетами сервера, если ставки включены').setMinValue(1)) },
+      .addIntegerOption((o) => o.setName('bet').setDescription('Ставка монетами сервера, если ставки включены').setMinValue(1))
+      .addUserOption((o) => o.setName('opponent').setDescription('Соперник для дуэли (без него — игра с ботом)')) },
     {
       sub: '8ball',
       data: new SlashCommandBuilder().setName('8ball').setDescription('Шар предсказаний: задайте вопрос, на который можно ответить «да» или «нет»')
@@ -51,17 +72,37 @@ module.exports = {
     },
     {
       sub: 'rps',
-      data: new SlashCommandBuilder().setName('rps').setDescription('Камень, ножницы, бумага против бота')
-        .addStringOption((o) => o.setName('choice').setDescription('Ваш ход').setRequired(true).addChoices(
+      data: new SlashCommandBuilder().setName('rps').setDescription('Камень, ножницы, бумага: против бота или дуэль с участником')
+        .addUserOption((o) => o.setName('opponent').setDescription('Соперник для дуэли (без него — игра с ботом)'))
+        .addStringOption((o) => o.setName('choice').setDescription('Ваш ход против бота (в дуэли ходы делаются кнопками)').addChoices(
           { name: 'Камень', value: 'rock' }, { name: 'Ножницы', value: 'scissors' }, { name: 'Бумага', value: 'paper' }))
         .addIntegerOption((o) => o.setName('bet').setDescription('Ставка монетами сервера, если ставки включены').setMinValue(1))
+    },
+    {
+      sub: 'tictactoe',
+      data: new SlashCommandBuilder().setName('tictactoe').setDescription('Крестики-нолики: против бота или дуэль с участником')
+        .addUserOption((o) => o.setName('opponent').setDescription('Соперник (без него — игра с ботом)'))
+        .addIntegerOption((o) => o.setName('bet').setDescription('Ставка в дуэли монетами сервера, если ставки включены').setMinValue(1))
+    },
+    {
+      sub: 'blackjack',
+      data: new SlashCommandBuilder().setName('blackjack').setDescription('Блэкджек (21 очко) против дилера')
+        .addIntegerOption((o) => o.setName('bet').setDescription('Ставка монетами сервера, если ставки включены').setMinValue(1))
+    },
+    {
+      sub: 'stats',
+      data: new SlashCommandBuilder().setName('gamestats').setDescription('Статистика мини-игр: победы, винрейт, дуэли')
+        .addUserOption((o) => o.setName('user').setDescription('Чья статистика (по умолчанию — ваша)'))
     }
   ],
   data: new SlashCommandBuilder().setName('fun').setDescription('Мини-игры')
     .addSubcommand((s) => s.setName('dice').setDescription('Бросить кубик'))
     .addSubcommand((s) => s.setName('coinflip').setDescription('Подбросить монетку'))
     .addSubcommand((s) => s.setName('8ball').setDescription('Шар предсказаний'))
-    .addSubcommand((s) => s.setName('rps').setDescription('Камень, ножницы, бумага')),
+    .addSubcommand((s) => s.setName('rps').setDescription('Камень, ножницы, бумага'))
+    .addSubcommand((s) => s.setName('tictactoe').setDescription('Крестики-нолики'))
+    .addSubcommand((s) => s.setName('blackjack').setDescription('Блэкджек'))
+    .addSubcommand((s) => s.setName('stats').setDescription('Статистика мини-игр')),
 
   async execute(interaction) {
     const sub = interaction.options.getSubcommand();
@@ -71,13 +112,28 @@ module.exports = {
     const cfg = mc.read(settings, 'fun');
     const quiet = (embed) => interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
     if (cfg[sub] === false) return quiet(embeds.info('Эта игра на сервере выключена.'));
+    const pvp = require('../../modules/funPvp');
+    if (sub === 'stats') return statsReply(interaction, pvp);
     if (cfg.cooldownSec && interaction.guildId) {
       const k = `${interaction.guildId}:${sub}:${interaction.user.id}`; const left = Math.ceil(((lastGame.get(k) || 0) + cfg.cooldownSec * 1000 - Date.now()) / 1000);
       if (left > 0) return quiet(embeds.info(`Подождите ${left} сек. перед следующей игрой.`));
       lastGame.set(k, Date.now()); if (lastGame.size > 20000) lastGame.delete(lastGame.keys().next().value);
     }
+    const appearance = require('../../modules/appearance');
+    // a duel: the invitation, the held bets, the moves — bot/modules/funPvp.js
+    const opponent = ['rps', 'coinflip', 'dice', 'tictactoe'].includes(sub) ? interaction.options.getUser?.('opponent') : null;
+    if (opponent) {
+      if (!interaction.guildId) return quiet(embeds.error('Дуэли — только на сервере.'));
+      const look = await appearance.forGuild(interaction.guildId);
+      return pvp.challenge({ interaction, game: sub, opponent, bet: interaction.options.getInteger?.('bet') || 0, opts: { sides: interaction.options.getInteger?.('sides') || 6, count: interaction.options.getInteger?.('count') || 1 }, cfg, settings, look });
+    }
+    if (sub === 'tictactoe') {
+      if (interaction.options.getInteger?.('bet')) return quiet(embeds.error('Ставка в крестиках-ноликах — только в дуэли с участником.'));
+      return pvp.startTicTacToeAI({ interaction, cfg, settings, look: interaction.guildId ? await appearance.forGuild(interaction.guildId) : null });
+    }
     // a bet: checked before the game is played (the money moves after, with the result)
-    const bet = ['coinflip', 'rps'].includes(sub) ? interaction.options.getInteger?.('bet') : null;
+    const bet = ['coinflip', 'rps', 'blackjack'].includes(sub) ? interaction.options.getInteger?.('bet') : null;
+    if (sub === 'dice' && interaction.options.getInteger?.('bet')) return quiet(embeds.error('Ставка на кубики — только в дуэли: укажите соперника.'));
     const bets = require('../../modules/funBets');
     if (bet) {
       const { isEnabled } = require('../../utils/features');
@@ -85,6 +141,7 @@ module.exports = {
       if (why) return quiet(embeds.error(why));
       if (sub === 'coinflip' && !interaction.options.getString('side')) return quiet(embeds.error('Для ставки выберите сторону: орёл или решка.'));
     }
+    if (sub === 'blackjack') return pvp.startBlackjack({ interaction, cfg, settings, bet: bet || 0, look: interaction.guildId ? await appearance.forGuild(interaction.guildId) : null });
     const cur = settings?.currencyName || 'монет';
     const settleLine = async (result) => {
       if (!bet) return '';
@@ -95,7 +152,6 @@ module.exports = {
       return `\n\n💰 Выигрыш: +${r.paid - bet} ${cur}${r.tax ? ` (налог в казну ${r.tax})` : ''}. Баланс: ${r.balance}.`;
     };
     // «Оформление» (bot/modules/appearance.js): a picture of the result, the text, or both; in a frame or plain
-    const appearance = require('../../modules/appearance');
     const look = interaction.guildId ? await appearance.forGuild(interaction.guildId) : appearance.read(null);
     const shape = look.targets.fun;
     const flags = cfg.ephemeral ? MessageFlags.Ephemeral : undefined;
@@ -113,6 +169,7 @@ module.exports = {
       const sides = interaction.options.getInteger('sides') || 6;
       const count = interaction.options.getInteger('count') || 1;
       const rolls = rollDice(sides, count);
+      await pvp.record(interaction.guildId, interaction.user.id, 'dice', null);
       const text = count === 1 ? `🎲 **${rolls[0]}** из ${sides}` : `🎲 ${rolls.join(' + ')} = **${rolls.reduce((a, b) => a + b, 0)}**`;
       const line = `${name} бросает ${count > 1 ? `${count} кубика(ов)` : 'кубик'} (d${sides}):\n${text}`;
       return send(embeds.baseEmbed(accent).setDescription(line), line, { game: 'dice', rolls, sides });
@@ -122,6 +179,7 @@ module.exports = {
       const side = interaction.options.getString?.('side');
       let line = `🪙 ${name} подбрасывает монетку: **${heads ? 'Орёл' : 'Решка'}**`;
       if (bet) line += (await settleLine((side === 'heads') === heads ? 'win' : 'lose'));
+      await pvp.record(interaction.guildId, interaction.user.id, 'coinflip', side ? ((side === 'heads') === heads ? 'win' : 'lose') : null, { net: 0 });
       return send(embeds.baseEmbed(accent).setDescription(line), line, { game: 'coinflip', heads });
     }
     if (sub === '8ball') {
@@ -131,13 +189,15 @@ module.exports = {
       return send(embeds.baseEmbed(color).setTitle('🎱 Шар предсказаний').addFields({ name: 'Вопрос', value: question.slice(0, 250) }, { name: 'Ответ', value: answer }),
         `🎱 **${question.slice(0, 250)}**\n${answer}`, { game: '8ball', question: question.slice(0, 250), answer, mood });
     }
-    // rps
-    const player = interaction.options.getString('choice', true);
+    // rps against the bot: without a move — the three buttons (bot/modules/funPvp.js)
+    const player = interaction.options.getString('choice');
+    if (!player) return pvp.startRpsSolo({ interaction, cfg, settings, bet: bet || 0, look: interaction.guildId ? await appearance.forGuild(interaction.guildId) : null });
     const bot = pick(Object.keys(RPS));
     const result = judge(player, bot);
     const verdict = { win: 'Вы победили! 🎉', lose: 'Бот победил.', draw: 'Ничья.' }[result];
     const color = result === 'win' ? embeds.COLORS.success : result === 'lose' ? embeds.COLORS.danger : embeds.COLORS.warning;
     const body = `Вы: ${RPS[player].join(' ')}\nБот: ${RPS[bot].join(' ')}\n\n**${verdict}**${await settleLine(result)}`;
+    await pvp.record(interaction.guildId, interaction.user.id, 'rps', result);
     return send(embeds.baseEmbed(color).setTitle('Камень, ножницы, бумага').setDescription(body), body, { game: 'rps', you: player, bot, result });
   }
 };

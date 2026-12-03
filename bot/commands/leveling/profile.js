@@ -134,6 +134,8 @@ module.exports = {
       const shape = look.targets.profile;
       const show = shape.metrics || { voice: true, coins: true, crystals: true, rank: true };
       const voiceSeconds = Number(profile.voiceSeconds || 0) + pendingSeconds(interaction.guild.id, target.id);
+      // mini-games: the winrate and the duels (bot/modules/funPvp.js → MiniGameStats)
+      const games = await require('../../modules/funPvp').statsOf(interaction.guild.id, target.id).catch(() => null);
       const textEmbed = () => {
         const e = embeds
           .baseEmbed(appearance.embedColor(look))
@@ -145,6 +147,7 @@ module.exports = {
         e.addFields(show.voice ? { name: 'XP за чат / голос', value: `${profile.chatXp || 0} / ${profile.voiceXp || 0}`, inline: true } : { name: 'XP за чат', value: `${profile.chatXp || 0}`, inline: true });
         e.addFields({ name: 'Сообщений', value: `${profile.messageCount}`, inline: true });
         if (show.voice) e.addFields({ name: 'В голосовых', value: formatDuration(voiceSeconds), inline: true });
+        if (games?.played) e.addFields({ name: 'Мини-игры', value: `${games.played} игр · винрейт ${games.winrate ?? 0}% · дуэли ${games.pvpWins}–${games.pvpLosses}`, inline: true });
         return e;
       };
       const components = await achievementsRow(interaction.guild, target.id, settings);

@@ -74,7 +74,15 @@ const SPECS = {
       dailyWinCap: { type: 'int', min: 0, max: 100000000, def: 5000 },
       taxPct: { type: 'int', min: 0, max: 50, def: 5 },
       coinflipPayout: { type: 'int', min: 100, max: 1000, def: 190 }, // percent of the bet paid back on a win: 190 = ×1.9
-      rpsPayout: { type: 'int', min: 100, max: 1000, def: 190 }
+      rpsPayout: { type: 'int', min: 100, max: 1000, def: 190 },
+      // duels and the new games (bot/modules/funPvp.js)
+      tictactoe: { type: 'bool', def: true },
+      blackjack: { type: 'bool', def: true },
+      blackjackPayout: { type: 'int', min: 100, max: 1000, def: 200 },
+      pvp: { type: 'bool', def: true },
+      pvpInviteSec: { type: 'int', min: 15, max: 300, def: 60 },
+      pvpMoveSec: { type: 'int', min: 15, max: 300, def: 60 },
+      pvpTimeout: { type: 'enum', values: ['refund', 'forfeit'], def: 'refund' }
     }
   },
   reminders: {

@@ -8,13 +8,13 @@
       <div class="page-header">
         <%- include('../partials/module-head') %>
         <h1>Мини-игры</h1>
-        <p class="page-intro">Кубик, монетка, шар предсказаний и «камень, ножницы, бумага»: <code>/dice</code>, <code>/coinflip</code>, <code>/8ball</code>, <code>/rps</code>. Картинку результата настраивают в <a href="/dashboard/<%= guild.id %>/appearance-fun">Оформлении</a>.</p>
+        <p class="page-intro">Кубик, монетка, шар предсказаний, «камень, ножницы, бумага», крестики-нолики и блэкджек: <code>/dice</code>, <code>/coinflip</code>, <code>/8ball</code>, <code>/rps</code>, <code>/tictactoe</code>, <code>/blackjack</code>. С соперником (<code>opponent</code>) — дуэль. Статистика — <code>/gamestats</code>. Картинку результата настраивают в <a href="/dashboard/<%= guild.id %>/appearance-fun">Оформлении</a>.</p>
       </div>
       <% const g = '/dashboard/' + guild.id; const cur = settings.currencyName || 'монет';
-         const GAMES = [['dice', 'Кубик', '/dice'], ['coinflip', 'Монетка', '/coinflip'], ['8ball', 'Шар предсказаний', '/8ball'], ['rps', 'Камень, ножницы, бумага', '/rps']]; %>
+         const GAMES = [['dice', 'Кубик', '/dice'], ['coinflip', 'Монетка', '/coinflip'], ['8ball', 'Шар предсказаний', '/8ball'], ['rps', 'Камень, ножницы, бумага', '/rps'], ['tictactoe', 'Крестики-нолики', '/tictactoe'], ['blackjack', 'Блэкджек', '/blackjack']]; %>
       <form method="post" action="<%= g %>/config/fun" class="card set-section">
         <h2>Игры</h2>
-        <input type="hidden" name="_fields" value="dice,coinflip,8ball,rps,cooldownSec,ephemeral" />
+        <input type="hidden" name="_fields" value="dice,coinflip,8ball,rps,tictactoe,blackjack,cooldownSec,ephemeral" />
         <% GAMES.forEach(([k, t, c]) => { %>
           <div class="set-row">
             <div class="set-text"><label for="game-<%= k %>"><%= t %></label><p class="set-help"><code><%= c %></code></p></div>
@@ -32,10 +32,36 @@
         <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
       </form>
 
+      <form method="post" action="<%= g %>/config/fun" class="card set-section" id="pvp">
+        <h2>Дуэли</h2>
+        <p class="set-lead">Участник вызывает другого: <code>/rps opponent:@ник</code>, <code>/coinflip</code>, <code>/dice</code>, <code>/tictactoe</code>. Принять вызов может только соперник. Ставки обоих замораживаются при принятии и уходят победителю (минус налог в казну); при ничьей возвращаются обоим.</p>
+        <input type="hidden" name="_fields" value="pvp,pvpInviteSec,pvpMoveSec,pvpTimeout" />
+        <div class="set-row">
+          <div class="set-text"><label for="pvp">Разрешить дуэли</label></div>
+          <div class="set-ctl"><input type="checkbox" class="switch" id="pvp" name="pvp" <%= cfg.pvp ? 'checked' : '' %> /></div>
+        </div>
+        <div class="set-row" data-depends="pvp">
+          <div class="set-text"><label for="pvpInviteSec">Ответ на вызов</label><p class="set-help">Сколько ждать, пока соперник примет вызов</p></div>
+          <div class="set-ctl"><input type="number" id="pvpInviteSec" name="pvpInviteSec" min="15" max="300" step="5" value="<%= cfg.pvpInviteSec %>" /> <span class="set-unit">сек</span></div>
+        </div>
+        <div class="set-row" data-depends="pvp">
+          <div class="set-text"><label for="pvpMoveSec">Время на ход</label><p class="set-help">В «камень, ножницы, бумага» и крестиках-ноликах</p></div>
+          <div class="set-ctl"><input type="number" id="pvpMoveSec" name="pvpMoveSec" min="15" max="300" step="5" value="<%= cfg.pvpMoveSec %>" /> <span class="set-unit">сек</span></div>
+        </div>
+        <div class="set-row" data-depends="pvp">
+          <div class="set-text"><label for="pvpTimeout">Если ход не сделан</label><p class="set-help">Возврат ставок безопасен: на таймауте нельзя заработать</p></div>
+          <div class="set-ctl"><select id="pvpTimeout" name="pvpTimeout">
+            <option value="refund" <%= cfg.pvpTimeout !== 'forfeit' ? 'selected' : '' %>>Партия не состоялась, ставки вернуть</option>
+            <option value="forfeit" <%= cfg.pvpTimeout === 'forfeit' ? 'selected' : '' %>>Победа тому, кто походил</option>
+          </select></div>
+        </div>
+        <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+      </form>
+
       <form method="post" action="<%= g %>/config/fun" class="card set-section">
         <h2>Ставки</h2>
-        <p class="set-lead">В <code>/coinflip</code> и <code>/rps</code> можно поставить <%= cur %> сервера: ставка списывается, выигрыш возвращает её с коэффициентом, налог с прибыли уходит в казну.<% if (!economyOn) { %> <b>Модуль «Экономика» выключен — ставки не работают, пока его не включат.</b><% } %></p>
-        <input type="hidden" name="_fields" value="bets,betMin,betMax,dailyWinCap,taxPct,coinflipPayout,rpsPayout" />
+        <p class="set-lead">В <code>/coinflip</code>, <code>/rps</code>, <code>/blackjack</code> и дуэлях можно поставить <%= cur %> сервера: ставка списывается, выигрыш возвращает её с коэффициентом, налог с прибыли уходит в казну.<% if (!economyOn) { %> <b>Модуль «Экономика» выключен — ставки не работают, пока его не включат.</b><% } %></p>
+        <input type="hidden" name="_fields" value="bets,betMin,betMax,dailyWinCap,taxPct,coinflipPayout,rpsPayout,blackjackPayout" />
         <div class="set-row">
           <div class="set-text"><label for="bets">Разрешить ставки</label></div>
           <div class="set-ctl"><input type="checkbox" class="switch" id="bets" name="bets" <%= cfg.bets ? 'checked' : '' %> /></div>
@@ -60,6 +86,10 @@
           <div class="set-text"><label for="rpsPayout">Выплата за победу в «камень, ножницы, бумага»</label><p class="set-help">Ничья возвращает ставку</p></div>
           <div class="set-ctl"><input type="number" id="rpsPayout" name="rpsPayout" min="100" max="1000" step="5" value="<%= cfg.rpsPayout %>" /> <span class="set-unit">%</span></div>
         </div>
+        <div class="set-row" data-depends="bets">
+          <div class="set-text"><label for="blackjackPayout">Выплата за победу в блэкджеке</label><p class="set-help">Ничья с дилером возвращает ставку</p></div>
+          <div class="set-ctl"><input type="number" id="blackjackPayout" name="blackjackPayout" min="100" max="1000" step="5" value="<%= cfg.blackjackPayout %>" /> <span class="set-unit">%</span></div>
+        </div>
         <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
       </form>
 
@@ -75,6 +105,22 @@
         <% }) %>
         <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
       </form>
+
+      <section class="card set-section" id="top">
+        <h2>Лучшие игроки</h2>
+        <% if (!top.length) { %>
+          <p class="muted">Пока никто не играл. Таблица заполнится после первых партий.</p>
+        <% } else { %>
+          <div class="table-wrap table-scroll"><table class="data-table">
+            <thead><tr><th>#</th><th>Участник</th><th>Дуэли</th><th>Побед</th><th>Игр</th><th>Винрейт</th><th>Серия</th></tr></thead>
+            <tbody>
+              <% top.forEach((r, i) => { const u = users[r.userId]; %>
+                <tr><td><%= i + 1 %></td><td><%= u ? u.name : r.userId %></td><td><%= r.pvpWins %>–<%= r.pvpLosses %></td><td><%= r.wins %></td><td><%= r.played %></td><td><%= r.winrate %>%</td><td><%= r.bestStreak %></td></tr>
+              <% }) %>
+            </tbody>
+          </table></div>
+        <% } %>
+      </section>
 
       <%- include('../partials/scope-block', { module: 'fun', scopeCfg, channels, roles }) %>
     </main>

@@ -37,6 +37,7 @@ async function run() {
   await goals.expireDue(now);
   await deals.expireDue(now);
   await seasons.endDue(now);
+  await require('../funPvp').recoverEscrows({ now, expiredOnly: true }); // a duel's bet held longer than a match can last
   if (lastDaily !== require('./ledger').day(now)) await dailySteps(now);
 }
 

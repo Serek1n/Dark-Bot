@@ -121,6 +121,12 @@
                     <p class="hint">Цвет полосы панели — из темы. После сохранения уже размещённая панель обновится сама.</p>
                   </div>
                 <% } %>
+                <% if (key === 'fun') { %>
+                  <label class="rule">
+                    <span class="rule-text"><b>Аватары в дуэлях</b><span>На картинке дуэли — аватары обоих игроков. Выключите — вместо них значки ходов.</span></span>
+                    <input type="checkbox" name="fun_pvpAvatars" <%= s.pvpAvatars ? 'checked' : '' %> />
+                  </label>
+                <% } %>
                 <% if (key === 'achievement') { %>
                   <p class="hint">Свой текст сообщения, кнопки и упоминание — в <a href="<%= base %>/achievements-settings#ach-text">Достижения → Настройки</a>.</p>
                 <% } %>

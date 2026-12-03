@@ -31,7 +31,10 @@ router.post('/:guildId/polls/:id(\\d+)/end', ensureGuildAccess, async (req, res)
 
 router.get('/:guildId/fun', ensureGuildAccess, async (req, res) => {
   const data = await base(req, 'fun');
-  res.render('dashboard/fun', { ...data, ANSWERS: require('../../../bot/commands/fun/fun').ANSWERS, economyOn: require('../../../bot/utils/features').isEnabled(data.settings, 'economy') });
+  // the server's best players in the mini-games (duels first), with their names
+  const top = await require('../../../bot/modules/funPvp').leaderboard(req.params.guildId, 10).catch(() => []);
+  const users = top.length ? await require('../../discordApi').getUsers(top.map((r) => r.userId)).catch(() => ({})) : {};
+  res.render('dashboard/fun', { ...data, top, users, ANSWERS: require('../../../bot/commands/fun/fun').ANSWERS, economyOn: require('../../../bot/utils/features').isEnabled(data.settings, 'economy') });
 });
 
 router.get('/:guildId/reminders', ensureGuildAccess, async (req, res) => {
