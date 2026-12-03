@@ -215,13 +215,18 @@
   if (mp) {
     var syncMp = function () {
       var m = $('[data-dc-music]');
+      var styleOn = form.querySelector('input[name="musicPanel_style"]:checked');
+      var compact = Boolean(styleOn && styleOn.value === 'v2_compact');
       var rows = Math.max(0, Math.min(10, parseInt(mp.value, 10) || 0));
+      if (compact) rows = Math.min(2, rows);
+      m.querySelector('[data-mp-card]').classList.toggle('is-compact', compact);
       m.querySelector('[data-mp-requester]').hidden = !on('musicPanel_showRequester');
-      m.querySelector('[data-mp-cover]').hidden = !on('musicPanel_showCover');
+      m.querySelector('[data-mp-cover]').hidden = compact || !on('musicPanel_showCover');
+      m.querySelector('[data-mp-source]').hidden = compact;
       m.querySelector('[data-mp-queue]').hidden = rows === 0;
       m.querySelector('[data-mp-count]').hidden = rows > 0;
       Array.prototype.forEach.call(m.querySelectorAll('[data-mp-row]'), function (r) { r.hidden = Number(r.getAttribute('data-mp-row')) > rows; });
-      m.querySelector('[data-mp-more]').textContent = '…и ещё ' + (12 - Math.min(rows, 10));
+      m.querySelector('[data-mp-more]').textContent = '…и ещё ' + (12 - rows) + ' треков';
       m.querySelector('[data-mp-more]').hidden = rows >= 12;
     };
     form.addEventListener('change', syncMp);

@@ -1,5 +1,44 @@
 [
  {
+  "bot": "3.26.0",
+  "panel": "3.50.0",
+  "date": "2026-12-03",
+  "botChanges": [
+   "Карточка трека на Components V2: статус, название-ссылка, автор, обложка, прогресс",
+   "Под треком — кто заказал, громкость и режим повтора одной строкой",
+   "Блок «Плейлист — трек N из M» и следующие треки прямо в карточке",
+   "Ровно два ряда кнопок: управление и громкость, перемешать, повтор, «В плейлист»",
+   "Плейлист: одна карточка правится на месте, новых сообщений при смене трека нет",
+   "Одиночный трек: строка «Начало воспроизведения» остаётся, карточка удаляется после",
+   "«📜 Очередь»: меню «Перейти к треку» и «Убрать из очереди»",
+   "/playlist show на Components V2: 6 треков на странице, автор, дата, альбом, ◀ ▶",
+   "Листать чужой плейлист можно, только если владелец поделился им по коду",
+   "Карточки и плейлисты по-английски на английских серверах, упоминания не пингуют"
+  ],
+  "panelChanges": [
+   "«Оформление → Игры, медиа и события»: вид карточки трека — полная или компактная",
+   "Предпросмотр музыкальной панели — как новая карточка: обложка, очередь, две строки кнопок"
+  ],
+  "en": {
+   "botChanges": [
+    "Track card on Components V2: status, title link, author, cover, progress",
+    "Under the track: who requested it, volume and repeat mode in one line",
+    "A «Playlist — track N of M» block and the next tracks right in the card",
+    "Exactly two rows of buttons: controls and volume, shuffle, repeat, «To playlist»",
+    "Playlist: one card is edited in place, no new messages when the track changes",
+    "Single track: the «Started playing» line stays, the card is deleted afterwards",
+    "«📜 Queue»: «Jump to a track» and «Remove from the queue» menus",
+    "/playlist show on Components V2: 6 tracks a page, author, date, album, ◀ ▶",
+    "Someone else's playlist can be paged only if the owner shared it by a code",
+    "Cards and playlists in English on English servers; mentions do not ping"
+   ],
+   "panelChanges": [
+    "«Appearance → Games, media and events»: track card style — full or compact",
+    "The music panel preview follows the new card: cover, queue, two rows of buttons"
+   ]
+  }
+ },
+ {
   "bot": "3.25.0",
   "panel": "3.49.0",
   "date": "2026-12-03",

@@ -41,15 +41,13 @@ module.exports = {
         if (!mine.length) return say(embeds.info('У вас пока нет плейлистов. Создайте: `/playlist create`, импортируйте: `/playlist import` или сохраните очередь: `/playlist save`.'));
         return say(embeds.baseEmbed().setTitle('Мои плейлисты').setDescription(mine.map((p) => `**${p.name}** · ${p.count} тр.${p.shareCode ? ` · код \`${p.shareCode}\`` : ''}${p.plays ? ` · включали ${p.plays} раз` : ''}`).join('\n')).setFooter({ text: `${mine.length} из ${pl.MAX_PLAYLISTS}` }));
       }
-      if (sub === 'show') {
+      if (sub === 'show') { // Components V2: six tracks a page, ◀ ▶ (bot/modules/music/playlistView.js)
         const p = await pl.playable(me, interaction.options.getString('name'));
         const rows = await pl.tracksOf(p.id);
-        const page = Math.max(1, interaction.options.getInteger('page') || 1); const per = 20;
-        const pages = Math.max(1, Math.ceil(rows.length / per));
-        const part = rows.slice((Math.min(page, pages) - 1) * per, Math.min(page, pages) * per);
-        const { formatSeconds } = require('../../modules/music/player');
-        const lines = part.map((r, i) => `\`${(Math.min(page, pages) - 1) * per + i + 1}.\` ${r.title.slice(0, 80)}${r.durationSec ? ` · ${formatSeconds(r.durationSec)}` : ''}`);
-        return say(embeds.baseEmbed().setTitle(`${p.name} · ${rows.length} тр.`).setDescription(lines.join('\n') || 'Пусто. Добавьте: `/playlist add`').setFooter({ text: `Страница ${Math.min(page, pages)} из ${pages}${p.ownerId !== me ? ' · чужой плейлист' : ''}` }));
+        const ownerName = p.ownerId === me ? (interaction.user.globalName || interaction.user.username)
+          : (await interaction.client?.users?.fetch(p.ownerId).catch(() => null))?.username || 'владелец';
+        const { renderPlaylistPage } = require('../../modules/music/playlistView');
+        return interaction.reply(renderPlaylistPage({ playlist: p, rows, page: interaction.options.getInteger('page') || 1, ownerName, ephemeral: true }));
       }
       if (sub === 'create') {
         const p = await pl.create(me, interaction.options.getString('name'));

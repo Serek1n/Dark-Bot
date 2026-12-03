@@ -169,22 +169,26 @@
 <% }; %>
 <% const musicMock = (mp, rows) => { %>
                 <div class="dc-msg" style="--dc-ac:<%= mp.themeColor ? accent : '#e3a857' %>" data-dc-music data-theme-accent="<%= accent %>">
-                  <div class="dc-embed">
+                  <div class="dc-embed dc-v2<%= mp.style === 'v2_compact' ? ' is-compact' : '' %>" data-mp-card>
                     <div class="dc-body">
-                      <div class="dc-author">▶ Сейчас играет</div>
-                      <div class="dc-title">Night Drive — Synthwave Mix</div>
-                      <div class="dc-desc"><code>1:23</code> ▬▬▬▬●▬▬▬▬▬▬▬▬▬ <code>3:45</code></div>
-                      <div class="dc-fields">
-                        <div data-mp-requester<%= mp.showRequester ? '' : ' hidden' %>><b>Заказал</b><span class="dc-mention">@участник</span></div>
-                        <div><b>Громкость</b><code>▰▰▰▰▰▰▱▱▱▱ 60%</code></div>
-                        <div><b>Повтор</b><span>выключен</span></div>
+                      <div class="dc-v2-head">
+                        <div class="dc-v2-text">
+                          <div class="dc-author">▶ Сейчас играет</div>
+                          <div class="dc-title dc-link">Night Drive</div>
+                          <div class="dc-desc">от <b>Synthwave Mix</b></div>
+                          <div class="dc-sub"><code>1:23</code> ▬▬▬▬●▬▬▬▬▬▬▬▬▬ <code>3:45</code></div>
+                          <div class="dc-sub"><span data-mp-requester<%= mp.showRequester ? '' : ' hidden' %>>Заказал <span class="dc-mention">@участник</span> • </span>🔊 60% • 🔁 выключен</div>
+                        </div>
+                        <span class="dc-thumb" aria-hidden="true" data-mp-cover<%= mp.showCover && mp.style !== 'v2_compact' ? '' : ' hidden' %>></span>
                       </div>
-                      <div class="dc-field-wide" data-mp-queue<%= rows > 0 ? '' : ' hidden' %>><b>Далее · 12</b><% QUEUE.forEach((n, i) => { %><div data-mp-row="<%= i + 1 %>"<%= i < rows ? '' : ' hidden' %>><code><%= i + 1 %>.</code> <%= n %></div><% }) %><div data-mp-more>…и ещё</div></div>
-                      <div class="dc-field-wide" data-mp-count<%= rows > 0 ? ' hidden' : '' %>><b>Далее</b><div>в очереди 12</div></div>
+                      <hr class="dc-sep" />
+                      <div class="dc-field-wide" data-mp-queue<%= rows > 0 ? '' : ' hidden' %>><b>Далее · 12</b><% QUEUE.forEach((n, i) => { %><div data-mp-row="<%= i + 1 %>"<%= i < rows ? '' : ' hidden' %>><code><%= i + 1 %>.</code> <%= n %></div><% }) %><div data-mp-more>…и ещё 8 треков</div></div>
+                      <div class="dc-sub" data-mp-count<%= rows > 0 ? ' hidden' : '' %>>в очереди 12</div>
+                      <div class="dc-sub" data-mp-source<%= mp.style === 'v2_compact' ? ' hidden' : '' %>>YouTube</div>
+                      <div class="dc-btns" aria-hidden="true"><span>⏮️</span><span class="pri">⏸️</span><span>⏭️</span><span class="dan">⏹️</span><span class="wide">📜 Очередь</span></div>
+                      <div class="dc-btns" aria-hidden="true"><span>🔉 -</span><span>🔊 +</span><span class="wide">🔀 Перемешать</span><span class="wide">🔁 Повтор выкл.</span><span class="wide">💾 В плейлист</span></div>
                     </div>
-                    <span class="dc-thumb" aria-hidden="true" data-mp-cover<%= mp.showCover ? '' : ' hidden' %>></span>
                   </div>
-                  <div class="dc-btns" aria-hidden="true"><span>⏮️</span><span class="pri">⏸️</span><span>⏭️</span><span>📜</span><span class="dan">⏹️</span></div>
                 </div>
 <% }; %>
 
@@ -385,6 +389,10 @@
             <% const mp = look.targets.musicPanel; head(AP.BY_KEY.get('musicPanel')); %>
             <div class="look-body">
               <div class="look-controls">
+                <div class="look-formats" role="radiogroup" aria-label="Вид карточки трека">
+                  <label class="look-format"><input type="radio" name="musicPanel_style" value="classic" <%= mp.style !== 'v2_compact' ? 'checked' : '' %> data-mp="style" /><span class="lf-text"><b>Полная карточка</b><small>Обложка, очередь и источник трека</small></span></label>
+                  <label class="look-format"><input type="radio" name="musicPanel_style" value="v2_compact" <%= mp.style === 'v2_compact' ? 'checked' : '' %> data-mp="style" /><span class="lf-text"><b>Компактная</b><small>Без обложки, до двух строк очереди</small></span></label>
+                </div>
                 <label class="rule">
                   <span class="rule-text"><b>Рамка в цвет темы</b><span>Иначе — фирменный золотой.</span></span>
                   <input type="checkbox" name="musicPanel_themeColor" <%= mp.themeColor ? 'checked' : '' %> data-mp="theme" />

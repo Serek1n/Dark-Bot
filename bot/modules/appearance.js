@@ -60,7 +60,7 @@ const CARD_TITLES = {
 // the corners in pixels: [card, tile, avatar share of its size]
 const RADIUS_PX = { sharp: [8, 6, 0.08], soft: [24, 16, 0.2], pill: [44, 26, 0.32] };
 const SEVERITY_DEFAULTS = { warn: '#e3a858', mute: '#8b7cf6', ban: '#e5686c' };
-const MUSIC_STYLES = { classic: 'Классическая рамка', v2_compact: 'Компактная (Components V2)' };
+const MUSIC_STYLES = { classic: 'Полная карточка', v2_compact: 'Компактная' }; // both on Components V2
 const PALETTE_KEYS = ['bg', 'panel', 'paper', 'fog'];
 
 const HEX = /^#[0-9a-f]{6}$/i;

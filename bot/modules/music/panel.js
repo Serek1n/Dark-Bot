@@ -1,6 +1,6 @@
 const { MessageFlags } = require('discord.js');
 const { getQueue, destroyQueue } = require('./player');
-const { PREFIX } = require('./panelView');
+const { PREFIX, V2, renderEnded, renderQueue, keyOf } = require('./panelView');
 const embeds = require('../../utils/embeds');
 
 
@@ -14,7 +14,31 @@ const note = (text) => ({ embeds: [embeds.info(text)], flags: MessageFlags.Ephem
 
 /** True when this interaction belongs to the music panel. */
 function isMusicButton(interaction) {
-  return (interaction.isButton?.() || interaction.isModalSubmit?.()) && String(interaction.customId).startsWith(`${PREFIX}:`);
+  return (interaction.isButton?.() || interaction.isModalSubmit?.() || interaction.isStringSelectMenu?.()) && String(interaction.customId).startsWith(`${PREFIX}:`);
+}
+
+/** A panel that no longer works: its buttons go (a V2 card becomes a closed card — it cannot lose all its parts). */
+function retire(interaction) {
+  const v2 = interaction.message?.flags?.has?.(V2);
+  return interaction.update(v2 ? renderEnded('Эта панель больше не работает. Включите музыку снова через `/play`.') : { components: [] });
+}
+
+/** The menus of 📜: jump to a track (it plays now) or take it out of the queue. The option names its track. */
+async function queuePick(interaction, queue, action) {
+  const [iRaw, ...rest] = String(interaction.values?.[0] || '').split('|');
+  const i = Number(iRaw); const key = rest.join('|');
+  const t = queue.tracks[i];
+  if (!t || keyOf(t) !== key) return interaction.update(renderQueue(queue)); // the queue changed meanwhile: show it as it is now
+  queue.tracks.splice(i, 1);
+  if (action === 'qjump') {
+    queue.tracks.unshift(t);
+    queue.skip();
+    await interaction.update(renderQueue({ ...queue, tracks: queue.tracks.slice(1), playing: t }));
+    return interaction.followUp(note(`⏭ Включаю: **${t.title.slice(0, 100)}**`)).catch(() => {});
+  }
+  queue.refreshPanel();
+  await interaction.update(renderQueue(queue));
+  return interaction.followUp(note(`🗑 Убрано из очереди: **${t.title.slice(0, 100)}**`)).catch(() => {});
 }
 
 const LOOP_TEXT = { off: 'Повтор выключен.', track: '🔂 Повторяю текущий трек.', queue: '🔁 Повторяю всю очередь.', playlist: '🔁 Повторяю плейлист.' };
@@ -41,7 +65,7 @@ async function handleMusicButton(interaction) {
 
   if (!queue) {
     // The session is over; clear the dead buttons from this old message.
-    return interaction.update({ components: [] }).catch(() => interaction.reply(ephemeral('Музыка уже не играет.')));
+    return retire(interaction).catch(() => interaction.reply(ephemeral('Музыка уже не играет.')));
   }
 
   // saving the queue is allowed from anywhere: it changes nothing for the others
@@ -57,9 +81,12 @@ async function handleMusicButton(interaction) {
     return interaction.reply(ephemeral(`Управлять музыкой можно из голосового канала **${queue.voiceChannel.name}**.`));
   }
 
+  // the menus of the queue message (an ephemeral message of its own, not the panel)
+  if (action === 'qjump' || action === 'qdel') return queuePick(interaction, queue, action);
+
   // Old panels (from earlier tracks) have their buttons removed, but guard against races anyway.
   if (queue.panelMessage && interaction.message && queue.panelMessage.id !== interaction.message.id) {
-    return interaction.update({ components: [] }).catch(() => {});
+    return retire(interaction).catch(() => {});
   }
 
   if (action === 'toggle') {
@@ -75,26 +102,16 @@ async function handleMusicButton(interaction) {
     }
     await interaction.deferUpdate();
     if (action === 'prev') queue.back();
-    else queue.skip(); // the next track posts a fresh panel and retires this one
-    // Make sure the clicked panel always ends up showing the new track, even when the bot
-    // cannot edit/post messages by itself (editing through this interaction needs no channel rights).
+    else queue.skip(); // a single track: its card is deleted and the next one gets its own; a playlist: the card is edited
+    if (!queue.playlist) return;
+    // Make sure the clicked card ends up showing the new track, even when the bot cannot edit messages by itself
+    // (editing through this interaction needs no channel rights).
     for (let i = 0; i < 40 && queue.playing === before; i++) await new Promise((r) => setTimeout(r, 250));
-    if (queue.panelMessage && queue.panelMessage.id !== interaction.message?.id) return; // a fresh panel was posted
+    if (queue.panelMessage && queue.panelMessage.id !== interaction.message?.id) return; // a fresh card was posted
     return interaction.editReply(queue.renderPanel()).catch(() => {});
   }
 
-  if (action === 'queue') {
-    const embed = embeds.baseEmbed().setTitle('Очередь');
-    if (queue.playing) embed.addFields({ name: 'Сейчас играет', value: queue.playing.title.slice(0, 1000) });
-    if (queue.tracks.length) {
-      const lines = queue.tracks.slice(0, 15).map((t, i) => `${i + 1}. ${t.title.slice(0, 80)}`);
-      if (queue.tracks.length > 15) lines.push(`…и ещё ${queue.tracks.length - 15}.`);
-      embed.addFields({ name: 'Далее', value: lines.join('\n') });
-    } else {
-      embed.setDescription('Дальше в очереди ничего нет. Добавьте трек через `/play`.');
-    }
-    return interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
-  }
+  if (action === 'queue') return interaction.reply(renderQueue(queue));
 
   if (action === 'shuffle') {
     const n = queue.shuffle();
@@ -109,8 +126,11 @@ async function handleMusicButton(interaction) {
   }
 
   if (action === 'stop') {
-    destroyQueue(interaction.guildId); // retires the panel with a "stopped" note
-    return interaction.deferUpdate();
+    const single = !queue.playlist;
+    await interaction.deferUpdate();
+    destroyQueue(interaction.guildId); // a playlist's card closes with a note; a single track's card is deleted
+    if (single) return interaction.followUp(note('⏹ Воспроизведение остановлено.')).catch(() => {});
+    return undefined;
   }
 
   if (action === 'voldown' || action === 'volup') {

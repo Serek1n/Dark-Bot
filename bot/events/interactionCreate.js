@@ -157,6 +157,16 @@ module.exports = {
       return;
     }
 
+    if (require('../modules/music/playlistView').isPlaylistPage(interaction)) { // ◀ ▶ of /playlist show
+      try {
+        await require('../modules/music/playlistView').handlePlaylistPage(interaction);
+      } catch (err) {
+        logger.error('Playlist page failed:', err);
+        await interaction.reply({ embeds: [embeds.error(failureText(interaction, err, 'Не получилось выполнить действие.'))], flags: MessageFlags.Ephemeral }).catch(() => {});
+      }
+      return;
+    }
+
     if (isMusicButton(interaction)) {
       try {
         await handleMusicButton(interaction);

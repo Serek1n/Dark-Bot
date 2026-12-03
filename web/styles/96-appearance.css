@@ -241,3 +241,14 @@
 .look-controls .rule, .look-target > .rule { flex-wrap: nowrap; }
 .dc-fields code { overflow-wrap: anywhere; }
 .dc-poll code { justify-self: start; max-width: 100%; }
+
+/* the music card on Components V2 (stage 4): text and the cover side by side, small grey lines, a divider, two button rows */
+.dc-v2 .dc-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
+.dc-v2-head { display: flex; gap: 12px; align-items: flex-start; }
+.dc-v2-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.dc-v2 .dc-link { color: var(--dc-link); }
+.dc-sub { font-size: var(--fs-12); color: var(--dc-muted); overflow-wrap: anywhere; }
+.dc-sub code { padding: 0 3px; border-radius: var(--r-4); background: var(--dc-deep); font-family: var(--font-mono); }
+.dc-sub[hidden] { display: none; }
+.dc-sep { width: 100%; margin: 2px 0; border: 0; border-top: 1px solid var(--dc-line); }
+.dc-btns span.wide { width: auto; padding: 0 10px; white-space: nowrap; font-size: var(--fs-13); }

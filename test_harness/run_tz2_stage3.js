@@ -144,15 +144,21 @@ const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   await test('the music panel: queue rows, requester, cover and the theme colour follow the look', async () => {
     const { renderPanel } = require('../bot/modules/music/panelView');
     const look = ap.read(null);
-    const track = { title: 'Трек', url: 'https://x.example', thumbnail: 'https://i.example/c.jpg', requestedBy: '42', duration: '3:00', durationSec: 180 };
+    const track = { title: 'Трек', url: 'https://x.example', thumbnail: 'https://i.example/c.jpg', requestedBy: '420000000000000042', duration: '3:00', durationSec: 180 };
     const tracks = Array.from({ length: 7 }, (_, i) => ({ title: 'T' + i, duration: '1:00' }));
-    let e = renderPanel({ playing: track, tracks, volume: 50, look }).embeds[0].toJSON();
-    assert(e.fields.some((f) => f.name === 'Заказал') && e.thumbnail && e.fields.find((f) => f.name.startsWith('Далее')).value.split('\n').length === 5, 'defaults: 4 rows + «и ещё»');
+    const { textOf } = require('../bot/modules/music/panelView');
+    let p = renderPanel({ playing: track, tracks, volume: 0.5, look });
+    let t = textOf(p);
+    assert(/Заказал <@420000000000000042>/.test(t) && p.components[0].components[0].type === 9 && /`4\.` T3/.test(t) && /…и ещё 3 треков/.test(t), 'defaults: cover, requester, 4 rows + «и ещё»: ' + t);
+    assert(p.components[0].accent_color === 0xe3a857, 'gold');
     look.targets.musicPanel = { ...look.targets.musicPanel, showQueueCount: 0, showRequester: false, showCover: false, themeColor: true };
     look.theme = 'neon';
-    e = renderPanel({ playing: track, tracks, volume: 50, look }).embeds[0].toJSON();
-    assert(!e.fields.some((f) => f.name === 'Заказал') && !e.thumbnail && e.fields.find((f) => f.name === 'Далее').value === 'в очереди 7', JSON.stringify(e.fields));
-    assert(e.color === ap.embedColor(look), 'theme colour');
+    p = renderPanel({ playing: track, tracks, volume: 0.5, look }); t = textOf(p);
+    assert(!/Заказал/.test(t) && p.components[0].components[0].type === 10 && /в очереди 7/.test(t), t);
+    assert(p.components[0].accent_color === ap.embedColor(look), 'theme colour');
+    look.targets.musicPanel = { ...look.targets.musicPanel, style: 'v2_compact', showQueueCount: 6, showCover: true };
+    t = textOf(renderPanel({ playing: track, tracks, volume: 0.5, look }));
+    assert(/`2\.`/.test(t) && !/`3\.`/.test(t) && !/YouTube|Ссылка/.test(t.split('\n').pop()), 'compact: two rows, no source: ' + t);
   });
 
   await test('cases and DMs of punishments: the severity colour, the compact case, the DM in a frame', async () => {

@@ -59,7 +59,11 @@ async function enqueueAndPlay(interaction, tracks, { playlist = null, note = '' 
   const room = Math.max(0, MAX_QUEUE - (queue.tracks?.length || 0));
   if (!room) { await interaction.editReply({ embeds: [embeds.error(`Очередь заполнена (${MAX_QUEUE} треков). Дождитесь, пока часть доиграет.`)] }); return false; }
   if (tracks.length > room) tracks = tracks.slice(0, room);
-  if (playlist) queue.playlist = playlist; // the latest playlist started is the one "repeat playlist" repeats
+  if (playlist) { // the latest playlist started is the one "repeat playlist" repeats; the card shows «трек N из M»
+    queue.playlist = playlist;
+    playlist.total = tracks.length;
+    tracks.forEach((t, i) => { t.plPos = i + 1; });
+  } else if (!wasPlaying) queue.playlist = null; // a new session of single tracks: a card per track
   tracks.forEach((t) => queue.enqueue(t));
 
   if (!wasPlaying) {

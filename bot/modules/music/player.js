@@ -9,7 +9,7 @@ const {
   StreamType
 } = require('@discordjs/voice');
 const { spawn } = require('child_process');
-const { renderPanel, renderEnded } = require('./panelView');
+const { renderPanel, renderEnded, esc } = require('./panelView');
 const playdl = require('play-dl');
 const logger = require('../../utils/logger');
 
@@ -149,6 +149,9 @@ function spawnYtDlpAudio(url, onFail = null) {
   return { proc, stream: proc.stdout };
 }
 
+/** The message is gone (deleted by someone): 10008 Unknown Message. */
+const gone = (err) => err?.code === 10008 || err?.rawError?.code === 10008;
+
 class GuildQueue {
   constructor(guildId, voiceChannel, textChannel) {
     this.guildId = guildId;
@@ -218,6 +221,8 @@ class GuildQueue {
     if (this.loop !== 'playlist' || !this.playlist?.tracks?.length || this.tracks.length) return false;
     const list = this.playlist.tracks.map((t) => ({ ...t }));
     if (this.playlist.shuffle) for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+    list.forEach((t, i) => { t.plPos = i + 1; }); // «трек N из M» on the card
+    this.playlist.total = list.length;
     this.tracks.push(...list);
     return true;
   }
@@ -249,12 +254,14 @@ class GuildQueue {
       this._skipHistory = false;
       this._skipped = false;
       this.playing = null;
+      if (!this.playlist) this._dropCard(); // a single track's card goes with its track; the «started playing» line stays
       this.playNext().catch((err) => logger.error('playNext error', err));
     });
     this.player.on('error', (err) => {
       logger.error('AudioPlayer error', err);
       this._killCurrentProcess();
       this.playing = null;
+      if (!this.playlist) this._dropCard();
       this.playNext().catch((e) => logger.error('playNext error', e));
     });
   }
@@ -307,58 +314,86 @@ class GuildQueue {
       loop: this.loop, playlist: this.playlist, position: this.position(), look: require('../appearance').peek(this.guildId) });
   }
 
-  /** Re-draws the buttons message in place (queue changed, volume changed...). */
+  /** Re-draws the card in place (queue changed, volume changed, the progress moved...). */
   refreshPanel() {
     if (!this.panelMessage || !this.playing) return;
-    this.panelMessage.edit(this.renderPanel()).catch(() => {});
+    const msg = this.panelMessage;
+    msg.edit(this.renderPanel()).catch((err) => { if (gone(err) && this.panelMessage === msg) this.panelMessage = null; });
   }
 
-  /**
-   * Retires the current panel message: buttons removed, optional closing note.
-   * Used when a new panel replaces it, or when the session ends.
-   */
+  /** Closes the card: no buttons, a closing note (a playlist's card at the end; a replaced card). */
   retirePanel(text) {
     const msg = this.panelMessage;
     this.panelMessage = null;
     if (!msg) return;
-    const payload = text ? renderEnded(text) : { components: [] };
-    msg.edit(payload).catch(() => {});
+    msg.edit(renderEnded(text || 'Панель закрыта.')).catch(() => {});
+  }
+
+  /** Deletes the card of a single track (its track ended, was skipped or stopped). The bot's own message: no extra right needed. */
+  _dropCard() {
+    const msg = this.panelMessage;
+    this.panelMessage = null;
+    if (!msg) return;
+    if (typeof msg.delete === 'function') msg.delete().catch(() => msg.edit?.(renderEnded('Трек доигран.')).catch(() => {}));
+    else msg.edit?.(renderEnded('Трек доигран.')).catch(() => {});
+  }
+
+  /** «Начало воспроизведения (Название от Автор)» — the line that stays in the chat for a single track. */
+  _startedLine() {
+    const m = require('./trackMeta').meta(this.playing || {});
+    const content = m.artist ? `Начало воспроизведения (${esc(m.title, 150)} от ${esc(m.artist, 80)})` : `Начало воспроизведения (${esc(m.title, 150)})`;
+    return { content, embeds: [], components: [], allowedMentions: { parse: [] } };
   }
 
   /**
-   * Shows the panel for the track that just started. The first track of a /play reuses the
-   * command's own reply (so the buttons sit right under the command); later tracks post a new
-   * message at the bottom of the chat and retire the old one.
+   * Shows the card of the track that just started.
+   *  · A playlist: one card for the whole playlist — the command's reply at first, then edited in place for every track
+   *    (a new one only when someone deleted it: 10008 Unknown Message).
+   *  · Single tracks: two messages per track — the «started playing» line (the /play reply for the first track) and the
+   *    card under it; the card is deleted when the track ends (see _dropCard).
    */
   async _showPanel(interaction) {
     const payload = this.renderPanel();
+    if (this.playlist) return this._showPlaylistCard(interaction, payload);
+    return this._showSingleCard(interaction, payload);
+  }
+
+  async _showPlaylistCard(interaction, payload) {
     if (interaction) {
-      this.retirePanel();
+      if (this.panelMessage) this.retirePanel('Панель перенесена ниже.');
       this.panelMessage = await interaction.editReply(payload).catch((err) => {
         logger.error('Could not show the music panel:', err);
         return null;
       });
-      if (!this.panelMessage) {
-        // Never leave "Dark is thinking…" hanging: say at least what is playing.
-        await interaction.editReply({ content: `▶ Играет: **${this.playing?.title || 'трек'}**`, embeds: [], components: [] }).catch(() => {});
-      }
+      // Never leave "Dark is thinking…" hanging: say at least what is playing.
+      if (!this.panelMessage) await interaction.editReply(this._startedLine()).catch(() => {});
       return;
     }
-    const previous = this.panelMessage;
-    let fresh = null;
-    if (this.textChannel) {
-      fresh = await this.textChannel.send(payload).catch((err) => {
-        logger.warn?.(`Could not post the music panel (missing Send Messages / Embed Links?): ${err.message}`);
-        return null;
-      });
+    if (this.panelMessage) {
+      const msg = this.panelMessage;
+      const edited = await msg.edit(payload).then((m) => m || msg).catch((err) => (gone(err) ? null : msg));
+      if (edited) { this.panelMessage = edited; return; }
+      this.panelMessage = null; // deleted by someone: a new card below
     }
-    if (fresh) {
-      this.retirePanel();
-      this.panelMessage = fresh;
-    } else if (previous) {
-      // Posting a new message failed: keep the buttons by updating the old panel in place.
-      this.panelMessage = (await previous.edit(payload).catch(() => null)) || previous;
-    }
+    this.panelMessage = await this._post(payload);
+  }
+
+  async _showSingleCard(interaction, payload) {
+    if (this.panelMessage) this._dropCard(); // a card left from the previous track
+    if (interaction) await interaction.editReply(this._startedLine()).catch(() => {});
+    else await this._post(this._startedLine());
+    let card = await this._post(payload);
+    // the bot cannot write in the channel: the card goes as a follow-up of the command (needs no channel rights)
+    if (!card && interaction) card = await interaction.followUp(payload).catch(() => null);
+    this.panelMessage = card;
+  }
+
+  _post(payload) {
+    if (!this.textChannel) return Promise.resolve(null);
+    return this.textChannel.send(payload).catch((err) => {
+      logger.warn?.(`Could not post to the music channel (missing Send Messages?): ${err.message}`);
+      return null;
+    });
   }
 
   _clearIdleTimer() {
@@ -428,7 +463,9 @@ class GuildQueue {
 
   async _playNextNow(interaction = null) {
     if (this.player.state.status !== AudioPlayerStatus.Idle && this.playing) {
-      if (interaction) await this._showPanel(interaction); // a /play that waited for another start: its reply is the panel
+      // a /play that waited for another start: a playlist's reply becomes the card, a track's reply says it is queued
+      if (interaction && this.playlist) await this._showPanel(interaction);
+      else if (interaction) await interaction.editReply({ content: '✅ Добавлено в очередь.', embeds: [], components: [] }).catch(() => {});
       return;
     }
     this._refillFromPlaylist();
@@ -437,7 +474,8 @@ class GuildQueue {
       this.playing = null;
       this.paused = false;
       this._stopProgress();
-      this.retirePanel('Очередь закончилась. Добавьте трек через `/play`.');
+      if (this.playlist) this.retirePanel(`Плейлист «${esc(this.playlist.name, 60)}» доигран. Включить снова: \`/playlist play\`.`);
+      else this._dropCard();
       this._startIdleTimer();
       return;
     }
@@ -528,7 +566,8 @@ class GuildQueue {
     this._clearIdleTimer();
     this._stopProgress();
     this.loop = 'off';
-    this.retirePanel(note);
+    if (this.playlist) this.retirePanel(note);
+    else this._dropCard();
     this.tracks = [];
     // force: without a voice connection the player would sit in AutoPaused forever and never leave the
     // library's global list of players (a leak per stopped session).

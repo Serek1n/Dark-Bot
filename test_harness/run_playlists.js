@@ -133,8 +133,44 @@ fs.mkdirSync('./data', { recursive: true });
     const run = async (sub, options = {}) => { const i = makeInteraction({ subcommand: sub, options, user: makeUser('u9') }); await cmd.execute(i); return JSON.stringify(i._replies); };
     assert((await run('create', { name: 'Утро' })).includes('создан'), 'create');
     assert((await run('list')).includes('Утро'), 'list');
-    assert((await run('show', { name: 'Утро' })).includes('Пусто'), 'show');
+    assert((await run('show', { name: 'Утро' })).includes('В этом плейлисте пока нет треков'), 'show');
     assert((await run('delete', { name: 'Нет такого' })).includes('нет плейлиста'), 'unknown name');
+  });
+
+  await test('/playlist show: Components V2, six tracks a page, ◀ ▶ for the owner and for a shared playlist only', async () => {
+    const { makeInteraction, makeUser } = require('./mock');
+    const cmd = require('../bot/commands/music/playlist');
+    const view = require('../bot/modules/music/playlistView');
+    const { textOf } = require('../bot/modules/music/panelView');
+    const p = await pl.create('111111111111111111', 'Страницы');
+    await pl.addTracks('111111111111111111', p.id, Array.from({ length: 14 }, (_, i) => ({ title: `Автор ${i} - Песня ${i}`, url: `https://youtu.be/v${i}`, source: 'youtube', durationSec: 200 })));
+    const i = makeInteraction({ subcommand: 'show', options: { name: 'Страницы' }, user: makeUser('111111111111111111') });
+    await cmd.execute(i);
+    const r = i._replies[0];
+    assert(r && (r.flags & 32768) && (r.flags & 64) && r.allowedMentions.parse.length === 0, 'V2, ephemeral, no pings: ' + JSON.stringify(r).slice(0, 200));
+    const text = textOf(r);
+    assert(/### Плейлист «Страницы» • \[.+\]\(https:\/\/discord\.com\/users\/111111111111111111\)/.test(text), text);
+    assert((text.match(/\(https:\/\/youtu\.be/g) || []).length === 6 && /от \*\*Автор 0\*\*/.test(text) && /<t:\d+:f>/.test(text), text);
+    assert(/-# 1\/3 — у .+ 14 треков \(0 запусков\)/.test(text), text);
+    const btns = r.components[0].components.at(-1).components;
+    assert(btns[0].custom_id === `plpage:prev:${p.id}:1` && btns[0].disabled && !btns[1].disabled, JSON.stringify(btns));
+    const ref = view.asReference(r);
+    assert(ref.v2 === true && ref.flags === 32768 && ref.mentions === 'none' && ref.components[0].type === 17, 'reference shape');
+    const click = (id, user) => { const c = { customId: id, user: { id: user, username: 'x' }, isButton: () => true, calls: [], update: async (x) => { c.calls.push(['update', x]); }, reply: async (x) => { c.calls.push(['reply', x]); } }; return c; };
+    let c = click(`plpage:next:${p.id}:1`, '111111111111111111');
+    assert(view.isPlaylistPage(c));
+    await view.handlePlaylistPage(c);
+    assert(c.calls[0][0] === 'update' && /-# 2\/3/.test(textOf(c.calls[0][1])), 'page 2');
+    c = click(`plpage:next:${p.id}:2`, '111111111111111111'); await view.handlePlaylistPage(c);
+    const last = c.calls[0][1];
+    assert(/-# 3\/3/.test(textOf(last)) && (textOf(last).match(/youtu\.be/g) || []).length === 2 && last.components[0].components.at(-1).components[1].disabled, 'last page: 2 tracks, ▶ off');
+    c = click(`plpage:prev:${p.id}:2`, '222222222222222222'); await view.handlePlaylistPage(c);
+    assert(c.calls[0][0] === 'reply' && /закрыт/.test(JSON.stringify(c.calls[0][1])), 'a stranger: refused');
+    await pl.share('111111111111111111', p.id, true);
+    c = click(`plpage:prev:${p.id}:2`, '222222222222222222'); await view.handlePlaylistPage(c);
+    assert(c.calls[0][0] === 'update' && /-# 1\/3/.test(textOf(c.calls[0][1])), 'shared: allowed');
+    c = click('next_page', '111111111111111111'); assert(view.isPlaylistPage(c)); await view.handlePlaylistPage(c);
+    assert(c.calls[0][0] === 'reply', 'a bare token asks to open it again');
   });
 
   await test('panel: my playlists — create, add by search, move, remove, rename, share, delete; someone else\'s gives 404', async () => {

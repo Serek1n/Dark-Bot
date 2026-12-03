@@ -23,7 +23,7 @@ async function run(label, fn) {
 
 // A tiny stand-in for a Discord message that records edits.
 function fakeMessage(id) {
-  return { id, edits: [], edit: async function (p) { this.edits.push(p); return this; } };
+  return { id, edits: [], deleted: false, edit: async function (p) { this.edits.push(p); return this; }, delete: async function () { this.deleted = true; return this; } };
 }
 function fakeTextChannel() {
   const sent = [];
@@ -48,33 +48,44 @@ function btn(customId, { guildId = 'g1', channelId = 'vc1', messageId = null } =
     followUp: async (p) => { calls.push(['followUp', p]); }
   };
 }
+// the V2 card: its rows of buttons, a button by action, all of its text
+const pv = require('../bot/modules/music/panelView');
+const rowsOf = (p) => (p.components?.[0]?.components || []).filter((c) => c.type === 1);
+const buttonOf = (p, action) => rowsOf(p).flatMap((r) => r.components).find((c) => c.custom_id === `music:${action}`);
+const textOf = (p) => pv.textOf(p);
+const isV2 = (p) => (p.flags & 32768) === 32768 && p.allowedMentions && p.allowedMentions.parse.length === 0;
 const vc = { id: 'vc1', name: 'Music', guild: { voiceAdapterCreator: () => {} } };
 
 async function main() {
-  await run('panel: playing state has 5 control buttons', () => {
+  await run('panel: Components V2, exactly two rows of five buttons', () => {
     const p = renderPanel({ playing: track(1), tracks: [track(2), track(3)], volume: 0.5, paused: false });
-    // Discord limits: max 5 rows, max 5 buttons per row (a 6th button makes the whole message fail).
-    assert.ok(p.components.length <= 5);
-    p.components.forEach((row) => assert.ok(row.components.length <= 5, 'too many buttons in a row'));
-    const ids = p.components.flatMap((r) => r.components).map((c) => c.data.custom_id);
-    assert.deepStrictEqual(ids, ['music:prev', 'music:toggle', 'music:skip', 'music:queue', 'music:stop', 'music:voldown', 'music:volup', 'music:shuffle', 'music:loop', 'music:save']);
-    assert.ok(p.embeds[0].data.fields.some((f) => f.name.startsWith('Далее')));
+    assert.ok(isV2(p), 'flags 32768 and no pings');
+    assert.strictEqual(p.components.length, 1); assert.strictEqual(p.components[0].type, 17, 'a container');
+    const rows = rowsOf(p);
+    assert.strictEqual(rows.length, 2);
+    rows.forEach((row) => assert.strictEqual(row.components.length, 5));
+    const ids = rows.flatMap((r) => r.components).map((c) => c.custom_id);
+    assert.deepStrictEqual(ids, ['music:prev', 'music:toggle', 'music:skip', 'music:stop', 'music:queue', 'music:voldown', 'music:volup', 'music:shuffle', 'music:loop', 'music:save']);
+    assert.strictEqual(buttonOf(p, 'toggle').style, 1); assert.strictEqual(buttonOf(p, 'stop').style, 4);
+    assert.ok(textOf(p).includes('Далее · 2') && textOf(p).includes('▶ Сейчас играет'), textOf(p));
   });
   await run('panel: paused state offers "play"', () => {
     const p = renderPanel({ playing: track(1), tracks: [], volume: 0.5, paused: true });
-    assert.strictEqual(p.components[0].components[1].data.emoji.name, '▶️');
-    assert.ok(p.embeds[0].data.author.name.includes('Пауза'));
+    assert.strictEqual(buttonOf(p, 'toggle').emoji.name, '▶️');
+    assert.ok(textOf(p).includes('На паузе'));
   });
   await run('panel: finished queue has no buttons', () => {
     const p = renderPanel({ playing: null, tracks: [], volume: 0.5, paused: false });
-    assert.strictEqual(p.components.length, 0);
+    assert.strictEqual(rowsOf(p).length, 0); assert.ok(isV2(p));
   });
-  await run('panel: very long titles and queues stay within embed limits', () => {
+  await run('panel: very long titles and queues stay within the V2 text limit; markdown in a title cannot break it', () => {
     const long = 'я'.repeat(300);
-    const p = renderPanel({ playing: { ...track(1), title: long.slice(0, 256) }, tracks: Array.from({ length: 50 }, () => ({ ...track(2), title: long })), volume: 1.5, paused: false });
-    const total = JSON.stringify(p.embeds[0].data).length;
-    assert.ok(total < 5000, `embed too large: ${total}`);
-    for (const f of p.embeds[0].data.fields) assert.ok(f.value.length <= 1024);
+    const p = renderPanel({ playing: { ...track(1), title: long + ' *[x](javascript:1)*' }, tracks: Array.from({ length: 50 }, () => ({ ...track(2), title: long })), volume: 1.5, paused: false });
+    assert.ok(textOf(p).length < 4000, `too long: ${textOf(p).length}`);
+    assert.ok(!/\]\(javascript/.test(textOf(p)), 'no link from a title');
+    const cover = renderPanel({ playing: { ...track(1), thumbnail: 'https://i.example/c.jpg' }, tracks: [], volume: 0.5 });
+    assert.strictEqual(cover.components[0].components[0].type, 9, 'a section with the cover');
+    assert.strictEqual(cover.components[0].components[0].accessory.type, 11);
   });
 
   await run('button: only music buttons are routed', () => {
@@ -92,24 +103,34 @@ async function main() {
   const text = fakeTextChannel();
   const q = player.getOrCreateQueue('g1', vc, text);
 
-  await run('playNext (no interaction) posts a panel message with buttons', async () => {
+  await run('a single track: the «started playing» line and the card under it, two messages', async () => {
     q.enqueue(track(1));
     q.enqueue(track(2));
     await q.playNext();
-    assert.strictEqual(text.sent.length, 1);
-    assert.strictEqual(text.sent[0].payload.components.length, 2);
-    assert.strictEqual(q.panelMessage.id, 'm1');
+    assert.strictEqual(text.sent.length, 2);
+    assert.ok(/^Начало воспроизведения \(Track 1/.test(text.sent[0].payload.content), JSON.stringify(text.sent[0].payload));
+    assert.deepStrictEqual(text.sent[0].payload.allowedMentions, { parse: [] });
+    assert.strictEqual(rowsOf(text.sent[1].payload).length, 2);
+    assert.strictEqual(q.panelMessage.id, 'm2');
   });
 
-  await run('playNext (with interaction) reuses the command reply as the panel', async () => {
-    const q2 = player.getOrCreateQueue('g2', vc, fakeTextChannel());
+  await run('the first track of a /play: the line is the command\'s reply, the card goes to the channel; a playlist: the reply is the card', async () => {
+    const t2 = fakeTextChannel();
+    const q2 = player.getOrCreateQueue('g2', vc, t2);
     const reply = fakeMessage('reply1');
-    const interaction = { editReply: async (p) => { reply.payload = p; return reply; } };
+    const interaction = { editReply: async (p) => { reply.payload = p; return reply; }, followUp: async () => null };
     q2.enqueue(track(9));
     await q2.playNext(interaction);
-    assert.strictEqual(q2.panelMessage.id, 'reply1');
-    assert.strictEqual(reply.payload.components.length, 2);
+    assert.ok(/Начало воспроизведения/.test(reply.payload.content), 'the reply closes the command');
+    assert.strictEqual(q2.panelMessage.id, 'm1'); assert.strictEqual(rowsOf(t2.sent[0].payload).length, 2);
     player.destroyQueue('g2');
+    const t3 = fakeTextChannel();
+    const q3 = player.getOrCreateQueue('g2b', vc, t3);
+    q3.playlist = { id: 1, name: 'Мой', tracks: [track(9)], total: 1 };
+    q3.enqueue(track(9));
+    await q3.playNext(interaction);
+    assert.strictEqual(q3.panelMessage.id, 'reply1'); assert.ok(isV2(reply.payload) && t3.sent.length === 0);
+    player.destroyQueue('g2b');
   });
 
   await run('button: user outside the bot voice channel is refused', async () => {
@@ -127,26 +148,27 @@ async function main() {
   });
 
   await run('button: toggle pauses, then resumes, and redraws the panel', async () => {
-    const i1 = btn('music:toggle', { messageId: 'm1' });
+    const i1 = btn('music:toggle', { messageId: q.panelMessage.id });
     await handleMusicButton(i1);
     assert.strictEqual(q.paused, true);
-    assert.strictEqual(i1.calls[0][1].components[0].components[1].data.emoji.name, '▶️');
-    const i2 = btn('music:toggle', { messageId: 'm1' });
+    assert.strictEqual(buttonOf(i1.calls[0][1], 'toggle').emoji.name, '▶️');
+    const i2 = btn('music:toggle', { messageId: q.panelMessage.id });
     await handleMusicButton(i2);
     assert.strictEqual(q.paused, false);
-    assert.strictEqual(i2.calls[0][1].components[0].components[1].data.emoji.name, '⏸️');
+    assert.strictEqual(buttonOf(i2.calls[0][1], 'toggle').emoji.name, '⏸️');
   });
 
 
-  await run('button: skip starts the next track on a fresh panel and retires the old one', async () => {
+  await run('button: skip of a single track deletes its card; the next one gets its line and its card', async () => {
     const oldPanel = q.panelMessage;
     const i = btn('music:skip', { messageId: oldPanel.id });
     await handleMusicButton(i);
     assert.strictEqual(i.calls[0][0], 'deferUpdate');
     await new Promise((r) => setTimeout(r, 250)); // Idle event -> playNext
     assert.ok(q.playing && q.playing.title === 'Track 2', 'next track should be playing');
-    assert.strictEqual(text.sent.length, 2, 'a new panel message should be posted');
-    assert.deepStrictEqual(oldPanel.edits[0], { components: [] }, 'old panel loses its buttons');
+    assert.strictEqual(text.sent.length, 4, 'line + card for the next track: ' + text.sent.length);
+    assert.ok(oldPanel.deleted, 'the old card is deleted');
+    assert.ok(!text.sent[0].deleted, 'the «started playing» line stays');
   });
 
   await run('button: previous brings back the track that played before', async () => {
@@ -182,12 +204,13 @@ async function main() {
     q.volume = 0.5;
   });
 
-  await run('button: stop ends the session and retires the panel with a note', async () => {
+  await run('button: stop ends the session: a single track\'s card is deleted, the person gets a note', async () => {
     const panel = q.panelMessage;
-    await handleMusicButton(btn('music:stop', { messageId: panel.id }));
+    const i = btn('music:stop', { messageId: panel.id });
+    await handleMusicButton(i);
     assert.strictEqual(player.getQueue('g1'), null);
-    assert.ok(panel.edits.at(-1).embeds[0].data.description.includes('остановлено'));
-    assert.deepStrictEqual(panel.edits.at(-1).components, []);
+    assert.ok(panel.deleted, 'card deleted');
+    assert.ok(i.calls.some((c) => c[0] === 'followUp' && JSON.stringify(c[1]).includes('остановлено')), JSON.stringify(i.calls));
   });
 
   await run('idle: queue that ran out leaves voice after the timeout and cleans up', async () => {
@@ -326,9 +349,9 @@ async function main() {
     q.shuffle();
     assert.deepStrictEqual(q.tracks.map((t) => t.title).sort(), [2, 3, 4, 5, 6, 7, 8].map((n) => `Track ${n}`).sort());
     q.setLoop('queue'); q.playlist = { name: 'Вечер', tracks: [] };
-    const e = q.renderPanel().embeds[0].data;
-    assert.ok(/`0:\d\d` ▬*●▬* `3:00`/.test(e.description), e.description);
-    assert.ok(e.fields.some((f) => f.name === 'Повтор' && f.value === 'вся очередь') && e.footer.text.includes('Вечер'), JSON.stringify(e));
+    const e = textOf(q.renderPanel());
+    assert.ok(/`0:\d\d` ▬*●▬* `3:00`/.test(e), e);
+    assert.ok(e.includes('🔁 вся очередь') && e.includes('Плейлист «Вечер»'), e);
     q.stopAndDestroy();
   });
   await run('a track known by name is found on YouTube right before it plays; the closest length wins', async () => {
@@ -352,6 +375,96 @@ async function main() {
     await handleMusicButton(b2);
     assert.strictEqual(q.tracks.length, 3);
     q.stopAndDestroy();
+  });
+
+  // ---- the life of the messages (master TZ 7.3): a playlist edits one card; a single track deletes its card ----
+  await run('playlist: three tracks in a row edit the same card, nothing new is posted; the end closes it', async () => {
+    const t = fakeTextChannel();
+    const q = player.getOrCreateQueue('g-pl', vc, t);
+    q.playlist = { id: 3, name: 'Вечер', tracks: [1, 2, 3].map(track), total: 3 };
+    [1, 2, 3].forEach((n) => q.enqueue({ ...track(n), plPos: n }));
+    await q.playNext();
+    const card = q.panelMessage;
+    assert.strictEqual(t.sent.length, 1, 'one card');
+    assert.ok(textOf(t.sent[0].payload).includes('Плейлист «Вечер» — трек 1 из 3'), textOf(t.sent[0].payload));
+    const before = card.edits.length;
+    q.skip(); await new Promise((r) => setTimeout(r, 150));
+    q.skip(); await new Promise((r) => setTimeout(r, 150));
+    assert.strictEqual(q.playing.title, 'Track 3');
+    assert.strictEqual(t.sent.length, 1, 'no new messages: ' + t.sent.length);
+    assert.ok(card.edits.length >= before + 2 && !card.deleted, 'edited in place');
+    assert.ok(textOf(card.edits.at(-1)).includes('трек 3 из 3'), textOf(card.edits.at(-1)));
+    q.skip(); await new Promise((r) => setTimeout(r, 150));
+    assert.ok(textOf(card.edits.at(-1)).includes('доигран') && rowsOf(card.edits.at(-1)).length === 0, 'closed: ' + textOf(card.edits.at(-1)));
+    q.stopAndDestroy();
+  });
+  await run('playlist: a card someone deleted (10008) is posted again; other errors keep it', async () => {
+    const t = fakeTextChannel();
+    const q = player.getOrCreateQueue('g-pl2', vc, t);
+    q.playlist = { id: 4, name: 'X', tracks: [1, 2].map(track), total: 2 };
+    [1, 2].forEach((n) => q.enqueue(track(n)));
+    await q.playNext();
+    q.panelMessage.edit = async () => { throw Object.assign(new Error('Unknown Message'), { code: 10008 }); };
+    q.skip(); await new Promise((r) => setTimeout(r, 150));
+    assert.strictEqual(t.sent.length, 2, 'a new card'); assert.strictEqual(q.panelMessage.id, 'm2');
+    q.stopAndDestroy();
+  });
+  await run('single tracks: each one gets its line and card; at its end the card is deleted, the lines stay', async () => {
+    const t = fakeTextChannel();
+    const q = player.getOrCreateQueue('g-one', vc, t);
+    [1, 2].forEach((n) => q.enqueue(track(n)));
+    await q.playNext();
+    const card1 = q.panelMessage;
+    await endTrack(q); await new Promise((r) => setTimeout(r, 120));
+    assert.ok(card1.deleted, 'card 1 deleted');
+    assert.deepStrictEqual(t.sent.map((m) => (m.payload.content ? 'line' : 'card')), ['line', 'card', 'line', 'card']);
+    const card2 = q.panelMessage;
+    await endTrack(q); await new Promise((r) => setTimeout(r, 120));
+    assert.ok(card2.deleted && !t.sent[0].deleted && !t.sent[2].deleted, 'cards deleted, lines kept');
+    q.stopAndDestroy();
+  });
+  await run('no right to delete (or the card is gone): nothing breaks, the card is closed instead', async () => {
+    const t = fakeTextChannel();
+    const q = player.getOrCreateQueue('g-nodel', vc, t);
+    [1, 2].forEach((n) => q.enqueue(track(n)));
+    await q.playNext();
+    const card = q.panelMessage;
+    card.delete = async () => { throw Object.assign(new Error('Missing Permissions'), { code: 50013 }); };
+    q.skip(); await new Promise((r) => setTimeout(r, 150));
+    assert.strictEqual(q.playing.title, 'Track 2');
+    assert.ok(textOf(card.edits.at(-1)).includes('доигран'), 'closed instead of deleted');
+    q.stopAndDestroy();
+  });
+  await run('queue (📜): a V2 list with menus; jump plays the chosen track, delete takes it out', async () => {
+    const t = fakeTextChannel();
+    const q = player.getOrCreateQueue('g1', vc, t);
+    for (let n = 1; n <= 5; n++) q.enqueue(track(n));
+    await q.playNext();
+    const i = btn('music:queue', { messageId: q.panelMessage.id });
+    await handleMusicButton(i);
+    const view = i.calls[0][1];
+    assert.ok((view.flags & 64) && (view.flags & 32768), 'ephemeral V2');
+    const menus = rowsOf(view).map((r) => r.components[0]);
+    assert.deepStrictEqual(menus.map((m) => m.custom_id), ['music:qjump', 'music:qdel']);
+    const pick = (id, value) => Object.assign(btn(id, { messageId: 'ephemeral' }), { isButton: () => false, isStringSelectMenu: () => true, values: [value] });
+    assert.ok(isMusicButton(pick('music:qdel', 'x')));
+    const del = pick('music:qdel', menus[1].options[1].value); // Track 3
+    await handleMusicButton(del);
+    assert.deepStrictEqual(q.tracks.map((x) => x.title), ['Track 2', 'Track 4', 'Track 5']);
+    const stale = pick('music:qdel', '0|https://example.com/999'); // a queue that changed: nothing is removed
+    await handleMusicButton(stale);
+    assert.strictEqual(q.tracks.length, 3);
+    const jump = pick('music:qjump', `2|${pv.keyOf(q.tracks[2])}`); // Track 5
+    await handleMusicButton(jump);
+    await new Promise((r) => setTimeout(r, 200));
+    assert.strictEqual(q.playing.title, 'Track 5');
+    q.stopAndDestroy();
+  });
+  await run('an old V2 card in the chat: its buttons answer with a closed card, never an empty message', async () => {
+    const i = btn('music:toggle', { guildId: 'none' });
+    i.message = { id: 'x', flags: { has: (f) => f === 32768 } };
+    await handleMusicButton(i);
+    assert.ok(isV2(i.calls[0][1]) && rowsOf(i.calls[0][1]).length === 0 && textOf(i.calls[0][1]).length > 0);
   });
 
   const failed = results.filter((r) => !r.ok);
