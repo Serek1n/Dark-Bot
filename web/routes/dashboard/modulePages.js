@@ -60,7 +60,7 @@ router.post('/:guildId/config/:key', ensureGuildAccess, async (req, res) => {
   if (!['polls', 'fun', 'reminders', 'brand'].includes(key)) return res.status(404).json({ ok: false });
   const page = key === 'brand' ? 'settings' : PAGES[key];
   const { values, fieldErrors } = mc.fromForm(key, req.body);
-  const wantsJson = String(req.get('accept') || '').includes('application/json');
+  const wantsJson = require('../../middleware/fetchProtocol').wantsJson(req);
   if (Object.keys(fieldErrors).length) return wantsJson ? res.status(400).json({ ok: false, fieldErrors }) : res.redirect(`/dashboard/${guildId}/${page}?invalid=1&err=${Object.keys(fieldErrors).join(',')}`);
   const settings = await getSettings(guildId);
   if (key === 'fun' && values.betMin !== undefined && values.betMax !== undefined && values.betMax < values.betMin) [values.betMin, values.betMax] = [values.betMax, values.betMin];

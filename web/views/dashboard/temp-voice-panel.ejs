@@ -10,7 +10,7 @@
         <h1>Панель управления комнатами</h1>
         <p class="page-intro">Сообщение с кнопками, через которое владельцы управляют своими комнатами. Те же действия есть в команде <code>/voice</code>.</p>
       </div>
-      <form method="post" action="/dashboard/<%= guild.id %>/temp-voice/panel" class="card g-span" data-no-guard>
+      <form method="post" action="/dashboard/<%= guild.id %>/temp-voice/panel" class="card" data-no-guard>
         <h2>Панель управления комнатами</h2>
         <%- include('../partials/deploy-status', { channelId: settings.tempVoicePanelChannelId, messageId: settings.tempVoicePanelMessageId, channels }) %>
         <div class="hint">Сообщение с кнопками для владельцев комнат: название и лимит, доступ (открыть, закрыть, скрыть), доверенные, приглашение, выгнать, регион, бан и разбан, удаление. Разместите его в отдельном канале, например «панель-управления». Кнопки управляют той комнатой, в которой сидит нажавший (или его собственной). Те же действия есть в команде <code>/voice</code>.</div>

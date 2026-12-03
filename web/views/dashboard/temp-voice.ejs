@@ -18,9 +18,9 @@
         <a class="stat-box" href="<%= g %>/temp-voice-panel"><div class="value"><%= settings.tempVoicePanelMessageId ? '✓' : '—' %></div><div class="label">Панель управления</div></a>
       </div>
       <% if (!settings.tempVoiceJoinChannelId) { %>
-        <div class="card g-span mod-alert"><p style="margin:0"><b>Канал-создатель не выбран</b> — комнаты не создаются. <a href="<%= g %>/temp-voice-rooms">Выбрать →</a></p></div>
+        <div class="card mod-alert"><p style="margin:0"><b>Канал-создатель не выбран</b> — комнаты не создаются. <a href="<%= g %>/temp-voice-rooms">Выбрать →</a></p></div>
       <% } %>
-      <div class="card g-span">
+      <div class="card">
         <h2>Комнаты сейчас</h2>
         <% if (!rooms.length) { %>
           <p class="empty-state">Сейчас комнат нет. Зайдите в канал-создатель<%= settings.tempVoiceJoinChannelId && chName(settings.tempVoiceJoinChannelId) ? ' «' + chName(settings.tempVoiceJoinChannelId) + '»' : '' %>, чтобы проверить.</p>

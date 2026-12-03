@@ -13,7 +13,7 @@
       <% const g = '/dashboard/' + guild.id;
          const when = (d) => new Date(d).toLocaleDateString('ru-RU');
          const u = userId ? (users[userId] || { name: userId, avatar: '' }) : null; %>
-      <div class="card g-c1">
+      <div class="card">
         <h2>Найти участника</h2>
         <form method="get" action="<%= g %>/achievements-members" class="ach-find" data-no-guard>
           <input name="user" type="text" inputmode="numeric" placeholder="ID участника или упоминание" value="<%= userId || '' %>" aria-label="ID участника" />
@@ -35,14 +35,14 @@
           </div>
         <% } %>
       </div>
-      <div class="card g-c2">
+      <div class="card">
         <h2>Больше всех достижений</h2>
         <% if (!top.length) { %><p class="empty-state">Ещё никто ничего не открыл.</p><% } else { %>
           <div class="mini-list"><% top.slice(0, 10).forEach((t, i) => { const p = users[t.userId] || { name: t.userId, avatar: '' }; %><a class="mini-row" href="<%= g %>/achievements-members?user=<%= t.userId %>"><span class="rk"><%= i + 1 %></span><span class="person"><% if (p.avatar) { %><img src="<%= p.avatar %>" alt="" loading="lazy" /><% } else { %><span class="av-letter" aria-hidden="true"><%= String(p.name || '?').charAt(0).toUpperCase() %></span><% } %><span><%= p.name %></span></span><span class="val"><%= t.n %></span></a><% }) %></div>
         <% } %>
       </div>
       <% if (view) { %>
-        <div class="card g-span">
+        <div class="card">
           <h2>Достижения участника</h2>
           <div class="table-scroll"><table>
             <thead><tr><th>Достижение</th><th>Прогресс</th><th>Получено</th><th></th></tr></thead>

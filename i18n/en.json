@@ -5214,7 +5214,6 @@
  "В канал жалоб, когда на сервер заходит тот, на кого уже жаловались": "To the reports channel, when someone who was already reported joins the server",
  "Часовой пояс сервера": "Server time zone",
  "С него начинается расписание новых сообщений в конструкторе": "New scheduled messages in the builder start in it",
- "Превью сообщения⟦0⟧ ⟦1⟧⟦2⟧ ⟦3⟧Показать": "Message preview⟦0⟧ ⟦1⟧⟦2⟧ ⟦3⟧Show",
  "Лимиты Discord": "Discord limits",
  "блок": "block",
  "блока": "blocks",
@@ -5233,7 +5232,6 @@
  "Эмбеды": "Embeds",
  "Полей": "Fields",
  "Рядов": "Rows",
- "Превью сообщения": "Message preview",
  "На что ставите (для ставки)": "What you bet on (for a bet)",
  "Ставка монетами сервера, если ставки включены": "A bet in the server's coins, if bets are on",
  "Эта игра на сервере выключена.": "This game is switched off on this server.",
@@ -6254,5 +6252,13 @@
  "Перед оплатой укажите почту": "Add your email before paying",
  "Почта для связи по покупкам": "Email for purchases",
  "Нужна для чека, связи по покупке и возврату. Используем только для этого.": "Needed for the receipt, contact about the purchase and refunds. Used only for that.",
- "Яндекс Музыка": "Yandex Music"
+ "Яндекс Музыка": "Yandex Music",
+ "Проверьте это поле": "Check this field",
+ "Действие не выполнено": "The action was not done",
+ "Предпросмотр в Discord⟦0⟧ ⟦1⟧⟦2⟧ ⟦3⟧Показать": "Discord preview⟦0⟧ ⟦1⟧⟦2⟧ ⟦3⟧Show",
+ "Разделы модуля": "Module sections",
+ "Не удалось сохранить": "Could not save",
+ "Не удалось сохранить (ошибка ": "Could not save (error ",
+ "Не удалось выполнить действие (ошибка ": "Could not do the action (error ",
+ "Нет связи с панелью — действие не выполнено": "No connection to the panel — the action was not done"
 }

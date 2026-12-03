@@ -25,7 +25,7 @@
         <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
       </form>
 
-      <div class="card g-c2">
+      <div class="card">
         <h2>Товары <span class="muted">(<%= items.length %> из <%= maxItems %>)</span></h2>
 <div class="table-toolbar"><button type="button" class="btn tt-add" data-drawer-open="shopAdd" hidden>+ Новый товар</button></div>
         <% if (!items.length) { %><p class="empty-state">Товаров пока нет.</p><% } %>
@@ -56,7 +56,7 @@
       </form>
       <% } %>
 
-      <div class="card g-c2">
+      <div class="card">
         <h2>Роли на время <% if (terms.length) { %><span class="muted">· <%= terms.length %><%= terms.length >= 100 ? '+' : '' %></span><% } %></h2>
         <p class="hint" style="margin-top:0">Купленные в магазине на срок и выданные командой <code>/temprole</code>. Когда срок выйдет, бот снимет роль сам.</p>
         <% if (!terms.length) { %>
@@ -83,7 +83,7 @@
         <% } %>
       </div>
 
-      <div class="card g-span">
+      <div class="card">
         <h2>Покупки <% if (pending) { %><span class="muted">· ждут выдачи: <%= pending %></span><% } %></h2>
         <% if (!purchases.length) { %>
           <p class="empty-state">Покупок пока не было.</p>

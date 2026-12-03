@@ -12,11 +12,11 @@
       </div>
       <% const g = '/dashboard/' + guild.id; %>
       <% if (!id && own >= MAX_OWN) { %>
-        <div class="card g-span mod-alert"><p style="margin:0">Своих достижений уже <b><%= own %></b> — это предел. Удалите ненужные в каталоге.</p></div>
+        <div class="card mod-alert"><p style="margin:0">Своих достижений уже <b><%= own %></b> — это предел. Удалите ненужные в каталоге.</p></div>
       <% } else { %>
       <form method="post" action="<%= g %>/achievements/save" class="plain">
         <% if (id) { %><input type="hidden" name="id" value="<%= id %>" /><% } %>
-        <div class="card g-c1">
+        <div class="card">
           <h2>Как выглядит</h2>
           <div class="fld">
             <label for="achName">Название</label>
@@ -41,7 +41,7 @@
             <div class="hint">Задаёт цвет карточки и порядок: если открылось сразу несколько, на карточке — самое редкое.</div>
           </div>
         </div>
-        <div class="card g-c2">
+        <div class="card">
           <h2>Как получить</h2>
           <div class="fld fld-inline">
             <label for="achCond">Условие</label>
@@ -75,7 +75,7 @@
           </div>
         </div>
         <% if (id) { %>
-          <div class="card g-span ach-preview">
+          <div class="card ach-preview">
             <h2>Карточка</h2>
             <img src="<%= g %>/achievements/card/c<%= id %>.png" alt="Карточка достижения" width="900" height="300" loading="lazy" />
             <p class="hint">Так участник увидит карточку. После сохранения обновите страницу.</p>

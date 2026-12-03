@@ -472,6 +472,8 @@
     Array.prototype.forEach.call(document.querySelectorAll('thead th:not([scope])'), function (th) { th.setAttribute('scope', 'col'); });
     // On a phone a table row becomes a card: every cell says which column it belongs to (CSS shows it as a caption).
     Array.prototype.forEach.call(document.querySelectorAll('.content table, .cm-page table'), function (t) {
+      // a wide table scrolls inside its own box, never the page
+      if (!t.closest('.table-wrap, .table-scroll') && t.parentNode) { var w = document.createElement('div'); w.className = 'table-wrap'; t.parentNode.insertBefore(w, t); w.appendChild(t); }
       var heads = t.tHead ? Array.prototype.map.call(t.tHead.rows[0] ? t.tHead.rows[0].cells : [], function (th) { return { text: th.textContent.trim(), span: th.colSpan || 1 }; }) : [];
       if (!heads.length) return;
       var names = []; heads.forEach(function (h) { for (var k = 0; k < h.span; k++) names.push(k ? '' : h.text); });
@@ -792,8 +794,8 @@
   }
   function holder(el) { return el.closest('.set-ctl, .set-row, .checkbox-row, .rule, div') || el.parentNode; }
   function clearErrors(f) {
-    f.querySelectorAll('.field-error').forEach(function (n) { n.remove(); });
-    f.querySelectorAll('[aria-invalid="true"]').forEach(function (n) { n.removeAttribute('aria-invalid'); });
+    f.querySelectorAll('.field-error, .form-error').forEach(function (n) { n.remove(); });
+    f.querySelectorAll('[aria-invalid="true"]').forEach(function (n) { n.removeAttribute('aria-invalid'); n.classList.remove('is-invalid'); });
   }
   function showError(f, name, text) {
     var el = f.elements[name];
@@ -804,10 +806,33 @@
     var e = document.createElement('div');
     e.className = 'field-error'; e.id = id; e.textContent = text;
     box.appendChild(e);
-    el.setAttribute('aria-invalid', 'true');
+    el.setAttribute('aria-invalid', 'true'); el.classList.add('is-invalid');
+    // the mark goes away once the field is changed
+    el.addEventListener('input', function off() { el.removeAttribute('aria-invalid'); el.classList.remove('is-invalid'); e.remove(); el.removeEventListener('input', off); });
     el.setAttribute('aria-describedby', ((el.getAttribute('aria-describedby') || '').replace(id, '') + ' ' + id).trim());
     return el;
   }
+  /**
+   * A refused save, shown on the form itself: a banner at its top, the fields of `fieldErrors` marked with their text,
+   * the first one in view and focused. What was typed stays as it is.
+   */
+  window.darkFormErrors = function (f, error, fieldErrors) {
+    clearErrors(f);
+    var first = null;
+    Object.keys(fieldErrors || {}).forEach(function (k) { var el = showError(f, k, fieldErrors[k]); first = first || el; });
+    if (error) {
+      var ban = document.createElement('div'); ban.className = 'form-error'; ban.setAttribute('role', 'alert'); ban.textContent = error;
+      var head = f.querySelector(':scope > h2, :scope > h3, :scope > .card-head');
+      if (head) head.insertAdjacentElement('afterend', ban); else f.insertBefore(ban, f.firstChild);
+    }
+    var target = first || f.querySelector('.form-error');
+    if (target) {
+      target.scrollIntoView({ block: 'center', behavior: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      if (first) first.focus({ preventScroll: true });
+    }
+    return first;
+  };
+  window.darkClearFormErrors = clearErrors;
   window.darkApiSave = function (f) {
     if (f.reportValidity && !f.reportValidity()) return Promise.resolve(false);
     clearErrors(f);
@@ -1078,17 +1103,32 @@
   });
 })();
 
-// --- The groups of modules: a strip at the top of the page (#grpBar) and its copy in the top bar (.tb-dock). Scrolled
-// down past the strip, the copy slides into the left side of the top bar; scrolled up, it leaves again. Whether the strip
-// is in view comes from an IntersectionObserver; the direction counts only after 12 px in one direction (no flicker
-// at the edge), read once per frame. A tab opens the list of its group's modules (#grpPop).
+// --- The tabs of the current module in the top bar. Scrolled down past the module's tabs (.mh-tabs, from
+// partials/module-head.ejs; a module of one page: past its .page-header), a copy of them slides into the left side of the
+// top bar (.tb-dock): the current tab marked and scrolled into view on a narrow screen, counters kept. A module of one
+// page gets its title there instead. Scrolled up, it leaves again. The strip of groups (#grpBar) stays on the page only.
+// Whether the tabs are in view comes from an IntersectionObserver; the direction counts only after 12 px in one
+// direction (no flicker at the edge), read once per frame. A tab of #grpBar opens the list of its group (#grpPop).
 (function () {
   var root = document.documentElement;
-  var bar = document.getElementById('grpBar');
   var top = document.getElementById('topbar');
   var pop = document.getElementById('grpPop');
-  if (!bar || !top) return;
-  var dock = top.querySelector('.tb-dock');
+  var bar = document.getElementById('grpBar');
+  var tabs = document.querySelector('.content .mh-tabs');
+  var head = tabs || document.querySelector('.content .page-header');
+  var dock = top && top.querySelector('.tb-dock');
+  if (top) root.style.setProperty('--topbar-h', Math.round(top.getBoundingClientRect().height) + 'px');
+  if (head && dock) {
+    if (tabs) {
+      tabs.querySelectorAll('a').forEach(function (a) {
+        var c = a.cloneNode(true); c.className = 'dk-tab' + (a.classList.contains('on') ? ' is-cur' : ''); c.setAttribute('tabindex', '-1');
+        dock.appendChild(c);
+      });
+    } else {
+      var h = head.querySelector('h1');
+      if (h && h.textContent.trim()) { var t = document.createElement('span'); t.className = 'dk-title'; t.textContent = h.textContent.trim(); dock.appendChild(t); }
+    }
+  }
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
   var past = false, dir = 0, acc = 0, lastY = window.scrollY, docked = false, frame = 0, leaveTimer = 0;
   var STEP = 12;
@@ -1098,18 +1138,15 @@
     docked = on;
     clearTimeout(leaveTimer);
     if (on) {
-      root.classList.remove('tb-leaving'); root.classList.add('tb-docked');
-      if (dock) {
-        dock.setAttribute('aria-hidden', 'false'); dock.querySelectorAll('.grp-tab').forEach(function (t) { t.removeAttribute('tabindex'); });
-        // a narrow top bar scrolls its strip so that the current group is in view
-        var cur = dock.querySelector('.grp-tab.is-cur'); if (cur && dock.scrollWidth > dock.clientWidth) dock.scrollLeft = Math.max(0, cur.getBoundingClientRect().left - dock.getBoundingClientRect().left + dock.scrollLeft - 8);
-      }
+      root.classList.remove('tb-leaving'); root.classList.add('tb-docked', 'tb-subdocked');
+      dock.setAttribute('aria-hidden', 'false'); dock.querySelectorAll('.dk-tab').forEach(function (t) { t.removeAttribute('tabindex'); });
+      // a narrow top bar scrolls its strip so that the current tab is in view
+      var cur = dock.querySelector('.is-cur'); if (cur && dock.scrollWidth > dock.clientWidth) dock.scrollLeft = Math.max(0, cur.getBoundingClientRect().left - dock.getBoundingClientRect().left + dock.scrollLeft - 8);
     } else {
-      if (dock) { dock.setAttribute('aria-hidden', 'true'); dock.querySelectorAll('.grp-tab').forEach(function (t) { t.setAttribute('tabindex', '-1'); }); }
-      if (pop && !pop.hidden && dock && dock.contains(opener)) closePop(false);
-      if (reduce && reduce.matches) { root.classList.remove('tb-docked'); return; }
+      dock.setAttribute('aria-hidden', 'true'); dock.querySelectorAll('.dk-tab').forEach(function (t) { t.setAttribute('tabindex', '-1'); });
+      if (reduce && reduce.matches) { root.classList.remove('tb-docked', 'tb-subdocked'); return; }
       root.classList.add('tb-leaving');
-      leaveTimer = setTimeout(function () { root.classList.remove('tb-docked', 'tb-leaving'); }, 170);
+      leaveTimer = setTimeout(function () { root.classList.remove('tb-docked', 'tb-subdocked', 'tb-leaving'); }, 170);
     }
   }
   function decide() { setDocked(past && dir > 0); }
@@ -1126,7 +1163,7 @@
       decide();
     });
   }
-  if ('IntersectionObserver' in window) {
+  if (head && dock && dock.firstChild && 'IntersectionObserver' in window) {
     var topH = Math.round(top.getBoundingClientRect().height);
     var io = new IntersectionObserver(function (entries) {
       var e = entries[entries.length - 1];
@@ -1135,9 +1172,10 @@
       if (!past) dir = 0;
       decide();
     }, { rootMargin: '-' + topH + 'px 0px 0px 0px', threshold: 0 });
-    io.observe(bar);
+    io.observe(head);
     window.addEventListener('scroll', onScroll, { passive: true });
   }
+  if (!bar || !pop) return;
 
   // ---- the list of a group's modules ----
   var opener = null;
@@ -1188,8 +1226,8 @@
 
 
 // --- The preview of a message as a sub-group of its editor (partials/preview-group.ejs). Closed by default; the choice is
-// kept in this browser. Open, the editor and the preview stand side by side (.pv-open on [data-pv-grid]); a card with
-// an open preview takes the wide width, and the messages builder turns its page into the custom split grid.
+// kept in this browser, per editor. Open, the editor and the preview stand side by side (.pv-open on [data-pv-grid]); a
+// card with an open preview takes the wide width, and the messages builder turns its page into the custom split grid.
 (function () {
   var groups = document.querySelectorAll('[data-pv-group]');
   if (!groups.length) return;
@@ -1226,8 +1264,8 @@
     set(g, read(key) === '1', false);
     g.querySelector('[data-pv-toggle]').addEventListener('click', function () {
       var open = g.querySelector('.pv-body').hidden;
-      // one choice for the same kind of editor: every embed editor of the page opens and closes together
-      document.querySelectorAll('[data-pv-group="' + key + '"]').forEach(function (x) { set(x, open, x === g); });
+      // each editor on its own (welcome and goodbye on one page have different keys)
+      set(g, open, true);
       if (!open) g.querySelector('[data-pv-toggle]').focus();
     });
   });

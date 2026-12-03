@@ -18,7 +18,7 @@
       <% if (done === 'bought') { %><%- include('../partials/flash', { text: 'Продвижение куплено и уже работает.', param: 'done' }) %><% } %>
       <% if (done === 'dup') { %><%- include('../partials/flash', { text: 'Эта покупка уже проведена — повторно ничего не списано.', param: 'done' }) %><% } %>
       <% if (done === 'replied') { %><%- include('../partials/flash', { text: 'Ответ сохранён.', param: 'done' }) %><% } %>
-      <form method="post" action="<%= g %>/community" class="card g-c1 g-r2" id="cmForm">
+      <form method="post" action="<%= g %>/community" class="card" id="cmForm">
         <h2>Карточка</h2>
         <div class="fld">
           <label for="cmName">Название</label>
@@ -55,7 +55,7 @@
         </div>
         <button class="btn" type="submit"><%= c ? 'Сохранить' : 'Добавить в каталог' %></button>
       </form>
-      <div class="card g-c2">
+      <div class="card">
         <div class="appeal-status"><h2>Состояние</h2><% if (c) { %><span class="badge <%= chip[c.status] %>"><%= ST[c.status] %></span><% } else { %><span class="badge badge-note">Не в каталоге</span><% } %></div>
         <% if (!c) { %>
           <p class="hint" style="margin-top:0">Заполните карточку слева — сервер появится в каталоге<%= plat.premoderation ? ' после проверки модерацией платформы' : ' сразу' %>.</p>
@@ -88,7 +88,7 @@
           </div>
         <% } %>
       </div>
-      <div class="card g-c2 cm-page-card">
+      <div class="card cm-page-card">
         <h2>Страница сообщества</h2>
         <p class="hint" style="margin-top:0">Что увидят на странице сервера в каталоге, кроме описания. Сохраняется вместе с карточкой.</p>
         <div class="fld">
@@ -123,7 +123,7 @@
           </select>
         </div>
       </div>
-      <div class="card g-span cm-promo-card">
+      <div class="card cm-promo-card">
         <h2>Продвижение</h2>
         <div class="cm-wallets">
           <div><small>Ваш кошелёк</small><b><%= fmt(balance) %></b><a href="/wallet">Пополнить ›</a></div>
@@ -161,7 +161,7 @@
         <% } %>
       </div>
       <% if (c) { %>
-        <div class="card g-span">
+        <div class="card">
           <h2>Статистика по дням</h2>
           <div class="cm-charts">
             <%- chart.bars({ id: 'cmv', title: 'Просмотры', sub: 'страницы в каталоге', days: stats.series, value: (d) => d.views }) %>
@@ -169,7 +169,7 @@
             <%- chart.bars({ id: 'cmg', title: 'Голоса', days: stats.series, value: (d) => d.votes }) %>
           </div>
         </div>
-        <div class="card g-span" id="reviews">
+        <div class="card" id="reviews">
           <h2>Отзывы<% if (c.ratingCount) { %><span class="sub">★ <%= String(c.rating).replace('.', ',') %> · <%= fmt(c.ratingCount) %></span><% } %></h2>
           <% if (!reviews.items.length) { %>
             <p class="empty-state">Отзывов пока нет. Их оставляют участники сервера на странице сообщества<%= c.notifyChannelId ? '' : '; выберите канал в карточке — бот будет присылать новые туда' %>.</p>

@@ -18,14 +18,14 @@
         <a class="stat-box" href="<%= g %>/moderation-punishments"><div class="value"><%= n(stats.tempBans) %></div><div class="label">Временных банов идёт</div></a>
       </div>
       <% if (stats.failedAuto) { %>
-        <div class="card g-span mod-alert"><p style="margin:0"><b>За неделю не сработало автонаказаний: <%= stats.failedAuto %>.</b> Причина у каждого записана — <a href="<%= g %>/moderation-warnings?auto=failed">посмотреть</a>. Чаще всего роль участника выше роли бота или у него право «Администратор».</p></div>
+        <div class="card mod-alert"><p style="margin:0"><b>За неделю не сработало автонаказаний: <%= stats.failedAuto %>.</b> Причина у каждого записана — <a href="<%= g %>/moderation-warnings?auto=failed">посмотреть</a>. Чаще всего роль участника выше роли бота или у него право «Администратор».</p></div>
       <% } %>
 
-      <div class="card g-c1">
+      <div class="card">
         <h2>Готовность бота<span class="sub">Без этих прав и без роли выше наказуемых автонаказания не сработают</span></h2>
         <%- include('../partials/bot-ready') %>
       </div>
-      <div class="card g-c2">
+      <div class="card">
         <h2>Правила за предупреждения</h2>
         <% if (thresholds.length) { %>
           <div class="mini-list">
@@ -36,7 +36,7 @@
         <% } %>
         <a class="card-link" href="<%= g %>/moderation-auto">Настроить автонаказания →</a>
       </div>
-      <div class="card g-c1">
+      <div class="card">
         <h2>Последние действия</h2>
         <% if (!recent.length) { %>
           <p class="empty-state">Наказаний пока не было.</p>
@@ -50,7 +50,7 @@
         <% } %>
         <a class="card-link" href="<%= g %>/moderation-log">Весь журнал →</a>
       </div>
-      <div class="card g-c2">
+      <div class="card">
         <h2>Новые жалобы</h2>
         <% if (!reports.length) { %>
           <p class="empty-state">Новых жалоб нет.</p>

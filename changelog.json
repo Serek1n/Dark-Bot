@@ -1,6 +1,37 @@
 [
  {
   "bot": "3.23.0",
+  "panel": "3.47.0",
+  "date": "2026-12-03",
+  "botChanges": [],
+  "panelChanges": [
+   "Предпросмотр в Discord: на ПК справа от полей и едет вместе с экраном",
+   "На телефоне и планшете превью открывается над полями и не уходит в конец формы",
+   "У каждого редактора своё «Показать/Скрыть» — приветствие и прощание раздельно",
+   "При прокрутке в шапке появляются вкладки текущего модуля, а не группы",
+   "Ошибка сохранения больше не перезагружает страницу: введённое остаётся",
+   "Поля с ошибкой подсвечены, под ними причина, фокус на первом из них",
+   "Кнопки «Добавить», «Удалить», «Опубликовать» при отказе тоже не теряют ввод",
+   "Длинные имена ролей, каналов и ссылки больше не вылезают за карточки",
+   "Широкие таблицы прокручиваются внутри себя, а не всей страницей"
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "Discord preview: on a desktop it sits right of the fields and follows the screen",
+    "On phones and tablets the preview opens above the fields, not at the end of the form",
+    "Each editor has its own Show/Hide — welcome and goodbye apart",
+    "Scrolling down, the top bar shows the current module's tabs, not the groups",
+    "A refused save no longer reloads the page: what was typed stays",
+    "Fields with a mistake are marked with the reason below, the first one is focused",
+    "Add, Delete and Publish keep what was typed when refused too",
+    "Long role and channel names and links no longer stick out of cards",
+    "Wide tables scroll inside themselves, not the whole page"
+   ]
+  }
+ },
+ {
+  "bot": "3.23.0",
   "panel": "3.46.0",
   "date": "2026-12-02",
   "botChanges": [

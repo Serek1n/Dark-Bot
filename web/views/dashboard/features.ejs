@@ -23,7 +23,7 @@
         }
         const cols = [mods.groups.filter((g, i) => best & (1 << i)), mods.groups.filter((g, i) => !(best & (1 << i)))];
       %>
-      <div class="mods-cols g-span">
+      <div class="mods-cols">
       <% cols.forEach((col) => { %><div class="mods-col">
       <% col.forEach((g) => { %>
         <section class="card mods-group">

@@ -64,7 +64,7 @@ router.patch('/:guildId/api/settings/:section', json, ensureGuildAccess, async (
 
 router.post('/:guildId/api/settings/:section/reset', ensureGuildAccess, async (req, res) => {
   const sec = schema.section(req.params.section);
-  const wantsJson = String(req.get('accept') || '').includes('application/json');
+  const wantsJson = require('../../middleware/fetchProtocol').wantsJson(req);
   if (!sec) return wantsJson ? res.status(404).json({ ok: false }) : res.redirect(`/dashboard/${req.params.guildId}`);
   const settings = await getSettings(req.params.guildId);
   const values = schema.defaults(req.params.section, settings.constructor.rawAttributes);

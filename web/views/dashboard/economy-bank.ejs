@@ -22,7 +22,7 @@
       </div>
 
       <% if (bankOn) { %>
-      <div class="card g-c1">
+      <div class="card">
         <h2>Денежная масса за 30 дней</h2>
         <% const pts = report.supply.map((s) => Number(s.coins)); %>
         <% if (pts.length < 2) { %>
@@ -36,7 +36,7 @@
           <p class="hint">От <%= n(pts[0]) %> до <%= n(pts[pts.length - 1]) %> <%= cur %>. Цель — рост не больше <%= target %>% в неделю.</p>
         <% } %>
       </div>
-      <div class="card g-c2">
+      <div class="card">
         <h2>Неравенство</h2>
         <% if (!report.people) { %>
           <p class="empty-state">Пока ни у кого нет денег.</p>
@@ -46,19 +46,19 @@
           <p class="hint">Чем меньше процент, тем сильнее деньги собраны у немногих. Коэффициент Джини: <%= report.gini.toFixed(2) %> (0 — у всех поровну, 1 — всё у одного).</p>
         <% } %>
       </div>
-      <div class="card g-c1">
+      <div class="card">
         <h2>Откуда приходят деньги</h2>
         <% if (!report.sources.length) { %><p class="empty-state">За 30 дней ничего не пришло.</p><% } else { const top = report.sources[0].amount || 1; %>
           <div class="econ-bars"><% report.sources.forEach((s) => { %><div class="econ-bar"><span><%= s.label %></span><i style="width:<%= Math.max(1, (s.amount / top) * 100).toFixed(1) %>%"></i><b><%= n(s.amount) %></b></div><% }) %></div>
         <% } %>
       </div>
-      <div class="card g-c2">
+      <div class="card">
         <h2>Куда уходят</h2>
         <% if (!report.sinks.length) { %><p class="empty-state">За 30 дней монеты никуда не уходили: значит, их становится только больше.</p><% } else { const top = report.sinks[0].amount || 1; %>
           <div class="econ-bars"><% report.sinks.forEach((s) => { %><div class="econ-bar sink"><span><%= s.label %></span><i style="width:<%= Math.max(1, (s.amount / top) * 100).toFixed(1) %>%"></i><b><%= n(s.amount) %></b></div><% }) %></div>
         <% } %>
       </div>
-      <div class="card<%= seasonsOn ? ' g-c1' : ' g-span' %>">
+      <div class="card<%= seasonsOn ? '' : '' %>">
         <h2>Подстройка наград</h2>
         <p style="margin-top:0">Сейчас награды за чат, голос и <code>/daily</code> — <b><%= Math.round(report.rate * 100) %>%</b> от заданных.
           <% if (report.params.autoRate) { %>Раз в сутки банк сравнивает рост денег с целью (<%= target %>% в неделю): выше — награды на 10% меньше, меньше половины цели — на 5% больше. Ниже <%= report.params.minRate %>% они не опустятся.<% } else { %>Автоподстройка выключена в настройках раздела.<% } %></p>
@@ -70,7 +70,7 @@
       <% } %>
 
       <% if (seasonsOn) { const end = seasonEnd; %>
-      <div class="card<%= bankOn ? ' g-c2' : ' g-span' %>">
+      <div class="card<%= bankOn ? '' : '' %>">
         <h2>Сезон <%= settings.seasonNumber || 1 %></h2>
         <p style="margin-top:0"><% if (settings.seasonStartedAt) { %>Начался <%= fmtDate(settings.seasonStartedAt) %><% } else { %>Начнётся после сохранения настроек<% } %><% if (end) { %>, закончится <%= fmtDate(end) %><% } %>. В конце сезона монеты обнуляются, лучшие <%= seasonParams.top %> по богатству получают значок в профиль. Кристаллы и роли остаются.</p>
         <% if (lastBadges.length) { %>

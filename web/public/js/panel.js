@@ -158,31 +158,60 @@ document.addEventListener('DOMContentLoaded', function () {
   }
   // Every settings form is saved without leaving the page. A form marked data-api goes as JSON to the settings API
   // (web/routes/dashboard/api.js, errors under the fields). Any other one is sent in the background exactly as the
-  // browser would send it, to its usual address; the answer is the page the server leads to:
-  //  - the same page: the codes in its address give the message; the fields take the values the server kept (it may
-  //    have trimmed or corrected one). If the page now has more or fewer rows or cards (something was added or
-  //    removed), it is simply opened — it was already saved, nothing is sent twice;
-  //  - another page (a new item opens its own page): that page is opened.
+  // browser would send it, to its usual address, with «X-Requested-With: fetch»: the answer is JSON
+  // (web/middleware/fetchProtocol.js) — { ok, redirect } or { ok: false, error, code, fieldErrors }.
+  //  - refused: nothing reloads. The toast and a banner on the form say why, the fields in fieldErrors are marked, the
+  //    first one gets the focus; everything typed stays, the form stays unsaved (the bar keeps «Сохранить»);
+  //  - saved, on the same page: that page is read in the background; the fields take the values the server kept (it may
+  //    have trimmed or corrected one). If the page now has more or fewer rows or cards (something was added or removed),
+  //    it is simply opened — it was already saved, nothing is sent twice;
+  //  - saved, another page (a new item opens its own page): that page is opened.
   // A form with a file goes the usual way.
   var syncing = false;
   // the form's address from its attribute: a field named «action» would hide form.action
   function actionOf(f) { return new URL(f.getAttribute('action') || location.href, location.href).href; }
   function shape(root) { return root ? root.querySelectorAll('tr, li, .card, .rule-cfg, .pf-row, .mini-row, .im-item').length : 0; }
+  function toast(text, bad) { if (window.darkToast) window.darkToast(text, bad); }
+  /** A refusal: the code's own text (panel.js «kinds») when there is one, else the server's words. */
+  function refuse(f, j) {
+    var shown = false;
+    if (j.redirect && window.darkFlashParams) { try { shown = window.darkFlashParams(new URL(j.redirect, location.href).searchParams).shown; } catch (e) { shown = false; } }
+    var text = j.error || (j.fieldErrors && Object.keys(j.fieldErrors).length ? 'Не сохранено: проверьте отмеченные поля' : 'Не удалось сохранить');
+    if (!shown) toast(text, true);
+    if (window.darkFormErrors) window.darkFormErrors(f, text, j.fieldErrors);
+    return false;
+  }
+  function sendForm(f) {
+    return fetch(actionOf(f), { method: 'POST', body: new URLSearchParams(new FormData(f)), credentials: 'same-origin', headers: { accept: 'text/html', 'x-requested-with': 'fetch' } })
+      .then(function (r) {
+        return r.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) { j = null; } return { r: r, j: j, t: t }; });
+      });
+  }
   function formSave(f) {
     if (f.reportValidity && !f.reportValidity()) return Promise.resolve(false);
+    if (window.darkClearFormErrors) window.darkClearFormErrors(f);
     var btns = f.querySelectorAll('button[type=submit], button:not([type])');
     btns.forEach(function (b) { b.disabled = true; }); f.classList.add('is-saving');
     var before = shape(document.querySelector('main.content'));
     var index = Array.prototype.filter.call(document.querySelectorAll('form'), function (x) { return actionOf(x) === actionOf(f); }).indexOf(f);
-    return fetch(actionOf(f), { method: 'POST', body: new URLSearchParams(new FormData(f)), credentials: 'same-origin', headers: { accept: 'text/html' } })
-      .then(function (r) {
-        var u = new URL(r.url);
-        if (!r.ok) throw new Error('status ' + r.status);
-        if (!r.redirected || u.pathname !== location.pathname) { submitting = true; location.href = r.redirected ? r.url : location.href; return 'away'; }
-        return r.text().then(function (html) { return { u: u, doc: new DOMParser().parseFromString(html, 'text/html') }; });
+    return sendForm(f)
+      .then(function (x) {
+        var j = x.j;
+        if (!j) { // not the JSON protocol (an older route that answered with a page): an error page is a refusal, never a reload
+          if (!x.r.ok) { var d = new DOMParser().parseFromString(x.t, 'text/html'); var m = d.querySelector('.flash-error, .error-message, main p'); return refuse(f, { error: m ? m.textContent.trim().slice(0, 300) : 'Не удалось сохранить (ошибка ' + x.r.status + ')' }); }
+          // a page instead of an answer (a route that draws its result itself): it was done, open that page as before
+          submitting = true; location.href = x.r.url; return 'away';
+        }
+        if (j.ok === false || !x.r.ok) return refuse(f, j);
+        if (!j.redirect) { toast(j.message || 'Изменения сохранены', false); return true; }
+        var u = new URL(j.redirect, location.href);
+        if (u.pathname !== location.pathname) { submitting = true; location.href = u.href; return 'away'; }
+        return fetch(u.href, { credentials: 'same-origin', headers: { accept: 'text/html' } })
+          .then(function (r) { return r.text(); })
+          .then(function (html) { return { u: u, doc: new DOMParser().parseFromString(html, 'text/html'), msg: j.message }; });
       })
       .then(function (x) {
-        if (x === 'away') return true;
+        if (x === 'away' || x === true || x === false) return x === 'away' ? true : x;
         var flag = window.darkFlashParams ? window.darkFlashParams(x.u.searchParams) : { shown: false, bad: false };
         if (shape(x.doc.querySelector('main.content')) !== before) { submitting = true; location.href = x.u.href; return true; }
         var twin = Array.prototype.filter.call(x.doc.querySelectorAll('form'), function (y) { return new URL(y.getAttribute('action') || x.u.pathname, x.u).href.split('?')[0] === actionOf(f).split('?')[0]; })[index];
@@ -202,12 +231,45 @@ document.addEventListener('DOMContentLoaded', function () {
           });
           syncing = false;
         }
-        if (!flag.shown && window.darkToast) window.darkToast('Изменения сохранены', false);
+        if (!flag.shown) toast(x.msg || 'Изменения сохранены', false);
         return !flag.bad;
       })
-      .catch(function () { if (window.darkToast) window.darkToast('Не удалось сохранить: нет связи с панелью или ошибка сервера', true); return false; })
+      .catch(function () { toast('Не удалось сохранить: нет связи с панелью или ошибка сервера', true); return false; })
       .then(function (ok) { btns.forEach(function (b) { b.disabled = false; }); f.classList.remove('is-saving'); return ok; });
   }
+  window.darkSendForm = sendForm; window.darkRefuse = refuse;
+  // Action forms (data-no-guard: add, delete, publish, send…) go the same way: a refusal stays on the page with what was
+  // typed and the reason; a success opens the page the route leads to, as before. Forms with a file, a target or
+  // data-classic go the usual way; so does a form another script of the page already handles.
+  document.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (e.defaultPrevented || submitting || !f.matches || !f.matches('.content form[method=post][data-no-guard], .content form[method=POST][data-no-guard]')) return;
+    if (f.hasAttribute('data-classic') || f.hasAttribute('target') || f.querySelector('input[type=file]') || f.hasAttribute('data-api')) return;
+    e.preventDefault();
+    var by = e.submitter || null;
+    var data = new FormData(f); if (by && by.name) data.append(by.name, by.value);
+    var btns = f.querySelectorAll('button[type=submit], button:not([type])');
+    btns.forEach(function (b) { b.disabled = true; }); f.classList.add('is-saving');
+    if (window.darkClearFormErrors) window.darkClearFormErrors(f);
+    var fields = f.querySelector('input:not([type=hidden]), select, textarea');
+    fetch(actionOf(f), { method: 'POST', body: new URLSearchParams(data), credentials: 'same-origin', headers: { accept: 'text/html', 'x-requested-with': 'fetch' } })
+      .then(function (r) { return r.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (err) { j = null; } return { r: r, j: j, t: t }; }); })
+      .then(function (x) {
+        var j = x.j;
+        if (!j && x.r.ok) { submitting = true; location.href = x.r.url; return; }
+        if (!j || j.ok === false || !x.r.ok) {
+          j = j || { error: 'Не удалось выполнить действие (ошибка ' + x.r.status + ')' };
+          // a form of a single button (a row's «Удалить») gets the toast only: a banner would break its row
+          if (fields) refuse(f, j);
+          else { var shown = false; if (j.redirect && window.darkFlashParams) { try { shown = window.darkFlashParams(new URL(j.redirect, location.href).searchParams).shown; } catch (err) { shown = false; } } if (!shown) toast(j.error || 'Не удалось выполнить действие', true); }
+          return;
+        }
+        submitting = true;
+        if (j.redirect) location.href = new URL(j.redirect, location.href).href; else location.reload();
+      })
+      .catch(function () { toast('Нет связи с панелью — действие не выполнено', true); })
+      .then(function () { if (!submitting) { btns.forEach(function (b) { b.disabled = false; }); f.classList.remove('is-saving'); } });
+  });
   function post(f) {
     var go = f.hasAttribute('data-api') && window.darkApiSave ? window.darkApiSave(f) : formSave(f);
     return go.then(function (ok) { if (ok) unmark(f); return ok; });

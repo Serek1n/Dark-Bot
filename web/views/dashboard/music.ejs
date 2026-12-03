@@ -12,9 +12,9 @@
       </div>
       <% const g = '/dashboard/' + guild.id; const fmt = (sec) => { const s = Math.max(0, Math.round(sec)); const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const r = String(s % 60).padStart(2, '0'); return h ? h + ':' + String(m).padStart(2, '0') + ':' + r : m + ':' + r; };
          const LOOP = { off: 'Повтор выключен', track: 'Повтор трека', queue: 'Повтор очереди', playlist: 'Повтор плейлиста' }; %>
-      <% if (fail) { %><div class="card g-span mod-alert"><p style="margin:0"><b>Не получилось:</b> <%= fail %></p></div><% } %>
+      <% if (fail) { %><div class="card mod-alert"><p style="margin:0"><b>Не получилось:</b> <%= fail %></p></div><% } %>
 
-      <div class="card g-span mus-now">
+      <div class="card mus-now">
         <h2>Сейчас играет<% if (now) { %><span class="sub">🔊 <%= now.channel %><%= now.playlist ? ' · плейлист «' + now.playlist + '»' : '' %></span><% } %></h2>
         <% if (!now) { %>
           <p class="empty-state">Сейчас ничего не играет. Зайдите в голосовой канал и напишите <code>/play</code> или <code>/playlist play</code>.</p>
@@ -54,7 +54,7 @@
         <% } %>
       </div>
 
-      <div class="card g-c1">
+      <div class="card">
         <h2>Мои плейлисты<span class="sub">Они ваши: играют на любом сервере с ботом · <%= mine.length %> из <%= max %></span></h2>
         <% if (!mine.length) { %>
           <p class="empty-state">Плейлистов пока нет. Создайте или импортируйте справа — или сохраните очередь кнопкой 💾 в плеере.</p>
@@ -66,7 +66,7 @@
           </div>
         <% } %>
       </div>
-      <div class="card g-c2">
+      <div class="card">
         <h2>Новый плейлист</h2>
         <form method="post" action="<%= g %>/music/playlists" class="mus-inline" data-no-guard style="margin-top:0">
           <label for="pl_name">Название</label>
@@ -79,7 +79,7 @@
         </form>
       </div>
 
-      <div class="card g-span">
+      <div class="card">
         <h2>Как это работает</h2>
         <div class="mus-how">
           <div><b>Повтор</b><span>Кнопка 🔁 в плеере или <code>/repeat</code>: выключен → трек → очередь → плейлист. Пропуск трека в режиме «трек» переходит к следующему.</span></div>

@@ -27,7 +27,7 @@
           <button class="btn btn-secondary set-reset" type="button" data-reset-section="tempVoice.settings">Сбросить к стандартным</button>
         </div>
       </form>
-      <div class="card g-span">
+      <div class="card">
         <h2>Сохранённые настройки</h2>
         <p style="margin-top:0">Сохранены у <b><%= prefs %></b> владельцев.</p>
         <form method="post" action="<%= g %>/temp-voice/prefs-reset" data-no-guard data-confirm="Забыть сохранённые настройки всех владельцев? Их следующие комнаты будут созданы по шаблону сервера." data-confirm-ok="Забыть"><button class="btn btn-danger" type="submit"<%= prefs ? '' : ' disabled' %>>Забыть все</button></form>

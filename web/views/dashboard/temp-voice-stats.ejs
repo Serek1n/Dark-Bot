@@ -20,20 +20,20 @@
         <div class="stat-box"><div class="value"><%= created30 %></div><div class="label">Создано за 30 дней</div></div>
         <div class="stat-box"><div class="value"><%= byAction.filter((a) => !['create', 'empty', 'spam'].includes(a.action)).reduce((n, a) => n + Number(a.n), 0) %></div><div class="label">Действий владельцев за 30 дней</div></div>
       </div>
-      <div class="card g-c1">
+      <div class="card">
         <h2>Кто создаёт больше всех<span class="sub">30 дней</span></h2>
         <% if (!topOwners.length) { %><p class="empty-state">Комнат ещё не создавали.</p><% } else { %>
           <div class="mini-list"><% topOwners.forEach((t, i) => { const u = users[t.actorId] || { name: t.actorId, avatar: '' }; %><div class="mini-row"><span class="rk"><%= i + 1 %></span><span class="person"><% if (u.avatar) { %><img src="<%= u.avatar %>" alt="" loading="lazy" /><% } else { %><span class="av-letter" aria-hidden="true"><%= String(u.name || '?').charAt(0).toUpperCase() %></span><% } %><span><%= u.name %></span></span><span class="val"><%= t.n %></span></div><% }) %></div>
         <% } %>
       </div>
-      <div class="card g-c2">
+      <div class="card">
         <h2>Что делают в комнатах<span class="sub">30 дней</span></h2>
         <% const acts = byAction.filter((a) => a.action !== 'create').sort((a, b) => b.n - a.n); %>
         <% if (!acts.length) { %><p class="empty-state">Пока ничего.</p><% } else { const top = Number(acts[0].n) || 1; %>
           <div class="econ-bars"><% acts.forEach((a) => { %><div class="econ-bar"><span><%= LABEL[a.action] || a.action %></span><i style="width:<%= Math.max(1, (a.n / top) * 100).toFixed(1) %>%"></i><b><%= a.n %></b></div><% }) %></div>
         <% } %>
       </div>
-      <div class="card g-span">
+      <div class="card">
         <h2>История</h2>
         <div class="chips">
           <a class="chip <%= !action ? 'active' : '' %>" href="<%= g %>/temp-voice-stats">Все</a>

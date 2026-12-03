@@ -34,15 +34,15 @@
       </div>
 
       <% if (counted < 2) { %>
-        <div class="card g-span ss-note"><p class="hint" style="margin:0">Статистика только начала собираться: графики заполнятся за несколько дней. Сообщения, приходы, уходы и время в голосе бот записывает раз в минуту.</p></div>
+        <div class="card ss-note"><p class="hint" style="margin:0">Статистика только начала собираться: графики заполнятся за несколько дней. Сообщения, приходы, уходы и время в голосе бот записывает раз в минуту.</p></div>
       <% } %>
 
-      <div class="card g-c1"><%- chart.line({ id: 'ss-m', title: 'Участники', sub: 'на конец дня', days: hist, value: (d) => d.members }) %></div>
-      <div class="card g-c2"><%- chart.inOut({ id: 'ss-io', title: 'Пришли и ушли', days: hist }) %></div>
-      <div class="card g-c1"><%- chart.bars({ id: 'ss-msg', title: 'Сообщения', sub: 'от участников, без ботов', days: hist, value: (d) => d.messages }) %></div>
-      <div class="card g-c2"><%- chart.bars({ id: 'ss-v', title: 'Время в голосе', sub: 'часов за день', days: hist, value: (d) => Math.round(d.voiceMinutes / 6) / 10, unit: ' ч' }) %></div>
+      <div class="card"><%- chart.line({ id: 'ss-m', title: 'Участники', sub: 'на конец дня', days: hist, value: (d) => d.members }) %></div>
+      <div class="card"><%- chart.inOut({ id: 'ss-io', title: 'Пришли и ушли', days: hist }) %></div>
+      <div class="card"><%- chart.bars({ id: 'ss-msg', title: 'Сообщения', sub: 'от участников, без ботов', days: hist, value: (d) => d.messages }) %></div>
+      <div class="card"><%- chart.bars({ id: 'ss-v', title: 'Время в голосе', sub: 'часов за день', days: hist, value: (d) => Math.round(d.voiceMinutes / 6) / 10, unit: ' ч' }) %></div>
 
-      <div class="card g-c1">
+      <div class="card">
         <h2>Больше всех пишут<span class="sub">за всё время</span></h2>
         <% if (!byMessages.length) { %><p class="empty-state">Появятся, когда участники начнут писать (считает модуль «Уровни»).</p><% } else { %>
           <ol class="ss-top"><% byMessages.forEach((r, i) => { const u = users[r.userId] || { name: r.userId }; %>
@@ -50,7 +50,7 @@
           <% }) %></ol>
         <% } %>
       </div>
-      <div class="card g-c2">
+      <div class="card">
         <h2>Больше всех в голосе<span class="sub">за всё время, часов</span></h2>
         <% if (!byVoice.length) { %><p class="empty-state">Появятся, когда участники посидят в голосовых каналах.</p><% } else { %>
           <ol class="ss-top"><% byVoice.forEach((r, i) => { const u = users[r.userId] || { name: r.userId }; %>
@@ -59,7 +59,7 @@
         <% } %>
       </div>
 
-      <div class="card g-span">
+      <div class="card">
         <h2>О сервере</h2>
         <dl class="ss-facts">
           <% if (live) { %>

@@ -287,7 +287,7 @@ router.post('/:guildId/moderation/modcfg', ensureGuildAccess, async (req, res) =
   for (const k of Object.keys(req.body)) { const m = /^ladder_(\d+)_at$/.exec(k); if (m && !String(req.body[k]).trim()) for (const x of Object.keys(req.body)) if (x.startsWith(`ladder_${m[1]}_`)) delete req.body[x]; }
   const { values, fieldErrors } = mc.fromForm('mod', req.body);
   const page = req.body._page === 'auto' ? 'moderation-auto' : 'moderation-settings';
-  const wantsJson = String(req.get('accept') || '').includes('application/json');
+  const wantsJson = require('../../middleware/fetchProtocol').wantsJson(req);
   if (Object.keys(fieldErrors).length) return wantsJson ? res.status(400).json({ ok: false, fieldErrors }) : res.redirect(`/dashboard/${guildId}/${page}?invalid=1&err=${Object.keys(fieldErrors).join(',')}`);
   const settings = await getSettings(guildId);
   if (values.ladder) values.ladder = values.ladder.filter((st) => !['temprole', 'restrict'].includes(st.action) || st.roleId);

@@ -23,7 +23,7 @@
       </div>
 
       <% const forumGone = settings.logForumChannelId && !forumNow; %>
-      <section class="card g-span logs-card" id="connect">
+      <section class="card logs-card" id="connect">
         <h2>Подключение к Discord<span class="sub">Форум, его теги и темы и системный вебхук, через который пишутся записи</span></h2>
         <div class="log-conn <%= forumNow ? 'on' : 'off' %>">
           <span class="ls-dot" aria-hidden="true"></span>
@@ -57,7 +57,7 @@
         <% } %>
       </section>
 
-      <form method="post" class="card g-span logs-card">
+      <form method="post" class="card logs-card">
         <input type="hidden" name="action" value="save" />
         <h2>Что записывать</h2>
         <div class="switch-list">

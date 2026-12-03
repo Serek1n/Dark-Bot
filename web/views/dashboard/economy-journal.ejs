@@ -19,7 +19,7 @@
 
       <% if (suspicious.length || holds.length) { %>
       <% if (suspicious.length) { %>
-      <div class="card g-c1">
+      <div class="card">
         <h2>Подозрительные цепочки</h2>
         <p class="hint" style="margin-top:0">Получили переводы от трёх и больше новичков за неделю — так часто перекачивают монеты со вторых аккаунтов.</p>
         <div class="mini-list">
@@ -30,7 +30,7 @@
       </div>
       <% } %>
       <% if (holds.length) { %>
-      <div class="card <%= suspicious.length ? 'g-c2' : 'g-span' %>">
+      <div class="card">
         <h2>Переводы новичкам в ожидании</h2>
         <div class="table-wrap"><div class="table-scroll"><table>
           <thead><tr><th>От</th><th>Кому</th><th>Сумма</th><th>Придёт</th><th></th></tr></thead>
@@ -47,7 +47,7 @@
       <% } %>
       <% } %>
 
-      <div class="card g-span">
+      <div class="card">
         <h2>Операции <span class="muted">· <%= n(total) %></span></h2>
         <form method="get" class="econ-filters" data-no-guard>
           <div class="fld"><label for="f_user">ID участника</label><input id="f_user" type="text" name="user" inputmode="numeric" pattern="[0-9]{15,25}" value="<%= f.user %>" placeholder="Все" /></div>

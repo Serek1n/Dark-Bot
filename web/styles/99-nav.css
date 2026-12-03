@@ -22,15 +22,20 @@ html[data-season="vice"] .grp-tab.is-cur { box-shadow: inset 0 -2px 0 var(--vice
 
 /* ---------- the copy in the top bar ---------- */
 .tb-dock { display: none; }
-html.tb-docked .tb-dock { display: flex; align-items: center; gap: 2px; flex: 1 1 auto; min-width: 0; order: -1; overflow-x: auto; scrollbar-width: none; margin-right: 8px; }
+html.tb-docked .tb-dock { display: flex; align-items: center; gap: 2px; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; margin-right: 8px; }
 html.tb-docked .tb-burger { order: -2; }
-html.tb-docked .tb-dock .grp-tab { min-height: 32px; padding: 0 10px; font-size: var(--fs-13); animation: grp-in .2s cubic-bezier(.2, .8, .2, 1) backwards; }
-html.tb-docked .tb-dock .grp-tab:nth-child(2) { animation-delay: .02s; }
-html.tb-docked .tb-dock .grp-tab:nth-child(3) { animation-delay: .04s; }
-html.tb-docked .tb-dock .grp-tab:nth-child(4) { animation-delay: .06s; }
-html.tb-docked .tb-dock .grp-tab:nth-child(5) { animation-delay: .08s; }
-html.tb-docked .tb-dock .grp-tab.is-system { margin-left: 0; }
-html.tb-leaving .tb-dock .grp-tab { animation: grp-out .16s ease forwards; }
+html.tb-docked .tb-guild { flex: none; margin-right: 4px; }
+/* the dock: the tabs of the current module (or the title of a one-page module) */
+.tb-dock .dk-tab { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 32px; padding: 0 10px; border-radius: var(--r-control); color: var(--fog); font-size: var(--fs-13); text-decoration: none; white-space: nowrap; }
+.tb-dock .dk-tab:hover { color: var(--paper); background: var(--panel-raised); }
+.tb-dock .dk-tab.is-cur { color: var(--paper); background: var(--ember-tint); box-shadow: inset 0 -2px 0 var(--ember); }
+.tb-dock .dk-tab:focus-visible { outline: 2px solid var(--ember); outline-offset: -2px; }
+.tb-dock .dk-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: var(--fs-14); color: var(--paper); padding: 0 6px; }
+html.tb-docked .tb-dock > * { animation: grp-in .2s cubic-bezier(.2, .8, .2, 1) backwards; }
+html.tb-docked .tb-dock > :nth-child(2) { animation-delay: .02s; }
+html.tb-docked .tb-dock > :nth-child(3) { animation-delay: .04s; }
+html.tb-docked .tb-dock > :nth-child(4) { animation-delay: .06s; }
+html.tb-leaving .tb-dock > * { animation: grp-out .16s ease forwards; }
 @keyframes grp-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes grp-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(14px); } }
 /* the right side makes room: the search folds to its icon, language and season step aside, the server name and the
@@ -40,7 +45,7 @@ html.tb-docked .tb-search :is(.tb-search-text, .qj-kbd) { display: none; }
 html.tb-docked .topbar :is(.tb-lang, .tb-season, .tb-groups, .tb-page, .tb-guild-name) { display: none !important; }
 html.tb-docked .tb-actions { margin-left: 0; animation: grp-fade .2s ease backwards; }
 @keyframes grp-fade { from { opacity: .4; } to { opacity: 1; } }
-/* narrow screens: the groups are a strip that scrolls sideways, the button of the menu stays where it is */
+/* narrow screens: the docked tabs are a strip that swipes sideways; the menu button and the server stay where they are */
 @media (max-width: 1023px) {
   .grp-wrap { padding: 12px 24px 0; }
   html.tb-docked .tb-dock { mask-image: linear-gradient(90deg, #000 85%, transparent); -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); }
@@ -48,10 +53,11 @@ html.tb-docked .tb-actions { margin-left: 0; animation: grp-fade .2s ease backwa
 @media (max-width: 760px) {
   .grp-wrap { padding: 12px 16px 0; }
   .grp-wrap ~ .content { padding-top: 12px; }
-  html.tb-docked .tb-guild { display: none; }
+  html.tb-docked .tb-dock { margin-right: 4px; }
+  html.tb-docked .tb-dock .dk-tab { padding: 0 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  html.tb-docked .tb-dock .grp-tab, html.tb-leaving .tb-dock .grp-tab, html.tb-docked .tb-actions { animation: none; }
+  html.tb-docked .tb-dock > *, html.tb-leaving .tb-dock > *, html.tb-docked .tb-actions { animation: none; }
 }
 
 /* ---------- the list of a group's modules under its tab ---------- */

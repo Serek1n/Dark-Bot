@@ -10,7 +10,7 @@
         <h1>Голосовые роли</h1>
         <p class="page-intro">Роль выдаётся, пока участник в голосовом канале — обычном или временном, — и снимается, когда он выходит. Раздел включается переключателем «Голосовые роли» вверху.</p>
       </div>
-      <form method="post" action="/dashboard/<%= guild.id %>/voice-roles" class="card g-span">
+      <form method="post" action="/dashboard/<%= guild.id %>/voice-roles" class="card">
         <h2>Голосовые роли<span class="sub">Роль выдаётся, пока участник в голосовом канале, и снимается, когда он выходит</span></h2>
         <div class="fld-pair">
           <div class="fld fld-inline">
@@ -55,7 +55,7 @@
         <% } %>
       </form>
       <% const ex = (() => { try { return JSON.parse(settings.voiceRolesExclude || '[]'); } catch { return []; } })(); %>
-      <form method="post" action="/dashboard/<%= guild.id %>/voice-roles/exclude" class="card g-span">
+      <form method="post" action="/dashboard/<%= guild.id %>/voice-roles/exclude" class="card">
         <h2>Исключения<span class="sub">В этих каналах роли «любого канала» не выдаются (роль, привязанная к каналу, работает)</span></h2>
         <div class="ex-list">
           <% channels.filter(c => c.type === 2 || c.type === 13).forEach(c => { %>

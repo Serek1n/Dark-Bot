@@ -16,8 +16,8 @@
          const ST = { new: 'Подана', review: 'Взята на рассмотрение', info: 'Запрошены подробности', approved: 'Одобрена', rejected: 'Отклонена' };
          const open = AP.OPEN.includes(appeal.status);
          const ACT = { warn: 'Предупреждение', unwarn: 'Снято предупреждение', mute: 'Мут', unmute: 'Снят мут', kick: 'Кик', ban: 'Бан', unban: 'Разбан', clear: 'Очистка', automod: 'Автомодерация', note: 'Заметка' }; %>
-      <% if (error) { %><div class="card g-span mod-alert"><p style="margin:0"><b>Не получилось:</b> <%= error %></p></div><% } %>
-      <div class="card g-c1">
+      <% if (error) { %><div class="card mod-alert"><p style="margin:0"><b>Не получилось:</b> <%= error %></p></div><% } %>
+      <div class="card">
         <div class="appeal-status"><h2>Наказание</h2><span class="badge <%= chip[appeal.status] %>"><%= AP.STATUS[appeal.status] %></span></div>
         <div class="appeal-facts">
           <div><small>Кто</small><b><%= name(appeal.userId) %></b><small><%= appeal.userId %></small></div>
@@ -30,13 +30,13 @@
         <p class="appeal-reason"><small>Причина наказания</small><span><%= appeal.punishReason || '—' %></span></p>
         <% if (check) { %><p class="hint" style="margin:0"><%= check.inForce ? 'Наказание сейчас действует.' : 'Наказание уже не действует — одобрение ничего не снимет.' %><%= check.why ? ' ' + check.why : '' %></p><% } %>
       </div>
-      <div class="card g-c2">
+      <div class="card">
         <h2>Объяснение участника</h2>
         <p class="appeal-text"><%= appeal.text %></p>
         <% if (appeal.links) { %><div class="appeal-links"><% appeal.links.split(' ').forEach((l) => { %><a href="<%= l %>" rel="nofollow noopener noreferrer" target="_blank"><%= l %></a><% }) %></div><% } %>
       </div>
       <% if (open) { %>
-        <div class="card g-c1">
+        <div class="card">
           <h2>Решение</h2>
           <% if (mayDecide) { %><p class="hint" style="margin-top:0"><%= mayDecide %></p><% } %>
           <% if (appeal.status === 'new') { %>
@@ -55,14 +55,14 @@
           </form>
         </div>
       <% } else { %>
-        <div class="card g-c1">
+        <div class="card">
           <h2>Решение</h2>
           <p class="appeal-reason"><small>Кто и когда</small><span><%= name(appeal.moderatorId) %> · <%= when(appeal.decidedAt) %></span></p>
           <p class="appeal-reason"><small>Причина</small><span><%= appeal.decisionReason || '—' %></span></p>
           <% if (appeal.actionResult) { %><p class="appeal-reason"><small>Что сделал бот</small><span><%= appeal.actionResult %></span></p><% } %>
         </div>
       <% } %>
-      <div class="card g-c2">
+      <div class="card">
         <h2>Комментарии и история</h2>
         <div class="appeal-history">
           <% notes.forEach((n) => { const st = n.kind === 'status' ? n.text.split(':')[0] : null; %>
@@ -78,7 +78,7 @@
           <button class="btn btn-secondary" type="submit">Добавить</button>
         </form>
       </div>
-      <div class="card g-span">
+      <div class="card">
         <h2>Наказания этого участника</h2>
         <% if (!history.length) { %><p class="empty-state">В журнале ничего нет.</p><% } else { %>
           <div class="table-scroll"><table>

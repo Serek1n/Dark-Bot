@@ -33,7 +33,7 @@
           <button class="btn btn-secondary" type="submit"><%= dmOn ? 'Выключить' : 'Включить' %></button>
         </form>
       </div>
-      <div class="card g-span me-danger">
+      <div class="card me-danger">
         <h2>Удалить мои данные</h2>
         <p class="hint">Удалятся: уровни и монеты на всех серверах, достижения, напоминания, плейлисты, голоса, отзывы и избранное в каталоге, участие в розыгрышах, кошелёк DARK Coins с балансом. Вернуть их будет нельзя.</p>
         <details class="me-kept"><summary>Что останется и почему</summary><ul><% KEPT.forEach((k) => { %><li><%= k %></li><% }) %></ul>

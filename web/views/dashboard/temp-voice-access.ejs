@@ -12,7 +12,7 @@
       </div>
       <% const g = '/dashboard/' + guild.id; %>
       <form method="post" action="<%= g %>/temp-voice/access" class="plain">
-        <div class="card g-span">
+        <div class="card">
           <h2>Владельцы могут</h2>
           <div class="rules rules-2">
             <% OWNER_PERMS.forEach(([k, label]) => { %>
@@ -21,7 +21,7 @@
           </div>
           <p class="hint">Выключенная кнопка на панели ответит владельцу, что действие на сервере выключено. Удалить свою комнату и посмотреть сведения о ней можно всегда.</p>
         </div>
-        <div class="card g-span">
+        <div class="card">
           <h2>Новая комната по умолчанию</h2>
           <div class="fld-pair"><div class="fld fld-inline">
           <label for="tvAccess">Доступ</label>

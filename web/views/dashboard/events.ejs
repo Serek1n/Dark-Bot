@@ -22,11 +22,11 @@
         <div class="stat-box"><div class="value"><%= TYPES.filter((t) => !sectionOff(t)).length %></div><div class="label">Могут наступить сейчас</div></div>
       </div>
       <% if (!cfg.enabled) { %>
-        <div class="card g-span"><p style="margin:0"><b>Модуль выключен.</b> Бот ничего не объявляет: общие цели, голосования и розыгрыши казны нельзя начать. Включите его переключателем в шапке страницы.</p></div>
+        <div class="card"><p style="margin:0"><b>Модуль выключен.</b> Бот ничего не объявляет: общие цели, голосования и розыгрыши казны нельзя начать. Включите его переключателем в шапке страницы.</p></div>
       <% } %>
 
       <form method="post" data-events-form>
-        <div class="card g-c1">
+        <div class="card">
           <h2>Куда присылать</h2>
           <div class="fld fld-inline">
             <label for="channelId">Общий канал событий</label>
@@ -45,7 +45,7 @@
             <% if (!Object.keys(routes).length) { %><p class="empty-state">Все события выключены.</p><% } %>
           </div>
         </div>
-        <div class="card g-c2">
+        <div class="card">
           <h2>Когда включаются новые разделы</h2>
           <p class="hint" style="margin-top:0">Как бот объявит, что администратор включил разделы экономики. Можно сводку, отдельные сообщения, оба варианта или ничего.</p>
           <div class="rules">
@@ -62,7 +62,7 @@
           <p class="ev-plan">Сейчас: <b data-ev-plan><%= plan %></b>.</p>
         </div>
 
-        <div class="card g-span">
+        <div class="card">
           <h2>Что присылает бот</h2>
           <p class="hint" style="margin-top:0">У каждого события — когда оно наступает, пример сообщения и свой канал (по умолчанию общий). Обязательные события выключить нельзя: само сообщение — это инструмент, через его кнопки или реакции участники и действуют.</p>
           <div class="ev-group-head">
@@ -96,7 +96,7 @@
         <button class="btn" type="submit">Сохранить</button>
       </form>
 
-      <div class="card g-span">
+      <div class="card">
           <h2>Начать событие сейчас</h2>
           <div class="ev-quick-grid">
           <% const canGoal = econ.on.includes('goals'); const canTr = econ.on.includes('treasury'); const canSeason = econ.on.includes('seasons'); %>
@@ -158,7 +158,7 @@
           <% } %>
           </div>
       </div>
-      <div class="card g-span">
+      <div class="card">
           <h2>Связанные модули</h2>
           <div class="ev-mods">
             <a class="ev-mod" href="<%= base %>/economy"><%- Mods.icon('economy') %><span><b>Экономика</b><small>Включите общие цели, казну или сезоны — их события появятся здесь. Там же выбирается общий канал.</small></span></a>

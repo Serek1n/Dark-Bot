@@ -110,6 +110,7 @@ app.post('/pay/platega/callback', express.json({ limit: '32kb' }), async (req, r
     res.status(500).json({ ok: false }); // Platega retries
   }
 });
+app.use(require('./middleware/fetchProtocol').fetchProtocol); // a form sent in the background gets JSON: { ok, error, fieldErrors }
 app.use(csrfGuard);
 app.use(panelAudit);
 

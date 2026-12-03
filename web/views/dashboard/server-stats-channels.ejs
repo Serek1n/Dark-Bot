@@ -13,7 +13,7 @@
       <% const g = '/dashboard/' + guild.id; const full = cfg.counters.length >= S.MAX_COUNTERS;
          const sample = (t) => values ? S.renderName(t, values) : t; %>
 
-      <div class="card g-span">
+      <div class="card">
         <h2>Счётчики<span class="sub"><%= cfg.counters.length %> из <%= S.MAX_COUNTERS %></span></h2>
         <% if (!counters.length) { %>
           <p class="empty-state">Счётчиков пока нет. Выберите готовый ниже или напишите свой текст.</p>
@@ -52,7 +52,7 @@
         <% } %>
       </div>
 
-      <div class="card g-span">
+      <div class="card">
         <h2>Добавить счётчик</h2>
         <% if (!live) { %><p class="hint">Бот сейчас не подключён к серверу — добавить счётчик не получится.</p><% } %>
         <p class="hint" style="margin-top:0">Готовые — в один клик. Числа ниже — как они выглядят на вашем сервере прямо сейчас.</p>

@@ -29,7 +29,7 @@
 
       <form method="post" class="look-form" data-look-form data-base="<%= base %>">
       <% if (page === 'appearance') { %>
-        <div class="card g-span">
+        <div class="card">
           <h2>Тема</h2>
           <div class="look-themes" role="radiogroup" aria-label="Тема">
             <% Object.entries(AP.THEMES).forEach(([key, t]) => { %>
@@ -54,7 +54,7 @@
           </div>
         </div>
 
-        <div class="card g-span">
+        <div class="card">
           <h2>Предпросмотр</h2>
           <p class="hint" style="margin-top:0">Так картинки выглядят в Discord — с вашим именем и примерными числами.</p>
           <div class="look-cols">
@@ -69,7 +69,7 @@
           </div>
         </div>
 
-        <div class="card g-span">
+        <div class="card">
           <h2>Из чего состоят сообщения</h2>
           <p class="hint" style="margin-top:0">Картинку и текст можно включать отдельно — и оба сразу. Настраивается во вкладках модулей.</p>
           <div class="look-map">
@@ -87,7 +87,7 @@
         </div>
       <% } else { %>
         <% keys.forEach((key) => { const t = AP.BY_KEY.get(key); const s = look.targets[key]; const off = !moduleOn(t.module); %>
-          <section class="card g-span look-target" id="look-<%= key %>">
+          <section class="card look-target" id="look-<%= key %>">
             <div class="lt-head">
               <span class="lm-ic"><%- M.icon(t.module, 18) %></span>
               <div><h2><%= t.title %></h2><p class="hint"><%= t.desc %></p></div>

@@ -163,32 +163,37 @@ input[type=search]:focus { outline: none; border-color: var(--ember); box-shadow
 .preset-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
 
 /* ---------- the preview of a message: a sub-group of its editor (partials/preview-group.ejs, js/ui.js) ----------
-   Closed: a header over the editor, the editor keeps the form width. Open on a wide screen: the custom split grid —
-   the preview on the left (42fr, at least 360 px, sticky, scrolling inside when the message is long), the editor on
-   the right (58fr); the page widens to 1440 px for it. Below 1100 px the preview opens above the editor. */
-[data-pv-grid] > .pv-group { order: -1; min-width: 0; }
-.pv-toggle { display: flex; align-items: center; gap: var(--sp-1); width: 100%; min-height: var(--h-control); padding: 0 12px; border: 1px solid var(--hairline); border-radius: var(--r-control); background: var(--panel-raised); color: var(--paper); font: inherit; font-size: var(--fs-14); cursor: pointer; text-align: left; }
+   Hidden: a 48 px bar over the editor («Предпросмотр в Discord», a short status, «Показать»). Shown on a wide screen
+   (≥ 1100 px): the form on the left (1.35fr), the preview on the right (340–440 px), sticky under the top bar and
+   scrolling inside. Below 1100 px the preview opens above the fields, at most 46 % of the screen high, so the fields
+   stay one short scroll away. Each editor has its own key (dark-pv-<key>). */
+[data-pv-grid] > .pv-group { order: -1; min-width: 0; max-width: 100%; }
+.pv-toggle { display: flex; align-items: center; gap: var(--sp-1); width: 100%; min-height: 48px; padding: 0 12px; border: 1px solid var(--hairline); border-radius: var(--r-control); background: var(--panel-raised); color: var(--paper); font: inherit; font-size: var(--fs-14); cursor: pointer; text-align: left; }
 .pv-toggle:hover { border-color: var(--ember); }
 .pv-toggle:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
 .pv-toggle .pv-eye { color: var(--fog); flex: none; }
-.pv-title { font-weight: 500; }
+.pv-title { font-weight: 500; white-space: nowrap; }
 .pv-badge { color: var(--fog); font-size: var(--fs-12); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .pv-badge.bad { color: var(--danger); }
-.pv-act { margin-left: auto; color: var(--ember); font-size: var(--fs-13); flex: none; }
+.pv-act { margin-left: auto; padding: 4px 10px; border-radius: var(--r-pill); background: var(--ember-tint, rgba(227, 168, 87, .14)); color: var(--ember); font-size: var(--fs-13); font-weight: 500; flex: none; }
 .pv-toggle[aria-expanded="true"] { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
-.pv-body { border: 1px solid var(--hairline); border-top: 0; border-radius: 0 0 var(--r-control) var(--r-control); padding: var(--sp-1); background: var(--panel); }
+.pv-body { min-width: 0; max-width: 100%; border: 1px solid var(--hairline); border-top: 0; border-radius: 0 0 var(--r-control) var(--r-control); padding: var(--sp-1); background: var(--panel); overflow-wrap: anywhere; overflow-x: hidden; }
 .pv-body[hidden] { display: none; }
 .pv-limits { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: var(--sp-1) 4px 0; font-size: var(--fs-12); color: var(--fog-dim); font-variant-numeric: tabular-nums; }
 .pv-limits .over { color: var(--danger); font-weight: 600; }
 .embed-editor > .pv-group { margin-top: var(--sp-2); }
 .msg-grid { grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
+@media (max-width: 1099.98px) {
+  [data-pv-grid].pv-open > .pv-group > .pv-body { max-height: 46vh; overflow-y: auto; overscroll-behavior: contain; }
+  .embed-editor > .pv-group { margin: 0 0 var(--sp-2); }
+}
 @media (min-width: 1100px) {
-  .msg-grid.pv-open { grid-template-columns: minmax(360px, 42fr) minmax(0, 58fr); gap: var(--sp-3); }
-  :is(.msg-grid, .embed-editor).pv-open > .pv-group { position: sticky; top: 76px; align-self: start; display: flex; flex-direction: column; max-height: calc(100vh - 92px); }
-  :is(.msg-grid, .embed-editor).pv-open > .pv-group > .pv-body { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
-  .embed-editor.pv-open { display: grid; grid-template-columns: minmax(320px, 42fr) minmax(0, 58fr); column-gap: var(--sp-3); align-items: start; }
-  .embed-editor.pv-open > .pv-group { grid-column: 1; grid-row: 1 / span 4; margin-top: 0; }
-  .embed-editor.pv-open > :not(.pv-group) { grid-column: 2; }
+  [data-pv-grid].pv-open { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(340px, 440px); column-gap: var(--sp-3); align-items: start; }
+  [data-pv-grid].pv-open > .pv-group { grid-column: 2; grid-row: 1 / -1; order: 0; margin-top: 0; position: sticky; top: calc(var(--topbar-h, 56px) + 16px); align-self: start; display: flex; flex-direction: column; max-height: calc(100vh - var(--topbar-h, 56px) - 32px); }
+  [data-pv-grid].pv-open > .pv-group > .pv-body { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+  [data-pv-grid].pv-open > :not(.pv-group) { grid-column: 1; min-width: 0; }
+  /* the embed editor has two parts beside the preview: the switch and the fields — explicit rows, so 1 / -1 spans both */
+  .embed-editor.pv-open { grid-template-rows: auto 1fr; }
   .app-layout > .content .card.wide-card { max-width: var(--w-table); }
   .app-layout > .content.layout-form.has-wide-card { max-width: calc(var(--w-table) + 64px); }
 }
@@ -353,3 +358,27 @@ input[type=search]:focus { outline: none; border-color: var(--ember); box-shadow
 .pass-reject input { width: 170px !important; }
 .pass-comment { min-width: 150px; }
 .pass-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+
+/* ---------- Master TZ, stage 1: one grid of two columns, nothing wider than its card, tables that scroll ----------
+   .panel-grid-2: two columns from 960 px, one below. Rows, controls and cards never push past their parent: long role
+   and channel names, links and JSON wrap or end with «…». Controls are 36 px high on a desktop, 40 px on touch. */
+.panel-grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-2); align-items: start; }
+.panel-grid-2 > * { min-width: 0; margin-bottom: 0; }
+.panel-grid-2 + :is(.card, .panel-grid-2) { margin-top: var(--sp-2); }
+@media (max-width: 959.98px) { .panel-grid-2 { grid-template-columns: minmax(0, 1fr); } }
+:is(.set-row, .set-ctl, .set-text, .rule, .rule-ctl, .pv-body, .card) { min-width: 0; max-width: 100%; }
+:is(.set-row, .rule, .rule-ctl) { flex-wrap: wrap; }
+.card :is(code, .mono, a[href^="http"]) { overflow-wrap: anywhere; }
+:is(.set-text, .rule) :is(b, strong, .badge, .chip) { overflow-wrap: anywhere; }
+.card :is(select, .fs-btn) { max-width: 100%; text-overflow: ellipsis; }
+.fs-btn > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (pointer: fine) and (min-width: 761px) {
+  .app-layout .content .card :is(input[type=text], input[type=number], input[type=url], input[type=email], input:not([type]), select, .fs-btn) { min-height: 36px; }
+}
+@media (pointer: coarse), (max-width: 760px) {
+  .app-layout .content .card :is(input[type=text], input[type=number], input[type=url], input[type=email], input:not([type]), select, .fs-btn) { min-height: 40px; }
+}
+.table-wrap { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+/* a refused save: a banner at the top of the form, the marked fields (js/ui.js darkFormErrors) */
+.form-error { margin: 0 0 var(--sp-2); padding: 10px 12px; border: 1px solid var(--danger); border-radius: var(--r-control); background: var(--danger-tint, rgba(239, 91, 91, .1)); color: var(--paper); font-size: var(--fs-14); overflow-wrap: anywhere; }
+.content :is(input, select, textarea).is-invalid, .content [aria-invalid="true"] { border-color: var(--danger) !important; box-shadow: 0 0 0 3px var(--danger-tint, rgba(239, 91, 91, .18)); }

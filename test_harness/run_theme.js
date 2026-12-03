@@ -55,16 +55,14 @@ const web = path.join(__dirname, '..', 'web');
     // every page names its grid
     assert(M.layoutOf('leveling') === 'layout-form' && M.layoutOf('leaderboard') === 'layout-wide' && M.layoutOf('webhooks') === 'layout-form', 'layouts');
   });
-  await test('groups: a strip at the top of the page and its copy for the top bar; the current group is marked; the side menu has «Настройки панели»', async () => {
+  await test('groups: a strip at the top of the page; the top bar keeps a dock for the module\'s tabs; the side menu has «Настройки панели»', async () => {
     const html = await render('economy-journal');
     const strip = html.match(/<nav class="grp-bar"[\s\S]*?<\/nav>/)[0];
     const dock = html.match(/<nav class="tb-dock"[\s\S]*?<\/nav>/)[0];
-    for (const part of [strip, dock]) {
-      assert((part.match(/data-grp-open=/g) || []).length === 5, 'four groups and the system block');
-      assert((part.match(/class="grp-tab is-cur"/g) || []).length === 1 && /is-cur" data-grp-open="activity"/.test(part), 'Экономика is in Активность и экономика');
-    }
-    assert(/class="tb-dock"[^>]*aria-hidden="true"/.test(html) && (dock.match(/tabindex="-1"/g) || []).length === 5, 'the copy is out of reach until it is shown');
-    assert(html.indexOf('class="tb-dock"') < html.indexOf('class="tb-actions"'), 'the copy sits on the left of the top bar');
+    assert((strip.match(/data-grp-open=/g) || []).length === 5, 'four groups and the system block');
+    assert((strip.match(/class="grp-tab is-cur"/g) || []).length === 1 && /is-cur" data-grp-open="activity"/.test(strip), 'Экономика is in Активность и экономика');
+    assert(!/data-grp-open/.test(dock) && /aria-label="Разделы модуля" aria-hidden="true"/.test(dock), 'the dock is for the module\'s tabs (filled by ui.js), not the groups');
+    assert(html.indexOf('class="tb-dock"') < html.indexOf('class="tb-actions"'), 'the dock sits on the left of the top bar');
     const pop = html.match(/<div class="grp-pop"[\s\S]*?\n<\/div>/)[0];
     assert((pop.match(/data-grp-list=/g) || []).length === 5 && pop.includes('/dashboard/123456789012345678/shop"') === false && pop.includes('/economy"'), 'a list per group, parts not listed');
     assert(/class="nd-group nd-system"[\s\S]*Оформление[\s\S]*Базовые настройки/.test(html), 'side menu: «Настройки панели» apart');
@@ -74,30 +72,34 @@ const web = path.join(__dirname, '..', 'web');
     const ui = fs.readFileSync(path.join(web, 'public/js/ui.js'), 'utf8');
     assert(ui.includes('IntersectionObserver') && ui.includes('var STEP = 12') && ui.includes('requestAnimationFrame') && ui.includes("'tb-docked'") && ui.includes('prefers-reduced-motion'), 'the scroll script');
     const css = require('../web/styles').stylesheet().text;
-    assert(/prefers-reduced-motion: reduce\)\s*\{\s*html\.tb-docked \.tb-dock \.grp-tab/.test(css.replace(/\n/g, ' ')) || css.includes('html.tb-docked .tb-dock .grp-tab,html.tb-leaving'), 'no sliding with reduced motion');
+    assert(/prefers-reduced-motion: reduce\)\s*\{\s*html\.tb-docked \.tb-dock > \*/.test(css.replace(/\n/g, ' ')) || css.includes('html.tb-docked .tb-dock>*,html.tb-leaving'), 'no sliding with reduced motion');
     for (const kf of css.match(/@keyframes grp-[a-z]+\{[^@]*?\}\}/g) || []) assert(!/width|left|height|top|margin/.test(kf), 'the slide moves only transform and opacity: ' + kf);
   });
-  await test('the scroll states of the top bar: docked going down past the strip, undocked going up; a small jitter changes nothing', async () => {
+  await test('the scroll states of the top bar: docked going down past the module\'s tabs, undocked going up; a small jitter changes nothing', async () => {
     const src = fs.readFileSync(path.join(web, 'public/js/ui.js'), 'utf8');
-    const start = src.indexOf('// --- The groups of modules: a strip');
+    const start = src.indexOf('// --- The tabs of the current module in the top bar');
     const code = src.slice(start, src.indexOf('\n// --- ', start + 10) > 0 ? src.indexOf('\n// --- ', start + 10) : undefined);
     const classes = new Set(); let ioCb = null; const listeners = {}; let raf = [];
     const el = (attrs = {}) => ({ attrs, setAttribute(k, v) { this.attrs[k] = v; }, getAttribute(k) { return this.attrs[k]; }, removeAttribute(k) { delete this.attrs[k]; }, querySelectorAll: () => [], querySelector: () => null, contains: () => false, getBoundingClientRect: () => ({ height: 60, top: 0, bottom: 60, left: 0 }), hidden: true, focus() {} });
-    const dock = el({ 'aria-hidden': 'true' });
+    const dock = Object.assign(el({ 'aria-hidden': 'true' }), { kids: [], appendChild(c) { this.kids.push(c); this.firstChild = this.kids[0]; }, firstChild: null, scrollWidth: 100, clientWidth: 100 });
+    dock.querySelectorAll = () => dock.kids;
+    const link = (on) => ({ classList: { contains: (c) => c === 'on' && on }, cloneNode() { return Object.assign(el(), { className: '' }); } });
+    const tabs = Object.assign(el(), { querySelectorAll: (q) => (q === 'a' ? [link(false), link(true)] : []) });
     const top = Object.assign(el(), { querySelector: (q) => (q === '.tb-dock' ? dock : null) });
     const win = { scrollY: 0, innerWidth: 1280, matchMedia: () => ({ matches: false }), addEventListener: (e, f) => { listeners[e] = f; }, removeEventListener() {},
       IntersectionObserver: function (cb) { ioCb = cb; this.observe = () => {}; } };
-    const document = { documentElement: { classList: { add: (...c) => c.forEach((x) => classes.add(x)), remove: (...c) => c.forEach((x) => classes.delete(x)), contains: (c) => classes.has(c) } },
-      getElementById: (id) => (id === 'grpBar' ? el() : id === 'topbar' ? top : el()), querySelectorAll: () => [], addEventListener() {} };
+    const document = { documentElement: { style: { setProperty() {} }, classList: { add: (...c) => c.forEach((x) => classes.add(x)), remove: (...c) => c.forEach((x) => classes.delete(x)), contains: (c) => classes.has(c) } },
+      getElementById: (id) => (id === 'grpBar' ? el() : id === 'topbar' ? top : el()), querySelector: (q) => (q === '.content .mh-tabs' ? tabs : null), querySelectorAll: () => [], addEventListener() {}, createElement: () => el() };
     vm.runInNewContext(code, { window: win, document, IntersectionObserver: win.IntersectionObserver, requestAnimationFrame: (f) => { raf.push(f); return raf.length; }, setTimeout: (f) => { f(); return 1; }, clearTimeout() {}, Math, Array });
     const scrollTo = (y) => { win.scrollY = y; listeners.scroll(); const r = raf; raf = []; r.forEach((f) => f()); };
     scrollTo(5); scrollTo(10); assert(!classes.has('tb-docked'), 'near the top nothing moves');
-    ioCb([{ isIntersecting: false, boundingClientRect: { top: 9 } }]); // the strip went under the top bar (60 px), its top still on screen
-    scrollTo(300); assert(classes.has('tb-docked') && dock.attrs['aria-hidden'] === 'false', 'down past the strip: the groups are in the top bar');
+    ioCb([{ isIntersecting: false, boundingClientRect: { top: 9 } }]); // the tabs went under the top bar (60 px), their top still on screen
+    assert(dock.kids.length === 2 && dock.kids[1].className === 'dk-tab is-cur', 'the module\'s tabs copied into the dock, the current one marked');
+    scrollTo(300); assert(classes.has('tb-docked') && dock.attrs['aria-hidden'] === 'false', 'down past the tabs: they are in the top bar');
     scrollTo(295); assert(classes.has('tb-docked'), 'five pixels back: still docked (hysteresis)');
-    scrollTo(280); assert(!classes.has('tb-docked') && dock.attrs['aria-hidden'] === 'true', 'up by 15 px: the groups leave the top bar');
+    scrollTo(280); assert(!classes.has('tb-docked') && dock.attrs['aria-hidden'] === 'true', 'up by 15 px: the tabs leave the top bar');
     scrollTo(500); assert(classes.has('tb-docked'), 'down again: back in the top bar');
-    ioCb([{ isIntersecting: true, boundingClientRect: { top: 70 } }]); assert(!classes.has('tb-docked'), 'the strip is in view: the top bar is as usual');
+    ioCb([{ isIntersecting: true, boundingClientRect: { top: 70 } }]); assert(!classes.has('tb-docked'), 'the tabs are in view: the top bar is as usual');
   });
   await test('every page of the panel still has its entry in the menu', async () => {
     const html = await render('x'); const routes = fs.readdirSync(path.join(web, 'routes/dashboard')).filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(web, 'routes/dashboard', f), 'utf8')).join('\n');

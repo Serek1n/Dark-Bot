@@ -31,6 +31,6 @@
     <p class="hint">Заменители работают во всех полях эмбеда.</p>
   </div>
   <% if (locals.preview !== false) { const pvLabel = 'Как будет выглядеть сообщение'; %>
-    <%- include('preview-group', { key: 'embed', host: '<div class="ee-preview" data-ee-preview data-text-for="' + (locals.textFor || '') + '"' + (locals.attach ? ' data-attach-field="' + attach.field + '" data-attach-url="' + attach.url + '" data-attach-name="' + attach.name + '"' : '') + ' aria-label="' + pvLabel + '"></div>' }) %>
+    <%- include('preview-group', { key: 'embed-' + prefix, host: '<div class="ee-preview" data-ee-preview data-text-for="' + (locals.textFor || '') + '"' + (locals.attach ? ' data-attach-field="' + attach.field + '" data-attach-url="' + attach.url + '" data-attach-name="' + attach.name + '"' : '') + ' aria-label="' + pvLabel + '"></div>' }) %>
   <% } %>
 </div>

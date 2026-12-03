@@ -81,7 +81,7 @@ router.post('/:guildId/features', ensureGuildAccess, async (req, res) => {
 router.post('/:guildId/modules/:key', ensureGuildAccess, async (req, res) => {
   const { BY_KEY, dependentsOf } = require('../../modules');
   const m = BY_KEY.get(req.params.key);
-  const wantsJson = String(req.get('accept') || '').includes('application/json');
+  const wantsJson = require('../../middleware/fetchProtocol').wantsJson(req);
   if (!m || !m.field) return wantsJson ? res.status(404).json({ ok: false }) : res.redirect(`/dashboard/${req.params.guildId}/features`);
   const on = req.body.on === '1' || req.body.on === 'true' || req.body.on === 'on';
   const settings = await getSettings(req.params.guildId);

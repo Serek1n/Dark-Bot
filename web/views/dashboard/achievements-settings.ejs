@@ -12,7 +12,7 @@
       </div>
       <% const g = '/dashboard/' + guild.id; const mode = settings.achievementsNotify || 'auto'; %>
       <form method="post" action="<%= g %>/achievements/settings" class="plain">
-        <div class="card g-c1">
+        <div class="card">
           <h2>Карточка достижения</h2>
           <div class="fld fld-inline">
             <label for="achMode">Куда присылать</label>
@@ -32,7 +32,7 @@
             <div class="hint">«Где это случилось» — канал, где участник написал сообщение, или чат голосового канала. За минуты в голосе и деньги без канала карточка придёт только в выбранный канал. Если сразу открылось несколько достижений, приходит одна карточка с самым редким и списком остальных.</div>
           </div>
         </div>
-        <div class="card g-c2">
+        <div class="card">
           <h2>Условия встроенных</h2>
           <div class="fld fld-inline">
             <label for="achGoal">«Капитал»: монет на балансе</label>
@@ -41,7 +41,7 @@
           </div>
         </div>
         <% const O = ach.msgOptions(settings); %>
-        <div class="card g-span" id="ach-text">
+        <div class="card" id="ach-text">
           <h2>Текст сообщения</h2>
           <p class="hint" style="margin-top:0">Всё, что пишет бот, когда открывается достижение. Пусто — стандартный текст. Из чего состоит сообщение (карточка, текст или оба), рамка и формат картинки — в <a href="<%= g %>/appearance-achievements">Оформлении</a>.</p>
           <div class="ach-text-grid">

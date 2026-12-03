@@ -11,7 +11,7 @@
         <p class="page-intro">Бот публикует сообщение с кнопками или выпадающим списком. Нажатие выдаёт, снимает или переключает роль тому, кто нажал, — без реакций и без команд.</p>
       </div>
 
-      <form method="post" class="card g-span" id="imForm">
+      <form method="post" class="card" id="imForm">
         <h2>Новое сообщение с ролями<span class="sub">До <%= max %> сообщений на сервер, до <%= maxItems %> пунктов в каждом</span></h2>
         <div class="fld-pair">
         <div class="fld fld-inline">
@@ -63,7 +63,7 @@
         <button class="btn" type="submit">Опубликовать</button>
       </form>
 
-      <div class="card g-span">
+      <div class="card">
         <h2>Опубликованные</h2>
         <% if (!messages.length) { %>
           <p class="empty-state">Пока нет ни одного.</p>

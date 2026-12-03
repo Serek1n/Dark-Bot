@@ -28,7 +28,7 @@
     </a>
     <% const pageTitle = (curMods[0] && (M.PAGE_LABELS[active] ? curMods[0].title + ' · ' + M.PAGE_LABELS[active] : curMods[0].title)) || M.PAGE_TITLES[active] || ''; %>
     <% if (pageTitle) { %><span class="tb-page" aria-hidden="true"><%= pageTitle %></span><% } %>
-    <nav class="tb-dock" aria-label="Группы модулей" aria-hidden="true"><%- include('group-tabs', { mods, curGroup, variant: 'dock' }) %></nav>
+    <nav class="tb-dock" aria-label="Разделы модуля" aria-hidden="true"></nav><%# filled from the page's .mh-tabs (js/ui.js) %>
     <nav class="tb-groups" aria-label="Разделы панели">
       <% if (seeHome) { %><a href="/dashboard/<%= gid %>" class="tb-group<%= active === 'overview' ? ' is-on' : '' %>"<%- active === 'overview' ? ' aria-current="page"' : '' %>>Главная</a><% } %>
       <button type="button" class="tb-group tb-mods<%= (inModule && !curMods[0].system) || active === 'features' ? ' is-on' : '' %>" data-mods-open aria-expanded="false" aria-controls="modsMenu">Модули <span class="tb-count" data-mods-count><%= mods.on %></span><svg width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8l4 4 4-4"/></svg></button>

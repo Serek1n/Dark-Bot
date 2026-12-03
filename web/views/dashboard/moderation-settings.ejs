@@ -41,7 +41,7 @@
       </form>
       <% const roleOpts = (sel) => roles.map((r) => `<option value="${r.id}" ${sel === r.id ? 'selected' : ''}>@${r.name.replace(/[<>&\x22]/g, '')}</option>`).join('');
          const goneRole = (id) => id && !roles.some((r) => r.id === id); %>
-      <form method="post" action="<%= g %>/moderation/modcfg" class="card set-section g-span" id="punroles">
+      <form method="post" action="<%= g %>/moderation/modcfg" class="card set-section" id="punroles">
         <h2>Роли наказаний</h2>
         <p class="set-lead">Мут ролью работает дольше 28 дней и навсегда, карантин забирает роли и возвращает их при снятии. Оба наказания сохраняются, если участник перезайдёт.</p>
         <input type="hidden" name="_fields" value="muteRoleId,quarantineRoleId,quarantineChannelId,silentDefault" />
@@ -64,7 +64,7 @@
         <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
       </form>
       <% [['role_mute', 'mute', 'Проверка роли мута', cfg.muteRoleId], ['quarantine', 'quarantine', 'Проверка роли карантина', cfg.quarantineRoleId]].forEach(([kind, key, title, rid]) => { if (!rid) return; const issues = checks ? checks[key] : null; %>
-        <div class="card set-section g-span role-check" id="check-<%= key %>">
+        <div class="card set-section role-check" id="check-<%= key %>">
           <h2><%= title %></h2>
           <% if (!checks) { %>
             <p class="hint">Бот сейчас не в сети — проверить каналы нельзя.</p>
@@ -82,7 +82,7 @@
         </div>
       <% }) %>
       <% const rr = cfg.restrictRoles.concat([{ label: '', roleId: null }]); %>
-      <form method="post" action="<%= g %>/moderation/modcfg" class="card set-section g-span" id="restrict">
+      <form method="post" action="<%= g %>/moderation/modcfg" class="card set-section" id="restrict">
         <h2>Ограничительные роли</h2>
         <p class="set-lead">Роли вроде «без картинок» или «без голоса»: /mod restrict выдаёт их на срок или до снятия, с делом в журнале.</p>
         <input type="hidden" name="_fields" value="restrictRoles" />
@@ -102,7 +102,7 @@
       </form>
       <% const PA = [['warn', 'Предупреждение'], ['timeout', 'Тайм-аут'], ['role_mute', 'Мут ролью'], ['quarantine', 'Карантин'], ['kick', 'Кик'], ['ban', 'Бан']];
          const pr = cfg.presets.concat([{ label: '', reason: '', action: 'warn', minutes: 0, points: 1 }]); %>
-      <form method="post" action="<%= g %>/moderation/modcfg" class="card set-section g-span" id="presets">
+      <form method="post" action="<%= g %>/moderation/modcfg" class="card set-section" id="presets">
         <h2>Шаблоны причин</h2>
         <p class="set-lead">Появляются в подсказке поля «шаблон» у команд /mod: причина, срок и вес предупреждения подставятся сами.</p>
         <input type="hidden" name="_fields" value="presets" />
@@ -123,7 +123,7 @@
         <p class="hint">Чтобы удалить шаблон, очистите его название. Не больше 25 шаблонов.</p>
         <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
       </form>
-      <div class="card g-span">
+      <div class="card">
         <h2>Права бота</h2>
         <%- include('../partials/bot-ready') %>
         <p class="hint">Автонаказания за предупреждения настраиваются во вкладке <a href="<%= g %>/moderation-auto">«Автонаказания»</a>, жалобы — во вкладке <a href="<%= g %>/moderation-reports">«Жалобы»</a>.</p>

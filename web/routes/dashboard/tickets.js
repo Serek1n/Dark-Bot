@@ -25,7 +25,7 @@ router.post('/:guildId/tickets/settings', ensureGuildAccess, async (req, res) =>
   const { guildId } = req.params;
   const settings = await getSettings(guildId);
   const { values, fieldErrors } = mc.fromForm('tickets', req.body);
-  const wantsJson = String(req.get('accept') || '').includes('application/json');
+  const wantsJson = require('../../middleware/fetchProtocol').wantsJson(req);
   if (Object.keys(fieldErrors).length) return wantsJson ? res.status(400).json({ ok: false, fieldErrors }) : res.redirect(`/dashboard/${guildId}/tickets?invalid=1&err=${Object.keys(fieldErrors).join(',')}`);
   if ('panelEmbed_on' in req.body || req.body._embed === '1') values.panelEmbed = JSON.parse(require('../../utils/embedForm').embedFromBody(req.body, 'panelEmbed') || 'null');
   mc.write(settings, 'tickets', values);
@@ -95,7 +95,7 @@ router.post('/:guildId/scope/:module', ensureGuildAccess, async (req, res) => {
   const mod = String(req.params.module);
   if (!mc.SCOPE_MODULES.includes(mod)) return res.status(404).json({ ok: false });
   const { values, fieldErrors } = mc.scopeFromForm(req.body);
-  const wantsJson = String(req.get('accept') || '').includes('application/json');
+  const wantsJson = require('../../middleware/fetchProtocol').wantsJson(req);
   const back = String(req.get('referer') || '').replace(/^https?:\/\/[^/]+/, '').split('?')[0];
   const page = back.startsWith(`/dashboard/${guildId}/`) ? back.slice(`/dashboard/${guildId}/`.length) : '';
   if (Object.keys(fieldErrors).length) return wantsJson ? res.status(400).json({ ok: false, fieldErrors }) : res.redirect(page ? saved(guildId, page, 'invalid') : `/dashboard/${guildId}`);

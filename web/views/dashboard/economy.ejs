@@ -52,7 +52,7 @@
       </form>
 
       <form method="post" data-econ-form>
-        <div class="card g-span econ-setup">
+        <div class="card econ-setup">
           <h2>Как устроена экономика</h2>
           <p class="hint" style="margin-top:0">Начните с простой — её хватает большинству серверов. Набор или детальная настройка добавляют новые возможности; их можно выключить в любой момент, деньги участников останутся.</p>
           <div class="econ-modes" role="radiogroup" aria-label="Режим экономики">
@@ -98,7 +98,7 @@
         </div>
 
         <% const bev = locals.events || { enabled: true, plan: '' }; %>
-        <div class="card g-c2 ev-link-card">
+        <div class="card ev-link-card">
           <h2>События бота</h2>
           <p class="hint" style="margin-top:0">Что даёт: бот сам объявляет на сервере жизнь экономики — карточки общих целей с кнопками «Вложить», их итоги, голосования и розыгрыши казны, конец сезона и новые включённые разделы.</p>
           <% if (!bev.enabled) { %>

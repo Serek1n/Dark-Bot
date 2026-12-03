@@ -18,7 +18,7 @@
          const fmtDate = (d) => new Date(d).toLocaleString('ru-RU', { timeZone: process.env.TZ || 'Europe/Moscow', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); %>
 
       <% if (dealsOn) { const disputed = deals.filter((d) => d.status === 'disputed').length; %>
-      <div class="card g-span">
+      <div class="card">
         <h2>Сделки <% if (disputed) { %><span class="muted">· спорных: <%= disputed %></span><% } %></h2>
         <% if (!deals.length) { %>
           <p class="empty-state">Сделок пока не было. Участник открывает её командой <code>/deal @продавец сумма «что сделать»</code>.</p>
@@ -51,7 +51,7 @@
       <% } %>
 
       <% if (giftsOn) { const unused = codes.filter((c) => !c.redeemedBy).length; %>
-      <form method="post" action="/dashboard/<%= guild.id %>/economy-deals/codes" class="card g-c1" data-no-guard>
+      <form method="post" action="/dashboard/<%= guild.id %>/economy-deals/codes" class="card" data-no-guard>
         <h2>Выпустить коды</h2>
         <p class="hint" style="margin-top:0">Для конкурсов, партнёров и стримов. Каждый код можно забрать один раз командой <code>/gift redeem</code>.</p>
         <div class="fld-pair">
@@ -68,7 +68,7 @@
         </div>
         <button class="btn" type="submit">Выпустить</button>
       </form>
-      <div class="card g-c2">
+      <div class="card">
         <h2>Коды администрации <% if (codes.length) { %><span class="muted">· свободных: <%= unused %></span><% } %></h2>
         <% if (!codes.length) { %>
           <p class="empty-state">Кодов пока нет.</p>
