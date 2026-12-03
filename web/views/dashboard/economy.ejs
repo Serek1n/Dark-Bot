@@ -54,6 +54,7 @@
       <form method="post" data-econ-form>
         <div class="card econ-setup">
           <h2>Как устроена экономика</h2>
+          <div class="preset-row" data-preset-scope="economy"><span class="muted">Свои пресеты экономики:</span></div>
           <p class="hint" style="margin-top:0">Начните с простой — её хватает большинству серверов. Набор или детальная настройка добавляют новые возможности; их можно выключить в любой момент, деньги участников останутся.</p>
           <div class="econ-modes" role="radiogroup" aria-label="Режим экономики">
             <label class="msg-radio"><input type="radio" name="mode" value="simple" <%= ec.mode === 'simple' ? 'checked' : '' %> /><span><b>Простая</b><small>Монеты, кристаллы, <code>/daily</code>, <code>/pay</code> и магазин. Ничего лишнего.</small></span></label>

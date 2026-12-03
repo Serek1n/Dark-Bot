@@ -1,7 +1,7 @@
 // "Join to create" voice channels: the main one (tempVoiceJoinChannelId + category, name, limit) and up to MAX_EXTRA more, each
 // with its own category, room name and user limit (settings.tempVoiceTriggers, JSON). E.g. "Создать комнату для игр" → category
 // "Игры", name "🎮 {user}", limit 5; "Создать дуо" → limit 2.
-const MAX_EXTRA = 5;
+const MAX_EXTRA = 25;
 const SNOWFLAKE = /^\d{15,25}$/;
 
 function extraTriggers(settings) {

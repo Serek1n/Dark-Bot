@@ -31,6 +31,7 @@
       <% if (page === 'appearance') { %>
         <div class="card">
           <h2>Тема</h2>
+          <div class="preset-row" data-preset-scope="appearance"><span class="muted">Свои оформления:</span></div>
           <div class="look-themes" role="radiogroup" aria-label="Тема">
             <% Object.entries(AP.THEMES).forEach(([key, t]) => { %>
               <label class="look-theme">

@@ -43,8 +43,8 @@
         <div>
         <h3 class="im-items-title">Пункты</h3>
         <div class="im-items">
-          <% for (let i = 0; i < maxItems; i++) { %>
-            <div class="im-item" <%= i >= 3 ? 'hidden' : '' %>>
+          <% const imItem = () => { %>
+            <div class="im-item">
               <input type="text" name="emoji" maxlength="64" placeholder="🎮" class="im-emoji" aria-label="Эмодзи" />
               <input type="text" name="label" maxlength="80" placeholder="Название" aria-label="Название" />
               <select name="role" aria-label="Роль">
@@ -54,9 +54,10 @@
               <select name="style" class="im-buttons-only" aria-label="Цвет кнопки"><option value="secondary">Серая</option><option value="primary">Синяя</option><option value="success">Зелёная</option><option value="danger">Красная</option></select>
               <input type="text" name="description" maxlength="100" placeholder="Описание (для списка)" class="im-select-only" hidden aria-label="Описание" />
             </div>
-          <% } %>
+          <% }; for (let i = 0; i < 3; i++) imItem(); %>
         </div>
-        <button type="button" class="btn btn-secondary" id="imMore">+ Ещё пункт</button>
+        <template id="imItemTpl"><% imItem(); %></template>
+        <button type="button" class="btn btn-secondary" id="imMore" data-max="<%= maxItems %>">+ Ещё пункт</button>
         </div>
         </div>
         <div class="hint">Пустые пункты (без роли) пропускаются. Эмодзи — обычный или свой в виде <code>&lt;:имя:ID&gt;</code>. Роль бота должна быть выше выдаваемых ролей.</div>

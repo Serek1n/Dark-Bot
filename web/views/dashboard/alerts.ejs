@@ -23,7 +23,7 @@
           <%- include('../partials/empty-state', { icon: 'alerts', text: 'Подписок пока нет. Добавьте канал YouTube или стримера Twitch.', action: { label: 'Добавить подписку', drawer: 'alertAdd' } }) %>
         <% } else { %>
           <div class="table-toolbar"><button type="button" class="btn tt-add" data-drawer-open="alertAdd" hidden>+ Добавить подписку</button></div>
-          <div class="table-scroll"><table class="data-table">
+          <div class="table-scroll"><table data-ft class="data-table">
             <thead><tr><th>Платформа</th><th>Канал</th><th>Куда пишет</th><th><span class="sr-only">Действия</span></th></tr></thead>
             <tbody>
               <% alerts.forEach(a => { const channel = channels.find(c => c.id === a.channelId); %>

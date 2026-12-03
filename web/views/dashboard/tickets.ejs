@@ -47,12 +47,12 @@
 
       <form method="post" action="<%= g %>/tickets/settings" class="card set-section">
         <h2>Темы обращений</h2>
-        <p class="set-lead">До 10 тем. С темами под панелью появляется список вместо кнопки; тема может пинговать свои роли и задавать до 5 вопросов в окне перед созданием канала. Чтобы убрать тему или вопрос, сотрите его название.</p>
+        <p class="set-lead">До 25 тем. С темами под панелью появляется список вместо кнопки; тема может пинговать свои роли и задавать до 5 вопросов в окне перед созданием канала. Чтобы убрать тему или вопрос, сотрите его название.</p>
         <input type="hidden" name="_fields" value="categories" />
-        <% const rowsC = cfg.categories.concat(cfg.categories.length < 10 ? [{ label: '', emoji: '', description: '', roles: [], welcome: '', questions: [], isNew: true }] : []); %>
-        <% rowsC.forEach((c, i) => { const p = 'categories_' + i + '_'; %>
-          <details class="ticket-topic"<%= c.isNew ? '' : ' open' %>>
-            <summary><b><%= c.isNew ? '+ Новая тема' : (c.emoji ? c.emoji + ' ' : '') + c.label %></b><% if (!c.isNew && c.questions.length) { %> <span class="muted">· вопросов: <%= c.questions.length %></span><% } %></summary>
+        <% const topic = (c, i) => { const p = 'categories_' + i + '_'; const qs = c.questions.concat(Array.from({ length: Math.max(0, 5 - c.questions.length) }, () => ({ label: '', long: false, required: true, isNew: true }))); %>
+          <details class="ticket-topic cv-card" data-cv-item<%= c.isNew ? ' open' : '' %>>
+            <summary><b><% if (c.isNew) { %>Новая тема<% } else { %><%= (c.emoji ? c.emoji + ' ' : '') + c.label %><% } %></b><% if (c.questions.length) { %> <span class="muted">· вопросов: <%= c.questions.length %></span><% } %></summary>
+            <div class="cv-card-tools" data-cv-tools-slot></div>
             <div class="fld-pair">
               <div class="fld"><label>Название</label><input type="text" id="<%= p %>label" name="<%= p %>label" maxlength="45" value="<%= c.label %>" placeholder="Например, Вопрос по оплате" /></div>
               <div class="fld"><label>Эмодзи</label><input type="text" id="<%= p %>emoji" name="<%= p %>emoji" maxlength="32" value="<%= c.emoji %>" placeholder="💳" /></div>
@@ -60,18 +60,22 @@
             <div class="fld"><label>Пояснение в списке</label><input type="text" id="<%= p %>description" name="<%= p %>description" maxlength="100" value="<%= c.description %>" /></div>
             <div class="fld"><label>Пинговать роли</label><%- include('../partials/pick-list', { name: p + 'roles', items: roleItems, selected: c.roles, kind: 'roles', empty: 'Ролей не найдено' }) %></div>
             <div class="fld"><label>Приветствие в канале</label><textarea id="<%= p %>welcome" name="<%= p %>welcome" maxlength="1000" rows="2" placeholder="Пусто — общий текст панели"><%= c.welcome %></textarea></div>
-            <div class="ticket-qs">
-              <div class="set-title">Вопросы перед созданием</div>
-              <% c.questions.concat(c.questions.length < 5 ? [{ label: '', long: false, required: true, isNew: true }] : []).forEach((q, j) => { const qp = p + 'questions_' + j + '_'; %>
+            <details class="ticket-qs"<%= c.isNew ? ' open' : '' %>><summary class="set-title">Вопросы перед созданием <span class="muted">— до 5, пустые не сохраняются</span></summary>
+              <% qs.forEach((q, j) => { const qp = p + 'questions_' + j + '_'; %>
                 <div class="ticket-q">
-                  <input type="text" name="<%= qp %>label" maxlength="45" value="<%= q.label %>" placeholder="<%= q.isNew ? 'Новый вопрос' : '' %>" aria-label="Вопрос <%= j + 1 %>" />
+                  <input type="text" name="<%= qp %>label" maxlength="45" value="<%= q.label %>" placeholder="Вопрос <%= j + 1 %>" aria-label="Вопрос <%= j + 1 %>" />
                   <label class="msg-check"><input type="checkbox" name="<%= qp %>long" <%= q.long ? 'checked' : '' %> /> длинный ответ</label>
                   <label class="msg-check"><input type="checkbox" name="<%= qp %>required" <%= q.required !== false ? 'checked' : '' %> /> обязательный</label>
                 </div>
               <% }) %>
-            </div>
+            </details>
           </details>
-        <% }) %>
+        <% }; %>
+        <div class="cv" data-cv="ticketTopics" data-cv-prefix="categories" data-cv-max="25" data-cv-cols='[{"f":"label","t":"Название"},{"f":"emoji","t":"Эмодзи"},{"f":"description","t":"Пояснение"},{"f":"roles","t":"Пинг ролей"}]'>
+          <%- include('../partials/cv-head', { addLabel: '+ Добавить тему' }) %>
+          <div data-cv-items><% cfg.categories.forEach((c, i) => topic(c, i)) %></div>
+          <template data-cv-template><% topic({ label: '', emoji: '', description: '', roles: [], welcome: '', questions: [], isNew: true }, '__i__') %></template>
+        </div>
         <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
       </form>
 

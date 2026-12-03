@@ -1,5 +1,52 @@
 [
  {
+  "bot": "3.24.0",
+  "panel": "3.48.0",
+  "date": "2026-12-03",
+  "botChanges": [
+   "Своих ролей наказания сколько угодно: мут, «без медиа», голосовой мут, ивент-штраф",
+   "/mod restrict выдаёт любую роль наказания из списка в панели",
+   "Роль наказания может снимать остальные роли и вернуть их при снятии",
+   "Ступень лестницы может выдать выбранную роль наказания и свою причину",
+   "Тикеты: до 25 тем вместо 10",
+   "Каналов-создателей голосовых комнат до 25, каналов-счётчиков до 25"
+  ],
+  "panelChanges": [
+   "Списки: «Превью (компактно)» и «Редактирование», поиск, сортировка, «Всего: N»",
+   "В списках: перетаскивание, ↑/↓, дублирование, удаление с «Вернуть», выбор нескольких",
+   "Лестница автонаказаний до 50 ступеней, шаблонов причин до 50",
+   "Роли наказания настраиваются карточками: набор запретов, проверка каналов",
+   "«+ Создать пресет» в автомодерации, лестнице, шаблонах, экономике и оформлении",
+   "Свои пресеты с меткой «Свой»: применить, обновить из формы, переименовать, удалить",
+   "Права доступа: «Права под роль» — 6 системных пресетов и свои, матрица прав",
+   "Статус «На основе пресета (изменено)» и обновление прав у всех ролей пресета",
+   "Действующие наказания — одна таблица с фильтром по типу, поиском и сортировкой",
+   "Темы тикетов — аккордеон с вопросами; пункты интерактивных сообщений без пустых строк"
+  ],
+  "en": {
+   "botChanges": [
+    "As many punishment roles as you need: mute, «no media», voice mute, event penalty",
+    "/mod restrict gives any punishment role from the panel list",
+    "A punishment role can remove the other roles and give them back when lifted",
+    "A ladder step can give a chosen punishment role with its own reason",
+    "Tickets: up to 25 topics instead of 10",
+    "Up to 25 voice creator channels and up to 25 counter channels"
+   ],
+   "panelChanges": [
+    "Lists: «Preview (compact)» and «Editing», search, sorting, «Total: N»",
+    "In lists: drag and drop, ↑/↓, duplicate, delete with «Undo», select several",
+    "Auto-punishment ladder up to 50 steps, reason templates up to 50",
+    "Punishment roles are set up as cards: a restriction set and a channel check",
+    "«+ Create preset» in automod, the ladder, templates, economy and appearance",
+    "Custom presets marked «Custom»: apply, update from the form, rename, delete",
+    "Access: «Permissions per role» — 6 system presets and your own, a permission matrix",
+    "«Based on the preset (modified)» status and a rights update for all preset roles",
+    "Active punishments — one table with a type filter, search and sorting",
+    "Ticket topics are an accordion with questions; interactive items have no blank rows"
+   ]
+  }
+ },
+ {
   "bot": "3.23.0",
   "panel": "3.47.0",
   "date": "2026-12-03",

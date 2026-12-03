@@ -274,8 +274,9 @@ router.get('/:guildId/moderation-settings', ensureGuildAccess, async (req, res) 
   // the check of the mute and quarantine roles in the channels (the bot's own view of the server)
   const g = getClient()?.guilds?.cache?.get(guildId);
   const P2 = require('../../../bot/modules/punishments');
-  const checks = g ? { mute: cfg.muteRoleId ? P2.checkRole(g, 'role_mute', cfg.muteRoleId) : null, quarantine: cfg.quarantineRoleId ? P2.checkRole(g, 'quarantine', cfg.quarantineRoleId, cfg.quarantineChannelId) : null } : null;
-  res.render('dashboard/moderation-settings', base(req, 'moderation-settings', { guild, settings, channels: textChannels(channels), ready: botReadiness(guildId), cfg, checks,
+  // each punish role: what a member with it can still do in the channels (null: the bot is offline)
+  const checks = g ? Object.fromEntries(cfg.punishRoles.filter((r) => r.roleId).map((r) => [r.id, P2.checkPunishRole(g, r, cfg.quarantineChannelId)])) : null;
+  res.render('dashboard/moderation-settings', base(req, 'moderation-settings', { guild, settings, channels: textChannels(channels), ready: botReadiness(guildId), cfg, checks, permPresets: require('../../../bot/utils/moduleConfig').PERM_PRESETS,
     roles: roles.filter((r) => r.name !== '@everyone' && !r.managed).sort((a, b) => b.position - a.position), fixed: req.query.fixed ? String(req.query.fixed).slice(0, 40) : null }));
 });
 
@@ -290,7 +291,7 @@ router.post('/:guildId/moderation/modcfg', ensureGuildAccess, async (req, res) =
   const wantsJson = require('../../middleware/fetchProtocol').wantsJson(req);
   if (Object.keys(fieldErrors).length) return wantsJson ? res.status(400).json({ ok: false, fieldErrors }) : res.redirect(`/dashboard/${guildId}/${page}?invalid=1&err=${Object.keys(fieldErrors).join(',')}`);
   const settings = await getSettings(guildId);
-  if (values.ladder) values.ladder = values.ladder.filter((st) => !['temprole', 'restrict'].includes(st.action) || st.roleId);
+  if (values.ladder) values.ladder = values.ladder.filter((st) => (st.action === 'punish_role' ? st.punishRoleId : !['temprole', 'restrict'].includes(st.action) || st.roleId || st.punishRoleId));
   mc.write(settings, 'mod', values);
   if (req.body._page === 'auto') {
     settings.modEscalateNeedsPerm = req.body.modEscalateNeedsPerm === 'on';
@@ -307,11 +308,14 @@ router.post('/:guildId/moderation/roles/fix', ensureGuildAccess, async (req, res
   const g = getClient()?.guilds?.cache?.get(guildId);
   if (!g) return res.redirect(saved(guildId, 'moderation-settings', 'offline'));
   const cfg = require('../../../bot/utils/moduleConfig').read(await getSettings(guildId), 'mod');
+  const P2 = require('../../../bot/modules/punishments');
+  // a punish role of the list by its id; the older form names the kind (mute or quarantine)
+  const entry = req.body.punishRoleId ? P2.punishRoleOf(cfg, String(req.body.punishRoleId)) : null;
   const kind = req.body.kind === 'quarantine' ? 'quarantine' : 'role_mute';
-  const roleId = kind === 'quarantine' ? cfg.quarantineRoleId : cfg.muteRoleId;
+  const roleId = entry ? entry.roleId : kind === 'quarantine' ? cfg.quarantineRoleId : cfg.muteRoleId;
   if (!roleId) return res.redirect(saved(guildId, 'moderation-settings', 'invalid'));
   try {
-    const r = await require('../../../bot/modules/punishments').fixChannels(g, kind, roleId, cfg.quarantineChannelId);
+    const r = entry ? await P2.fixPunishRole(g, entry, cfg.quarantineChannelId) : await P2.fixChannels(g, kind, roleId, cfg.quarantineChannelId);
     res.redirect(`/dashboard/${guildId}/moderation-settings?fixed=${r.done}-${r.failed}`);
   } catch (err) { res.redirect(`/dashboard/${guildId}/moderation-settings?invalid=1`); }
 });

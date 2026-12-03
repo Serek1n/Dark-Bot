@@ -102,7 +102,7 @@ const { fetchProtocol, readRedirect, ERROR_CODES, wantsJson } = require('../web/
     const left = fs.readdirSync(dir).filter((f) => f.endsWith('.ejs') && f !== 'overview.ejs').filter((f) => /\bg-(c1|c2|r2|span)\b/.test(fs.readFileSync(path.join(dir, f), 'utf8')));
     assert(!left.length, left.join());
     const css = read('web/styles/99-layout.css');
-    assert(/\.panel-grid-2 \{ display: grid;/.test(css) && /max-width: 959\.98px\) \{ \.panel-grid-2/.test(css) && /\.table-wrap \{ width: 100%;/.test(css), 'classes');
+    assert(/\.panel-grid-2 \{ display: grid;/.test(css) && /max-width: 959\.98px\) \{ \.panel-grid-2/.test(css) && /\.table-wrap \{ (position: relative; )?width: 100%;/.test(css), 'classes');
   });
 
   const bad = results.filter((r) => !r.ok);

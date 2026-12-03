@@ -1,0 +1,18 @@
+<%# The head of a CollectionView list (js/collection-mode.js): «Превью (компактно)» | «Редактирование», «Всего: N»,
+    a search, «+ Добавить» and, in editing, the tools for several records. Locals: addLabel (optional), autosort (a numeric
+    field to sort the items by, optional), extra (HTML of more buttons, optional). %>
+<div class="cv-head">
+  <div class="cv-seg" role="group" aria-label="Вид списка">
+    <button type="button" class="cv-seg-btn" data-cv-mode-btn="preview" aria-pressed="false">Превью (компактно)</button>
+    <button type="button" class="cv-seg-btn" data-cv-mode-btn="edit" aria-pressed="false">Редактирование</button>
+  </div>
+  <span class="cv-count">Всего: <b data-cv-count>0</b></span>
+  <input type="search" class="cv-search" data-cv-search placeholder="Поиск по списку" aria-label="Поиск по списку" />
+  <span class="cv-edit-only cv-bulk-tools">
+    <% if (locals.autosort) { %><button type="button" class="btn btn-secondary btn-sm" data-cv-autosort="<%= autosort %>">По порядку</button><% } %>
+    <button type="button" class="btn btn-secondary btn-sm" data-cv-bulk>Удалить выбранные</button>
+  </span>
+  <%- locals.extra || '' %>
+  <button type="button" class="btn btn-sm cv-add" data-cv-add><%= locals.addLabel || '+ Добавить' %></button>
+</div>
+<div class="cv-preview" data-cv-preview aria-live="polite"></div>

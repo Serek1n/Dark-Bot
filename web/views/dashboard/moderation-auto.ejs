@@ -11,11 +11,23 @@
         <p class="page-intro">Что бот делает сам, когда у участника набирается несколько предупреждений. Каждое срабатывание записывается у предупреждения: применено, не применено и почему.</p>
       </div>
       <% const g = '/dashboard/' + guild.id; %>
-      <% const ACT = [['timeout', 'Тайм-аут (до 28 дней)'], ['role_mute', 'Мут ролью'], ['quarantine', 'Карантин'], ['restrict', 'Ограничительная роль'], ['temprole', 'Временная роль'], ['kick', 'Кик'], ['tempban', 'Бан на срок'], ['ban', 'Бан навсегда']];
-         const steps = cfg.ladder.concat(Array.from({ length: Math.max(1, 6 - cfg.ladder.length) }, () => ({ at: '', action: 'timeout', minutes: 60, roleId: null }))); %>
+      <% const ACT = [['timeout', 'Тайм-аут (до 28 дней)'], ['role_mute', 'Мут ролью'], ['quarantine', 'Карантин'], ['restrict', 'Ограничительная роль'], ['punish_role', 'Роль наказания из списка'], ['temprole', 'Временная роль'], ['kick', 'Кик'], ['tempban', 'Бан на срок'], ['ban', 'Бан навсегда']];
+         const steps = cfg.ladder;
+         const roleList = roles.map((r) => [r.id, '@' + r.name]);
+         function esc(v) { return String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); } %>
+      <% const step = (st, i) => { %><tr data-cv-item>
+           <td class="cv-num" data-cv-n><%= typeof i === 'number' ? i + 1 : '' %></td>
+           <td><input type="hidden" name="ladder_<%= i %>_id" value="<%= st.id || '' %>" /><input type="number" name="ladder_<%= i %>_at" value="<%= st.at %>" min="1" max="100" placeholder="—" aria-label="Порог ступени" style="width:88px" /></td>
+           <td><select name="ladder_<%= i %>_action" aria-label="Наказание ступени"><% ACT.forEach(([k, t]) => { %><option value="<%= k %>" <%= st.action === k ? 'selected' : '' %>><%= t %></option><% }) %></select></td>
+           <td><select name="ladder_<%= i %>_punishRoleId" aria-label="Роль наказания ступени"><option value="">—</option><% cfg.punishRoles.forEach((r) => { %><option value="<%= r.id %>" <%= st.punishRoleId === r.id ? 'selected' : '' %>><%= r.label || r.id %></option><% }) %></select></td>
+           <td><select name="ladder_<%= i %>_roleId" aria-label="Роль Discord ступени"><option value="">—</option><% roleList.forEach(([id, n]) => { %><option value="<%= id %>" <%= st.roleId === id ? 'selected' : '' %>><%= n %></option><% }) %></select></td>
+           <td><input type="number" name="ladder_<%= i %>_minutes" value="<%= st.minutes %>" min="0" max="5256000" aria-label="Срок ступени, минут" style="width:110px" /></td>
+           <td><input type="text" name="ladder_<%= i %>_reason" value="<%= st.reason || '' %>" maxlength="200" placeholder="Необязательно" aria-label="Причина ступени" /></td>
+         </tr><% }; %>
       <form method="post" action="<%= g %>/moderation/modcfg" class="card set-section" id="steps">
         <h2>Лестница наказаний</h2>
         <p class="set-lead">Ступени срабатывают по числу действующих предупреждений или по сумме их баллов. Пока лестница пуста, работают простые пороги ниже.</p>
+        <div class="preset-row" data-preset-scope="mod_auto" data-preset-lists="ladder"><span class="muted">Свои пресеты лестницы:</span></div>
         <input type="hidden" name="_page" value="auto" />
         <input type="hidden" name="_fields" value="escalateBy,defaultPoints,decayDays,autoRevert,ladder" />
         <input type="hidden" name="modEscalateNeedsPerm" value="<%= settings.modEscalateNeedsPerm ? 'on' : '' %>" /><input type="hidden" name="modWarnExpireDays" value="<%= settings.modWarnExpireDays || 0 %>" />
@@ -35,20 +47,15 @@
           <div class="set-text"><label for="autoRevert">Откат при снятии предупреждения</label><p class="set-help">Сняли ошибочное предупреждение — бот снимет и мягкое автонаказание за него (мут, роль, карантин). Кик и бан не откатываются</p></div>
           <div class="set-ctl"><input type="checkbox" class="switch" id="autoRevert" name="autoRevert" <%= cfg.autoRevert ? 'checked' : '' %> /></div>
         </div>
-        <div class="table-scroll"><table class="data-table ladder-table">
-          <thead><tr><th>Порог</th><th>Наказание</th><th>Срок, мин</th><th>Роль</th></tr></thead>
-          <tbody>
-            <% steps.forEach((st, i) => { %>
-              <tr>
-                <td><input type="number" name="ladder_<%= i %>_at" value="<%= st.at %>" min="1" max="100" placeholder="—" aria-label="Порог ступени <%= i + 1 %>" style="width:88px" /></td>
-                <td><select name="ladder_<%= i %>_action" aria-label="Наказание ступени <%= i + 1 %>"><% ACT.forEach(([k, t]) => { %><option value="<%= k %>" <%= st.action === k ? 'selected' : '' %>><%= t %></option><% }) %></select></td>
-                <td><input type="number" name="ladder_<%= i %>_minutes" value="<%= st.minutes %>" min="0" max="5256000" aria-label="Срок ступени <%= i + 1 %>, минут" style="width:110px" /></td>
-                <td><select name="ladder_<%= i %>_roleId" aria-label="Роль ступени <%= i + 1 %>"><option value="">—</option><% roles.forEach((r) => { %><option value="<%= r.id %>" <%= st.roleId === r.id ? 'selected' : '' %>>@<%= r.name %></option><% }) %></select></td>
-              </tr>
-            <% }) %>
-          </tbody>
-        </table></div>
-        <p class="hint">Срок 0: мут ролью, карантин и ограничение — до снятия, бан — навсегда. Тайм-аут — не дольше 40320 минут (28 дней). «Роль» нужна для временной и ограничительной роли (ограничительная должна быть в списке на вкладке «Настройки»).</p>
+        <div class="cv" data-cv="ladder" data-cv-prefix="ladder" data-cv-max="50" data-cv-cols='[{"f":"at","t":"Порог","num":true},{"f":"action","t":"Наказание"},{"f":"punishRoleId","t":"Роль наказания"},{"f":"roleId","t":"Роль Discord"},{"f":"minutes","t":"Срок, мин","num":true},{"f":"reason","t":"Причина"}]'>
+          <%- include('../partials/cv-head', { addLabel: '+ Добавить ступень', autosort: 'at' }) %>
+          <div class="table-wrap"><table class="data-table ladder-table">
+            <thead><tr><th>№</th><th>Порог</th><th>Наказание</th><th>Роль наказания</th><th>Роль Discord</th><th>Срок, мин</th><th>Причина</th><th><span class="sr-only">Действия</span></th></tr></thead>
+            <tbody data-cv-items><% steps.forEach((st, i) => step(st, i)) %></tbody>
+          </table></div>
+          <template data-cv-template><% step({ at: '', action: 'timeout', minutes: 60, roleId: null, punishRoleId: '', reason: '' }, '__i__') %></template>
+        </div>
+        <p class="hint cv-edit-hint">До 50 ступеней. Срок 0: мут ролью, карантин и роль наказания — до снятия, бан — навсегда. Тайм-аут — не дольше 40320 минут (28 дней). «Роль наказания» — одна из ролей на вкладке «Настройки» со своими запретами; «Роль Discord» нужна для временной роли.</p>
         <div class="set-actions"><button class="btn" type="submit">Сохранить лестницу</button></div>
       </form>
       <form method="post" action="<%= g %>/moderation/auto" class="plain">

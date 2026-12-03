@@ -3,10 +3,16 @@
   var more = document.getElementById('imMore');
   var kind = document.getElementById('imKind');
   if (!more || !kind) return;
+  // a new row from the template, up to the limit of the message (25: what Discord shows in one message)
+  var tpl = document.getElementById('imItemTpl'); var box = document.querySelector('.im-items');
+  var max = Number(more.getAttribute('data-max')) || 25;
   more.addEventListener('click', function () {
-    var next = document.querySelector('.im-item[hidden]');
-    if (next) next.hidden = false;
-    if (!document.querySelector('.im-item[hidden]')) more.hidden = true;
+    if (!tpl || !box) return;
+    box.appendChild(tpl.content.cloneNode(true));
+    sync();
+    var rows = box.querySelectorAll('.im-item'); var last = rows[rows.length - 1];
+    var f = last && last.querySelector('input[name=label]'); if (f) f.focus();
+    more.hidden = rows.length >= max;
   });
   function sync() {
     var list = kind.value === 'select';

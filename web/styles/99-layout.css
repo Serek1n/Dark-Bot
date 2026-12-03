@@ -378,7 +378,105 @@ input[type=search]:focus { outline: none; border-color: var(--ember); box-shadow
 @media (pointer: coarse), (max-width: 760px) {
   .app-layout .content .card :is(input[type=text], input[type=number], input[type=url], input[type=email], input:not([type]), select, .fs-btn) { min-height: 40px; }
 }
-.table-wrap { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.table-wrap { position: relative; width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 /* a refused save: a banner at the top of the form, the marked fields (js/ui.js darkFormErrors) */
 .form-error { margin: 0 0 var(--sp-2); padding: 10px 12px; border: 1px solid var(--danger); border-radius: var(--r-control); background: var(--danger-tint, rgba(239, 91, 91, .1)); color: var(--paper); font-size: var(--fs-14); overflow-wrap: anywhere; }
 .content :is(input, select, textarea).is-invalid, .content [aria-invalid="true"] { border-color: var(--danger) !important; box-shadow: 0 0 0 3px var(--danger-tint, rgba(239, 91, 91, .18)); }
+
+/* ---------- CollectionView (js/collection-mode.js, partials/cv-head.ejs): a list in «Превью (компактно)» or
+   «Редактирование». The preview hides every control; editing shows them with the tools of each record. ---------- */
+.cv-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 var(--sp-2); }
+.cv-seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: var(--r-control); background: var(--panel-raised); border: 1px solid var(--hairline); }
+.cv-seg-btn { min-height: 32px; padding: 0 12px; border: 0; border-radius: var(--r-control); background: transparent; color: var(--fog); font: inherit; font-size: var(--fs-13); cursor: pointer; white-space: nowrap; }
+.cv-seg-btn[aria-pressed="true"] { background: var(--ember-tint); color: var(--paper); box-shadow: inset 0 -2px 0 var(--ember); }
+.cv-seg-btn:focus-visible { outline: 2px solid var(--ember); outline-offset: 1px; }
+.cv-count { color: var(--fog); font-size: var(--fs-13); white-space: nowrap; }
+.cv-count b { color: var(--paper); font-variant-numeric: tabular-nums; }
+.cv-search { flex: 1 1 160px; min-width: 0; max-width: 280px; }
+.cv-add { margin-left: auto; }
+.cv-bulk-tools { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+[data-cv-mode="preview"] :is([data-cv-items], .cv-edit-only, .cv-edit-hint) { display: none !important; }
+[data-cv-mode="preview"] table:has(> [data-cv-items]) { display: none; }
+[data-cv-mode="preview"] .table-wrap:has([data-cv-items]), [data-cv-mode="preview"] .table-scroll:has([data-cv-items]) { display: none; }
+[data-cv-mode="edit"] :is(.cv-preview, .cv-search) { display: none; }
+.cv-table td { overflow-wrap: anywhere; }
+.cv-table .cv-num { color: var(--fog); font-variant-numeric: tabular-nums; width: 3em; }
+.cv-sort { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.cv-sort:hover, .cv-sort:focus-visible { color: var(--ember); }
+.cv-jump { padding: 2px 8px; border: 1px solid var(--hairline); border-radius: var(--r-control); background: none; color: var(--ember); font: inherit; font-size: var(--fs-12); cursor: pointer; white-space: nowrap; }
+.cv-tools { display: flex; align-items: center; gap: 2px; white-space: nowrap; }
+td.cv-tools { display: table-cell; }
+.cv-tools button { min-width: 28px; min-height: 28px; padding: 0 6px; border: 1px solid transparent; border-radius: var(--r-control); background: none; color: var(--fog); font: inherit; cursor: pointer; }
+.cv-tools button:hover, .cv-tools button:focus-visible { color: var(--paper); border-color: var(--hairline); }
+.cv-tools [data-cv-del]:hover { color: var(--danger); }
+.cv-handle { cursor: grab; letter-spacing: -2px; }
+.cv-pick { display: inline-flex; align-items: center; padding: 0 4px; }
+.cv-undo { display: none; color: var(--ember) !important; }
+.cv-removed { opacity: .45; }
+.cv-removed > :not(.cv-tools) { text-decoration: line-through; }
+.cv-removed :is(.cv-tools, .cv-tools-in) > :not(.cv-undo, .cv-tools-in) { display: none; }
+.cv-removed .cv-undo { display: inline-block; opacity: 1; }
+.cv-dragging { outline: 2px dashed var(--ember); outline-offset: -2px; }
+.cv-flash { animation: cv-flash 1.2s ease; }
+@keyframes cv-flash { from { background: var(--ember-tint); } to { background: transparent; } }
+.cv-card { display: grid; gap: var(--sp-1); padding: 12px; margin: 0 0 var(--sp-1); border: 1px solid var(--hairline); border-radius: var(--r-control); background: var(--panel-raised); }
+.cv-card .cv-tools { justify-content: flex-end; }
+.cv-card-head { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.cv-card-head [data-cv-n] { color: var(--fog); font-variant-numeric: tabular-nums; }
+.perm-grid { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.perm-grid label { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-13); white-space: nowrap; }
+@media (max-width: 640px) {
+  .cv-add { margin-left: 0; }
+  .cv-search { max-width: none; flex-basis: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .cv-flash { animation: none; } }
+.cv-tools-in { display: flex; flex-wrap: wrap; gap: 2px; width: 104px; }
+.ladder-table [name$="_reason"] { min-width: 160px; }
+.ladder-table select { min-width: 0; }
+fieldset.perm-grid { margin: 0; padding: 10px 12px; border: 1px solid var(--hairline); border-radius: var(--r-control); background: var(--panel); }
+
+/* ---- The server's own presets (js/guild-presets.js): chips with a «Свой» badge, a menu, the drawer's preview ---- */
+.gp-own { display: contents; }
+.gp-chip { display: inline-flex; align-items: stretch; gap: 2px; position: relative; }
+.gp-chip .gp-apply { border-top-right-radius: var(--r-4); border-bottom-right-radius: var(--r-4); display: inline-flex; align-items: center; gap: 6px; max-width: 260px; }
+.gp-badge { font-size: var(--fs-11); padding: 1px 6px; border-radius: var(--r-pill); background: var(--ember-tint); color: var(--ember); }
+.gp-menu { position: relative; }
+.gp-menu > summary { list-style: none; cursor: pointer; padding-inline: 10px; height: 100%; display: inline-flex; align-items: center; }
+.gp-menu > summary::-webkit-details-marker { display: none; }
+.gp-pop { position: absolute; z-index: 30; top: calc(100% + 4px); right: 0; min-width: 220px; display: grid; padding: 6px; background: var(--panel-raised); border: 1px solid var(--hairline); border-radius: var(--r-10); box-shadow: 0 16px 40px -20px var(--shadow-pop); }
+.gp-pop button { text-align: left; background: none; border: 0; color: inherit; padding: 8px 10px; border-radius: var(--r-6); cursor: pointer; font: inherit; }
+.gp-pop button:hover, .gp-pop button:focus-visible { background: var(--ember-tint); }
+.gp-pop button.danger { color: var(--danger); }
+.gp-bar { flex-wrap: wrap; justify-content: flex-start; }
+.gp-preview h3 { font-size: var(--fs-14); margin: 12px 0 6px; }
+.gp-values { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 12px; margin: 0 0 12px; font-size: var(--fs-13); max-height: 46vh; overflow: auto; }
+.gp-values dt { color: var(--fog); overflow-wrap: anywhere; }
+.gp-values dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 560px) { .gp-pop { right: auto; left: 0; } .gp-chip .gp-apply { max-width: 200px; } }
+
+/* ---- «Права под роль»: the matrix of rights, the status of a preset, the roles that have it ---- */
+.acc-matrix th[scope=row] { font-weight: 500; text-align: left; }
+.acc-matrix td, .acc-matrix thead th:not(:first-child) { text-align: center; width: 120px; }
+.acc-cell { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 36px; cursor: pointer; }
+.acc-cell.is-locked { opacity: .45; cursor: not-allowed; }
+.acc-status { margin: 0 0 8px; font-size: var(--fs-13); color: var(--fog); }
+.acc-status.is-changed { color: var(--gold); }
+.acc-sync { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: var(--fs-14); }
+.acc-bound { margin: 2px 4px 2px 0; }
+.acc-bound.is-changed { border-color: var(--gold); }
+@media (max-width: 560px) { .acc-matrix td, .acc-matrix thead th:not(:first-child) { width: 72px; } }
+
+/* ---- One table of punishments: type buttons, a search, sortable columns (collection-mode.js, table[data-ft]) ---- */
+.ft-head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 0 0 12px; }
+.ft-kinds { flex-wrap: wrap; max-width: 100%; }
+.ft-search { flex: 1 1 200px; min-width: 0; margin: 0; }
+.ft-head .role-filter { margin: 0; }
+.ft-sort { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+.ft-sort::after { content: attr(data-dir); margin-left: 4px; font-size: var(--fs-11); }
+@media (max-width: 760px) {
+  table.rt td.rt-acts { width: 100%; justify-content: flex-end; flex-wrap: wrap; gap: 8px; white-space: normal; }
+  table.rt td.rt-acts form { display: flex; }
+  table.rt td.rt-acts::before { display: none; }
+  table.rt td.rt-acts .inline-extend { display: flex; gap: 6px; }
+  table.rt td.rt-acts .inline-extend input { width: 88px !important; max-width: none; flex: 0 0 88px; }
+}

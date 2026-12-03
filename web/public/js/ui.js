@@ -400,7 +400,7 @@
     var items = Array.prototype.slice.call(box.querySelectorAll('label'));
     if (!items.length) return;
     var kind = box.getAttribute('data-kind') || (items[0].textContent.trim().charAt(0) === '#' ? 'channels' : 'roles');
-    var wrap = document.createElement('div'); wrap.className = 'ms';
+    var wrap = document.createElement('div'); wrap.className = 'ms'; wrap.setAttribute('data-kind', kind);
     var tokens = document.createElement('div'); tokens.className = 'ms-tokens';
     var search = document.createElement('input'); search.type = 'search'; search.className = 'ms-search'; search.autocomplete = 'off';
     search.placeholder = kind === 'channels' ? 'Поиск каналов…' : 'Поиск ролей…';
@@ -623,7 +623,7 @@
   window.darkFancySelect = function (root) { if (fine) (root || document).querySelectorAll('.content select').forEach(fancySelect); };
   if (window.MutationObserver) {
     new MutationObserver(function (list) {
-      list.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType !== 1) return; if (n.matches && n.matches('input[type=number]')) stepper(n); if (n.querySelectorAll) n.querySelectorAll('input[type=number]').forEach(stepper); if (fine && n.closest && n.closest('.content')) { if (n.matches('select')) fancySelect(n); if (n.querySelectorAll) n.querySelectorAll('select').forEach(fancySelect); } }); });
+      list.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType !== 1) return; if (n.matches && n.matches('input[type=number]')) stepper(n); if (n.querySelectorAll) n.querySelectorAll('input[type=number]').forEach(stepper); if (n.matches && n.matches('.pick')) multiPick(n); if (n.querySelectorAll) n.querySelectorAll('.pick').forEach(multiPick); if (fine && n.closest && n.closest('.content')) { if (n.matches('select')) fancySelect(n); if (n.querySelectorAll) n.querySelectorAll('select').forEach(fancySelect); } }); });
     }).observe(document.body, { childList: true, subtree: true });
   }
 
@@ -825,6 +825,7 @@
       var head = f.querySelector(':scope > h2, :scope > h3, :scope > .card-head');
       if (head) head.insertAdjacentElement('afterend', ban); else f.insertBefore(ban, f.firstChild);
     }
+    if (first && window.darkCvReveal) window.darkCvReveal(first); // a list in its compact preview opens for editing
     var target = first || f.querySelector('.form-error');
     if (target) {
       target.scrollIntoView({ block: 'center', behavior: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -1014,11 +1015,20 @@
     if (!form) return;
     var touched = null;
     Object.keys(data).forEach(function (name) {
+      // a list of records (a CollectionView): the whole list is put in place of the old one
+      if (name === '__lists') { Object.keys(data.__lists || {}).forEach(function (k) { var cv = window.darkCv && window.darkCv(k); if (cv) cv.set(data.__lists[k]); }); return; }
       var els = form.querySelectorAll('[name="' + name + '"]');
       var vals = Array.isArray(data[name]) ? data[name] : [data[name]];
+      // a group of boxes with one name, or a multiple list, takes the chosen values (not one value per position)
+      var byValue = Array.isArray(data[name]) && vals.some(function (v) { return typeof v === 'string'; }) && els.length && (els.length > 1 || els[0].multiple) && (els[0].type === 'checkbox' || els[0].multiple);
       els.forEach(function (el, i) {
+        if (byValue) {
+          if (el.multiple) Array.prototype.forEach.call(el.options, function (o) { o.selected = vals.indexOf(o.value) >= 0; }); else el.checked = vals.indexOf(el.value) >= 0;
+          el.dispatchEvent(new Event('change', { bubbles: true })); touched = touched || el; return;
+        }
         var v = i < vals.length ? vals[i] : (Array.isArray(data[name]) ? '' : vals[0]);
-        if (el.type === 'checkbox') el.checked = v === true || v === 'on';
+        if (el.type === 'radio') el.checked = el.value === String(v);
+        else if (el.type === 'checkbox') el.checked = v === true || v === 'on';
         else el.value = v === null || v === undefined ? '' : String(v);
         el.dispatchEvent(new Event('input', { bubbles: true }));
         el.dispatchEvent(new Event('change', { bubbles: true }));
@@ -1320,18 +1330,44 @@
   });
 })();
 
-// --- «Права доступа»: a role from the list or a member's ID; a ready set ticks its rights (they can still be changed).
+// --- «Права доступа» → «Права под роль»: a role from the list or a member's ID; a preset ticks its rights (they can still
+// be changed: the status then says «изменено»). A server's own preset can be followed (syncWithPreset); updating it asks
+// whether the roles that follow it get the new rights too.
 (function () {
   var form = document.getElementById('accessAdd');
   if (!form) return;
-  var type = form.querySelector('[name="targetType"]'), role = form.querySelector('[data-acc-role]'), user = form.querySelector('[data-acc-user]'), preset = form.querySelector('[data-acc-preset]');
-  function sync() { var u = type.value === 'user'; user.hidden = !u; user.disabled = !u; role.disabled = u; var w = role.closest('.fs'); if (w) w.hidden = u; else role.hidden = u; }
-  type.addEventListener('change', sync); sync();
-  preset.addEventListener('change', function () {
-    var o = preset.selectedOptions[0]; var list = o && o.getAttribute('data-scopes') ? o.getAttribute('data-scopes').split(',') : null;
-    if (!list) return;
-    form.querySelectorAll('[data-acc-boxes] input[name="scopes"]').forEach(function (b) { if (!b.disabled) b.checked = list.indexOf(b.value) >= 0; });
-  });
+  var type = form.querySelector('[name="targetType"]'), role = form.querySelector('[data-acc-role]'), user = form.querySelector('[data-acc-user]');
+  var pid = form.querySelector('[data-acc-preset]'), status = form.querySelector('[data-acc-status]'), sync = form.querySelector('[data-acc-sync]');
+  function sw() { var u = type.value === 'user'; user.hidden = !u; user.disabled = !u; role.disabled = u; var w = role.closest('.fs'); if (w) w.hidden = u; else role.hidden = u; }
+  type.addEventListener('change', sw); sw();
+  var base = null, name = '';
+  function ticked() { return Array.prototype.filter.call(form.querySelectorAll('[data-acc-boxes] input[name="scopes"]'), function (b) { return b.checked; }).map(function (b) { return b.value; }).sort().join(','); }
+  function draw() {
+    if (!status) return;
+    status.hidden = !pid.value;
+    var changed = base !== null && ticked() !== base;
+    status.textContent = pid.value ? 'На основе пресета «' + name + '»' + (changed ? ' (изменено)' : '') : '';
+    status.classList.toggle('is-changed', changed);
+    if (sync) sync.hidden = !/^custom:/.test(pid.value);
+  }
+  var bar = form.querySelector('[data-preset-scope]');
+  if (bar) {
+    bar.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-preset]'); if (!b) return;
+      var chip = b.closest('[data-gp-id]');
+      var key = chip ? 'custom:' + chip.getAttribute('data-gp-id') : b.getAttribute('data-acc-preset-id');
+      name = b.getAttribute('data-preset-name') || b.textContent.trim();
+      setTimeout(function () { pid.value = key || ''; base = ticked(); draw(); }, 0);
+    });
+    var bound = {}; try { bound = JSON.parse((document.getElementById('accPresetBound') || {}).textContent || '{}'); } catch (e) { bound = {}; }
+    bar.__gpBeforeUpdate = function (p) {
+      var n = bound['custom:' + p.id] || 0;
+      if (!n || !window.darkConfirm) return {};
+      return window.darkConfirm('Пресет «' + p.name + '» выдан ролям, которые следуют за ним: ' + n + '. Обновить их права тоже?', { ok: 'Обновить и роли', cancel: 'Только пресет' }).then(function (yes) { return yes ? { sync: '1' } : {}; });
+    };
+    bar.__gpAfterUpdate = function (r) { if (r.synced) setTimeout(function () { location.reload(); }, 900); };
+  }
+  form.addEventListener('change', function (e) { if (e.target.name === 'scopes') draw(); });
 })();
 
 // --- «Права доступа»: a member with delegated rights sees forms he may not send as locked, with the right they need

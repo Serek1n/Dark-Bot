@@ -238,7 +238,7 @@ const { makeUser, makeInteraction } = require('./mock');
   const form = (o) => { const p = new URLSearchParams(); for (const [k, v] of Object.entries(o)) [].concat(v).forEach((x) => p.append(k, x)); return p; };
   const post = (u, o) => fetch(base + u, { method: 'POST', body: form(o), redirect: 'manual' });
   await test('panel: the settings, auto and punishments pages render with the new cards', async () => {
-    for (const [p, needle] of [['/moderation-settings', 'Роли наказаний'], ['/moderation-settings', 'Шаблоны причин'], ['/moderation-auto', 'Лестница наказаний'], ['/moderation-punishments', 'Ролевые наказания']]) {
+    for (const [p, needle] of [['/moderation-settings', 'Роли наказаний'], ['/moderation-settings', 'Шаблоны причин'], ['/moderation-auto', 'Лестница наказаний'], ['/moderation-punishments', 'Роли наказания']]) {
       const r = await fetch(base + p); const t = await r.text();
       assert(r.status === 200 && t.includes(needle), `${p} ${r.status} ${needle} ${t.slice(0, 300)}`);
     }

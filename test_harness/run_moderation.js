@@ -446,7 +446,7 @@ const { makeUser, makeInteraction } = require('./mock');
     assert(/DOMContentLoaded[\s\S]{0,80}\n\s+var bar = document\.getElementById\('saveBar'\)/.test(panelJs), 'save bar script must run after the forms exist');
     for (const f of fs.readdirSync(path.join(__dirname, '..', 'web', 'views', 'dashboard'))) {
       const t = fs.readFileSync(path.join(__dirname, '..', 'web', 'views', 'dashboard', f), 'utf8');
-      assert(!t.includes('<table') || t.includes('table-scroll'), f + ': a table without a scroll wrapper breaks the phone layout');
+      assert(!t.includes('<table') || t.includes('table-scroll') || t.includes('table-wrap'), f + ': a table without a scroll wrapper breaks the phone layout');
     }
   });
   await test('panel: the overview shows action names in Russian, including notes and automod', async () => {

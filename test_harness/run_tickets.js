@@ -179,7 +179,7 @@ const text = (p) => JSON.stringify(p && p.embeds ? p.embeds.map((e) => (e.toJSON
 
   await test('panel: the settings page has the staff, the topics with an empty row for a new one, the panel, closing and the scope block', async () => {
     const html = await (await fetch(base + '/tickets')).text();
-    for (const s of ['name="supportRoles"', 'categories_0_label', 'categories_2_label', 'name="panelEmbed_on"', '/tickets/publish', 'name="autoCloseHours"', '/scope/tickets', 'value="Оплата"']) assert(html.includes(s), s);
+    for (const s of ['name="supportRoles"', 'categories_0_label', 'categories___i___label', 'data-cv-max="25"', 'name="panelEmbed_on"', '/tickets/publish', 'name="autoCloseHours"', '/scope/tickets', 'value="Оплата"']) assert(html.includes(s), s);
   });
   await test('panel: a form saves only its own fields; an emptied list of roles is empty; a bad number is refused', async () => {
     let r = await post('/tickets/settings', { _fields: 'supportRoles,maxOpen,nameFormat', maxOpen: '3', nameFormat: '{number}', ticketCategoryId: CAT });

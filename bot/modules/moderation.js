@@ -200,7 +200,7 @@ function ruleMs(rule) {
  */
 async function escalate(guild, userId, rule, why, settings) {
   const botId = guild.client.user.id;
-  const reason = `Автоматически: ${typeof why === 'number' ? `${why} предупреждений` : why}`;
+  const reason = `Автоматически: ${typeof why === 'number' ? `${why} предупреждений` : why}${rule.reason ? ` — ${rule.reason}` : ''}`;
   const ms = ruleMs(rule);
   const base = { action: rule.action, ms };
   try {
@@ -208,8 +208,10 @@ async function escalate(guild, userId, rule, why, settings) {
     const member = await guild.members.fetch({ user: userId, force: true }).catch(() => null);
     if (!member) return { ...base, status: 'failed', error: 'Участника нет на сервере.' };
     if (rule.action === 'kick') return { ...base, status: 'applied', entry: await kickMember(guild, member, { moderatorId: botId, reason, settings }) };
-    if (['role_mute', 'quarantine', 'restrict'].includes(rule.action)) {
-      const r = await require('./punishments').apply(guild, member, rule.action, { roleId: rule.roleId, ms, moderatorId: botId, reason, settings });
+    if (['role_mute', 'quarantine', 'restrict', 'punish_role'].includes(rule.action)) {
+      // a step can name a role of the server's punish roles (punishRoleId): its own kind and denies
+      if (rule.action === 'punish_role' && !rule.punishRoleId) return { ...base, status: 'failed', error: 'Роль наказания ступени не выбрана.' };
+      const r = await require('./punishments').apply(guild, member, rule.action === 'punish_role' ? 'restrict' : rule.action, { roleId: rule.roleId, punishRoleId: rule.punishRoleId || null, ms, moderatorId: botId, reason, settings });
       return { ...base, status: 'applied', entry: r.entry };
     }
     if (rule.action === 'temprole') {
@@ -236,6 +238,7 @@ function punishmentName(action, ms) {
   if (action === 'role_mute') return `мут ролью ${span}`;
   if (action === 'quarantine') return `карантин ${span}`;
   if (action === 'restrict') return `ограничение ${span}`;
+  if (action === 'punish_role') return `роль наказания ${span}`;
   if (action === 'temprole') return `временная роль на ${formatDuration(ms || MINUTE)}`;
   return action;
 }

@@ -202,7 +202,8 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     assert.deepStrictEqual(JSON.parse(s.tempVoiceTriggers), [{ channelId: V2, categoryId: CAT, name: 'Дуо', limit: 2 }]);
     assert.strictEqual(s.tempVoiceUserLimit, 99, 'limit clamped');
     const page = await (await fetch(base2 + '/temp-voice-rooms')).text(); // the tab «Создание комнат» of «Временные голосовые»
-    assert((page.match(/class="trig-row"/g) || []).length === 2 && page.includes('value="Дуо"'), 'the saved row and one empty');
+    // a list (CollectionView): the saved row, and the template of a new one
+    assert((page.match(/class="trig-row cv-card"/g) || []).length === 2 && page.includes('value="Дуо"') && page.includes('data-cv-max="25"'), 'the saved row and the template');
   });
 
   server.close();

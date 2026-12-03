@@ -10,7 +10,7 @@ const { ChannelType, PermissionFlagsBits } = require('discord.js');
 const logger = require('../utils/logger');
 
 const TZ = process.env.STATS_TZ || 'Europe/Moscow';
-const MAX_COUNTERS = 10;
+const MAX_COUNTERS = 25;
 const RENAME_EVERY_MS = 10 * 60 * 1000;
 const NAME_MAX = 100;
 

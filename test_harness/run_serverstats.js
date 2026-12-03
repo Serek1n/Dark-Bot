@@ -104,7 +104,7 @@ const { Collection } = require('discord.js');
     assert(ss.read(await GuildSettings.findByPk(G)).counters.some((c) => c.channelId === bad.id), 'kept');
   });
 
-  await test('create: a voice channel nobody can join, in a new category; at most 10', async () => {
+  await test('create: a voice channel nobody can join, in a new category; at most MAX_COUNTERS (25)', async () => {
     const s = await GuildSettings.findByPk(G);
     const r = await ss.createCounter(guild, s, '🎙️ {voice}');
     assert(r.ok, r.error);
@@ -112,7 +112,7 @@ const { Collection } = require('discord.js');
     assert(ch && ch.permissionOverwrites[0].deny.length === 1 && created[0].type === 4, 'locked voice in a category');
     const cfg = ss.read(await GuildSettings.findByPk(G));
     assert(cfg.categoryId && cfg.counters.length === 3, JSON.stringify(cfg));
-    cfg.counters = Array.from({ length: 10 }, (_, i) => ({ channelId: String(810000000000000000 + i), template: '{members}' }));
+    cfg.counters = Array.from({ length: ss.MAX_COUNTERS }, (_, i) => ({ channelId: String(810000000000000000 + i), template: '{members}' }));
     ss.write(s, cfg); await s.save();
     const r2 = await ss.createCounter(guild, s, '{members}');
     assert(!r2.ok && r2.code === 'max', 'limit');

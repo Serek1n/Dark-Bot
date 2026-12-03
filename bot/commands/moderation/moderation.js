@@ -91,10 +91,10 @@ const data = new SlashCommandBuilder()
   .addSubcommand((s) => s.setName('quarantine').setDescription('Карантин: снять роли и оставить только канал разбора').addUserOption(userOpt('Кого'))
     .addStringOption(optDuration('Срок. Пусто — до снятия. ' + DURATION_HELP)).addStringOption(reasonOpt).addStringOption(presetOpt).addBooleanOption(silentOpt))
   .addSubcommand((s) => s.setName('unquarantine').setDescription('Снять карантин и вернуть роли').addUserOption(userOpt('С кого')).addStringOption(reasonOpt))
-  .addSubcommand((s) => s.setName('restrict').setDescription('Выдать ограничительную роль сервера').addUserOption(userOpt('Кому'))
-    .addStringOption((o) => o.setName('kind').setDescription('Какое ограничение').setRequired(true).setAutocomplete(true))
+  .addSubcommand((s) => s.setName('restrict').setDescription('Выдать роль наказания сервера (любую из списка в панели)').addUserOption(userOpt('Кому'))
+    .addStringOption((o) => o.setName('kind').setDescription('Какая роль наказания').setRequired(true).setAutocomplete(true))
     .addStringOption(optDuration('Срок. Пусто — до снятия. ' + DURATION_HELP)).addStringOption(reasonOpt).addBooleanOption(silentOpt))
-  .addSubcommand((s) => s.setName('unrestrict').setDescription('Снять ограничительную роль').addUserOption(userOpt('С кого'))
+  .addSubcommand((s) => s.setName('unrestrict').setDescription('Снять роль наказания').addUserOption(userOpt('С кого'))
     .addStringOption((o) => o.setName('kind').setDescription('Какое ограничение').setRequired(true).setAutocomplete(true)))
   .addSubcommand((s) => s.setName('casenote').setDescription('Внутренняя заметка к делу (видна модераторам)')
     .addIntegerOption((o) => o.setName('number').setDescription('Номер дела').setRequired(true).setMinValue(1))
@@ -116,7 +116,7 @@ module.exports = {
     const cfg = mod.modCfg(settings);
     const q = String(focused.value || '').toLowerCase();
     const list = focused.name === 'kind'
-      ? cfg.restrictRoles.filter((r) => r.roleId).map((r) => ({ name: r.label, value: r.roleId }))
+      ? cfg.punishRoles.filter((r) => r.roleId).map((r) => ({ name: (r.label || r.kind).slice(0, 100), value: r.id.slice(0, 100) }))
       : cfg.presets.map((p, i) => ({ name: `${p.label}${p.reason ? ` — ${p.reason}` : ''}`.slice(0, 100), value: String(i) }));
     return interaction.respond(list.filter((x) => x.name.toLowerCase().includes(q)).slice(0, 25));
   },
@@ -376,13 +376,16 @@ module.exports = {
       if (hErr) return fail(interaction, hErr);
       const ms = durationOf();
       if (ms === false) return fail(interaction, `Не понял срок. ${DURATION_HELP}.`);
-      const kind = sub === 'rolemute' ? 'role_mute' : sub;
-      const roleId = sub === 'restrict' ? interaction.options.getString('kind') : null;
+      // restrict: any punish role of the list (by its id; an older answer is a role id); its own kind counts
+      const pr = sub === 'restrict' ? require('../../modules/punishments').punishRoleOf(cfg, interaction.options.getString('kind')) : null;
+      if (sub === 'restrict' && !pr) return fail(interaction, 'Такой роли наказания нет в настройках сервера (Наказания → Настройки).');
+      const kind = pr ? pr.kind : sub === 'rolemute' ? 'role_mute' : sub;
+      const roleId = pr ? pr.roleId : null;
       const reason = reasonOf();
       await interaction.deferReply(publicDefer);
       let r;
-      try { r = await require('../../modules/punishments').apply(guild, member, kind, { roleId, ms, moderatorId: interaction.user.id, reason, settings }); } catch (err) { return fail(interaction, err.message); }
-      const what = { role_mute: 'получил(а) мут ролью', quarantine: 'отправлен(а) в карантин', restrict: `получил(а) ограничение «${(cfg.restrictRoles.find((x) => x.roleId === roleId) || {}).label || ''}»` }[kind];
+      try { r = await require('../../modules/punishments').apply(guild, member, kind, { roleId, punishRoleId: pr ? pr.id : null, ms, moderatorId: interaction.user.id, reason, settings }); } catch (err) { return fail(interaction, err.message); }
+      const what = pr ? `получил(а) роль наказания «${pr.label || ''}»` : { role_mute: 'получил(а) мут ролью', quarantine: 'отправлен(а) в карантин' }[kind];
       const lines = [`<@${target.id}> ${what} ${ms ? `на ${formatDuration(ms)}` : 'до снятия'}: ${reason}. Дело #${r.entry.caseNumber}.`];
       if (r.skipped.length) lines.push(`Не сняты (выше роли бота): ${r.skipped.map((id) => `<@&${id}>`).join(', ')}.`);
       return done(interaction, { embeds: [embeds.success(lines.join('\n'))], allowedMentions: { parse: [] } });
@@ -394,9 +397,10 @@ module.exports = {
       const member = await memberOf(target);
       const hErr = member && hierarchyError(interaction.member, member);
       if (hErr) return fail(interaction, hErr);
-      const kind = { unrolemute: 'role_mute', unquarantine: 'quarantine', unrestrict: 'restrict' }[sub];
+      const pr = sub === 'unrestrict' ? require('../../modules/punishments').punishRoleOf(mod.modCfg(settings), interaction.options.getString('kind')) : null;
+      const kind = pr ? pr.kind : { unrolemute: 'role_mute', unquarantine: 'quarantine', unrestrict: 'restrict' }[sub];
       const where = { guildId: guild.id, userId: target.id, kind, active: true };
-      if (kind === 'restrict') where.roleId = interaction.options.getString('kind');
+      if (sub === 'unrestrict') where.roleId = pr ? pr.roleId : interaction.options.getString('kind');
       const row = await require('../../../db').RolePunishment.findOne({ where, order: [['id', 'DESC']] });
       if (!row) return fail(interaction, 'У участника нет такого действующего наказания.');
       await interaction.deferReply();

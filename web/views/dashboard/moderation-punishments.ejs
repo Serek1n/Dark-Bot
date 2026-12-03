@@ -13,101 +13,56 @@
       <% const g = '/dashboard/' + guild.id; const when = (d) => new Date(d).toLocaleString('ru-RU', { timeZone: process.env.TZ || 'Europe/Moscow', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
          const person = (id) => { const u = users[id] || { name: id, avatar: '' }; const ea = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); return `<span class="person"><img src="${ea(u.avatar)}" alt="" loading="lazy" /><span>${ea(u.name)}</span></span>`; }; %>
       <% if (locals.modfail) { %><div class="card mod-alert"><p style="margin:0"><b>Не получилось:</b> <%= modfail %></p></div><% } %>
-      <div class="card">
-        <h2>Муты<span class="sub">Тайм-аут Discord, пока срок не вышел</span></h2>
-        <% if (!mutes.length) { %>
-          <p class="empty-state">Сейчас никто не в муте.</p>
-        <% } else { %>
-          <div class="table-scroll"><table>
-            <thead><tr><th>Участник</th><th>Причина</th><th>Модератор</th><th>До</th><th></th></tr></thead>
-            <tbody>
-              <% mutes.forEach((m) => { %>
-                <tr>
-                  <td class="nowrap"><%- person(m.userId) %></td><td><%= m.reason %></td><td class="nowrap"><%- person(m.moderatorId) %></td><td class="nowrap"><%= when(m.endsAt) %></td>
-                  <td><form method="post" action="<%= g %>/moderation-punishments/lift" data-no-guard data-confirm="Снять мут?" data-confirm-ok="Снять"><input type="hidden" name="userId" value="<%= m.userId %>" /><input type="hidden" name="kind" value="mute" /><button class="btn btn-secondary" type="submit">Снять</button></form></td>
-                </tr>
-              <% }) %>
-            </tbody>
-          </table></div>
-        <% } %>
-      </div>
-      <div class="card">
-        <h2>Временные баны<span class="sub">Снимутся сами, когда выйдет срок</span></h2>
-        <% if (!bans.length) { %>
-          <p class="empty-state">Временных банов нет.</p>
-        <% } else { %>
-          <div class="table-scroll"><table>
-            <thead><tr><th>Участник</th><th>Причина</th><th>Снимется</th><th></th></tr></thead>
-            <tbody>
-              <% bans.forEach((b) => { %>
-                <tr>
-                  <td class="nowrap"><%- person(b.userId) %></td><td><%= b.reason %></td><td class="nowrap"><%= b.expiresAt ? when(b.expiresAt) : '—' %></td>
-                  <td><form method="post" action="<%= g %>/moderation-punishments/lift" data-no-guard data-confirm="Разбанить сейчас?" data-confirm-ok="Разбанить"><input type="hidden" name="userId" value="<%= b.userId %>" /><input type="hidden" name="kind" value="ban" /><button class="btn btn-secondary" type="submit">Разбанить</button></form></td>
-                </tr>
-              <% }) %>
-            </tbody>
-          </table></div>
-        <% } %>
-      </div>
-      <div class="card">
-        <h2>Баны навсегда<span class="sub">Последние 30</span></h2>
-        <% if (!permBans.length) { %>
-          <p class="empty-state">Банов навсегда не было.</p>
-        <% } else { %>
-          <div class="table-scroll"><table>
-            <thead><tr><th>Участник</th><th>Причина</th><th>Когда</th><th></th></tr></thead>
-            <tbody>
-              <% permBans.forEach((b) => { %>
-                <tr>
-                  <td class="nowrap"><%- person(b.userId) %></td><td><%= b.reason %></td><td class="nowrap"><%= when(b.createdAt) %></td>
-                  <td><form method="post" action="<%= g %>/moderation-punishments/lift" data-no-guard data-confirm="Разбанить? Если участник уже разбанен, ничего не изменится." data-confirm-ok="Разбанить"><input type="hidden" name="userId" value="<%= b.userId %>" /><input type="hidden" name="kind" value="ban" /><button class="btn btn-secondary" type="submit">Разбанить</button></form></td>
-                </tr>
-              <% }) %>
-            </tbody>
-          </table></div>
-        <% } %>
-      </div>
+      <% const KIND = { role_mute: 'Мут ролью', quarantine: 'Карантин', restrict: 'Роль наказания' };
+         const prLabel = (id) => ((cfg.punishRoles || []).find((r) => r.roleId === id) || (cfg.restrictRoles || []).find((r) => r.roleId === id) || {}).label;
+         const roleLabel = (id) => { const n = roleName(id); return n ? '@' + n : 'удалённая роль'; };
+         const ts = (d) => (d ? new Date(d).getTime() : 9e15);
+         const rows = [];
+         mutes.forEach((m) => rows.push({ type: 'mute', title: 'Мут', user: m.userId, mod: m.moderatorId, reason: m.reason, until: m.endsAt, lift: { kind: 'mute', userId: m.userId, ask: 'Снять мут?', ok: 'Снять' } }));
+         bans.forEach((b) => rows.push({ type: 'ban', title: 'Временный бан', user: b.userId, reason: b.reason, until: b.expiresAt, lift: { kind: 'ban', userId: b.userId, ask: 'Разбанить сейчас?', ok: 'Разбанить' } }));
+         permBans.forEach((b) => rows.push({ type: 'ban', title: 'Бан навсегда', user: b.userId, reason: b.reason, until: null, since: b.createdAt, lift: { kind: 'ban', userId: b.userId, ask: 'Разбанить? Если участник уже разбанен, ничего не изменится.', ok: 'Разбанить' } }));
+         rolePuns.forEach((r) => rows.push({ type: 'role', title: KIND[r.kind] + (r.kind === 'restrict' ? ' «' + (prLabel(r.roleId) || roleLabel(r.roleId)) + '»' : ''), gone: !roleName(r.roleId), user: r.userId, reason: r.reason, until: r.expiresAt, caseNumber: r.caseNumber, act: g + '/moderation-punishments/role/' + r.id, ask: 'Снять наказание сейчас?' + (r.kind === 'quarantine' ? ' Роли вернутся.' : '') }));
+         tempRoles.forEach((t) => rows.push({ type: 'temprole', title: 'Временная роль ' + roleLabel(t.roleId), user: t.userId, reason: t.reason, until: t.expiresAt, caseNumber: t.caseNumber, shop: String(t.givenBy || '').startsWith('shop:'), act: g + '/moderation-punishments/temprole/' + t.id, ask: 'Снять временную роль сейчас?' }));
+         const count = (t) => rows.filter((r) => !t || r.type === t).length;
+         const nameOf = (id) => (users[id] || {}).name || id; %>
       <div class="card" id="roles">
-        <h2>Ролевые наказания и временные роли<span class="sub">Мут ролью, карантин, ограничения и роли на время: снять или продлить</span></h2>
-        <form method="get" class="role-filter" action="#roles" data-no-guard>
-          <label for="r_user">ID участника</label>
-          <span class="role-filter-row"><input id="r_user" type="text" name="user" inputmode="numeric" pattern="[0-9]{15,25}" value="<%= q %>" placeholder="Все" /><button class="btn" type="submit">Показать</button></span>
-        </form>
-        <% const KIND = { role_mute: 'Мут ролью', quarantine: 'Карантин', restrict: 'Ограничение' };
-           const restrictLabel = (id) => (cfg.restrictRoles.find((r) => r.roleId === id) || {}).label;
-           const roleLabel = (id) => { const n = roleName(id); return n ? '@' + n : 'удалённая роль'; }; %>
-        <% if (!rolePuns.length && !tempRoles.length) { %>
-          <p class="empty-state">Ролевых наказаний и временных ролей сейчас нет. Их выдают командами <code>/mod rolemute</code>, <code>/mod quarantine</code>, <code>/mod restrict</code>, <code>/temprole give</code> и автонаказания.</p>
+        <h2>Все наказания<span class="sub">Муты, баны, ролевые наказания и временные роли — снять или продлить</span></h2>
+        <div class="ft-head">
+          <div class="cv-seg ft-kinds" role="group" aria-label="Тип наказания">
+            <% [['', 'Все'], ['mute', 'Муты'], ['ban', 'Баны'], ['role', 'Роли наказания'], ['temprole', 'Временные роли']].forEach(([k, t]) => { %><button type="button" class="cv-seg-btn" data-ft-kind="<%= k %>" aria-pressed="<%= k ? 'false' : 'true' %>"><%= t %> <span class="muted"><%= count(k) %></span></button><% }) %>
+          </div>
+          <input type="search" class="ft-search" data-ft-search placeholder="Поиск: участник, причина" aria-label="Поиск по наказаниям" />
+          <form method="get" class="role-filter" action="#roles" data-no-guard>
+            <label for="r_user" class="sr-only">ID участника</label>
+            <span class="role-filter-row"><input id="r_user" type="text" name="user" inputmode="numeric" pattern="[0-9]{15,25}" value="<%= q %>" placeholder="ID участника" /><button class="btn btn-secondary" type="submit">Найти</button></span>
+          </form>
+        </div>
+        <% if (!rows.length) { %>
+          <p class="empty-state">Сейчас никто не наказан. Наказания выдают командами <code>/mod</code>, <code>/temprole give</code> и автонаказания.</p>
         <% } else { %>
-          <div class="table-wrap table-scroll"><table class="data-table">
-            <thead><tr><th>Участник</th><th>Что</th><th>До</th><th>Дело</th><th></th></tr></thead>
+          <div class="table-wrap"><table class="data-table rt" data-ft>
+            <thead><tr><th scope="col"><button type="button" class="ft-sort" data-ft-sort="0">Участник</button></th><th scope="col"><button type="button" class="ft-sort" data-ft-sort="1">Что</button></th><th scope="col">Причина</th><th scope="col"><button type="button" class="ft-sort" data-ft-sort="3" data-ft-num>До</button></th><th scope="col">Дело</th><th scope="col"><span class="sr-only">Действия</span></th></tr></thead>
             <tbody>
-              <% rolePuns.forEach((r) => { %>
-                <tr>
-                  <td class="nowrap"><%- person(r.userId) %></td>
-                  <td><b><%= KIND[r.kind] %></b><% if (r.kind === 'restrict') { %> «<%= restrictLabel(r.roleId) || roleLabel(r.roleId) %>»<% } %><% if (!roleName(r.roleId)) { %> <span class="gone-inline">роль удалена в Discord</span><% } %><% if (r.reason) { %><small class="muted" style="display:block"><%= r.reason %></small><% } %></td>
-                  <td class="nowrap"><%= r.expiresAt ? when(r.expiresAt) : 'до снятия' %></td>
-                  <td><% if (r.caseNumber) { %><a href="<%= g %>/moderation-case/<%= r.caseNumber %>">#<%= r.caseNumber %></a><% } else { %>—<% } %></td>
-                  <td class="row-act">
-                    <form method="post" action="<%= g %>/moderation-punishments/role/<%= r.id %>/extend" class="inline-extend" data-no-guard><input type="text" name="duration" placeholder="+1d" aria-label="На сколько продлить" size="5" /><button class="btn btn-sm btn-secondary" type="submit">Продлить</button></form>
-                    <form method="post" action="<%= g %>/moderation-punishments/role/<%= r.id %>/lift" data-no-guard data-confirm="Снять наказание сейчас?<%= r.kind === 'quarantine' ? ' Роли вернутся.' : '' %>" data-confirm-ok="Снять"><button class="btn btn-sm btn-secondary" type="submit">Снять</button></form>
-                  </td>
-                </tr>
-              <% }) %>
-              <% tempRoles.forEach((t) => { %>
-                <tr>
-                  <td class="nowrap"><%- person(t.userId) %></td>
-                  <td><b>Временная роль</b> <%= roleLabel(t.roleId) %><% if (t.reason) { %><small class="muted" style="display:block"><%= t.reason %></small><% } %></td>
-                  <td class="nowrap"><%= when(t.expiresAt) %></td>
-                  <td><% if (t.caseNumber) { %><a href="<%= g %>/moderation-case/<%= t.caseNumber %>">#<%= t.caseNumber %></a><% } else { %><%= String(t.givenBy || '').startsWith('shop:') ? 'магазин' : '—' %><% } %></td>
-                  <td class="row-act">
-                    <form method="post" action="<%= g %>/moderation-punishments/temprole/<%= t.id %>/extend" class="inline-extend" data-no-guard><input type="text" name="duration" placeholder="+1d" aria-label="На сколько продлить" size="5" /><button class="btn btn-sm btn-secondary" type="submit">Продлить</button></form>
-                    <form method="post" action="<%= g %>/moderation-punishments/temprole/<%= t.id %>/lift" data-no-guard data-confirm="Снять временную роль сейчас?" data-confirm-ok="Снять"><button class="btn btn-sm btn-secondary" type="submit">Снять</button></form>
+              <% rows.forEach((r) => { %>
+                <tr data-ft-type="<%= r.type %>" data-ft-text="<%= (nameOf(r.user) + ' ' + r.user + ' ' + r.title + ' ' + (r.reason || '')).toLowerCase() %>">
+                  <td class="nowrap rt-head" data-ft-v="<%= nameOf(r.user).toLowerCase() %>"><%- person(r.user) %></td>
+                  <td data-label="Что" data-ft-v="<%= r.title %>"><b><%= r.title %></b><% if (r.gone) { %> <span class="gone-inline">роль удалена в Discord</span><% } %><% if (r.mod) { %><small class="muted" style="display:block">выдал <%= nameOf(r.mod) %></small><% } %></td>
+                  <td data-label="Причина"><%= r.reason || '—' %></td>
+                  <td class="nowrap" data-label="До" data-ft-v="<%= ts(r.until) %>"><%= r.until ? when(r.until) : r.since ? 'навсегда, с ' + when(r.since) : 'до снятия' %></td>
+                  <td data-label="Дело"><% if (r.caseNumber) { %><a href="<%= g %>/moderation-case/<%= r.caseNumber %>">#<%= r.caseNumber %></a><% } else { %><%= r.shop ? 'магазин' : '—' %><% } %></td>
+                  <td class="row-act rt-acts" data-label="">
+                    <% if (r.act) { %>
+                      <form method="post" action="<%= r.act %>/extend" class="inline-extend" data-no-guard><input type="text" name="duration" placeholder="+1d" aria-label="На сколько продлить" size="5" /><button class="btn btn-sm btn-secondary" type="submit">Продлить</button></form>
+                      <form method="post" action="<%= r.act %>/lift" data-no-guard data-confirm="<%= r.ask %>" data-confirm-ok="Снять"><button class="btn btn-sm btn-secondary" type="submit">Снять</button></form>
+                    <% } else { %>
+                      <form method="post" action="<%= g %>/moderation-punishments/lift" data-no-guard data-confirm="<%= r.lift.ask %>" data-confirm-ok="<%= r.lift.ok %>"><input type="hidden" name="userId" value="<%= r.lift.userId %>" /><input type="hidden" name="kind" value="<%= r.lift.kind %>" /><button class="btn btn-sm btn-secondary" type="submit"><%= r.lift.ok %></button></form>
+                    <% } %>
                   </td>
                 </tr>
               <% }) %>
             </tbody>
           </table></div>
+          <p class="empty-state" data-ft-none hidden>Ничего не найдено — измените фильтр или поиск.</p>
         <% } %>
       </div>
     </main>

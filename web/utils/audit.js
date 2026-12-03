@@ -2,7 +2,7 @@
 // Kept in panel_audit (shown on «Права доступа») and, when the server chose a channel, posted there by the bot.
 const logger = require('../../bot/utils/logger');
 
-const LABELS = { 'access.grant': 'Права выданы', 'access.revoke': 'Права сняты', 'access.settings': 'Настройки доступа', change: 'Изменение в панели' };
+const LABELS = { 'access.grant': 'Права выданы', 'access.revoke': 'Права сняты', 'access.settings': 'Настройки доступа', 'preset.save': 'Пресет сохранён', 'preset.delete': 'Пресет удалён', change: 'Изменение в панели' };
 
 async function record(guildId, userId, action, detail) {
   const { PanelAudit, GuildSettings } = require('../../db');

@@ -27,7 +27,7 @@ const SPECS = {
       panelButton: { type: 'str', max: 80, def: 'Создать обращение' },
       panelEmbed: { type: 'json', def: null }, // the embed of the panel message (partials/embed-editor.ejs, saved by the page)
       categories: {
-        type: 'list', max: 10, def: [],
+        type: 'list', max: 25, def: [], // a select menu holds up to 25 options
         item: {
           label: { type: 'str', max: 45, required: true },
           emoji: { type: 'str', max: 32, def: '' },
@@ -106,7 +106,7 @@ const SPECS = {
           label: { type: 'str', max: 60, def: '' },
           preset: { type: 'enum', values: ['mute', 'quarantine', 'media', 'voice', 'custom'], def: 'custom' },
           stripExistingRoles: { type: 'bool', def: false },
-          perms: { type: 'json', def: {} },
+          perms: { type: 'json', def: {}, formDeny: 'deny' }, // { SendMessages: false, … }; the form sends the ticked denies as «deny»
           sortOrder: { type: 'int', min: 0, max: 1000, def: 0 }
         }
       },
@@ -118,7 +118,7 @@ const SPECS = {
         item: {
           id: { type: 'str', max: 40, def: '' },
           at: { type: 'int', min: 1, max: 100, def: 3 }, // the count of warnings or the sum of points (v2 calls it «points»)
-          action: { type: 'enum', values: ['timeout', 'role_mute', 'quarantine', 'restrict', 'temprole', 'kick', 'tempban', 'ban'], def: 'timeout' },
+          action: { type: 'enum', values: ['timeout', 'role_mute', 'quarantine', 'restrict', 'punish_role', 'temprole', 'kick', 'tempban', 'ban'], def: 'timeout' },
           minutes: { type: 'int', min: 0, max: 5256000, def: 60 }, // 0: until lifted (where that makes sense)
           roleId: { type: 'id', def: null },
           punishRoleId: { type: 'str', max: 40, def: '' }, // v2: a role of punishRoles (instead of roleId)
@@ -165,6 +165,7 @@ const PERM_PRESETS = {
   voice: { Speak: false, Stream: false, UseVAD: false },
   custom: {}
 };
+const DENY_PERMS = ['ViewChannel', 'SendMessages', 'SendMessagesInThreads', 'CreatePublicThreads', 'CreatePrivateThreads', 'AddReactions', 'AttachFiles', 'EmbedLinks', 'Connect', 'Speak', 'Stream', 'UseVAD'];
 const LEGACY_ID = /^(role_mute_default|quarantine_default|restrict_\d+)$/;
 /** The punish roles an older server has in muteRoleId / quarantineRoleId / restrictRoles. */
 function legacyPunishRoles(c) {
@@ -197,6 +198,7 @@ function modBeforeWrite(merged, values, cur) {
   const rolesChanged = 'punishRoles' in values && !same('punishRoles');
   const legacyChanged = ['muteRoleId', 'quarantineRoleId', 'restrictRoles'].some((k) => k in values && !same(k));
   if (rolesChanged) {
+    merged.punishRoles = merged.punishRoles.map((r, i) => ({ ...r, sortOrder: i })); // the order on the screen
     const pr = merged.punishRoles;
     merged.muteRoleId = pr.find((r) => r.kind === 'role_mute' && r.roleId)?.roleId || null;
     merged.quarantineRoleId = pr.find((r) => r.kind === 'quarantine' && r.roleId)?.roleId || null;
@@ -299,6 +301,11 @@ function formFields(fields, body, prefix, errors, only) {
       out[k] = rows.slice(0, f.max);
       continue;
     }
+    // the denies of a punish role: ticked boxes named «<row>_deny» (none ticked — none denied)
+    if (f.type === 'json' && f.formDeny) {
+      out[k] = Object.fromEntries(asList(body[prefix + f.formDeny]).map(String).filter((p) => DENY_PERMS.includes(p)).map((p) => [p, false]));
+      continue;
+    }
     // a field the form does not have stays as stored — unless the form names it in _fields (then an unticked box is off
     // and an empty multiple list is empty: browsers send nothing for those)
     if (!(name in body)) { if (!only || !['bool', 'ids'].includes(f.type)) continue; }
@@ -367,4 +374,4 @@ function cooldownLeft(scope, guildId, module, userId, now = Date.now()) {
   return 0;
 }
 
-module.exports = { SPECS, SCOPE, SCOPE_MODULES, read, defaults, fromForm, write, scopeOf, scopeFromForm, writeScope, scopeAllows, cooldownLeft, ERR };
+module.exports = { PERM_PRESETS, DENY_PERMS, SPECS, SCOPE, SCOPE_MODULES, read, defaults, fromForm, write, scopeOf, scopeFromForm, writeScope, scopeAllows, cooldownLeft, ERR };

@@ -14,27 +14,32 @@
          const when = (d) => new Date(d).toLocaleString('ru-RU', { timeZone: settings.timezone || 'Europe/Moscow', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
          const roleColor = (r) => (r && r.color ? '#' + Number(r.color).toString(16).padStart(6, '0') : 'var(--fog)');
          const lockNote = ' — этого права у вас нет, выдать его нельзя';
-         const scopeBoxes = (prefix, checked) => A.SCOPES.map(([k, t, d]) => { const lock = !full && (!mine.has(k) || k === 'access.manage'); return '<label class="acc-scope' + (lock ? ' is-locked' : '') + '" title="' + d.replace(/\x22/g, '&quot;') + (lock ? lockNote : '') + '"><input type="checkbox" name="scopes" value="' + k + '"' + (checked.includes(k) ? ' checked' : '') + (lock ? ' disabled' : '') + ' /><span><b>' + t + '</b><small>' + d + '</small></span></label>'; }).join(''); %>
+         const scopesN = (n) => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'право' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'права' : 'прав');
+         const whoName = (e) => e.type === 'role' ? (e.role ? '@' + e.role.name : 'Удалённая роль ' + e.targetId) : (e.user ? e.user.name : e.targetId); %>
+      <% const matrix = (checked) => { %><div class="table-wrap"><table class="data-table acc-matrix"><thead><tr><th scope="col">Раздел</th><th scope="col">Просмотр</th><th scope="col">Изменение</th></tr></thead><tbody>
+        <% A.MATRIX.forEach(([t, v, ed]) => { %><tr><th scope="row"><%= t %></th><% [v, ed].forEach((k) => { %><td><% if (!k) { %><span class="muted" aria-hidden="true">—</span><% } else { const sc = A.SCOPES.find((x) => x[0] === k); const lock = !full && (!mine.has(k) || k === 'access.manage'); const cellOpen = '<label class="' + (lock ? 'acc-cell is-locked' : 'acc-cell') + '" title="' + (sc[2] + (lock ? lockNote : '')).replace(/\x22/g, '&quot;') + '">'; %><%- cellOpen %><input type="checkbox" name="scopes" value="<%= k %>"<%= checked.includes(k) ? ' checked' : '' %><%= lock ? ' disabled' : '' %> aria-label="<%= sc[1] %>" /></label><% } %></td><% }) %></tr><% }) %>
+      </tbody></table></div><% }; %>
       <% if (err) { %><div class="callout callout-danger" role="alert"><%= err %></div><% } %>
       <% if (!full) { %><div class="callout">У вас право «Права доступа» без полного доступа: вы выдаёте только те права, что есть у вас, и только ролям ниже вашей.</div><% } %>
 
       <div class="card">
         <h2>Кому выдан доступ <span class="muted"><%= entries.length %></span></h2>
-        <div class="table-toolbar"><button type="button" class="btn tt-add" data-drawer-open="accessAdd">Выдать доступ</button></div>
+        <div class="table-toolbar"><a class="btn tt-add" href="#accessAdd">Выдать доступ</a></div>
         <% if (!entries.length) { %>
-          <%- include('../partials/empty-state', { icon: 'access', text: 'Пока панель видят только владелец и те, у кого есть право «Управлять сервером». Выдайте доступ роли модераторов — например, пресетом «Младший модератор».', action: { label: 'Выдать доступ', drawer: 'accessAdd' } }) %>
+          <%- include('../partials/empty-state', { icon: 'access', text: 'Пока панель видят только владелец и те, у кого есть право «Управлять сервером». Выдайте доступ роли модераторов — например, пресетом «Модератор».', action: { label: 'Выдать доступ', href: '#accessAdd' } }) %>
         <% } else { %>
           <div class="acc-list">
-          <% entries.forEach((e) => { const preset = A.PRESETS.find((p) => p[0] === e.presetId); %>
+          <% entries.forEach((e) => { const preset = e.preset; %>
             <details class="acc-entry">
               <summary>
                 <span class="acc-who"><% if (e.type === 'role') { %><span class="role-chip"><i style="background:<%= roleColor(e.role) %>"></i><%= e.role ? '@' + e.role.name : 'Удалённая роль ' + e.targetId %></span><% } else { %><span class="person"><%= e.user ? e.user.name : e.targetId %><small class="mono"><%= e.targetId %></small></span><% } %></span>
-                <span class="acc-scopes"><%= preset ? preset[1] + ' · ' : '' %><%= e.scopes.length %> <%= e.scopes.length === 1 ? 'право' : e.scopes.length < 5 ? 'права' : 'прав' %></span>
+                <span class="acc-scopes"><% if (preset) { %><span class="acc-status<%= e.changed ? ' is-changed' : '' %>">На основе пресета «<%= preset.name %>»<%= e.changed ? ' (изменено)' : '' %></span><%= e.sync ? ' · следует за пресетом' : '' %> · <% } %><%= scopesN(e.scopes.length) %></span>
                 <span class="acc-by muted"><%= e.updatedBy ? ((users[e.updatedBy] || {}).name || e.updatedBy) + ', ' : '' %><%= when(e.updatedAt) %></span>
               </summary>
               <form method="post" action="<%= g %>/access/save" class="acc-form" data-no-guard>
                 <input type="hidden" name="targetType" value="<%= e.type %>" /><input type="hidden" name="targetId" value="<%= e.targetId %>" />
-                <div class="acc-grid"><%- scopeBoxes(e.type + e.targetId, e.scopes) %></div>
+                <% matrix(e.scopes) %>
+                <% if (preset && preset.own) { %><input type="hidden" name="_sync" value="1" /><label class="acc-sync"><input type="checkbox" name="syncWithPreset" <%= e.sync ? 'checked' : '' %> /> Обновлять права вместе с пресетом «<%= preset.name %>»</label><% } %>
                 <div class="set-actions"><button class="btn" type="submit">Сохранить права</button></div>
               </form>
               <form method="post" action="<%= g %>/access/<%= e.id %>/delete" data-no-guard data-confirm="Снять все права этой записи? Доступ пропадёт на следующем открытии страницы." data-confirm-ok="Снять"><button class="btn btn-secondary btn-sm" type="submit">Снять все права</button></form>
@@ -44,29 +49,48 @@
         <% } %>
       </div>
 
-      <form method="post" action="<%= g %>/access/save" class="card" id="accessAdd" data-drawer="Выдать доступ" data-no-guard>
-        <h2>Выдать доступ</h2>
-        <div class="fld">
-          <label for="accType">Кому</label>
-          <select id="accType" name="targetType"><option value="role">Роли</option><option value="user">Участнику по ID</option></select>
+      <form method="post" action="<%= g %>/access/save" class="card set-section" id="accessAdd" data-no-guard>
+        <h2>Права под роль</h2>
+        <p class="set-lead">Выберите пресет — права отметятся сами, их можно поправить. «+ Создать пресет прав» сохраняет отмеченное как пресет сервера: его можно применять к другим ролям и обновлять у всех сразу.</p>
+        <div class="preset-row rp-bar" data-preset-scope="access_role" data-preset-fields="scopes" data-preset-form="accessAdd">
+          <span class="muted">Системные:</span>
+          <% presets.filter((p) => !p.own).forEach((p) => { %><button type="button" class="btn btn-secondary btn-sm" data-preset="<%= JSON.stringify({ scopes: p.scopes }) %>" data-preset-name="<%= p.name %>" data-acc-preset-id="<%= p.key %>" title="<%= p.scopes.map((k) => A.SCOPE_TITLE[k]).join(', ') %>"><%= p.name %></button><% }) %>
+          <span class="muted rp-own-label">Свои:</span>
         </div>
-        <div class="fld">
-          <label for="accRole">Роль или ID участника</label>
-          <select id="accRole" name="targetId" data-acc-role>
-            <% roles.forEach((r) => { const lock = !full && r.position >= myTop; %><option value="<%= r.id %>"<%= lock ? ' disabled' : '' %>>@<%= r.name %><%= lock ? ' — не ниже вашей роли' : '' %></option><% }) %>
-          </select>
-          <input type="text" name="targetId" data-acc-user placeholder="ID участника: 123456789012345678" inputmode="numeric" hidden disabled />
+        <input type="hidden" name="presetId" value="" data-acc-preset />
+        <p class="acc-status" data-acc-status aria-live="polite" hidden></p>
+        <div class="panel-grid-2 acc-who-row">
+          <div class="fld">
+            <label for="accType">Кому</label>
+            <select id="accType" name="targetType"><option value="role">Роли</option><option value="user">Участнику по ID</option></select>
+          </div>
+          <div class="fld">
+            <label for="accRole">Роль или ID участника</label>
+            <select id="accRole" name="targetId" data-acc-role>
+              <% roles.forEach((r) => { const lock = !full && r.position >= myTop; %><option value="<%= r.id %>"<%= lock ? ' disabled' : '' %>>@<%= r.name %><%= lock ? ' — не ниже вашей роли' : '' %></option><% }) %>
+            </select>
+            <input type="text" name="targetId" data-acc-user placeholder="ID участника: 123456789012345678" inputmode="numeric" hidden disabled />
+          </div>
         </div>
-        <div class="fld">
-          <label for="accPreset">Готовый набор</label>
-          <select id="accPreset" name="presetId" data-acc-preset>
-            <option value="">Без набора — отмечу сам</option>
-            <% A.PRESETS.forEach(([k, t, s]) => { %><option value="<%= k %>" data-scopes="<%= s.join(',') %>"><%= t %></option><% }) %>
-          </select>
-        </div>
-        <div class="acc-grid" data-acc-boxes><%- scopeBoxes('new', []) %></div>
-        <button class="btn" type="submit">Выдать</button>
+        <div data-acc-boxes><% matrix([]) %></div>
+        <input type="hidden" name="_sync" value="1" />
+        <label class="acc-sync" data-acc-sync hidden><input type="checkbox" name="syncWithPreset" checked /> Обновлять права роли, когда пресет изменится</label>
+        <div class="set-actions"><button class="btn" type="submit">Выдать права</button></div>
       </form>
+
+      <div class="card" id="presetRoles">
+        <h2>Пресеты и роли</h2>
+        <div class="table-wrap"><table class="data-table rt">
+          <thead><tr><th scope="col">Пресет</th><th scope="col">Права</th><th scope="col">Кому выдан</th></tr></thead>
+          <tbody><% presets.forEach((p) => { const list = bound[p.key] || []; %>
+            <tr><td class="rt-head"><b><%= p.name %></b> <span class="badge"><%= p.own ? 'Свой' : 'Системный' %></span><% if (p.description) { %><br /><small class="muted"><%= p.description %></small><% } %></td>
+              <td data-label="Права"><%= scopesN(p.scopes.length) %></td>
+              <td data-label="Кому выдан"><% if (!list.length) { %><span class="muted">Никому</span><% } else { list.forEach((e) => { %><span class="role-chip acc-bound<%= e.changed ? ' is-changed' : '' %>"><% if (e.type === 'role') { %><i style="background:<%= roleColor(e.role) %>"></i><% } %><%= whoName(e) %><%= e.changed ? ' · изменено' : '' %><%= e.sync ? ' · ⟳' : '' %></span> <% }) } %></td></tr>
+          <% }) %></tbody>
+        </table></div>
+        <p class="hint">⟳ — права роли обновляются вместе с пресетом. «Изменено» — права роли поправили вручную после применения пресета.</p>
+      </div>
+      <script type="application/json" id="accPresetBound"><%- JSON.stringify(Object.fromEntries(presets.filter((p) => p.own).map((p) => [p.key, (bound[p.key] || []).filter((e) => e.sync).length]))).replace(/</g, '\\u003c') %></script>
 
       <form method="post" action="<%= g %>/access/settings" class="card set-section">
         <h2>Безопасность</h2>

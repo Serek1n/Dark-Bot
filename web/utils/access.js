@@ -33,13 +33,43 @@ const SCOPES = [
 const SCOPE_KEYS = SCOPES.map((s) => s[0]);
 const SCOPE_TITLE = Object.fromEntries(SCOPES.map((s) => [s[0], s[1]]));
 
+// «Права под роль»: the system presets of the catalog. A role keeps the key of its preset (presetId); a server's own
+// presets are «custom:<GuildPreset id>». The older keys stay readable for entries saved before the catalog.
+const ROLE_PRESETS = [
+  ['panel-admin', 'Администратор панели', SCOPES.map((s) => s[0])],
+  ['moderator', 'Модератор', ['overview.view', 'moderation.read', 'moderation.act', 'reports.decide', 'appeals.read', 'appeals.decide', 'tickets.manage', 'logs.view']],
+  ['community', 'Комьюнити-менеджер', ['overview.view', 'messages.send', 'webhooks.manage', 'giveaways.manage', 'polls.manage', 'tempvoice.manage', 'leveling.manage']],
+  ['economist', 'Экономист', ['overview.view', 'economy.manage', 'shop.manage', 'leveling.manage']],
+  ['analyst', 'Аналитик', ['overview.view', 'logs.view', 'moderation.read', 'appeals.read']],
+  ['viewer', 'Только просмотр', ['overview.view']]
+];
 const PRESETS = [
+  ...ROLE_PRESETS,
   ['junior-mod', 'Младший модератор', ['overview.view', 'moderation.read', 'reports.decide']],
   ['senior-mod', 'Старший модератор', ['overview.view', 'moderation.read', 'moderation.act', 'reports.decide', 'appeals.read', 'appeals.decide', 'logs.view']],
   ['tickets', 'Саппорт тикетов', ['overview.view', 'tickets.manage', 'reports.decide']],
   ['events', 'Ивент-менеджер и контент', ['overview.view', 'giveaways.manage', 'polls.manage', 'messages.send', 'webhooks.manage']],
   ['economy', 'Менеджер экономики', ['overview.view', 'leveling.manage', 'economy.manage', 'shop.manage']],
   ['auditor', 'Аудитор (только чтение)', ['overview.view', 'moderation.read', 'appeals.read', 'logs.view']]
+];
+// the matrix of the sheet: a module, the right to look, the right to change (null: the module has no such right)
+const MATRIX = [
+  ['Сводка сервера', 'overview.view', null],
+  ['Модерация', 'moderation.read', 'moderation.act'],
+  ['Апелляции', 'appeals.read', 'appeals.decide'],
+  ['Жалобы', null, 'reports.decide'],
+  ['Логи и журнал панели', 'logs.view', null],
+  ['Тикеты', null, 'tickets.manage'],
+  ['Уровни и достижения', null, 'leveling.manage'],
+  ['Экономика', null, 'economy.manage'],
+  ['Магазин', null, 'shop.manage'],
+  ['Сообщения', null, 'messages.send'],
+  ['Вебхуки', null, 'webhooks.manage'],
+  ['Розыгрыши', null, 'giveaways.manage'],
+  ['Голосования', null, 'polls.manage'],
+  ['Голосовые комнаты', null, 'tempvoice.manage'],
+  ['Настройки сервера', null, 'settings.core'],
+  ['Права доступа', null, 'access.manage']
 ];
 
 // [methods, path after /dashboard/:guildId, scopes — any one of them is enough]. The first rule that matches decides.
@@ -49,6 +79,8 @@ const RULES = [
   R(READ, /^\/?$/, 'overview.view'),
   R(READ, /^\/(changelog|preview-context|starboard)$/, 'overview.view'),
   R(WRITE, /^\/changelog\//, 'settings.core'),
+  // a server's own presets: the route checks the right of the form the preset is for
+  R(ANY, /^\/presets(\/|$)/, ['moderation.act', 'settings.core', 'economy.manage', 'access.manage']),
   // access itself
   R(ANY, /^\/access(\/|$)/, 'access.manage'),
   // moderation
@@ -204,4 +236,4 @@ function mayEdit(access, target) {
   return { ok: true };
 }
 
-module.exports = { SCOPES, SCOPE_KEYS, SCOPE_TITLE, PRESETS, RULES, scopeFor, rulesForClient, parseScopes, resolve, allows, requireScope, forbidden, mayEdit, memberInfo, forget, forgetGuild, grantedScopes, SNOW };
+module.exports = { SCOPES, SCOPE_KEYS, SCOPE_TITLE, PRESETS, ROLE_PRESETS, MATRIX, RULES, scopeFor, rulesForClient, parseScopes, resolve, allows, requireScope, forbidden, mayEdit, memberInfo, forget, forgetGuild, grantedScopes, SNOW };

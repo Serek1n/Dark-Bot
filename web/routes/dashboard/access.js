@@ -11,20 +11,31 @@ const SNOW = /^\d{15,25}$/;
 
 router.get('/:guildId/access', ensureGuildAccess, async (req, res) => {
   const { guildId } = req.params;
-  const { PanelRoleAccess, PanelAudit } = require('../../../db');
-  const [guild, settings, roles, channels, rows, log] = await Promise.all([
+  const { PanelRoleAccess, PanelAudit, GuildPreset } = require('../../../db');
+  const [guild, settings, roles, channels, rows, log, own] = await Promise.all([
     getGuild(guildId), getSettings(guildId), getGuildRoles(guildId), getGuildChannels(guildId),
     PanelRoleAccess.findAll({ where: { guildId }, order: [['targetType', 'ASC'], ['id', 'ASC']] }),
-    PanelAudit.findAll({ where: { guildId }, order: [['id', 'DESC']], limit: 50 })
+    PanelAudit.findAll({ where: { guildId }, order: [['id', 'DESC']], limit: 50 }),
+    GuildPreset.findAll({ where: { guildId, scope: 'access_role' }, order: [['sortOrder', 'ASC'], ['id', 'ASC']] })
   ]);
   const users = await getUsers([...new Set([...rows.filter((r) => r.targetType === 'user').map((r) => r.targetId), ...rows.map((r) => r.updatedBy), ...log.map((l) => l.userId)].filter(Boolean))]);
   const byRole = new Map(roles.map((r) => [r.id, r]));
-  const entries = rows.map((r) => ({ id: r.id, type: r.targetType, targetId: r.targetId, scopes: access.parseScopes(r.scopes), presetId: r.presetId, updatedBy: r.updatedBy, updatedAt: r.updatedAt,
+  // «Права под роль»: the system presets and the server's own, each with the roles that have it
+  const presets = [
+    ...access.ROLE_PRESETS.map(([key, name, scopes]) => ({ key, name, scopes, own: false })),
+    ...own.map((p) => ({ key: 'custom:' + p.id, id: p.id, name: p.name, description: p.description || '', scopes: access.parseScopes((() => { try { return JSON.parse(p.payloadJson).scopes; } catch { return []; } })()), own: true }))
+  ];
+  const presetOf = (key) => presets.find((p) => p.key === key) || (() => { const old = access.PRESETS.find((p) => p[0] === key); return old ? { key, name: old[1], scopes: old[2], own: false, legacy: true } : null; })();
+  const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+  const entries = rows.map((r) => ({ id: r.id, type: r.targetType, targetId: r.targetId, scopes: access.parseScopes(r.scopes), presetId: r.presetId, sync: Boolean(r.syncWithPreset), updatedBy: r.updatedBy, updatedAt: r.updatedAt,
+    preset: r.presetId ? presetOf(r.presetId) : null,
     role: r.targetType === 'role' ? byRole.get(r.targetId) || null : null, user: r.targetType === 'user' ? users[r.targetId] || null : null }));
+  entries.forEach((e) => { e.changed = Boolean(e.preset && !same(e.scopes, e.preset.scopes)); });
+  const bound = Object.fromEntries(presets.map((p) => [p.key, entries.filter((e) => e.presetId === p.key)]));
   const me = req.access;
   const canStrict = me.full && ['owner', 'admin', 'bot-owner'].includes(me.reason);
   res.render('dashboard/access', {
-    guild, settings, active: 'access', entries, users, log, LABELS: audit.LABELS, A: access, canStrict, myTop: me.member?.top ?? Infinity,
+    guild, settings, active: 'access', entries, users, presets, bound, log, LABELS: audit.LABELS, A: access, canStrict, myTop: me.member?.top ?? Infinity,
     roles: roles.filter((r) => r.name !== '@everyone' && !r.managed).sort((a, b) => b.position - a.position), channels: channels.filter((c) => c.type === 0 || c.type === 5),
     myScopes: [...me.scopes], full: me.full, err: String(req.query.why || '').slice(0, 300)
   });
@@ -42,15 +53,24 @@ router.post('/:guildId/access/save', ensureGuildAccess, async (req, res) => {
   const role = type === 'role' ? roles.find((r) => r.id === targetId) : null;
   if (type === 'role' && (!role || role.name === '@everyone')) return back('Такой роли на сервере нет.');
   let scopes = [].concat(req.body.scopes || []).map(String).filter((s) => access.SCOPE_KEYS.includes(s));
-  const preset = access.PRESETS.find((p) => p[0] === req.body.presetId);
+  const old = await PanelRoleAccess.findOne({ where: { guildId, targetType: type, targetId } });
+  // the preset of the sheet: a system one, the server's own («custom:<id>»), or the entry's own when the form has none
+  const asked = 'presetId' in req.body ? String(req.body.presetId || '') : (old?.presetId || '');
+  let preset = null;
+  const m = /^custom:(\d+)$/.exec(asked);
+  if (m) {
+    const { GuildPreset } = require('../../../db');
+    const p = await GuildPreset.findOne({ where: { id: Number(m[1]), guildId, scope: 'access_role' } });
+    if (p) { let sc = []; try { sc = access.parseScopes(JSON.parse(p.payloadJson).scopes); } catch { sc = []; } preset = [asked, p.name, sc]; }
+  } else preset = access.PRESETS.find((p) => p[0] === asked) || null;
   if (preset && req.body.usePreset === '1') scopes = preset[2].slice();
   scopes = [...new Set(scopes)];
   if (!scopes.length) return back('Отметьте хотя бы одно право — или удалите запись.');
-  const old = await PanelRoleAccess.findOne({ where: { guildId, targetType: type, targetId } });
+  const sync = Boolean(preset && /^custom:/.test(preset[0]) && ('syncWithPreset' in req.body || req.body._sync === '1' ? req.body.syncWithPreset === 'on' : old?.syncWithPreset));
   const verdict = access.mayEdit({ ...req.access, userId: req.user.id }, { type, id: targetId, position: role?.position, scopes, old: old ? access.parseScopes(old.scopes) : [] });
   if (!verdict.ok) return back(verdict.why);
-  if (old) { old.scopes = JSON.stringify(scopes); old.presetId = preset ? preset[0] : null; old.updatedBy = req.user.id; await old.save(); } else {
-    await PanelRoleAccess.create({ guildId, targetType: type, targetId, scopes: JSON.stringify(scopes), presetId: preset ? preset[0] : null, updatedBy: req.user.id });
+  if (old) { old.scopes = JSON.stringify(scopes); old.presetId = preset ? preset[0] : null; old.syncWithPreset = sync; old.updatedBy = req.user.id; await old.save(); } else {
+    await PanelRoleAccess.create({ guildId, targetType: type, targetId, scopes: JSON.stringify(scopes), presetId: preset ? preset[0] : null, syncWithPreset: sync, updatedBy: req.user.id });
   }
   access.forgetGuild(guildId);
   const name = type === 'role' ? `роли @${role.name}` : `участнику ${targetId}`;
