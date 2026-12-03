@@ -34,8 +34,9 @@ router.get('/:guildId/access', ensureGuildAccess, async (req, res) => {
   const bound = Object.fromEntries(presets.map((p) => [p.key, entries.filter((e) => e.presetId === p.key)]));
   const me = req.access;
   const canStrict = me.full && ['owner', 'admin', 'bot-owner'].includes(me.reason);
+  const botTop = await require('../../utils/roles').botTopPosition(guildId).catch(() => null);
   res.render('dashboard/access', {
-    guild, settings, active: 'access', entries, users, presets, bound, log, LABELS: audit.LABELS, A: access, canStrict, myTop: me.member?.top ?? Infinity,
+    guild, settings, botTop, active: 'access', entries, users, presets, bound, log, LABELS: audit.LABELS, A: access, canStrict, myTop: me.member?.top ?? Infinity,
     roles: roles.filter((r) => r.name !== '@everyone' && !r.managed).sort((a, b) => b.position - a.position), channels: channels.filter((c) => c.type === 0 || c.type === 5),
     myScopes: [...me.scopes], full: me.full, err: String(req.query.why || '').slice(0, 300)
   });
@@ -114,6 +115,29 @@ router.post('/:guildId/access/settings', ensureGuildAccess, async (req, res) => 
   access.forgetGuild(guildId);
   if (changes.length) await audit.record(guildId, req.user.id, 'access.settings', changes.join('; '));
   res.redirect(saved(guildId, 'access'));
+});
+
+// ---- «Журнал изменений»: the key settings «Было → Стало» and «Восстановить» ----
+router.get('/:guildId/audit', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const { PanelAudit } = require('../../../db');
+  const { Op } = require('sequelize');
+  const H = require('../../utils/configHistory');
+  const section = H.SECTIONS[req.query.section] ? String(req.query.section) : null;
+  const where = { guildId, targetSection: section || { [Op.ne]: null } };
+  const [guild, rows] = await Promise.all([getGuild(guildId), PanelAudit.findAll({ where, order: [['id', 'DESC']], limit: 60 })]);
+  const users = await getUsers([...new Set(rows.map((r) => r.userId).filter(Boolean))]);
+  const parse = (t) => { try { return JSON.parse(t); } catch { return null; } };
+  const entries = rows.map((r) => ({ id: r.id, section: r.targetSection, title: H.SECTIONS[r.targetSection]?.title || r.targetSection, detail: r.detail, userId: r.userId, at: r.createdAt,
+    rollbackOfId: r.rollbackOfId, restore: r.action === 'config.restore', changes: H.diff(parse(r.beforeJson), parse(r.afterJson)).slice(0, 40) }));
+  res.render('dashboard/audit', { guild, active: 'audit', entries, users, SECTIONS: H.SECTIONS, section, show: H.show, canRestore: Boolean(req.access?.full), done: String(req.query.restored || '') });
+});
+router.post('/:guildId/audit/:id(\\d+)/restore', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  if (!req.access?.full) return res.redirect(`/dashboard/${guildId}/audit?restored=denied`);
+  req.rollbackOf = Number(req.params.id); // the middleware writes the restore to the journal with a link to this entry
+  const r = await require('../../utils/configHistory').restore(guildId, Number(req.params.id));
+  res.redirect(`/dashboard/${guildId}/audit?restored=${r.ok ? 'ok' : 'fail'}`);
 });
 
 module.exports = router;

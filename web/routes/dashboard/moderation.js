@@ -276,7 +276,10 @@ router.get('/:guildId/moderation-settings', ensureGuildAccess, async (req, res) 
   const P2 = require('../../../bot/modules/punishments');
   // each punish role: what a member with it can still do in the channels (null: the bot is offline)
   const checks = g ? Object.fromEntries(cfg.punishRoles.filter((r) => r.roleId).map((r) => [r.id, P2.checkPunishRole(g, r, cfg.quarantineChannelId)])) : null;
-  res.render('dashboard/moderation-settings', base(req, 'moderation-settings', { guild, settings, channels: textChannels(channels), ready: botReadiness(guildId), cfg, checks, permPresets: require('../../../bot/utils/moduleConfig').PERM_PRESETS,
+  // a role at or above the bot's highest one: the bot can neither give nor take it (a badge by the list); the alarm mode now
+  const botTop = await require('../../utils/roles').botTopPosition(guildId).catch(() => null);
+  const lockdown = await require('../../../db').GuildLockdownState.findByPk(guildId).catch(() => null);
+  res.render('dashboard/moderation-settings', base(req, 'moderation-settings', { guild, settings, channels: textChannels(channels), ready: botReadiness(guildId), cfg, checks, permPresets: require('../../../bot/utils/moduleConfig').PERM_PRESETS, botTop, lockdown, botHere: Boolean(g),
     roles: roles.filter((r) => r.name !== '@everyone' && !r.managed).sort((a, b) => b.position - a.position), fixed: req.query.fixed ? String(req.query.fixed).slice(0, 40) : null }));
 });
 
@@ -300,6 +303,24 @@ router.post('/:guildId/moderation/modcfg', ensureGuildAccess, async (req, res) =
   await settings.save();
   if (wantsJson) return res.json({ ok: true });
   res.redirect(saved(guildId, page));
+});
+
+// «Тревожный режим»: on (the same as /lockdown on) or off (every changed channel back as it was)
+router.post('/:guildId/moderation/lockdown', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const g = getClient()?.guilds?.cache?.get(guildId);
+  if (!g) return res.redirect(saved(guildId, 'moderation-settings', 'offline'));
+  const ld = require('../../../bot/modules/lockdown');
+  if (req.body.action === 'off') {
+    await ld.lift(g, { by: req.user?.id || null });
+    return res.redirect(`/dashboard/${guildId}/moderation-settings?saved=1#raid`);
+  }
+  const settings = await getSettings(guildId);
+  const cfg = require('../../../bot/utils/moduleConfig').read(settings, 'mod');
+  const notify = settings.modLogChannelId ? g.channels.cache.get(settings.modLogChannelId) : null;
+  await ld.start(g, { mode: req.body.mode === 'slowmode' ? 'slowmode' : 'lock', slowmodeSec: cfg.raidSlowmodeSec, reason: String(req.body.reason || '').slice(0, 200) || 'включён из панели',
+    by: req.user?.id || null, minutes: clampInt(req.body.minutes, 0, 1440, 0), pauseInvites: req.body.invites === 'on', notify });
+  res.redirect(`/dashboard/${guildId}/moderation-settings?saved=1#raid`);
 });
 
 // «Проставить запреты»: the denies of the mute role, or «only the review channel» of the quarantine role, in every channel
@@ -331,7 +352,8 @@ router.get('/:guildId/moderation-case/:n(\\d+)', ensureGuildAccess, async (req, 
     CaseNote.findAll({ where: { guildId, caseNumber: n }, order: [['id', 'ASC']] }), RolePunishment.findOne({ where: { guildId, caseNumber: n } }), TempRole.findOne({ where: { guildId, caseNumber: n } }),
     ModLog.findAll({ where: { guildId, userId: entry.userId }, order: [['id', 'DESC']], limit: 10 })]);
   const users = await getUsers([...new Set([entry.userId, entry.moderatorId, ...notes.map((x) => x.authorId), ...history.map((h) => h.moderatorId)].filter(Boolean))]);
-  res.render('dashboard/moderation-case', base(req, 'moderation-log', { guild, settings, entry, notes, rolePun, tempRole, history, users }));
+  const punLabels = await require('../../../bot/modules/punishments').caseLabels(guildId, [entry.caseNumber, ...history.map((h) => h.caseNumber)], settings);
+  res.render('dashboard/moderation-case', base(req, 'moderation-log', { guild, settings, entry, notes, rolePun, tempRole, history, users, punLabels }));
 });
 router.post('/:guildId/moderation-case/:n(\\d+)/:what(note|reason)', ensureGuildAccess, async (req, res) => {
   const { guildId } = req.params;
@@ -417,7 +439,8 @@ router.get('/:guildId/moderation-appeals/:id(\\d+)', ensureGuildAccess, async (r
   const g = getClient()?.guilds?.cache?.get(guildId);
   if (g && appeals().OPEN.includes(appeal.status)) check = await appeals().liftCheck(g, appeal).catch(() => null);
   const mayDecide = appeals().OPEN.includes(appeal.status) ? await appeals().mayDecide(g, req.user?.id, appeal.kind) : null;
-  res.render('dashboard/moderation-appeal', base(req, 'moderation-appeals', { guild, settings, appeal, notes, others, history, users, check, mayDecide, AP: appeals(), error: req.query.err ? String(req.query.err).slice(0, 300) : null }));
+  const punLabels = await require('../../../bot/modules/punishments').caseLabels(guildId, [appeal.caseNumber, ...history.map((h) => h.caseNumber)], settings);
+  res.render('dashboard/moderation-appeal', base(req, 'moderation-appeals', { guild, settings, appeal, notes, others, history, users, check, mayDecide, punLabels, AP: appeals(), error: req.query.err ? String(req.query.err).slice(0, 300) : null }));
 });
 
 const back = (guildId, id, err) => `/dashboard/${guildId}/moderation-appeals/${id}${err ? `?err=${encodeURIComponent(err)}` : '?saved=1'}`;

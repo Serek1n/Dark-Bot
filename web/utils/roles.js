@@ -95,4 +95,15 @@ async function criticalRoleIds(guildId) {
   return new Set((roles || []).filter((r) => r.managed || isCritical(r)).map((r) => r.id));
 }
 
-module.exports = { roleGuard, criticalRoleIds, DANGEROUS, CRITICAL };
+/** The position of the bot's highest role on a server (roles at it or above cannot be given by the bot); null when unknown. */
+async function botTopPosition(guildId) {
+  const guild = getClient()?.guilds.cache.get(guildId);
+  if (guild) return guild.members.me?.roles?.highest?.position ?? null;
+  const { botApi, getGuildRoles } = require('../discordApi');
+  const me = await botApi.get(`/guilds/${guildId}/members/${process.env.DISCORD_CLIENT_ID}`).then((r) => r.data).catch(() => null);
+  if (!me) return null;
+  const roles = new Map((await getGuildRoles(guildId).catch(() => [])).map((r) => [r.id, r.position]));
+  return Math.max(0, ...(me.roles || []).map((id) => roles.get(id) ?? 0));
+}
+
+module.exports = { roleGuard, criticalRoleIds, botTopPosition, DANGEROUS, CRITICAL };

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: guild.name + ' — Перенос настроек' }) %></head>
+<body>
+  <div class="app-layout with-nav">
+    <%- include('../partials/sidebar') %>
+    <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
+      <div class="page-header">
+        <%- include('../partials/module-head') %>
+        <h1>Сопоставление каналов и ролей</h1>
+        <p class="page-intro">В файле<%= from ? ' с сервера «' + from + '»' : '' %> есть каналы и роли, которых на этом сервере нет. Выберите для каждого замену здесь — или оставьте «Пропустить», тогда этот параметр останется пустым. Ничего не сохранено, пока вы не нажмёте «Загрузить».</p>
+      </div>
+      <% const g = '/dashboard/' + guild.id;
+         const sel = (o) => (o.kind === 'channel' ? channels.filter((c) => o.type === undefined || c.type === o.type) : roles); %>
+      <form method="post" action="<%= g %>/settings/import" class="card set-section" data-no-guard>
+        <input type="hidden" name="mapDone" value="1" />
+        <textarea name="json" hidden><%= json %></textarea>
+        <% todo.forEach((o) => { const list = sel(o); %>
+          <div class="set-row">
+            <div class="set-text">
+              <label for="map-<%= o.id %>"><%= o.kind === 'channel' ? '#' : '@' %><%= o.name || o.id %></label>
+              <p class="set-help"><%= o.kind === 'channel' ? 'Канал' : 'Роль' %> · используется в: <%= o.fields.join(', ') %></p>
+            </div>
+            <div class="set-ctl">
+              <select id="map-<%= o.id %>" name="map_<%= o.id %>">
+                <option value="">Пропустить</option>
+                <% list.forEach((x) => { %><option value="<%= x.id %>"<%= o.guess === x.id ? ' selected' : '' %>><%= o.kind === 'channel' ? '#' : '@' %><%= x.name %></option><% }) %>
+              </select>
+            </div>
+          </div>
+        <% }) %>
+        <% if (more) { %><p class="hint">…и ещё <%= more %> — они будут пропущены, выберите их потом на страницах модулей.</p><% } %>
+        <div class="set-actions">
+          <button class="btn" type="submit">Загрузить</button>
+          <a class="btn btn-secondary" href="<%= g %>/settings">Отмена</a>
+        </div>
+      </form>
+    </main>
+  </div>
+</body>
+</html>

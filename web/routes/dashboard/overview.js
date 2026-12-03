@@ -74,7 +74,12 @@ router.get('/:guildId', ensureGuildAccess, async (req, res) => {
   if (on('welcome') && settings.welcomeEnabled && !settings.welcomeChannelId && !settings.autoRoleId) attention.push({ level: 'info', icon: 'welcome', text: 'Приветствие включено, но канал не выбран', href: `${g}/welcome` });
   const offCount = mods ? mods.list.filter((m) => !m.on).length : 0;
   if (offCount) attention.push({ level: 'info', icon: 'modules', text: `Выключено модулей: ${offCount}`, href: `${g}/features` });
+  // «Здоровье сервера»: checked by the bot itself (its rights, the channels and roles of the settings); without the bot here — nothing
+  const live = require('../../botBridge').getClient?.()?.guilds?.cache?.get(req.params.guildId);
+  const healthReport = live ? await require('../../../bot/modules/health').inspect(live, settings).catch((err) => { require('../../../bot/utils/logger').warn(`Health check failed: ${err.message}`); return null; }) : null;
   res.render('dashboard/overview', {
+    health: healthReport,
+    healthFixed: req.query.fixed !== undefined ? { ok: Number(req.query.fixed) || 0, fail: Number(req.query.failed) || 0, why: String(req.query.why || '').slice(0, 300) } : null,
     attention,
     stats,
     selected,
@@ -90,6 +95,18 @@ router.get('/:guildId', ensureGuildAccess, async (req, res) => {
     alertCount,
     active: 'overview'
   });
+});
+
+// «Исправить автоматически»: one problem (key) or every fixable one
+router.post('/:guildId/health/fix', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const live = require('../../botBridge').getClient?.()?.guilds?.cache?.get(guildId);
+  if (!live) return res.redirect(`/dashboard/${guildId}?fixed=0&failed=1&why=${encodeURIComponent('Бот сейчас не на связи с панелью.')}#health`);
+  const settings = await getSettings(guildId);
+  const key = String(req.body?.key || '').slice(0, 80);
+  const done = await require('../../../bot/modules/health').autofix(live, settings, key ? [key] : null);
+  const fail = done.filter((d) => !d.ok);
+  res.redirect(`/dashboard/${guildId}?fixed=${done.length - fail.length}&failed=${fail.length}${fail.length ? `&why=${encodeURIComponent(String(fail[0].error).slice(0, 200))}` : ''}#health`);
 });
 
 module.exports = router;

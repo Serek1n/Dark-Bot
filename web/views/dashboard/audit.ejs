@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: guild.name + ' — Журнал изменений' }) %></head>
+<body>
+  <div class="app-layout with-nav">
+    <%- include('../partials/sidebar') %>
+    <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
+      <div class="page-header">
+        <%- include('../partials/module-head') %>
+        <h1>Журнал изменений</h1>
+        <p class="page-intro">Каждое сохранение наказаний, автомодерации, оформления, мини-игр и прав доступа: кто, когда и что именно поменял. «Восстановить» вернёт раздел к виду до этого изменения — само восстановление тоже попадёт в журнал, его можно отменить.</p>
+      </div>
+      <% const g = '/dashboard/' + guild.id;
+         const when = (d) => new Date(d).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); %>
+      <% if (done === 'ok') { %><div class="callout" role="status">Версия восстановлена. Запись о восстановлении — первая в списке.</div><% } %>
+      <% if (done === 'fail') { %><div class="callout callout-danger" role="alert">Не получилось восстановить: эта запись не хранит прежнюю версию.</div><% } %>
+      <% if (done === 'denied') { %><div class="callout callout-danger" role="alert">Восстанавливать версии могут только владелец сервера и администраторы.</div><% } %>
+
+      <nav class="chips" aria-label="Раздел">
+        <a class="chip<%= !section ? ' active' : '' %>" href="<%= g %>/audit"<%= !section ? ' aria-current="page"' : '' %>>Все разделы</a>
+        <% Object.entries(SECTIONS).forEach(([k, s]) => { %><a class="chip<%= section === k ? ' active' : '' %>" href="<%= g %>/audit?section=<%= k %>"<%= section === k ? ' aria-current="page"' : '' %>><%= s.title %></a><% }) %>
+      </nav>
+
+      <% if (!entries.length) { %>
+        <div class="card empty-state">
+          <h2>Изменений пока нет</h2>
+          <p class="muted">Журнал начнёт заполняться со следующего сохранения<%= section ? ' в разделе «' + SECTIONS[section].title + '»' : '' %>.</p>
+          <a class="btn" href="<%= g %>/<%= ({ mod: 'moderation-settings', automod: 'automod', appearance: 'appearance', fun: 'fun', access: 'access' })[section] || 'moderation-settings' %>">Открыть настройки</a>
+        </div>
+      <% } %>
+      <% entries.forEach((e) => { const u = e.userId ? users[e.userId] : null; %>
+        <article class="card au-entry" id="v<%= e.id %>">
+          <header class="au-head">
+            <span class="au-sec"><%= e.title %></span>
+            <span class="au-who"><%= u ? u.name : (e.userId || 'Неизвестно') %></span>
+            <time class="muted" datetime="<%= new Date(e.at).toISOString() %>"><%= when(e.at) %></time>
+            <button type="button" class="au-id" data-copy="<%= e.id %>" title="Скопировать номер записи">#<%= e.id %></button>
+            <% if (e.restore) { %><span class="au-tag">Восстановление<%= e.rollbackOfId ? ' записи #' + e.rollbackOfId : '' %></span><% } %>
+          </header>
+          <% if (!e.changes.length) { %>
+            <p class="muted">Поля не изменились (только порядок).</p>
+          <% } else { %>
+            <div class="table-wrap table-scroll"><table class="data-table au-diff">
+              <thead><tr><th scope="col">Поле</th><th scope="col">Было</th><th scope="col">Стало</th></tr></thead>
+              <tbody>
+                <% e.changes.forEach((c) => { %><tr><th scope="row"><code><%= c.path %></code></th><td class="au-old"><%= show(c.before) %></td><td class="au-new"><%= show(c.after) %></td></tr><% }) %>
+              </tbody>
+            </table></div>
+          <% } %>
+          <% if (canRestore) { %>
+            <form method="post" action="<%= g %>/audit/<%= e.id %>/restore" class="au-act" data-confirm="Вернуть раздел «<%= e.title %>» к виду до изменения #<%= e.id %>? Изменения, сделанные после него в этом разделе, тоже откатятся.">
+              <button class="btn btn-secondary btn-sm" type="submit">Восстановить версию до изменения</button>
+            </form>
+          <% } %>
+        </article>
+      <% }) %>
+    </main>
+  </div>
+</body>
+</html>

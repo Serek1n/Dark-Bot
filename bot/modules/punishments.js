@@ -104,6 +104,7 @@ async function apply(guild, member, kind, { roleId = null, punishRoleId = null, 
     if (same) await same.update({ active: false, liftedAt: new Date(), liftedBy: moderatorId });
     const row = await RolePunishment.create({ guildId: guild.id, userId: member.id, kind, roleId: role.id, savedRoles: saved ? JSON.stringify(saved) : null, caseNumber: entry.caseNumber, reason, givenBy: moderatorId, expiresAt });
     if (expiresAt) poke('rolepun');
+    entry.punishLabel = labelOf(cfg, kind, role.id); // the case card says «Ограничение «Без медиа»», not a bare kind
     await announceCase(guild, entry);
     const until = ms ? `на ${formatDuration(ms)}` : 'до снятия модератором';
     const what = pr?.label && !pr.id.endsWith('_default') ? `${TITLE[kind]} «${pr.label}»` : kind === 'restrict' ? `ограничение «${cfg.restrictRoles.find((x) => x.roleId === role.id)?.label || role.name}»` : TITLE[kind];
@@ -294,4 +295,21 @@ async function fixPunishRole(guild, entry, keepChannelId = null) {
   return { done, failed };
 }
 
-module.exports = { KINDS, TITLE, PERM_NAMES, punishRoleOf, denyOf, checkPunishRole, fixPunishRole, apply, lift, extend, onRejoin, tick, startRolePunishmentScheduler, checkRole, fixChannels, roleFor, whyCannotRoles, canManageRole, giveBack, parseIds };
+/** The name a member and the moderators see for a punishment by role: the label of its punish role («Без медиа»), not «restrict». */
+function labelOf(cfg, kind, roleId) {
+  const pr = roleId ? (cfg.punishRoles || []).find((r) => r.roleId === roleId) : null;
+  if (pr?.label) return pr.label;
+  if (kind === 'restrict' && roleId) return (cfg.restrictRoles || []).find((x) => x.roleId === roleId)?.label || null;
+  return null;
+}
+/** caseNumber -> the punish role's label, for cases given by role (the panel's journal, a case, an appeal). */
+async function caseLabels(guildId, caseNumbers, settings) {
+  const nums = [...new Set((caseNumbers || []).filter((n) => Number.isInteger(Number(n)) && n !== null))].map(Number);
+  if (!nums.length) return new Map();
+  const { RolePunishment } = require('../../db');
+  const cfg = require('../utils/moduleConfig').read(settings, 'mod');
+  const rows = await RolePunishment.findAll({ where: { guildId, caseNumber: nums }, attributes: ['caseNumber', 'kind', 'roleId'], raw: true }).catch(() => []);
+  return new Map(rows.map((r) => [r.caseNumber, labelOf(cfg, r.kind, r.roleId)]).filter(([, l]) => l));
+}
+
+module.exports = { labelOf, caseLabels, KINDS, TITLE, PERM_NAMES, punishRoleOf, denyOf, checkPunishRole, fixPunishRole, apply, lift, extend, onRejoin, tick, startRolePunishmentScheduler, checkRole, fixChannels, roleFor, whyCannotRoles, canManageRole, giveBack, parseIds };

@@ -15,7 +15,8 @@
          const chip = { new: 'badge-note', review: 'badge-mute', info: 'badge-warn', approved: 'badge-unban', rejected: 'badge-ban' };
          const ST = { new: 'Подана', review: 'Взята на рассмотрение', info: 'Запрошены подробности', approved: 'Одобрена', rejected: 'Отклонена' };
          const open = AP.OPEN.includes(appeal.status);
-         const ACT = { warn: 'Предупреждение', unwarn: 'Снято предупреждение', mute: 'Мут', unmute: 'Снят мут', kick: 'Кик', ban: 'Бан', unban: 'Разбан', clear: 'Очистка', automod: 'Автомодерация', note: 'Заметка' }; %>
+         const ACT = { warn: 'Предупреждение', unwarn: 'Снято предупреждение', mute: 'Мут', unmute: 'Снят мут', kick: 'Кик', ban: 'Бан', unban: 'Разбан', clear: 'Очистка', automod: 'Автомодерация', note: 'Заметка', role_mute: 'Мут ролью', unrole_mute: 'Мут ролью снят', quarantine: 'Карантин', unquarantine: 'Карантин снят', restrict: 'Ограничение', unrestrict: 'Ограничение снято', temprole: 'Временная роль', untemprole: 'Временная роль снята' };
+         const actName = (h) => { const t = ACT[h.action] || h.action; const own = h.caseNumber && punLabels.get(h.caseNumber); return own ? t + ' «' + own + '»' : t; }; %>
       <% if (error) { %><div class="card mod-alert"><p style="margin:0"><b>Не получилось:</b> <%= error %></p></div><% } %>
       <div class="card">
         <div class="appeal-status"><h2>Наказание</h2><span class="badge <%= chip[appeal.status] %>"><%= AP.STATUS[appeal.status] %></span></div>
@@ -83,7 +84,7 @@
         <% if (!history.length) { %><p class="empty-state">В журнале ничего нет.</p><% } else { %>
           <div class="table-scroll"><table>
             <thead><tr><th>Когда</th><th>Действие</th><th>Причина</th><th>Модератор</th></tr></thead>
-            <tbody><% history.forEach((h) => { %><tr><td class="nowrap"><%= when(h.createdAt) %></td><td class="nowrap"><span><%= ACT[h.action] || h.action %></span><% if (h.caseNumber) { %> <span class="muted">#<%= h.caseNumber %></span><% } %></td><td><%= h.reason %></td><td class="nowrap"><%= name(h.moderatorId) %></td></tr><% }) %></tbody>
+            <tbody><% history.forEach((h) => { %><tr><td class="nowrap"><%= when(h.createdAt) %></td><td class="nowrap"><span><%= actName(h) %></span><% if (h.caseNumber) { %> <span class="muted">#<%= h.caseNumber %></span><% } %></td><td><%= h.reason %></td><td class="nowrap"><%= name(h.moderatorId) %></td></tr><% }) %></tbody>
           </table></div>
         <% } %>
         <% if (others.length) { %><p class="hint">Другие апелляции: <% others.forEach((o, i) => { %><a href="<%= g %>/moderation-appeals/<%= o.id %>">#<%= o.id %></a> (<%= AP.STATUS[o.status] %>)<%= i < others.length - 1 ? ', ' : '' %><% }) %></p><% } %>

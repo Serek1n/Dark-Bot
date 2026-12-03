@@ -1412,3 +1412,15 @@
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, function () {});
   });
 })();
+
+// --- a role at or above the bot's highest one (option[data-above]): a live badge by the list — the bot cannot give such a role
+(function () {
+  function sync(sel) {
+    var badge = sel.parentNode && sel.parentNode.querySelector('[data-role-above]');
+    if (!badge) return;
+    var opt = sel.options[sel.selectedIndex];
+    badge.hidden = !(opt && opt.hasAttribute('data-above'));
+  }
+  document.querySelectorAll('select').forEach(function (s) { if (s.querySelector('option[data-above]')) sync(s); });
+  document.addEventListener('change', function (e) { if (e.target && e.target.tagName === 'SELECT') sync(e.target); });
+})();

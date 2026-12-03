@@ -83,6 +83,8 @@ const RULES = [
   R(ANY, /^\/presets(\/|$)/, ['moderation.act', 'settings.core', 'economy.manage', 'access.manage']),
   // access itself
   R(ANY, /^\/access(\/|$)/, 'access.manage'),
+  // «Журнал изменений»: the key settings before and after each change, and their restore
+  R(ANY, /^\/audit(\/|$)/, 'access.manage'),
   // moderation
   R(READ, /^\/moderation-appeals(\/|$)/, ['appeals.read', 'appeals.decide']),
   R(WRITE, /^\/moderation-appeals\/\d+\/(decide|comment)$/, 'appeals.decide'),

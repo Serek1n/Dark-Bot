@@ -39,7 +39,8 @@
           </div>
         </section>
       </form>
-      <% const roleOpts = (sel) => roles.map((r) => `<option value="${r.id}" ${sel === r.id ? 'selected' : ''}>@${r.name.replace(/[<>&\x22]/g, '')}</option>`).join('');
+      <% const above = (r) => locals.botTop !== null && locals.botTop !== undefined && r.position >= locals.botTop;
+         const roleOpts = (sel) => roles.map((r) => `<option value="${r.id}" ${sel === r.id ? 'selected' : ''}${above(r) ? ' data-above' : ''}>@${r.name.replace(/[<>&\x22]/g, '')}</option>`).join('');
          const goneRole = (id) => id && !roles.some((r) => r.id === id); %>
       <% const KIND = [['role_mute', 'Мут ролью'], ['quarantine', 'Карантин (снимает роли)'], ['restrict', 'Ограничение']];
          const PRESET = [['mute', 'Текстовый и голосовой мут'], ['quarantine', 'Карантин'], ['media', 'Без медиа'], ['voice', 'Голосовой мут'], ['custom', 'Свой набор']];
@@ -50,7 +51,7 @@
              <input type="hidden" name="punishRoles_<%= i %>_id" value="<%= r.id %>" data-cv-uid />
              <div class="fld-pair">
                <div class="fld"><label>Название</label><input type="text" name="punishRoles_<%= i %>_label" value="<%= r.label %>" maxlength="60" placeholder="Текстовый мут" /></div>
-               <div class="fld"><label>Роль Discord</label><select name="punishRoles_<%= i %>_roleId"><option value="">Не выбрана</option><%- roleOpts(r.roleId) %><% if (gone) { %><option value="<%= r.roleId %>" selected data-gone>⚠️ Удалённая роль</option><% } %></select></div>
+               <div class="fld"><label>Роль Discord</label><select name="punishRoles_<%= i %>_roleId"><option value="">Не выбрана</option><%- roleOpts(r.roleId) %><% if (gone) { %><option value="<%= r.roleId %>" selected data-gone>⚠️ Удалённая роль</option><% } %></select><span class="role-above" data-role-above hidden>⚠️ Роль выше роли бота — бот не сможет её выдать. Поднимите роль бота в настройках сервера.</span></div>
              </div>
              <div class="fld-pair">
                <div class="fld"><label>Тип</label><select name="punishRoles_<%= i %>_kind"><% KIND.forEach(([k, t]) => { %><option value="<%= k %>" <%= r.kind === k ? 'selected' : '' %>><%= t %></option><% }) %></select></div>
@@ -128,6 +129,46 @@
         <p class="hint cv-edit-hint">До 50 шаблонов. Шаблон без названия не сохраняется.</p>
         <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
       </form>
+      <% const ld = locals.lockdown; const ldOn = ld && ld.active; %>
+      <section class="card set-section<%= ldOn ? ' raid-on' : '' %>" id="raid">
+        <h2>Тревожный режим</h2>
+        <% if (ldOn) { %>
+          <p class="set-lead raid-state" role="status"><b>🚨 Включён<%= ld.auto ? ' анти-рейдом' : '' %></b> — <%= ld.mode === 'slowmode' ? 'медленный режим в каналах' : 'писать могут только модераторы' %>. Каналов изменено: <%= JSON.parse(ld.channelsJson || '[]').length %>.<%= ld.reason ? ' Причина: ' + ld.reason + '.' : '' %><%= ld.invitesPaused ? ' Приглашения приостановлены.' : '' %><% if (ld.endsAt) { %> Снимется сам: <%= new Date(ld.endsAt).toLocaleString('ru-RU') %>.<% } %></p>
+          <form method="post" action="<%= g %>/moderation/lockdown" data-no-guard><input type="hidden" name="action" value="off" /><div class="set-actions"><button class="btn" type="submit">Снять lockdown</button></div></form>
+        <% } else { %>
+          <p class="set-lead">При рейде: бот закроет все открытые каналы (или включит медленный режим) и запомнит, как было. «Снять lockdown» вернёт каждый канал в точности как до тревоги. То же в Discord: <code>/lockdown</code>.</p>
+          <% if (!locals.botHere) { %><p class="hint">Бот сейчас не на связи с панелью — включить режим можно командой <code>/lockdown</code>.</p><% } else { %>
+          <form method="post" action="<%= g %>/moderation/lockdown" data-no-guard data-confirm="Закрыть каналы сервера сейчас?">
+            <input type="hidden" name="action" value="on" />
+            <div class="set-row"><div class="set-text"><label for="ld-mode">Как закрыть</label></div><div class="set-ctl"><select id="ld-mode" name="mode"><option value="lock">Писать только модераторам</option><option value="slowmode">Медленный режим</option></select></div></div>
+            <div class="set-row"><div class="set-text"><label for="ld-min">Снять самому через</label><p class="set-help">0 — только вручную</p></div><div class="set-ctl"><input type="number" id="ld-min" name="minutes" min="0" max="1440" value="0" /> <span class="set-unit">мин</span></div></div>
+            <div class="set-row"><div class="set-text"><label for="ld-inv">Приостановить приглашения</label></div><div class="set-ctl"><input type="checkbox" class="switch" id="ld-inv" name="invites" /></div></div>
+            <div class="set-row stacked"><div class="set-text"><label for="ld-reason">Причина</label></div><div class="set-ctl"><input type="text" id="ld-reason" name="reason" maxlength="200" placeholder="Рейд" /></div></div>
+            <div class="set-actions"><button class="btn btn-danger" type="submit">🚨 Тревожный режим</button></div>
+          </form>
+          <% } %>
+        <% } %>
+      </section>
+
+      <form method="post" action="<%= g %>/moderation/modcfg" class="card set-section" id="antiraid">
+        <h2>Анти-рейд</h2>
+        <p class="set-lead">Бот следит за массовыми входами и за рассылкой одного сообщения по каналам. Уведомление — в канал журнала наказаний.</p>
+        <input type="hidden" name="_fields" value="antiRaid,raidJoins,raidSeconds,raidAction,raidSlowmodeSec,raidPauseInvites,raidQuarantineNew,raidAccountDays,raidLiftMinutes,spamChannels" />
+        <div class="set-row"><div class="set-text"><label for="antiRaid">Включить анти-рейд</label></div><div class="set-ctl"><input type="checkbox" class="switch" id="antiRaid" name="antiRaid" <%= cfg.antiRaid ? 'checked' : '' %> /></div></div>
+        <div class="set-row" data-depends="antiRaid"><div class="set-text"><label for="raidJoins">Рейд — это</label><p class="set-help">Столько входов за столько секунд</p></div><div class="set-ctl"><input type="number" id="raidJoins" name="raidJoins" min="3" max="200" value="<%= cfg.raidJoins %>" aria-label="Входов" /> <span class="set-unit">входов за</span> <input type="number" name="raidSeconds" min="5" max="600" value="<%= cfg.raidSeconds %>" aria-label="Секунд" /> <span class="set-unit">сек</span></div></div>
+        <div class="set-row" data-depends="antiRaid"><div class="set-text"><label for="raidAction">Что делать при рейде</label></div><div class="set-ctl"><select id="raidAction" name="raidAction">
+          <option value="alert" <%= cfg.raidAction === 'alert' ? 'selected' : '' %>>Только сообщить модераторам</option>
+          <option value="slowmode" <%= cfg.raidAction === 'slowmode' ? 'selected' : '' %>>Медленный режим в каналах</option>
+          <option value="lockdown" <%= cfg.raidAction === 'lockdown' ? 'selected' : '' %>>Тревожный режим: писать только модераторам</option>
+        </select></div></div>
+        <div class="set-row" data-depends="antiRaid"><div class="set-text"><label for="raidSlowmodeSec">Медленный режим</label><p class="set-help">Пауза между сообщениями участника</p></div><div class="set-ctl"><input type="number" id="raidSlowmodeSec" name="raidSlowmodeSec" min="5" max="21600" value="<%= cfg.raidSlowmodeSec %>" /> <span class="set-unit">сек</span></div></div>
+        <div class="set-row" data-depends="antiRaid"><div class="set-text"><label for="raidLiftMinutes">Снять автоматически через</label><p class="set-help">0 — только вручную</p></div><div class="set-ctl"><input type="number" id="raidLiftMinutes" name="raidLiftMinutes" min="0" max="1440" value="<%= cfg.raidLiftMinutes %>" /> <span class="set-unit">мин</span></div></div>
+        <div class="set-row" data-depends="antiRaid"><div class="set-text"><label for="raidPauseInvites">Приостановить приглашения</label><p class="set-help">Новые участники не смогут зайти по ссылкам, пока режим не снят</p></div><div class="set-ctl"><input type="checkbox" class="switch" id="raidPauseInvites" name="raidPauseInvites" <%= cfg.raidPauseInvites ? 'checked' : '' %> /></div></div>
+        <div class="set-row" data-depends="antiRaid"><div class="set-text"><label for="raidQuarantineNew">Карантин свежим аккаунтам</label><p class="set-help">Во время рейда — аккаунтам моложе указанного срока. Нужна роль карантина выше</p></div><div class="set-ctl"><input type="checkbox" class="switch" id="raidQuarantineNew" name="raidQuarantineNew" <%= cfg.raidQuarantineNew ? 'checked' : '' %> /> <input type="number" name="raidAccountDays" min="1" max="365" value="<%= cfg.raidAccountDays %>" aria-label="Дней" /> <span class="set-unit">дн</span></div></div>
+        <div class="set-row" data-depends="antiRaid"><div class="set-text"><label for="spamChannels">Одно сообщение в разных каналах</label><p class="set-help">Столько каналов за 20 сек — сообщения удаляются, участнику тайм-аут 10 мин. 0 — выключено</p></div><div class="set-ctl"><input type="number" id="spamChannels" name="spamChannels" min="0" max="20" value="<%= cfg.spamChannels %>" /> <span class="set-unit">каналов</span></div></div>
+        <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+      </form>
+
       <div class="card">
         <h2>Права бота</h2>
         <%- include('../partials/bot-ready') %>

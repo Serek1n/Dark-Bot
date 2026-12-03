@@ -157,6 +157,21 @@ module.exports = {
       return;
     }
 
+    // /diagnostics «Исправить автоматически» and /lockdown «Снять lockdown»
+    for (const [file, is, handle] of [['../commands/utility/diagnostics', 'isHealthButton', 'handleHealthButton'], ['../modules/lockdown', 'isLockdownButton', 'handleLockdownButton']]) {
+      const mod = require(file);
+      if (!mod[is](interaction)) continue;
+      try {
+        await mod[handle](interaction);
+      } catch (err) {
+        logger.error('Health / lockdown button failed:', err);
+        const payload = { embeds: [embeds.error(failureText(interaction, err, 'Не получилось выполнить действие.'))], flags: MessageFlags.Ephemeral };
+        if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});
+        else await interaction.reply(payload).catch(() => {});
+      }
+      return;
+    }
+
     if (require('../modules/funPvp').isPvp(interaction)) { // duels, tic-tac-toe, blackjack, rock-paper-scissors buttons
       try {
         await require('../modules/funPvp').handle(interaction);

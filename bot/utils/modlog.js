@@ -43,7 +43,8 @@ function createCase(guildId, data) {
 function caseEmbed(entry, look = null) {
   const ap = require('../modules/appearance');
   const color = look ? ap.severityColor(look, entry.action) : null;
-  const title = `${LABELS[entry.action] || entry.action}${entry.caseNumber ? ` · дело #${entry.caseNumber}` : ''}`;
+  const kind = LABELS[entry.action] || entry.action;
+  const title = `${entry.punishLabel ? `${kind} «${String(entry.punishLabel).slice(0, 60)}»` : kind}${entry.caseNumber ? ` · дело #${entry.caseNumber}` : ''}`;
   const embed = embeds.baseEmbed(color ?? undefined).setTitle(title);
   const reason = String(entry.reason || 'Без причины').slice(0, 1000);
   if (look && look.targets?.mod?.caseStyle === 'compact') {

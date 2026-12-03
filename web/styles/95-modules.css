@@ -466,3 +466,58 @@ form.card > h2 { margin-bottom: 0; }
 .content .log-conn-acts form { margin: 0; }
 .settings-tabs { margin: 12px 0 16px; }
 @media (max-width: 600px) { .content form.log-conn-form { flex-direction: column; align-items: stretch; } }
+
+/* «Обзор» → «Здоровье сервера» (bot/modules/health.js) */
+.hd-health { margin: 0 0 16px; }
+.hd-health .hh-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
+.hd-health .hh-head h2 { margin: 0; font-size: var(--fs-15); }
+.hh-sum { padding: 2px 10px; border-radius: var(--r-pill); font-size: var(--fs-13); background: var(--soft); }
+.hh-sum.ok { color: var(--success); background: var(--success-tint, var(--soft)); }
+.hh-sum.bad { color: var(--danger); background: var(--danger-tint); }
+.hh-sum.warn { color: var(--ember); background: var(--ember-tint); }
+.hh-fixall { margin-left: auto; }
+.hh-note { margin: 0 0 8px; font-size: var(--fs-13); }
+.hh-note.ok { color: var(--success); }
+.hh-note.bad { color: var(--danger); }
+.hh-list { list-style: none; margin: 0; padding: 0; }
+.hh-item { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px 0; border-top: 1px solid var(--hairline-soft); }
+.hh-item:first-child { border-top: 0; }
+.hh-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 7px; background: var(--ember); }
+.hh-item.bad .hh-dot { background: var(--danger); }
+.hh-text { min-width: 0; overflow-wrap: anywhere; font-size: var(--fs-14); }
+.hh-text small { display: block; color: var(--fog-dim); margin-top: 2px; font-size: var(--fs-13); }
+.hh-acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.hh-acts form { margin: 0; }
+@media (max-width: 640px) {
+  .hh-item { grid-template-columns: 10px minmax(0, 1fr); }
+  .hh-acts { grid-column: 2; justify-content: flex-start; }
+  .hh-fixall { margin-left: 0; width: 100%; }
+}
+
+/* a role above the bot's highest one (js/ui.js toggles it) */
+.role-above { display: block; margin-top: 6px; padding: 6px 10px; border-radius: var(--r-8); background: var(--ember-tint); color: var(--ember); font-size: var(--fs-13); line-height: 1.4; }
+.role-above[hidden] { display: none; }
+/* «Тревожный режим» while it is on */
+.raid-on { border-color: var(--danger); }
+.raid-on .raid-state { color: var(--danger); }
+
+/* «Журнал изменений» (web/views/dashboard/audit.ejs) */
+.au-entry { margin-bottom: 12px; }
+.au-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 10px; }
+.au-sec { font-weight: 700; }
+.au-who { color: var(--paper); }
+.au-id { border: 1px solid var(--hairline-soft); background: transparent; color: var(--fog); border-radius: var(--r-pill); padding: 1px 8px; font: inherit; font-size: var(--fs-12); cursor: pointer; }
+.au-id:hover { color: var(--paper); border-color: var(--hairline); }
+.au-tag { padding: 1px 8px; border-radius: var(--r-pill); background: var(--ember-tint); color: var(--ember); font-size: var(--fs-12); }
+.au-diff code { white-space: normal; overflow-wrap: anywhere; }
+.au-diff td { overflow-wrap: anywhere; font-size: var(--fs-13); }
+.au-old { color: var(--danger); }
+.au-new { color: var(--success); }
+.au-act { margin-top: 10px; }
+
+/* quick chips over a filtered table, a small «copy the ID» button */
+.ft-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ft-chips .chip { background: transparent; cursor: pointer; font: inherit; font-size: var(--fs-13); }
+.ft-chips .chip[aria-pressed="true"] { background: var(--ember-tint); color: var(--ember); border-color: transparent; }
+.copy-id { border: 1px solid var(--hairline-soft); background: transparent; color: var(--fog-dim); border-radius: var(--r-pill); padding: 0 7px; font: inherit; font-size: var(--fs-11); line-height: 18px; cursor: pointer; vertical-align: middle; }
+.copy-id:hover, .copy-id:focus-visible { color: var(--paper); border-color: var(--hairline); }

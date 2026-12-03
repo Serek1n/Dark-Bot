@@ -183,8 +183,8 @@ const LAYOUT = [
       const look = ap.read(await GuildSettings.findOne(where(g)));
       return [{ value: (ap.THEMES[look.theme] || ap.THEMES.dark).title, label: 'тема' }, { value: ap.TARGETS.filter((t) => look.targets[t.key].card).length, label: 'с картинкой' }];
     } },
-  { key: 'access', group: 'system', title: 'Права доступа', desc: 'Кому открыть панель без права «Управлять сервером»: роли и участники, их права, журнал', pages: ['access'],
-    keywords: 'доступ права роли модераторы rbac' },
+  { key: 'access', group: 'system', title: 'Права доступа', desc: 'Кому открыть панель без права «Управлять сервером»: роли и участники, их права, журнал', pages: ['access', 'audit'],
+    keywords: 'доступ права роли модераторы rbac журнал изменений откат версия было стало' },
   { key: 'core', group: 'system', title: 'Базовые настройки', desc: 'Язык бота на сервере и то, что относится ко всему боту', pages: ['settings'], keywords: 'язык language english' }
 ];
 
@@ -223,6 +223,7 @@ const PAGE_LABELS = { leveling: 'Начисление', 'leveling-rewards': 'Н�
   'temp-voice-roles': 'Голосовые роли', 'temp-voice-auto': 'Автоматизация', 'temp-voice-stats': 'Статистика', 'temp-voice-settings': 'Настройки',
   achievements: 'Обзор', 'achievements-catalog': 'Каталог', 'achievements-edit': 'Создать', 'achievements-members': 'Участники', 'achievements-settings': 'Настройки',
   appearance: 'Палитра и стиль', 'appearance-levels': 'Профиль, уровни и достижения', 'appearance-community': 'Сообщество и вход', 'appearance-fun': 'Игры, медиа и события', 'appearance-mod': 'Служебные и модерация',
+  access: 'Кто и что может', audit: 'Журнал изменений',
   'server-stats': 'Обзор', 'server-stats-channels': 'Каналы-счётчики',
   economy: 'Валюты и награды', shop: 'Магазин', 'economy-bank': 'Центробанк', 'economy-treasury': 'Казна и цели', 'economy-deals': 'Сделки и коды', 'economy-journal': 'Журнал' };
 // A page shown only while one of these economy sections is on (bot/modules/econ/config.js).
@@ -236,7 +237,7 @@ const pageVisible = (page, settings) => !PAGE_LATER.has(page) && (!PAGE_NEEDS[pa
 // its preview beside it (the messages builder turns to it itself while its preview is open, see js/ui.js).
 const WIDE_PAGES = new Set(['overview', 'features', 'changelog', 'leaderboard', 'leveling-data', 'channel-boosts', 'achievements', 'achievements-catalog',
   'achievements-members', 'alerts', 'community', 'custom-commands', 'economy-deals', 'economy-journal', 'logs', 'moderation', 'moderation-punishments',
-  'moderation-warnings', 'moderation-log', 'tickets-list', 'music', 'reaction-roles', 'server-stats', 'server-stats-channels', 'shop', 'temp-voice', 'temp-voice-stats', 'giveaways', 'polls', 'appearance']);
+  'moderation-warnings', 'moderation-log', 'tickets-list', 'music', 'reaction-roles', 'server-stats', 'server-stats-channels', 'shop', 'temp-voice', 'temp-voice-stats', 'giveaways', 'polls', 'appearance', 'audit']);
 const SPLIT_PAGES = new Set([]);
 const layoutOf = (page) => (SPLIT_PAGES.has(page) ? 'layout-split-custom' : WIDE_PAGES.has(page) ? 'layout-wide' : 'layout-form');
 

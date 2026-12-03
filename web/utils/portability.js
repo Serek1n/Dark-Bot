@@ -24,7 +24,7 @@ function exportSettings(settings, { guild, channels = [], roles = [] }) {
  * The values of a file for this server: { values, report: { kept, mapped, dropped: [{ field, id, name }] } }.
  * attributes: the model's columns (unknown keys of the file are left out); channels, roles: this server's.
  */
-function importSettings(file, { attributes, channels = [], roles = [] }) {
+function importSettings(file, { attributes, channels = [], roles = [], map = null }) {
   if (!file || typeof file !== 'object' || file.format !== 'dark-settings/1' || !file.settings || typeof file.settings !== 'object') throw Object.assign(new Error('Это не файл настроек Dark.'), { user: true });
   const names = file.names || { channels: {}, roles: {} };
   const here = { ch: new Set(channels.map((c) => c.id)), ro: new Set(roles.map((r) => r.id)) };
@@ -38,6 +38,13 @@ function importSettings(file, { attributes, channels = [], roles = [] }) {
   };
   const fix = (id, field) => {
     if (here.ch.has(id) || here.ro.has(id)) { report.kept++; return id; }
+    // chosen by a person on the matching step: a channel or a role of this server, or '' — left out
+    if (map && Object.prototype.hasOwnProperty.call(map, id)) {
+      const to = String(map[id] || '');
+      if (to && (here.ch.has(to) || here.ro.has(to))) { report.mapped++; return to; }
+      report.dropped.push({ field, id, name: names.channels?.[id]?.n || names.roles?.[id] || '' });
+      return null;
+    }
     const m = byName(id);
     if (m) { report.mapped++; return m; }
     // an ID that is not a channel or a role of the old server (a member on a blacklist): kept as it is
@@ -59,6 +66,27 @@ function importSettings(file, { attributes, channels = [], roles = [] }) {
     values[k] = x;
   }
   return { values, report };
+}
+
+/**
+ * What of a file this server has no match for: [{ id, kind: 'channel' | 'role', name, type, fields, guess }] — for the matching
+ * step of the import, where a person picks this server's channel or role for each (guess: the same name in any case).
+ */
+function unresolved(file, { attributes, channels = [], roles = [] }) {
+  const { report } = importSettings(file, { attributes, channels, roles });
+  const names = file.names || { channels: {}, roles: {} };
+  const by = new Map();
+  for (const d of report.dropped) {
+    const o = by.get(d.id) || { id: d.id, kind: names.channels?.[d.id] ? 'channel' : 'role', name: d.name, type: names.channels?.[d.id]?.t, fields: [] };
+    if (!o.fields.includes(d.field.split('.')[0])) o.fields.push(d.field.split('.')[0]);
+    by.set(d.id, o);
+  }
+  const low = (x) => String(x || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  for (const o of by.values()) {
+    const pool = o.kind === 'channel' ? channels.filter((c) => o.type === undefined || c.type === o.type) : roles;
+    o.guess = pool.find((x) => low(x.name) === low(o.name))?.id || null;
+  }
+  return [...by.values()];
 }
 
 // a module's own settings, for «Сбросить модуль»: its columns by name (its on/off switch is not touched)
@@ -83,4 +111,4 @@ function resetModule(settings, module, attributes) {
   return done;
 }
 
-module.exports = { exportSettings, importSettings, resetModule, MODULE_COLUMNS, MODULE_TITLES, SKIP };
+module.exports = { exportSettings, importSettings, unresolved, resetModule, MODULE_COLUMNS, MODULE_TITLES, SKIP };

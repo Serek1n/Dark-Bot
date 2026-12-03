@@ -20,6 +20,11 @@ module.exports = {
     // never starts working out of the box.
     const settings = await getOrCreateSettings(message.guild.id);
 
+    // Anti-raid: the same message in many channels (deleted, a timeout)
+    try {
+      if (await require('../modules/antiRaid').onMessage(message, settings) === 'spam') return;
+    } catch (err) { logger.warn(`Anti-raid message check failed: ${err.message}`); }
+
     // Automod
     try {
       const violation = await evaluate(settings, message);

@@ -112,7 +112,6 @@ app.post('/pay/platega/callback', express.json({ limit: '32kb' }), async (req, r
 });
 app.use(require('./middleware/fetchProtocol').fetchProtocol); // a form sent in the background gets JSON: { ok, error, fieldErrors }
 app.use(csrfGuard);
-app.use(panelAudit);
 
 const isHttps = httpsSite;
 
@@ -127,6 +126,7 @@ app.use(
 );
 app.use(passport.initialize());
 app.use(passport.session());
+app.use(panelAudit); // after the session: it knows who changed what (and keeps the key settings before and after)
 
 app.use((req, res, next) => {
   res.locals.user = req.user || null;

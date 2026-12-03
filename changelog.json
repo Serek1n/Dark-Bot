@@ -1,5 +1,54 @@
 [
  {
+  "bot": "3.28.0",
+  "panel": "3.52.0",
+  "date": "2026-12-03",
+  "botChanges": [
+   "/diagnostics — здоровье сервера: права бота, удалённые каналы и роли, порядок ролей",
+   "Кнопка «Исправить автоматически»: убирает удалённые каналы и выдаёт боту права в канале",
+   "Анти-рейд: N входов за K секунд — сообщить, медленный режим или тревожный режим",
+   "Анти-рейд: одно сообщение в нескольких каналах — удаление и тайм-аут на 10 минут",
+   "Во время рейда — пауза приглашений и карантин аккаунтам моложе заданного срока",
+   "/lockdown: закрыть каналы или включить медленный режим, снять кнопкой или командой",
+   "Снятие lockdown возвращает права каждого канала в точности как до тревоги",
+   "Тревожный режим переживает перезапуск бота и снимается сам по таймеру",
+   "В ЛС, журнале наказаний и апелляциях — настоящее название ролевого наказания"
+  ],
+  "panelChanges": [
+   "«Обзор»: карточка «Здоровье сервера» с исправлением в один клик",
+   "Значок «роль выше роли бота» при выборе роли в наказаниях и правах доступа",
+   "«Журнал изменений»: что было и что стало в каждом сохранении настроек",
+   "Кнопка «Восстановить» откатывает раздел; откат тоже пишется в журнал",
+   "Импорт настроек: сопоставление ненайденных каналов и ролей перед загрузкой",
+   "«Наказания → Настройки»: анти-рейд и кнопка «Тревожный режим» / «Снять lockdown»",
+   "Фильтры наказаний: «Истекают сегодня», «Без причины», «Автомодом»; копирование ID",
+   "Пустые списки своих команд и бонусов каналов — с кнопкой добавить первый"
+  ],
+  "en": {
+   "botChanges": [
+    "/diagnostics — server health: bot permissions, deleted channels and roles, role order",
+    "«Fix automatically» button: clears deleted channels and grants the bot channel rights",
+    "Anti-raid: N joins in K seconds — alert, slowmode or panic mode",
+    "Anti-raid: one message in several channels — deleted, 10 minute timeout",
+    "During a raid — invites paused and quarantine for accounts younger than a set age",
+    "/lockdown: lock channels or turn on slowmode, lift with a button or the command",
+    "Lifting lockdown restores each channel's permissions exactly as before the alarm",
+    "Panic mode survives a bot restart and lifts itself on a timer",
+    "DMs, the punishment log and appeals show the real name of a role punishment"
+   ],
+   "panelChanges": [
+    "«Overview»: a «Server health» card with one-click fixes",
+    "A «role above the bot's role» badge when picking roles in punishments and access",
+    "«Change log»: before and after for every settings save",
+    "The «Restore» button rolls a section back; the rollback is logged too",
+    "Settings import: map missing channels and roles before loading",
+    "«Punishments → Settings»: anti-raid and the «Panic mode» / «Lift lockdown» button",
+    "Punishment filters: «Expire today», «No reason», «By automod»; copy IDs",
+    "Empty custom command and channel boost lists offer to add the first one"
+   ]
+  }
+ },
+ {
   "bot": "3.27.0",
   "panel": "3.51.0",
   "date": "2026-12-03",

@@ -38,8 +38,24 @@ router.post('/:guildId/settings/import', express.urlencoded({ extended: true, li
   let file;
   try { file = JSON.parse(String(req.body.json || '')); } catch { return res.redirect(saved(guildId, 'settings', 'invalid')); }
   const [settings, channels, roles] = await Promise.all([getSettings(guildId), getGuildChannels(guildId).catch(() => []), getGuildRoles(guildId).catch(() => [])]);
+  const P = require('../../utils/portability');
+  const attributes = settings.constructor.rawAttributes;
+  // step 1: what has no match here — a person picks a channel or a role for each before anything is written
+  let map = null;
+  if (req.body.mapDone === '1') {
+    map = {};
+    for (const [k, v] of Object.entries(req.body)) { const m = /^map_(\d{15,25})$/.exec(k); if (m) map[m[1]] = /^\d{15,25}$/.test(String(v)) ? String(v) : ''; }
+  } else {
+    let todo;
+    try { todo = P.unresolved(file, { attributes, channels, roles }); } catch { return res.redirect(saved(guildId, 'settings', 'invalid')); }
+    if (todo.length) {
+      const guild = await getGuild(guildId);
+      return res.render('dashboard/settings-import', { guild, settings, active: 'settings', todo: todo.slice(0, 100), more: Math.max(0, todo.length - 100), json: String(req.body.json), from: file.guild?.name || null,
+        channels: channels.filter((c) => c.type !== 4 || todo.some((t) => t.type === 4)), roles: roles.filter((r) => r.name !== '@everyone' && !r.managed) });
+    }
+  }
   let r;
-  try { r = require('../../utils/portability').importSettings(file, { attributes: settings.constructor.rawAttributes, channels, roles }); } catch (err) { return res.redirect(saved(guildId, 'settings', 'invalid')); }
+  try { r = P.importSettings(file, { attributes, channels, roles, map }); } catch (err) { return res.redirect(saved(guildId, 'settings', 'invalid')); }
   Object.assign(settings, r.values);
   await settings.save();
   require('../../../bot/modules/branding').forget(guildId);

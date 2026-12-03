@@ -24,12 +24,19 @@
          rolePuns.forEach((r) => rows.push({ type: 'role', title: KIND[r.kind] + (r.kind === 'restrict' ? ' «' + (prLabel(r.roleId) || roleLabel(r.roleId)) + '»' : ''), gone: !roleName(r.roleId), user: r.userId, reason: r.reason, until: r.expiresAt, caseNumber: r.caseNumber, act: g + '/moderation-punishments/role/' + r.id, ask: 'Снять наказание сейчас?' + (r.kind === 'quarantine' ? ' Роли вернутся.' : '') }));
          tempRoles.forEach((t) => rows.push({ type: 'temprole', title: 'Временная роль ' + roleLabel(t.roleId), user: t.userId, reason: t.reason, until: t.expiresAt, caseNumber: t.caseNumber, shop: String(t.givenBy || '').startsWith('shop:'), act: g + '/moderation-punishments/temprole/' + t.id, ask: 'Снять временную роль сейчас?' }));
          const count = (t) => rows.filter((r) => !t || r.type === t).length;
-         const nameOf = (id) => (users[id] || {}).name || id; %>
+         const nameOf = (id) => (users[id] || {}).name || id;
+         // quick chips: ends today (by the server's clock), no reason given, given by the automod
+         const dayEnd = new Date(); dayEnd.setHours(23, 59, 59, 999);
+         const flagsOf = (r) => [r.until && new Date(r.until) <= dayEnd ? 'today' : '', !r.reason || /^(без причины|—)$/i.test(String(r.reason).trim()) ? 'noreason' : '', /автомод|automod/i.test(String(r.reason || '')) ? 'auto' : ''].filter(Boolean).join(' ');
+         const flagCount = (f) => rows.filter((r) => (' ' + flagsOf(r) + ' ').includes(' ' + f + ' ')).length; %>
       <div class="card" id="roles">
         <h2>Все наказания<span class="sub">Муты, баны, ролевые наказания и временные роли — снять или продлить</span></h2>
         <div class="ft-head">
           <div class="cv-seg ft-kinds" role="group" aria-label="Тип наказания">
             <% [['', 'Все'], ['mute', 'Муты'], ['ban', 'Баны'], ['role', 'Роли наказания'], ['temprole', 'Временные роли']].forEach(([k, t]) => { %><button type="button" class="cv-seg-btn" data-ft-kind="<%= k %>" aria-pressed="<%= k ? 'false' : 'true' %>"><%= t %> <span class="muted"><%= count(k) %></span></button><% }) %>
+          </div>
+          <div class="ft-chips" role="group" aria-label="Быстрые фильтры">
+            <% [['today', 'Истекают сегодня'], ['noreason', 'Без причины'], ['auto', 'Автомодом']].forEach(([k, t]) => { %><button type="button" class="chip" data-ft-chip="<%= k %>" aria-pressed="false"><%= t %> <span class="muted"><%= flagCount(k) %></span></button><% }) %>
           </div>
           <input type="search" class="ft-search" data-ft-search placeholder="Поиск: участник, причина" aria-label="Поиск по наказаниям" />
           <form method="get" class="role-filter" action="#roles" data-no-guard>
@@ -44,12 +51,12 @@
             <thead><tr><th scope="col"><button type="button" class="ft-sort" data-ft-sort="0">Участник</button></th><th scope="col"><button type="button" class="ft-sort" data-ft-sort="1">Что</button></th><th scope="col">Причина</th><th scope="col"><button type="button" class="ft-sort" data-ft-sort="3" data-ft-num>До</button></th><th scope="col">Дело</th><th scope="col"><span class="sr-only">Действия</span></th></tr></thead>
             <tbody>
               <% rows.forEach((r) => { %>
-                <tr data-ft-type="<%= r.type %>" data-ft-text="<%= (nameOf(r.user) + ' ' + r.user + ' ' + r.title + ' ' + (r.reason || '')).toLowerCase() %>">
-                  <td class="nowrap rt-head" data-ft-v="<%= nameOf(r.user).toLowerCase() %>"><%- person(r.user) %></td>
+                <tr data-ft-type="<%= r.type %>" data-ft-flags="<%= flagsOf(r) %>" data-ft-text="<%= (nameOf(r.user) + ' ' + r.user + ' ' + r.title + ' ' + (r.reason || '')).toLowerCase() %>">
+                  <td class="nowrap rt-head" data-ft-v="<%= nameOf(r.user).toLowerCase() %>"><%- person(r.user) %> <button type="button" class="copy-id" data-copy="<%= r.user %>" title="Скопировать ID участника" aria-label="Скопировать ID участника <%= nameOf(r.user) %>">ID</button></td>
                   <td data-label="Что" data-ft-v="<%= r.title %>"><b><%= r.title %></b><% if (r.gone) { %> <span class="gone-inline">роль удалена в Discord</span><% } %><% if (r.mod) { %><small class="muted" style="display:block">выдал <%= nameOf(r.mod) %></small><% } %></td>
                   <td data-label="Причина"><%= r.reason || '—' %></td>
                   <td class="nowrap" data-label="До" data-ft-v="<%= ts(r.until) %>"><%= r.until ? when(r.until) : r.since ? 'навсегда, с ' + when(r.since) : 'до снятия' %></td>
-                  <td data-label="Дело"><% if (r.caseNumber) { %><a href="<%= g %>/moderation-case/<%= r.caseNumber %>">#<%= r.caseNumber %></a><% } else { %><%= r.shop ? 'магазин' : '—' %><% } %></td>
+                  <td data-label="Дело"><% if (r.caseNumber) { %><a href="<%= g %>/moderation-case/<%= r.caseNumber %>">#<%= r.caseNumber %></a> <button type="button" class="copy-id" data-copy="<%= r.caseNumber %>" title="Скопировать номер дела" aria-label="Скопировать номер дела <%= r.caseNumber %>">⧉</button><% } else { %><%= r.shop ? 'магазин' : '—' %><% } %></td>
                   <td class="row-act rt-acts" data-label="">
                     <% if (r.act) { %>
                       <form method="post" action="<%= r.act %>/extend" class="inline-extend" data-no-guard><input type="text" name="duration" placeholder="+1d" aria-label="На сколько продлить" size="5" /><button class="btn btn-sm btn-secondary" type="submit">Продлить</button></form>

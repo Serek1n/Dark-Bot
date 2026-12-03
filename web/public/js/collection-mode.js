@@ -244,11 +244,20 @@
     }
     function apply() {
       var q = search ? search.value.trim().toLowerCase() : ''; var shown = 0;
-      Array.prototype.forEach.call(body.rows, function (r) { var on = (!kind || r.getAttribute('data-ft-type') === kind) && (!q || (r.getAttribute('data-ft-text') || r.textContent.toLowerCase()).indexOf(q) >= 0); r.hidden = !on; if (on) shown++; });
+      var chips = Array.prototype.filter.call(card.querySelectorAll('[data-ft-chip]'), function (c) { return c.getAttribute('aria-pressed') === 'true'; }).map(function (c) { return c.getAttribute('data-ft-chip'); });
+      Array.prototype.forEach.call(body.rows, function (r) {
+        var flags = ' ' + (r.getAttribute('data-ft-flags') || '') + ' ';
+        var on = (!kind || r.getAttribute('data-ft-type') === kind) && (!q || (r.getAttribute('data-ft-text') || r.textContent.toLowerCase()).indexOf(q) >= 0) && chips.every(function (c) { return flags.indexOf(' ' + c + ' ') >= 0; });
+        r.hidden = !on; if (on) shown++;
+      });
       if (none) none.hidden = shown > 0;
     }
     card.querySelectorAll('[data-ft-kind]').forEach(function (b) {
       b.addEventListener('click', function () { kind = b.getAttribute('data-ft-kind'); card.querySelectorAll('[data-ft-kind]').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); apply(); });
+    });
+    // quick chips [data-ft-chip=<flag>]: each one pressed keeps only the rows with that flag (data-ft-flags="today noreason auto")
+    card.querySelectorAll('[data-ft-chip]').forEach(function (c) {
+      c.addEventListener('click', function () { c.setAttribute('aria-pressed', c.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); apply(); });
     });
     if (search) search.addEventListener('input', apply);
     t.querySelectorAll('[data-ft-sort]').forEach(function (b) {

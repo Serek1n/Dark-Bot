@@ -135,6 +135,17 @@ const SPECS = {
         }
       },
       autoRevert: { type: 'bool', def: false }, // a removed warning also lifts the soft punishment it triggered
+      // anti-raid (bot/modules/antiRaid.js): N joins within K seconds, or the same message in many channels
+      antiRaid: { type: 'bool', def: false },
+      raidJoins: { type: 'int', min: 3, max: 200, def: 10 },
+      raidSeconds: { type: 'int', min: 5, max: 600, def: 15 },
+      raidAction: { type: 'enum', values: ['alert', 'slowmode', 'lockdown'], def: 'slowmode' },
+      raidSlowmodeSec: { type: 'int', min: 5, max: 21600, def: 30 },
+      raidPauseInvites: { type: 'bool', def: true },
+      raidQuarantineNew: { type: 'bool', def: false }, // during a raid: members whose account is younger than raidAccountDays go to quarantine
+      raidAccountDays: { type: 'int', min: 1, max: 365, def: 7 },
+      raidLiftMinutes: { type: 'int', min: 0, max: 1440, def: 30 }, // the automatic lockdown is lifted after this (0: by hand)
+      spamChannels: { type: 'int', min: 0, max: 20, def: 4 }, // the same message in so many channels within 20 s: deleted, a timeout (0: off)
       silentDefault: { type: 'bool', def: false },
       presets: {
         type: 'list', max: 50, def: [],
