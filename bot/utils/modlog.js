@@ -36,18 +36,28 @@ function createCase(guildId, data) {
   });
 }
 
-function caseEmbed(entry) {
-  const embed = embeds
-    .baseEmbed()
-    .setTitle(`${LABELS[entry.action] || entry.action}${entry.caseNumber ? ` · дело #${entry.caseNumber}` : ''}`)
-    .addFields(
-      { name: 'Участник', value: `<@${entry.userId}>`, inline: true },
-      { name: 'Модератор', value: `<@${entry.moderatorId}>`, inline: true }
-    );
+/**
+ * The embed of a case. look: the server's «Оформление» — the colour by severity (warn / mute / ban) and the view: detailed
+ * (fields) or compact (one line). Without a look: detailed, the bot's colour.
+ */
+function caseEmbed(entry, look = null) {
+  const ap = require('../modules/appearance');
+  const color = look ? ap.severityColor(look, entry.action) : null;
+  const title = `${LABELS[entry.action] || entry.action}${entry.caseNumber ? ` · дело #${entry.caseNumber}` : ''}`;
+  const embed = embeds.baseEmbed(color ?? undefined).setTitle(title);
+  const reason = String(entry.reason || 'Без причины').slice(0, 1000);
+  if (look && look.targets?.mod?.caseStyle === 'compact') {
+    const term = entry.duration ? ` · ${formatDuration(Number(entry.duration))}` : '';
+    return embed.setDescription(`<@${entry.userId}> ← <@${entry.moderatorId}>${term}\n${reason}`.slice(0, 4000));
+  }
+  embed.addFields(
+    { name: 'Участник', value: `<@${entry.userId}>`, inline: true },
+    { name: 'Модератор', value: `<@${entry.moderatorId}>`, inline: true }
+  );
   if (entry.duration) {
     embed.addFields({ name: 'Срок', value: formatDuration(Number(entry.duration)), inline: true });
   }
-  embed.addFields({ name: 'Причина', value: String(entry.reason || 'Без причины').slice(0, 1000) });
+  embed.addFields({ name: 'Причина', value: reason });
   return embed;
 }
 
@@ -64,7 +74,7 @@ async function announceCase(guild, entry) {
   serverLog.markReported(guild.id, userId, action);
 
   const settings = await getOrCreateSettings(guild.id);
-  const embed = caseEmbed(entry);
+  const embed = caseEmbed(entry, settings ? require('../modules/appearance').read(settings) : null);
 
   // The "Логи" forum (thread "Выдача наказаний") and, if set, the classic mod-log channel.
   serverLog.sendLog(guild.id, 'punishments', embed).catch(() => {});

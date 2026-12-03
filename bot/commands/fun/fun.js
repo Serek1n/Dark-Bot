@@ -101,7 +101,7 @@ module.exports = {
     const flags = cfg.ephemeral ? MessageFlags.Ephemeral : undefined;
     const send = async (embed, plain, game) => {
       let png = null;
-      if (shape.card) png = await require('../../modules/lookCards').renderGameCard({ ...game, player: name, colors: appearance.palette(look) }).catch(() => null);
+      if (shape.card) png = await require('../../modules/lookCards').renderGameCard({ ...game, player: name, colors: appearance.palette(look, { watermark: interaction.guild?.name }) }).catch(() => null);
       const files = png ? [{ attachment: png, name: 'game.png' }] : [];
       if (png && !shape.text) return interaction.reply({ files, flags, allowedMentions: { parse: [] } });
       if (shape.frame) return interaction.reply({ embeds: [png ? embed.setImage('attachment://game.png') : embed], files, flags, allowedMentions: { parse: [] } });

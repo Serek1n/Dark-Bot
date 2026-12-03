@@ -70,27 +70,10 @@
         <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
       </form>
 
-      <form method="post" action="<%= g %>/config/polls" class="card set-section">
+      <section class="card set-section">
         <h2>Вид</h2>
-        <input type="hidden" name="_fields" value="color,resultColor,barFull,barEmpty,footer" />
-        <div class="set-row">
-          <div class="set-text"><label for="pollColor">Цвет голосования</label><p class="set-help">Пусто — цвет бота</p></div>
-          <div class="set-ctl"><input type="text" id="pollColor" name="color" maxlength="7" value="<%= cfg.color %>" placeholder="#e3a857" data-color-field /></div>
-        </div>
-        <div class="set-row">
-          <div class="set-text"><label for="resultColor">Цвет итогов</label></div>
-          <div class="set-ctl"><input type="text" id="resultColor" name="resultColor" maxlength="7" value="<%= cfg.resultColor %>" placeholder="#2b2d31" data-color-field /></div>
-        </div>
-        <div class="set-row">
-          <div class="set-text"><label for="barFull">Полоса итогов</label><p class="set-help">Знак заполненной части и пустой: <span class="mono"><%= cfg.barFull.repeat(6) + cfg.barEmpty.repeat(4) %></span></p></div>
-          <div class="set-ctl"><input type="text" id="barFull" name="barFull" maxlength="2" value="<%= cfg.barFull %>" aria-label="Заполненная часть" style="width:64px;text-align:center" /> <input type="text" name="barEmpty" maxlength="2" value="<%= cfg.barEmpty %>" aria-label="Пустая часть" style="width:64px;text-align:center" /></div>
-        </div>
-        <div class="set-row">
-          <div class="set-text"><label for="pollFooter">Подпись внизу</label><p class="set-help">Пусто — «Голосование от» и имя автора</p></div>
-          <div class="set-ctl"><input type="text" id="pollFooter" name="footer" maxlength="100" value="<%= cfg.footer %>" /></div>
-        </div>
-        <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
-      </form>
+        <p class="set-lead">Цвета голосования и итогов, знаки полосы и подпись — в <a href="<%= g %>/appearance-fun#look-polls">Оформление → Игры, медиа и события</a>, рядом с предпросмотром.</p>
+      </section>
 
       <%- include('../partials/scope-block', { module: 'polls', scopeCfg, channels, roles }) %>
     </main>

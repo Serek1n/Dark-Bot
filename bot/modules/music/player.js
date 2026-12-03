@@ -304,7 +304,7 @@ class GuildQueue {
 
   renderPanel() {
     return renderPanel({ playing: this.playing, tracks: this.tracks, volume: this.volume, paused: this.paused, canBack: this.history.length > 0,
-      loop: this.loop, playlist: this.playlist, position: this.position() });
+      loop: this.loop, playlist: this.playlist, position: this.position(), look: require('../appearance').peek(this.guildId) });
   }
 
   /** Re-draws the buttons message in place (queue changed, volume changed...). */

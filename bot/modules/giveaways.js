@@ -131,7 +131,9 @@ function joinRow(giveaway, count = 0, disabled = false) {
 
 function giveawayEmbed(giveaway, { count = 0, winnerIds = null, settings = {} } = {}) {
   const ended = Boolean(giveaway.ended);
-  const embed = embeds.baseEmbed(ended ? embeds.COLORS.neutral : embeds.COLORS.primary).setTitle(`🎉 ${giveaway.prize}`);
+  // the colour of a running giveaway: its own in «Оформление» → «Игры, медиа и события», else the bot's accent
+  const own = settings && settings.appearance !== undefined ? require('./appearance').read(settings).targets.giveaways.color : null;
+  const embed = embeds.baseEmbed(ended ? embeds.COLORS.neutral : own ? parseInt(own.slice(1), 16) : embeds.COLORS.primary).setTitle(`🎉 ${giveaway.prize}`);
   const lines = [];
   if (ended) {
     lines.push(winnerIds?.length ? `${winnerIds.length > 1 ? '**Победители:**' : '**Победитель:**'} ${winnerIds.map((id) => `<@${id}>`).join(', ')}` : '**Победителя нет:** никто не участвовал.');

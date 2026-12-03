@@ -132,7 +132,7 @@ const RULES = [
   R(WRITE, /^\/api\/settings\/tempVoice\./, 'tempvoice.manage'),
   R(WRITE, /^\/api\/settings\//, 'settings.core'),
   // everything else of the server's own setup
-  R(ANY, /^\/(settings|features|modules|language|config|welcome|welcome-rejoin|reaction-roles|interactive|custom-commands|alerts|events|server-stats|server-stats-channels|community|appearance(-levels|-achievements|-fun|-voice)?|replacers|music|fun|reminders)(\/|$)/, 'settings.core')
+  R(ANY, /^\/(settings|features|modules|language|config|welcome|welcome-rejoin|reaction-roles|interactive|custom-commands|alerts|events|server-stats|server-stats-channels|community|appearance(-levels|-achievements|-community|-fun|-voice|-mod)?|replacers|music|fun|reminders)(\/|$)/, 'settings.core')
 ];
 
 /** The scopes that open this request (any one is enough), or null when no rule names it (refused unless full). */

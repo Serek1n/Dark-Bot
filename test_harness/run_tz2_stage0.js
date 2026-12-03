@@ -109,11 +109,12 @@ fs.mkdirSync('./data', { recursive: true });
     const s = { appearance: JSON.stringify({ theme: 'ocean', accent: '#112233', targets: { profile: { card: false } } }), brandConfig: JSON.stringify({ colorError: '#FF0000', footer: 'Мой сервер' }), pollConfig: JSON.stringify({ color: '#00ff00' }), levelUpEmbed: false };
     const v = ap.v2(s);
     assert(v.version === 2 && v.theme === 'ocean' && v.palette.accent === '#112233', 'theme/accent');
-    assert(v.messageStyle.colors.error === '#ff0000' && v.messageStyle.colors.poll === '#00ff00' && v.messageStyle.footer === 'Мой сервер', JSON.stringify(v.messageStyle));
+    // stage 3 gave v2 its final shape: the statuses in the palette, the footer and marks in messageStyle (read from brandConfig)
+    assert(v.palette.danger === '#ff0000' && v.polls.color === '#00ff00' && v.messageStyle.footer === 'Мой сервер', JSON.stringify(v.messageStyle));
     assert(v.targets.profile.card === false && v.targets.levelUp.frame === false, 'targets from v1');
-    assert(v.cardStyle.radius === 16 && v.cardStyle.avatarShape === 'circle' && v.cardStyle.background === null, 'card defaults');
+    assert(v.cardStyle.radius === 'soft' && v.cardStyle.avatarShape === 'rounded' && v.cardStyle.bgImageUrl === null, 'card defaults');
     const v2b = ap.v2({ appearance: JSON.stringify({ cardStyle: { radius: 99, avatarShape: 'hex', background: 'javascript:x', dim: -5 } }) });
-    assert(v2b.cardStyle.radius === 40 && v2b.cardStyle.avatarShape === 'circle' && v2b.cardStyle.background === null && v2b.cardStyle.dim === 0, JSON.stringify(v2b.cardStyle));
+    assert(v2b.cardStyle.radius === 'pill' && v2b.cardStyle.avatarShape === 'hexagon' && v2b.cardStyle.bgImageUrl === null && v2b.cardStyle.bgDim === 0, JSON.stringify(v2b.cardStyle));
   });
 
   const tm = require('../bot/modules/music/trackMeta');

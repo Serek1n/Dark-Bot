@@ -88,37 +88,112 @@ function makeCanvas(w, h) {
   return { canvas, ctx };
 }
 
-/** The card itself: a flat dark rounded surface with a 1px inner edge so it reads on Discord's dark theme. */
+// ---- the card's style (appearance.js → palette().style): a background picture, the corners, the avatar, the XP line ----
+// A background picture is fetched once through safeImage (https only, never an internal address, at most 8 MB) and kept
+// for ten minutes; a link that fails gives the plain colour, the card is still drawn.
+const BG_TTL_MS = 10 * 60 * 1000;
+const bgCache = new Map(); // url -> { promise, expires }
+function loadBackground(url) {
+  const hit = bgCache.get(url);
+  if (hit && hit.expires > Date.now()) return hit.promise;
+  const entry = { expires: Date.now() + BG_TTL_MS };
+  entry.promise = require('../utils/safeImage').fetchAvatar(url).then((uri) => loadImage(uri)).catch(() => { entry.expires = Date.now() + AVATAR_FAIL_TTL_MS; return null; });
+  if (bgCache.size >= 100) bgCache.delete(bgCache.keys().next().value);
+  bgCache.set(url, entry);
+  return entry.promise;
+}
+/** Loads what the style needs before drawing (the background picture); the colours object then carries it. */
+async function prepareStyle(C) {
+  const st = C && C.style;
+  if (!st || !st.bgImageUrl || st.img !== undefined) return C;
+  const img = await loadBackground(st.bgImageUrl);
+  Object.defineProperty(st, 'img', { value: img, enumerable: false, configurable: true }); // not part of a cache key
+  return C;
+}
+/** How strongly a background picture is covered by the card's colour: never less than 30 %, so the text stays readable. */
+const scrimOf = (dim) => 0.58 + 0.4 * Math.max(0, Math.min(85, Number(dim) || 0)) / 85;
+const cardRadius = (C, def = 24) => (C && C.style && Number.isFinite(C.style.radius) ? C.style.radius : def);
+
+/** The card itself: a flat rounded surface (or the server's picture under a scrim) with a 1px inner edge. */
 function paintCard(ctx, W, H, C = COLORS) {
+  const r = cardRadius(C);
   ctx.fillStyle = C.bg;
-  roundRect(ctx, 0, 0, W, H, 24);
+  roundRect(ctx, 0, 0, W, H, r);
   ctx.fill();
+  const st = C.style || {};
+  if (st.img) {
+    ctx.save();
+    roundRect(ctx, 0, 0, W, H, r); ctx.clip();
+    const k = Math.max(W / st.img.width, H / st.img.height); // cover
+    const w = st.img.width * k; const h = st.img.height * k;
+    const blur = Math.max(0, Math.min(12, Number(st.bgBlur) || 0));
+    if (blur) ctx.filter = `blur(${blur}px)`;
+    const pad = blur * 2; // the blurred edge would show the colour under it
+    ctx.drawImage(st.img, (W - w) / 2 - pad, (H - h) / 2 - pad, w + pad * 2, h + pad * 2);
+    ctx.filter = 'none';
+    ctx.globalAlpha = scrimOf(st.bgDim);
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
   ctx.strokeStyle = C.light ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.05)';
   ctx.lineWidth = 1;
-  roundRect(ctx, 0.5, 0.5, W - 1, H - 1, 24);
+  roundRect(ctx, 0.5, 0.5, W - 1, H - 1, Math.max(0, r - 0.5));
   ctx.stroke();
 }
 
-/** A tile on the card: the panel colour with a hairline edge (or a coloured one). */
-function paintTile(ctx, x, y, w, h, r = 16, edge = null, C = COLORS) {
+/** The server's name in the bottom right corner, quiet, when the style asks for it. Drawn last. */
+function paintWatermark(ctx, W, H, C = COLORS) {
+  const text = C.style && C.style.watermark;
+  if (!text) return;
+  ctx.save();
+  ctx.font = '12px CardSansBold, CardFallbackBold';
+  ctx.fillStyle = C.fog; ctx.globalAlpha = 0.6;
+  ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
+  ctx.fillText(truncateToWidth(ctx, text, W * 0.4), W - Math.max(16, cardRadius(C) * 0.6), H - 10);
+  ctx.restore();
+}
+
+/** A tile on the card: the panel colour with a hairline edge (or a coloured one). r: null — the style's corners. */
+function paintTile(ctx, x, y, w, h, r = null, edge = null, C = COLORS) {
+  if (r === null || r === undefined) r = C.style && Number.isFinite(C.style.tile) ? C.style.tile : 16;
   edge = edge || C.hairline;
   ctx.fillStyle = C.panel;
+  if (C.style && C.style.img) ctx.globalAlpha = 0.82; // the picture shows through a little
   roundRect(ctx, x, y, w, h, r);
   ctx.fill();
+  ctx.globalAlpha = 1;
   ctx.strokeStyle = edge;
   ctx.lineWidth = 1;
   roundRect(ctx, x + 0.5, y + 0.5, w - 1, h - 1, r);
   ctx.stroke();
 }
 
-/** A progress line with a soft glow at its head. */
+/** A progress line in the style's look: gradient with a soft glow at its head, one solid colour, or segments. */
 function paintBar(ctx, x, y, w, h, ratio, from = null, to = null, glow = true, C = COLORS) {
   from = from || C.emberDeep; to = to || C.emberLight;
+  const style = (C.style && C.style.barStyle) || 'gradient';
+  const part = Math.max(0, Math.min(1, Number(ratio) || 0));
+  if (style === 'segmented') {
+    const n = Math.max(8, Math.min(30, Math.round(w / 26))); const gap = Math.max(2, Math.round(h * 0.4));
+    const sw = (w - gap * (n - 1)) / n; const lit = Math.round(part * n);
+    for (let i = 0; i < n; i++) {
+      ctx.fillStyle = i < lit ? (i === lit - 1 ? to : from) : C.track;
+      roundRect(ctx, x + i * (sw + gap), y, sw, h, Math.min(h / 2, 3)); ctx.fill();
+    }
+    return;
+  }
   ctx.fillStyle = C.track;
   roundRect(ctx, x, y, w, h, h / 2);
   ctx.fill();
-  if (!(ratio > 0)) return;
-  const fw = Math.max(h, w * Math.min(1, ratio));
+  if (!(part > 0)) return;
+  const fw = Math.max(h, w * part);
+  if (style === 'solid') {
+    ctx.fillStyle = to;
+    roundRect(ctx, x, y, fw, h, h / 2);
+    ctx.fill();
+    return;
+  }
   const g = ctx.createLinearGradient(x, 0, x + fw, 0);
   g.addColorStop(0, from);
   g.addColorStop(1, to);
@@ -134,6 +209,18 @@ function paintBar(ctx, x, y, w, h, ratio, from = null, to = null, glow = true, C
   ctx.arc(x + fw - h / 2, y + h / 2, h / 2, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
+}
+
+/** The outline of an avatar: a circle, a rounded square or a hexagon (pointy top), size × size at x, y. */
+function shapePath(ctx, shape, x, y, size, radius) {
+  if (shape === 'circle') { ctx.beginPath(); ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2); ctx.closePath(); return; }
+  if (shape === 'hexagon') {
+    const cx = x + size / 2; const cy = y + size / 2; const r = size / 2;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i - Math.PI / 2; const px = cx + r * Math.cos(a); const py = cy + r * Math.sin(a); if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); }
+    ctx.closePath(); return;
+  }
+  roundRect(ctx, x, y, size, size, radius);
 }
 
 // A big figure in a column of fixed width: the full number, made smaller when it is long, and shortened
@@ -170,16 +257,18 @@ function voiceStat(totalSeconds) {
   return h ? [h, 'ч в голосе'] : [Math.floor(s / 60), 'мин в голосе'];
 }
 
-/** Rounded-square avatar in an ember frame; a letter badge when the picture can't be loaded. */
+/** The avatar in an accent frame, in the style's shape; a letter badge when the picture can't be loaded. */
 async function drawSquareAvatar(ctx, url, name, x, y, size, radius, frame = undefined, fw = 4, C = COLORS) {
   if (frame === undefined) frame = C.ember;
+  const shape = (C.style && C.style.avatarShape) || 'rounded';
+  if (C.style && Number.isFinite(C.style.avatarK) && shape === 'rounded') radius = Math.round(size * C.style.avatarK);
   if (frame) {
     ctx.fillStyle = frame;
-    roundRect(ctx, x - fw, y - fw, size + fw * 2, size + fw * 2, radius + fw);
+    shapePath(ctx, shape, x - fw, y - fw, size + fw * 2, radius + fw);
     ctx.fill();
   }
   ctx.save();
-  roundRect(ctx, x, y, size, size, radius);
+  shapePath(ctx, shape, x, y, size, radius);
   ctx.clip();
   try {
     if (!url) throw new Error('no avatar');
@@ -213,6 +302,8 @@ async function drawSquareAvatar(ctx, url, name, x, y, size, radius, frame = unde
 async function drawRankCard(data) {
   const C = data.colors || COLORS; // the server's theme (bot/modules/appearance.js)
   ensureFonts();
+  await prepareStyle(C);
+  const show = { voice: true, coins: true, crystals: true, rank: true, ...(data.show || {}) }; // the metrics the server shows
   const W = 900;
   const H = 376;
   const { canvas, ctx } = makeCanvas(W, H);
@@ -249,7 +340,8 @@ async function drawRankCard(data) {
   ctx.fillText(truncateToWidth(ctx, data.username, right - left - (badgeW ? badgeW + 16 : 0)), left, 88);
 
   let place = '';
-  if (data.rank && data.totalMembers) place = `  ·  #${fmt(data.rank)} из ${fmt(data.totalMembers)}`;
+  if (!show.rank) place = '';
+  else if (data.rank && data.totalMembers) place = `  ·  #${fmt(data.rank)} из ${fmt(data.totalMembers)}`;
   else if (data.rank) place = `  ·  #${fmt(data.rank)}`;
   ctx.fillStyle = C.paper; ctx.globalAlpha = 0.75;
   ctx.font = '17px CardSans, CardFallback';
@@ -261,19 +353,20 @@ async function drawRankCard(data) {
   paintBar(ctx, left, 142, right - left, 10, ratio, null, null, true, C);
 
   // Three groups of two numbers
+  // (a metric the server hides leaves its group; a group with nothing left is not drawn, the others widen)
   const groups = [
-    ['ЭКОНОМИКА', [[data.balance, data.currencyName || 'монеты'], [data.crystals || 0, data.crystalName || 'кристаллы']]],
-    ['АКТИВНОСТЬ', [[data.messageCount, 'сообщений'], voiceStat(data.voiceSeconds)]],
-    ['ОПЫТ', [[data.chatXp ?? 0, 'XP за чат'], [data.voiceXp ?? 0, 'XP за голос']]]
-  ];
+    ['ЭКОНОМИКА', [show.coins && [data.balance, data.currencyName || 'монеты'], show.crystals && [data.crystals || 0, data.crystalName || 'кристаллы']]],
+    ['АКТИВНОСТЬ', [[data.messageCount, 'сообщений'], show.voice && voiceStat(data.voiceSeconds)]],
+    ['ОПЫТ', [[data.chatXp ?? 0, 'XP за чат'], show.voice && [data.voiceXp ?? 0, 'XP за голос']]]
+  ].map(([t, items]) => [t, items.filter(Boolean)]).filter(([, items]) => items.length);
   const gap = 12;
   const gx0 = 36;
   const gy = 198;
   const gh = 142;
-  const gw = (W - gx0 * 2 - gap * 2) / 3;
+  const gw = (W - gx0 * 2 - gap * (groups.length - 1)) / groups.length;
   groups.forEach(([title, items], i) => {
     const gx = gx0 + i * (gw + gap);
-    paintTile(ctx, gx, gy, gw, gh, 16, null, C);
+    paintTile(ctx, gx, gy, gw, gh, null, null, C);
 
     ctx.fillStyle = C.ember;
     roundRect(ctx, gx + 20, gy + 22, 4, 14, 2);
@@ -282,7 +375,7 @@ async function drawRankCard(data) {
     ctx.font = '12px CardSansBold, CardFallbackBold';
     ctx.fillText(title, gx + 32, gy + 34);
 
-    const colW = (gw - 40) / 2;
+    const colW = (gw - 40) / Math.max(2, items.length);
     items.forEach(([value, label], j) => {
       const sx = gx + 20 + j * colW;
       ctx.fillStyle = C.paper;
@@ -293,6 +386,7 @@ async function drawRankCard(data) {
     });
   });
 
+  paintWatermark(ctx, W, H, C);
   return canvas.encode('png');
 }
 
@@ -322,6 +416,7 @@ function renderRankCard(data) {
 async function renderLeaderboard(data) {
   const C = data.colors || COLORS; // the server's theme (bot/modules/appearance.js)
   ensureFonts();
+  await prepareStyle(C);
   const rows = data.rows.slice(0, 10);
   const W = 900;
   const HEADER = 112;
@@ -373,7 +468,7 @@ async function renderLeaderboard(data) {
     const y = HEADER + i * ROW;
     const mid = y + TILE / 2;
     const place = r.rank <= 3 ? medal[r.rank - 1] : null;
-    paintTile(ctx, left, y, right - left, TILE, 16, r.rank === 1 ? `${C.ember}73` : C.hairline, C);
+    paintTile(ctx, left, y, right - left, TILE, null, r.rank === 1 ? `${C.ember}73` : C.hairline, C);
 
     // Place: a filled badge for the first three, a plain number after them
     const bx = left + 16;
@@ -423,8 +518,9 @@ async function renderLeaderboard(data) {
     paintBar(ctx, nx, mid + 9, nw, 6, (Number(r.xp) || 0) / maxXp, from, to, r.rank === 1, C);
   }
 
+  paintWatermark(ctx, W, H, C);
   return canvas.encode('png');
 }
 
 const { limited } = require('../utils/renderQueue'); // at most a few pictures drawn at once
-module.exports = { renderRankCard: limited(renderRankCard), renderLeaderboard: limited(renderLeaderboard), cardKit: { ensureFonts, makeCanvas, paintCard, paintTile, paintBar, drawSquareAvatar, truncateToWidth, roundRect, fmt, loadAvatar, COLORS } };
+module.exports = { renderRankCard: limited(renderRankCard), renderLeaderboard: limited(renderLeaderboard), cardKit: { ensureFonts, makeCanvas, paintCard, paintTile, paintBar, paintWatermark, prepareStyle, shapePath, cardRadius, scrimOf, drawSquareAvatar, truncateToWidth, roundRect, fmt, loadAvatar, COLORS } };

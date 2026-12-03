@@ -2,7 +2,7 @@
 // (bot/modules/appearance.js → palette) with the same kit as the profile card, so all the bot's pictures look alike.
 const { cardKit } = require('./rankCard');
 
-const { ensureFonts, makeCanvas, paintCard, paintTile, drawSquareAvatar, truncateToWidth, roundRect, fmt, COLORS } = cardKit;
+const { ensureFonts, makeCanvas, paintCard, paintTile, paintWatermark, prepareStyle, cardRadius, drawSquareAvatar, truncateToWidth, roundRect, fmt, COLORS } = cardKit;
 
 // «Широкий» format (appearance.js → FORMATS): the picture is 1140 × 302, the plate sits 16 px from the top and left and
 // 31 px from the bottom and right (MEE6's proportions); the empty space stays transparent and holds the soft shadow.
@@ -14,7 +14,8 @@ WIDE.plateH = WIDE.H - WIDE.top - WIDE.bottom; // 255
  * A canvas for a card of this format. Returns { canvas, ctx, W, H }: W × H is the plate to draw on (the context is moved
  * onto it), already painted. «classic» — the plate is the whole picture (w × h).
  */
-function openCard(format, w, h, C, radius = 24) {
+function openCard(format, w, h, C, radius = null) {
+  if (radius === null) radius = cardRadius(C, 24);
   if (format !== 'wide') {
     const { canvas, ctx } = makeCanvas(w, h);
     paintCard(ctx, w, h, C);
@@ -45,10 +46,13 @@ const mark = (ctx, C, x, y, text) => { // the small accent line with a caption: 
 async function renderLevelUpCard(d) {
   ensureFonts();
   const C = d.colors || COLORS;
+  await prepareStyle(C);
+  if (d.format === 'compact') return renderCompactCard(d, C);
   const wide = d.format === 'wide';
   const { canvas, ctx, W, H } = openCard(d.format, 900, 260, C);
+  const R = cardRadius(C, 24);
   // a soft glow of the accent behind the ring
-  ctx.save(); roundRect(ctx, 0, 0, W, H, 24); ctx.clip();
+  ctx.save(); roundRect(ctx, 0, 0, W, H, R); ctx.clip();
   const glow = ctx.createRadialGradient(W - 140, H / 2, 10, W - 140, H / 2, 220);
   glow.addColorStop(0, `${C.ember}40`); glow.addColorStop(1, `${C.ember}00`);
   ctx.fillStyle = glow; ctx.fillRect(W - 380, 0, 380, H);
@@ -62,6 +66,7 @@ async function renderLevelUpCard(d) {
 
   const left = wide ? 246 : 232; const ringX = W - 140; const maxW = ringX - 100 - left;
   ctx.textBaseline = 'alphabetic';
+  ctx.font = '15px CardSansBold, CardFallbackBold';
   ctx.fillStyle = C.ember; mark(ctx, C, left, 74, truncateToWidth(ctx, d.headline || 'НОВЫЙ УРОВЕНЬ', maxW));
   ctx.fillStyle = C.paper; ctx.font = '40px CardSansBold, CardFallbackBold';
   let px = 40;
@@ -89,6 +94,43 @@ async function renderLevelUpCard(d) {
   ctx.fillText(lv, ringX, H / 2 - 6);
   ctx.fillStyle = C.fog; ctx.font = '14px CardSansBold, CardFallbackBold'; ctx.fillText('УРОВЕНЬ', ringX, H / 2 + 32);
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  paintWatermark(ctx, W, H, C);
+  return canvas.encode('png');
+}
+
+/**
+ * «Компактный» format of the level-up, welcome and farewell cards: a low strip 900 × 170 — the avatar, a small headline,
+ * the name, one line under it, and a big figure on the right (the level, or the member count).
+ * d: { username, avatarURL, headline, line, figure, figureLabel }.
+ */
+async function renderCompactCard(d, C) {
+  const W = 900; const H = 170;
+  const { canvas, ctx } = makeCanvas(W, H);
+  paintCard(ctx, W, H, C);
+  const size = 112;
+  await drawSquareAvatar(ctx, d.avatarURL, d.username, 32, (H - size) / 2, size, 24, undefined, 3, C);
+  const figure = d.figure !== undefined ? String(d.figure) : fmt(d.level);
+  const figureLabel = d.figureLabel !== undefined ? d.figureLabel : 'УРОВЕНЬ';
+  ctx.font = '48px CardMonoBold, CardFallbackBold';
+  const figW = figure ? Math.max(90, ctx.measureText(figure).width) : 0;
+  const left = 176; const right = W - 36; const maxW = right - left - (figW ? figW + 32 : 0);
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = '15px CardSansBold, CardFallbackBold';
+  ctx.fillStyle = C.ember; mark(ctx, C, left, 52, truncateToWidth(ctx, d.headline || 'НОВЫЙ УРОВЕНЬ', maxW - 14));
+  ctx.fillStyle = C.paper; let px = 34; ctx.font = `${px}px CardSansBold, CardFallbackBold`;
+  while (px > 22 && ctx.measureText(d.username).width > maxW) { px -= 2; ctx.font = `${px}px CardSansBold, CardFallbackBold`; }
+  ctx.fillText(truncateToWidth(ctx, d.username, maxW), left, 98);
+  const from = Number.isFinite(Number(d.oldLevel)) ? Number(d.oldLevel) : Math.max(0, (d.level || 1) - 1);
+  const line = d.line !== undefined ? d.line : `Уровень ${fmt(from)} → ${fmt(d.level)}${d.reward ? ` · ${d.reward}` : ''}`;
+  ctx.fillStyle = C.fog; ctx.font = '18px CardSans, CardFallback';
+  ctx.fillText(truncateToWidth(ctx, line, maxW), left, 130);
+  if (figure) {
+    ctx.textAlign = 'right'; ctx.fillStyle = C.emberLight; ctx.font = '48px CardMonoBold, CardFallbackBold';
+    ctx.fillText(figure, right, 100);
+    if (figureLabel) { ctx.fillStyle = C.fog; ctx.font = '13px CardSansBold, CardFallbackBold'; ctx.fillText(figureLabel, right, 126); }
+    ctx.textAlign = 'left';
+  }
+  paintWatermark(ctx, W, H, C);
   return canvas.encode('png');
 }
 
@@ -134,6 +176,7 @@ function glyph(ctx, C, kind, cx, cy, s, color) { // rock, paper, scissors as sim
 async function renderGameCard(d) {
   ensureFonts();
   const C = d.colors || COLORS;
+  await prepareStyle(C);
   const W = 900; const H = 300;
   const { canvas, ctx } = makeCanvas(W, H);
   paintCard(ctx, W, H, C);
@@ -183,20 +226,27 @@ async function renderGameCard(d) {
     const NAMES = { rock: 'Камень', scissors: 'Ножницы', paper: 'Бумага' };
     const colorOf = { win: GOOD, lose: BAD, draw: C.ember }[d.result] || C.ember;
     const tw = 300; const th = 170; const y = 84;
-    const tiles = [[left, 'Вы', d.you, d.result === 'win' ? GOOD : d.result === 'lose' ? C.fog : C.ember], [right - tw, 'Бот', d.bot, d.result === 'lose' ? BAD : d.result === 'win' ? C.fog : C.ember]];
+    // a duel (d.opponent): the names of both players instead of «Вы» and «Бот»
+    const tiles = [[left, d.opponent ? d.player || 'Игрок' : 'Вы', d.you, d.result === 'win' ? GOOD : d.result === 'lose' ? C.fog : C.ember], [right - tw, d.opponent || 'Бот', d.bot, d.result === 'lose' ? BAD : d.result === 'win' ? C.fog : C.ember]];
     for (const [x, who, kind, col] of tiles) {
-      paintTile(ctx, x, y, tw, th, 18, `${col}88`, C);
+      paintTile(ctx, x, y, tw, th, null, `${col}88`, C);
       glyph(ctx, C, kind, x + 70, y + th / 2, 92, col);
-      ctx.fillStyle = C.fog; ctx.font = '15px CardSansBold, CardFallbackBold'; ctx.fillText(who.toUpperCase(), x + 136, y + 70);
+      ctx.fillStyle = C.fog; ctx.font = '15px CardSansBold, CardFallbackBold'; ctx.fillText(truncateToWidth(ctx, who.toUpperCase(), tw - 150), x + 136, y + 70);
       ctx.fillStyle = C.paper; ctx.font = '26px CardSansBold, CardFallbackBold'; ctx.fillText(truncateToWidth(ctx, NAMES[kind] || kind, tw - 150), x + 136, y + 104);
     }
-    ctx.fillStyle = colorOf; ctx.textAlign = 'center'; ctx.font = '40px CardSansBold, CardFallbackBold';
-    ctx.fillText({ win: 'Победа!', lose: 'Поражение', draw: 'Ничья' }[d.result] || '', W / 2, y + th / 2 + 2);
-    ctx.fillStyle = C.fog; ctx.font = '16px CardSans, CardFallback'; ctx.fillText('против бота', W / 2, y + th / 2 + 30);
+    // the word between the tiles: smaller when it would touch them
+    const verdict = { win: 'Победа!', lose: 'Поражение', draw: 'Ничья' }[d.result] || '';
+    const room = right - left - tw * 2 - 24; let vpx = 40;
+    ctx.font = `${vpx}px CardSansBold, CardFallbackBold`;
+    while (vpx > 22 && ctx.measureText(verdict).width > room) { vpx -= 2; ctx.font = `${vpx}px CardSansBold, CardFallbackBold`; }
+    ctx.fillStyle = colorOf; ctx.textAlign = 'center';
+    ctx.fillText(verdict, W / 2, y + th / 2 + 2);
+    ctx.fillStyle = C.fog; ctx.font = '16px CardSans, CardFallback'; ctx.fillText(d.opponent ? 'дуэль' : 'против бота', W / 2, y + th / 2 + 30);
     ctx.textAlign = 'left';
   }
+  paintWatermark(ctx, W, H, C);
   return canvas.encode('png');
 }
 
 const { limited } = require('../utils/renderQueue'); // at most a few pictures drawn at once
-module.exports = { openCard, WIDE, renderLevelUpCard: limited(renderLevelUpCard), renderGameCard: limited(renderGameCard) };
+module.exports = { openCard, WIDE, renderCompactCard, mark, renderLevelUpCard: limited(renderLevelUpCard), renderGameCard: limited(renderGameCard) };

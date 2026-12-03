@@ -1,81 +1,119 @@
-// «Оформление»: the theme of the bot's pictures and messages, and for each kind of message whether it is a picture card,
-// a text, or both (bot/modules/appearance.js). Tabs: Тема, Уровни, Достижения, Мини-игры, Голосовые комнаты. The previews
-// are the real cards, drawn by the bot's own code with sample data.
+// «Оформление»: one design system for everything the bot draws and writes (bot/modules/appearance.js, appearance v2).
+// Five tabs: Палитра и стиль · Профиль, уровни и достижения · Сообщество и вход · Игры, медиа и события · Служебные и
+// модерация. The previews are the real cards, drawn by the bot's own code with sample data in the look the form holds now.
 const express = require('express');
 const { ensureGuildAccess } = require('../../middleware/ensureGuildAccess');
 const { getGuild } = require('../../discordApi');
 const { saved, getSettings } = require('../../utils/common');
+const { wantsJson } = require('../../middleware/fetchProtocol');
 
 const router = express.Router();
 const ap = () => require('../../../bot/modules/appearance');
 
-// tab -> the kinds of messages on it
-const TABS = {
-  appearance: [],
-  'appearance-levels': ['levelUp', 'profile', 'top'],
-  'appearance-achievements': ['achievement'],
-  'appearance-fun': ['fun'],
-  'appearance-voice': ['voicePanel']
-};
+// tab (page) -> its part of bot/modules/appearance.js → PAGES
+const TABS = { appearance: 'palette', 'appearance-levels': 'levels', 'appearance-community': 'community', 'appearance-fun': 'fun', 'appearance-mod': 'mod' };
+// the addresses of the tabs before appearance v2 lead to the tab that has their settings now
+const OLD = { 'appearance-achievements': 'appearance-levels#look-achievement', 'appearance-voice': 'appearance-community#look-voicePanel' };
 
-for (const [page, keys] of Object.entries(TABS)) {
+for (const [page, part] of Object.entries(TABS)) {
+  const keys = () => ap().PAGES[part];
   router.get(`/:guildId/${page}`, ensureGuildAccess, async (req, res) => {
     const { guildId } = req.params;
     const [guild, settings] = await Promise.all([getGuild(guildId), getSettings(guildId)]);
-    const look = ap().read(settings);
+    const mc = require('../../../bot/utils/moduleConfig');
     res.render('dashboard/appearance', {
-      guild, settings, look, AP: ap(), keys, page, active: page,
+      guild, settings, look: ap().read(settings), v2: ap().v2(settings), AP: ap(), keys: keys(), page, part, active: page,
+      brand: mc.read(settings, 'brand'), polls: mc.read(settings, 'polls'),
       features: require('../../../bot/utils/features'),
-      voiceSections: page === 'appearance-voice' ? require('../../../bot/modules/voiceRoom').SECTIONS : null
+      voiceSections: part === 'community' ? require('../../../bot/modules/voiceRoom').SECTIONS : null
     });
   });
 
   router.post(`/:guildId/${page}`, ensureGuildAccess, async (req, res) => {
     const { guildId } = req.params;
     const settings = await getSettings(guildId);
-    const look = ap().applyForm(settings, req.body, page === 'appearance' ? [] : keys);
+    const look = ap().applyForm(settings, req.body, part === 'palette' ? [] : keys());
+    const errors = look.errors || {};
+    if (Object.keys(errors).length) { // nothing is saved: the texts go under the fields
+      if (wantsJson(req)) return res.status(422).json({ ok: false, error: 'Не сохранено: проверьте отмеченные поля', code: 'invalid', fieldErrors: errors });
+      return res.redirect(`/dashboard/${guildId}/${page}?invalid=1&err=${Object.keys(errors).join(',')}`);
+    }
     await settings.save();
     ap().forget(guildId);
+    try { require('../../../bot/modules/branding').forget(guildId); } catch { /* the bot is not in this process */ }
     let flag = 'saved';
     // the room panel already posted on the server takes the new look at once
-    if (page === 'appearance-voice' || page === 'appearance') {
+    if (part === 'community' || part === 'palette') {
       const i18n = require('../../../i18n');
-      const payload = require('../../../bot/modules/voiceRoom').panelPayload({ lang: i18n.langOf(guildId), look });
+      const payload = require('../../../bot/modules/voiceRoom').panelPayload({ lang: i18n.langOf(guildId), look: ap().read(settings) });
       const edited = await require('../../../services/panelMessages').editPanel(settings, payload, { channel: 'tempVoicePanelChannelId', message: 'tempVoicePanelMessageId' },
         (b) => i18n.translatePayload(b, i18n.langOf(guildId))).catch(() => false);
-      if (edited && page === 'appearance-voice') flag = 'lookpanel';
+      if (edited && part === 'community') flag = 'lookpanel';
     }
     res.redirect(saved(guildId, page, flag));
   });
 }
+for (const [old, to] of Object.entries(OLD)) {
+  router.get(`/:guildId/${old}`, ensureGuildAccess, (req, res) => res.redirect(301, `/dashboard/${req.params.guildId}/${to}`));
+}
 
-// ---- previews: the real cards with sample data, in the theme of the form (?theme=&accent=) or the saved one ----
+// ---- previews: the real cards with sample data, in the look the form holds now (the query) or the saved one ----
 const SAMPLE = { level: 12, xpIntoLevel: 340, xpNeeded: 900, balance: 1520, crystals: 7, messageCount: 812, voiceSeconds: 41000, chatXp: 5040, voiceXp: 3010, rank: 3, totalMembers: 120 };
+const HEX6 = /^#?[0-9a-f]{6}$/i;
+const hexQ = (v) => (HEX6.test(String(v || '')) ? `#${String(v).replace('#', '').toLowerCase()}` : null);
+
+/** The look of the preview: the saved one with what the form changed (only known values are taken). */
+function lookOf(settings, q) {
+  const A = ap();
+  const look = A.read(settings);
+  if (A.THEMES[q.theme]) look.theme = q.theme;
+  if ('accent' in q) look.accent = hexQ(q.accent);
+  if ('pal' in q) for (const k of ['bg', 'panel', 'paper', 'fog']) look.palette[k] = hexQ(q[`pal_${k}`]);
+  if ('radius' in q) {
+    look.card = { ...look.card,
+      radius: A.CARD_ENUMS.radius.includes(q.radius) ? q.radius : look.card.radius,
+      avatarShape: A.CARD_ENUMS.avatarShape.includes(q.avatar) ? q.avatar : look.card.avatarShape,
+      barStyle: A.CARD_ENUMS.barStyle.includes(q.bar) ? q.bar : look.card.barStyle,
+      bgImageUrl: q.bg ? A.imageUrl(q.bg) : null,
+      bgDim: Math.max(0, Math.min(85, Number(q.dim) || 0)),
+      bgBlur: Math.max(0, Math.min(12, Number(q.blur) || 0)),
+      watermark: q.wm === '1' };
+  }
+  if (q.m) { // the profile's metrics: "vcxr" — voice, coins, crystals, rank
+    look.targets.profile.metrics = { voice: q.m.includes('v'), coins: q.m.includes('c'), crystals: q.m.includes('x'), rank: q.m.includes('r') };
+  }
+  return look;
+}
+
 router.get('/:guildId/appearance/preview/:kind.png', ensureGuildAccess, async (req, res) => {
   const { guildId, kind } = req.params;
   const settings = await getSettings(guildId);
-  const look = ap().read(settings);
-  if (ap().THEMES[req.query.theme]) look.theme = req.query.theme;
-  if ('accent' in req.query) look.accent = /^#?[0-9a-f]{6}$/i.test(String(req.query.accent)) ? `#${String(req.query.accent).replace('#', '').toLowerCase()}` : null;
+  const look = lookOf(settings, req.query);
   const headline = String(req.query.headline || '').slice(0, 60) || null;
-  const fmtOf = (key) => (['classic', 'wide'].includes(req.query.format) ? req.query.format : look.targets[key].format);
-  const colors = ap().palette(look);
+  const fmtOf = (key) => (['classic', 'wide', 'compact'].includes(req.query.format) && ap().formatsOf(key).includes(req.query.format) ? req.query.format : look.targets[key].format);
+  const client = require('../../botBridge').getClient?.();
+  const g = client?.guilds?.cache?.get(guildId);
+  const serverName = g?.name || 'Ваш сервер';
+  const colors = ap().palette(look, { watermark: serverName, bgImageUrl: kind === 'welcome' ? ap().imageUrl(req.query.wbg) || look.targets.welcome.bgImageUrl : null });
   const name = req.user?.global_name || req.user?.username || 'Участник';
   const avatarURL = req.user?.avatar ? `https://cdn.discordapp.com/avatars/${req.user.id}/${req.user.avatar}.png?size=256` : null;
   const cards = require('../../../bot/modules/lookCards');
   const rank = require('../../../bot/modules/rankCard');
+  const welcome = require('../../../bot/modules/welcomeCard');
   let png;
   try {
-    if (kind === 'levelup') png = await cards.renderLevelUpCard({ username: name, avatarURL, level: 12, oldLevel: 11, reward: `+3 ${settings.crystalName || 'кристаллы'} · роль Активист`, server: 'Ваш сервер', headline: headline || look.targets.levelUp.headline, format: fmtOf('levelUp'), colors });
-    else if (kind === 'profile') png = await rank.renderRankCard({ ...SAMPLE, username: name, avatarURL, currencyName: settings.currencyName || 'монеты', crystalName: settings.crystalName || 'кристаллы', colors });
-    else if (kind === 'top') png = await rank.renderLeaderboard({ heading: 'Таблица лидеров', title: 'Ваш сервер', page: 1, pages: 3, colors,
+    if (kind === 'levelup') png = await cards.renderLevelUpCard({ username: name, avatarURL, level: 12, oldLevel: 11, reward: `+3 ${settings.crystalName || 'кристаллы'} · роль Активист`, server: serverName, headline: headline || look.targets.levelUp.headline, format: fmtOf('levelUp'), colors });
+    else if (kind === 'profile') png = await rank.renderRankCard({ ...SAMPLE, username: name, avatarURL, currencyName: settings.currencyName || 'монеты', crystalName: settings.crystalName || 'кристаллы', show: look.targets.profile.metrics, colors });
+    else if (kind === 'top') png = await rank.renderLeaderboard({ heading: 'Таблица лидеров', title: serverName, page: 1, pages: 3, colors,
       rows: [[name, 31, 18400], ['Лиса', 27, 14100], ['Ник', 24, 11800], ['Макс', 19, 7600], ['Аня', 15, 5200]].map(([n, level, xp], i) => ({ rank: i + 1, name: n, level, xp, avatarURL: i === 0 ? avatarURL : null })) });
     else if (kind === 'achievement') png = await require('../../../bot/modules/achievements').renderCard({ achievement: { name: 'Болтун', description: 'Написать 1 000 сообщений на сервере', rarity: 'rare', category: 'messages' }, userName: name, avatarUrl: avatarURL, colors, headline: headline || look.targets.achievement.headline, format: fmtOf('achievement') });
     else if (kind === 'dice') png = await cards.renderGameCard({ game: 'dice', rolls: [3, 6, 2], sides: 6, player: name, colors });
     else if (kind === 'coin') png = await cards.renderGameCard({ game: 'coinflip', heads: true, player: name, colors });
     else if (kind === '8ball') png = await cards.renderGameCard({ game: '8ball', question: 'Повезёт ли мне сегодня?', answer: 'Знаки говорят: да.', mood: 'good', player: name, colors });
     else if (kind === 'rps') png = await cards.renderGameCard({ game: 'rps', you: 'paper', bot: 'rock', result: 'win', player: name, colors });
-    else if (kind === 'welcome') png = await require('../../../bot/modules/welcomeCard').renderWelcomeCard({ username: name, avatarURL, serverName: require('../../botBridge').getClient()?.guilds?.cache?.get(guildId)?.name || 'Ваш сервер', memberCount: require('../../botBridge').getClient()?.guilds?.cache?.get(guildId)?.memberCount || 128, colors });
+    else if (kind === 'duel') png = await cards.renderGameCard({ game: 'rps', you: 'scissors', bot: 'paper', result: 'win', player: name, opponent: 'Лиса', colors });
+    else if (kind === 'welcome') png = await welcome.renderWelcomeCard({ username: name, avatarURL, serverName, memberCount: g?.memberCount || 128, format: fmtOf('welcome'), headline: headline || look.targets.welcome.headline, colors });
+    else if (kind === 'leave') png = await welcome.renderWelcomeCard({ username: name, avatarURL, serverName, memberCount: (g?.memberCount || 128) - 1, format: fmtOf('leave'), headline: headline || look.targets.leave.headline, leave: true, colors });
     else return res.status(404).end();
   } catch (err) {
     return res.status(500).end();
@@ -84,3 +122,5 @@ router.get('/:guildId/appearance/preview/:kind.png', ensureGuildAccess, async (r
 });
 
 module.exports = router;
+module.exports.TABS = TABS;
+module.exports.lookOf = lookOf;

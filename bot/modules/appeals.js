@@ -378,6 +378,15 @@ async function punishmentDm(guild, userId, text, settings, kind = null, { reach 
   const payload = { content: `${text}\n— сервер **${guild.name}**`.slice(0, 2000) };
   if (row.components.length) payload.components = [row];
   else if (kind) payload.content = `${text}${appealHint(settings, kind)}\n— сервер **${guild.name}**`.slice(0, 2000);
+  // «Оформление» → «Служебные и модерация»: the DM in a frame of the severity's colour instead of plain text
+  const look = settings && settings.appearance !== undefined ? require('./appearance').read(settings) : null;
+  if (look && look.targets.mod.dmStyle === 'embed') {
+    const { EmbedBuilder } = require('discord.js');
+    const e = new EmbedBuilder().setDescription(payload.content.replace(/\n— сервер \*\*[^\n]*\*\*$/, '').slice(0, 4000)).setFooter({ text: guild.name.slice(0, 100) });
+    const color = require('./appearance').severityColor(look, kind || 'warn');
+    if (color !== null) e.setColor(color);
+    payload.embeds = [e]; delete payload.content;
+  }
   try {
     const message = await guild.client.users.send(userId, payload);
     return { message: message || true, delivered: true, skipped: false, pass };

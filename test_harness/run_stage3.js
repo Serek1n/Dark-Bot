@@ -182,7 +182,7 @@ const json = (x) => JSON.stringify(x, (k, v) => (typeof v === 'bigint' ? String(
   const post = (p, body) => fetch(base + p, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body).toString() });
 
   await test('panel: the pages of polls, mini-games and reminders open with their settings, tables and the scope block', async () => {
-    for (const [pg, must] of [['polls', ['name="creatorRoles"', 'name="barFull"', '/scope/polls', 'Аноним?']], ['fun', ['name="bets"', 'name="answersGood"', '/scope/fun', 'name="8ball"']], ['reminders', ['name="dmOnly"', 'позвонить', '/reminders/', '/scope/reminders']]]) {
+    for (const [pg, must] of [['polls', ['name="creatorRoles"', '/appearance-fun#look-polls', '/scope/polls', 'Аноним?']], ['fun', ['name="bets"', 'name="answersGood"', '/scope/fun', 'name="8ball"']], ['reminders', ['name="dmOnly"', 'позвонить', '/reminders/', '/scope/reminders']]]) {
       const r = await fetch(`${base}/${pg}`); const html = await r.text();
       assert.strictEqual(r.status, 200, pg + ' ' + html.slice(0, 300));
       for (const m of must) assert(html.includes(m), pg + ': ' + m);
@@ -204,7 +204,8 @@ const json = (x) => JSON.stringify(x, (k, v) => (typeof v === 'bigint' ? String(
   });
   await test('panel: «Базовые настройки» — the look of replies, the file out and in, a module reset', async () => {
     let html = await (await fetch(base + '/settings')).text();
-    for (const m of ['name="colorSuccess"', 'name="dateStyle"', '/settings/export', '/settings/import', '/settings/reset-module']) assert(html.includes(m), m);
+    // the colours, marks, footer and dates of replies moved to «Оформление → Палитра и стиль» (appearance v2); the privacy switch stays
+    for (const m of ['name="ephemeral"', '/appearance"', '/settings/export', '/settings/import', '/settings/reset-module']) assert(html.includes(m), m);
     const file = await (await fetch(base + '/settings/export')).json();
     assert(file.format === 'dark-settings/1' && file.settings.welcomeChannelId === CH, 'export');
     file.settings.welcomeMessage = 'Из файла';

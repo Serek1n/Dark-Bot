@@ -132,7 +132,7 @@ async function buildTopPage(client, guild, requestedPage, userId, category = 'to
         };
       })
     );
-    const data = { heading: c.heading, title: guild.name, rows, page: page + 1, pages, colors: appearance.palette(look) };
+    const data = { heading: c.heading, title: guild.name, rows, page: page + 1, pages, colors: appearance.palette(look, { watermark: guild.name }) };
     const key = `${guild.id}:${cat}:${page}:${require('../../i18n').currentLang()}`;
     const sig = JSON.stringify(data);
     const hit = pngCache.get(key);

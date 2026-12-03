@@ -1,3 +1,4 @@
+const { AttachmentBuilder } = require('discord.js');
 const { getOrCreateSettings } = require('../modules/leveling');
 const { fillTemplate } = require('./guildMemberAdd');
 const { saveSnapshot } = require('../modules/memberRestore');
@@ -18,7 +19,22 @@ module.exports = {
     const who = { id: member.id, displayName: name, user: member.user, guild: member.guild };
     const { buildMessage } = require('../utils/messageBuilder');
     const images = { avatar: member.user?.displayAvatarURL?.({ extension: 'png', size: 256 }), icon: member.guild.iconURL?.({ extension: 'png', size: 256 }) };
-    const built = buildMessage({ text: settings.leaveMessage, embed: settings.leaveEmbed, fill: (t) => fillTemplate(t, who, false), images });
-    if (built.content || built.embeds.length) channel.send({ ...built, allowedMentions: { parse: [] } }).catch(() => {});
+    // «Оформление» → «Сообщество и вход»: a farewell card with the message, in the server's theme
+    const ap = require('../modules/appearance');
+    const look = ap.read(settings); const shape = look.targets.leave;
+    const canAttach = !channel.permissionsFor || channel.permissionsFor(member.guild.members.me)?.has?.('AttachFiles') !== false;
+    const withCard = shape.card && canAttach;
+    const built = buildMessage({ text: settings.leaveMessage, embed: settings.leaveEmbed, fill: (t) => fillTemplate(t, who, false), images, attachmentImage: withCard ? 'attachment://leave.png' : null });
+    const payload = { ...built, allowedMentions: { parse: [] } };
+    if (withCard) {
+      try {
+        const png = await require('../modules/welcomeCard').renderWelcomeCard({
+          username: name, avatarURL: images.avatar, serverName: member.guild.name, memberCount: member.guild.memberCount,
+          format: shape.format, headline: shape.headline, leave: true, colors: ap.palette(look, { watermark: member.guild.name })
+        });
+        payload.files = [new AttachmentBuilder(png, { name: 'leave.png' })];
+      } catch { /* the text still goes out */ }
+    }
+    if (payload.content || payload.embeds.length || payload.files) channel.send(payload).catch(() => {});
   }
 };

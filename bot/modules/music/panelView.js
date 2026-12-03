@@ -42,7 +42,10 @@ function progressLine(position, track) {
  */
 function renderPanel(state) {
   const track = state.playing;
-  const embed = new EmbedBuilder().setColor(EMBER);
+  // «Оформление» → «Игры, медиа и события»: the theme's colour, the queue rows, who asked for the track, the cover
+  const ap = require('../appearance');
+  const view = (state.look && state.look.targets && state.look.targets.musicPanel) || ap.read(null).targets.musicPanel;
+  const embed = new EmbedBuilder().setColor(view.themeColor ? ap.embedColor(state.look) : EMBER);
 
   if (!track) {
     embed.setDescription('Очередь закончилась. Добавьте трек через `/play`.');
@@ -54,18 +57,19 @@ function renderPanel(state) {
     .setTitle(track.title.length > 250 ? `${track.title.slice(0, 250)}…` : track.title)
     .setDescription(progressLine(state.position || 0, track))
     .addFields(
-      { name: 'Заказал', value: `<@${track.requestedBy}>`, inline: true },
+      ...(view.showRequester && track.requestedBy ? [{ name: 'Заказал', value: `<@${track.requestedBy}>`, inline: true }] : []),
       { name: 'Громкость', value: `\`${volumeBar(state.volume)}\``, inline: true },
       { name: 'Повтор', value: loop.text, inline: true }
     );
   if (track.url && /^https?:/.test(track.url)) embed.setURL(track.url);
-  if (track.thumbnail) embed.setThumbnail(track.thumbnail);
+  if (track.thumbnail && view.showCover) embed.setThumbnail(track.thumbnail);
 
-  if (state.tracks.length) {
-    const lines = state.tracks.slice(0, 4).map((t, i) => `\`${i + 1}.\` ${t.title.length > 60 ? `${t.title.slice(0, 60)}…` : t.title}${t.duration && t.duration !== '—' ? ` · ${t.duration}` : ''}`);
-    if (state.tracks.length > 4) lines.push(`…и ещё ${state.tracks.length - 4}`);
+  const rows = view.showQueueCount;
+  if (state.tracks.length && rows > 0) {
+    const lines = state.tracks.slice(0, rows).map((t, i) => `\`${i + 1}.\` ${t.title.length > 60 ? `${t.title.slice(0, 60)}…` : t.title}${t.duration && t.duration !== '—' ? ` · ${t.duration}` : ''}`);
+    if (state.tracks.length > rows) lines.push(`…и ещё ${state.tracks.length - rows}`);
     embed.addFields({ name: `Далее · ${state.tracks.length}`, value: lines.join('\n') });
-  }
+  } else if (state.tracks.length) embed.addFields({ name: 'Далее', value: `в очереди ${state.tracks.length}`, inline: true });
   const footer = [SOURCE[track.from] || SOURCE[track.source] || null, state.playlist ? `Плейлист «${state.playlist.name}»` : null].filter(Boolean).join(' · ');
   if (footer) embed.setFooter({ text: footer });
 

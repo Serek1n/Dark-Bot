@@ -51,7 +51,9 @@ function payloadFor(rec) {
       })));
     }
   }
-  const embed = new EmbedBuilder().setColor(0x9a93ff).setDescription(String(rec.content).slice(0, 4000));
+  // «Оформление» → «Сообщество и вход»: the frame takes the theme's colour when the server asks for it
+  const ap = require('./appearance'); const look = rec.guildId ? ap.peek(rec.guildId) : null;
+  const embed = new EmbedBuilder().setColor(look && look.targets.panels.themeColor ? ap.embedColor(look) : 0x9a93ff).setDescription(String(rec.content).slice(0, 4000));
   return { embeds: [embed], components: rows, allowedMentions: { parse: [] } };
 }
 

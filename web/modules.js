@@ -67,7 +67,7 @@ const n = (v) => Number(v || 0);
 // these too (they lose their sense without it). stats: the numbers on the home page — [{ value, label }], the first
 // one also goes into the module list. field: the on/off flag when the module is not in bot/utils/features.js.
 const MOD_PAGES = ['moderation', 'moderation-punishments', 'moderation-warnings', 'moderation-auto', 'moderation-log', 'moderation-settings'];
-const LOOK_PAGES = ['appearance', 'appearance-levels', 'appearance-achievements', 'appearance-fun', 'appearance-voice'];
+const LOOK_PAGES = ['appearance', 'appearance-levels', 'appearance-community', 'appearance-fun', 'appearance-mod'];
 const VOICE_PAGES = ['temp-voice', 'temp-voice-rooms', 'temp-voice-panel', 'temp-voice-access', 'temp-voice-roles', 'temp-voice-auto', 'temp-voice-stats', 'temp-voice-settings'];
 const LAYOUT = [
   // ---- Активность и экономика ----
@@ -175,8 +175,8 @@ const LAYOUT = [
     stats: async (g) => { const { Community } = db(); const c = await Community.findOne(where(g)); return [{ value: c ? c.votes : 0, label: c ? 'голосов в каталоге' : 'не в каталоге' }]; } },
   // ---- Настройки панели (not modules: no switch, not counted) ----
   // the theme and the look of the bot's messages (bot/modules/appearance.js); the defaults are the look
-  { key: 'appearance', group: 'system', title: 'Оформление', desc: 'Тема бота, картинки-карточки и тексты: новый уровень, профиль, топ, достижения, мини-игры, панель комнаты', pages: LOOK_PAGES,
-    keywords: 'тема цвета карточка картинка',
+  { key: 'appearance', group: 'system', title: 'Оформление', desc: 'Единый стиль бота: палитра, карточки, приветствие, игры, музыка, голосования и модерация', pages: LOOK_PAGES,
+    keywords: 'тема цвета палитра карточка картинка фон скругление аватар приветствие прощание музыка модерация',
     stats: async (g) => {
       const { GuildSettings } = db();
       const ap = require('../bot/modules/appearance');
@@ -222,7 +222,7 @@ const PAGE_LABELS = { leveling: 'Начисление', 'leveling-rewards': 'Н�
   'temp-voice': 'Обзор', 'temp-voice-rooms': 'Создание комнат', 'temp-voice-panel': 'Панель управления', 'temp-voice-access': 'Права доступа',
   'temp-voice-roles': 'Голосовые роли', 'temp-voice-auto': 'Автоматизация', 'temp-voice-stats': 'Статистика', 'temp-voice-settings': 'Настройки',
   achievements: 'Обзор', 'achievements-catalog': 'Каталог', 'achievements-edit': 'Создать', 'achievements-members': 'Участники', 'achievements-settings': 'Настройки',
-  appearance: 'Тема', 'appearance-levels': 'Уровни', 'appearance-achievements': 'Достижения', 'appearance-fun': 'Мини-игры', 'appearance-voice': 'Голосовые комнаты',
+  appearance: 'Палитра и стиль', 'appearance-levels': 'Профиль, уровни и достижения', 'appearance-community': 'Сообщество и вход', 'appearance-fun': 'Игры, медиа и события', 'appearance-mod': 'Служебные и модерация',
   'server-stats': 'Обзор', 'server-stats-channels': 'Каналы-счётчики',
   economy: 'Валюты и награды', shop: 'Магазин', 'economy-bank': 'Центробанк', 'economy-treasury': 'Казна и цели', 'economy-deals': 'Сделки и коды', 'economy-journal': 'Журнал' };
 // A page shown only while one of these economy sections is on (bot/modules/econ/config.js).
@@ -236,7 +236,7 @@ const pageVisible = (page, settings) => !PAGE_LATER.has(page) && (!PAGE_NEEDS[pa
 // its preview beside it (the messages builder turns to it itself while its preview is open, see js/ui.js).
 const WIDE_PAGES = new Set(['overview', 'features', 'changelog', 'leaderboard', 'leveling-data', 'channel-boosts', 'achievements', 'achievements-catalog',
   'achievements-members', 'alerts', 'community', 'custom-commands', 'economy-deals', 'economy-journal', 'logs', 'moderation', 'moderation-punishments',
-  'moderation-warnings', 'moderation-log', 'tickets-list', 'music', 'reaction-roles', 'server-stats', 'server-stats-channels', 'shop', 'temp-voice', 'temp-voice-stats', 'giveaways', 'polls']);
+  'moderation-warnings', 'moderation-log', 'tickets-list', 'music', 'reaction-roles', 'server-stats', 'server-stats-channels', 'shop', 'temp-voice', 'temp-voice-stats', 'giveaways', 'polls', 'appearance']);
 const SPLIT_PAGES = new Set([]);
 const layoutOf = (page) => (SPLIT_PAGES.has(page) ? 'layout-split-custom' : WIDE_PAGES.has(page) ? 'layout-wide' : 'layout-form');
 

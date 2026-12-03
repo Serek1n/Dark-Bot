@@ -298,17 +298,20 @@ function wrap(ctx, text, width, lines) {
 /** The picture «ДОСТИЖЕНИЕ РАЗБЛОКИРОВАНО!»: the icon or picture, the name, the description, who got it, the rarity. */
 async function renderCard({ achievement: a, userName, avatarUrl = null, more = 0, colors = null, headline = null, format = 'classic' }) {
   if (format === 'wide') return renderWideCard({ achievement: a, userName, avatarUrl, more, colors, headline });
-  const { ensureFonts, makeCanvas, truncateToWidth, drawSquareAvatar, COLORS: BASE } = require('./rankCard').cardKit;
+  const { ensureFonts, makeCanvas, truncateToWidth, drawSquareAvatar, paintCard, paintWatermark, prepareStyle, cardRadius, COLORS: BASE } = require('./rankCard').cardKit;
   const COLORS = colors || BASE; // the server's theme (appearance.js); the rarity keeps its own colour
   ensureFonts();
+  await prepareStyle(COLORS);
   const { canvas, ctx } = makeCanvas(CARD_W, CARD_H);
   const rar = RARITY[a.rarity] || RARITY.common;
-  // the background: DARK's dark plate with a glow of the rarity's colour behind the icon
-  ctx.fillStyle = COLORS.bg; ctx.beginPath(); ctx.roundRect(0, 0, CARD_W, CARD_H, 26); ctx.fill();
+  const R = cardRadius(COLORS, 26);
+  // the background: the theme's plate (or the server's picture) with a glow of the rarity's colour behind the icon
+  paintCard(ctx, CARD_W, CARD_H, COLORS);
+  ctx.save(); ctx.beginPath(); ctx.roundRect(0, 0, CARD_W, CARD_H, R); ctx.clip();
   const glow = ctx.createRadialGradient(150, 150, 10, 150, 150, 260);
   glow.addColorStop(0, `${rar.color}55`); glow.addColorStop(1, `${rar.color}00`);
-  ctx.fillStyle = glow; ctx.fillRect(0, 0, CARD_W, CARD_H);
-  ctx.strokeStyle = `${rar.color}aa`; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(1, 1, CARD_W - 2, CARD_H - 2, 25); ctx.stroke();
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, CARD_W, CARD_H); ctx.restore();
+  ctx.strokeStyle = `${rar.color}aa`; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(1, 1, CARD_W - 2, CARD_H - 2, Math.max(0, R - 1)); ctx.stroke();
   // the medal
   ctx.fillStyle = COLORS.raised; ctx.beginPath(); ctx.arc(150, 150, 92, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = rar.color; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(150, 150, 92, 0, Math.PI * 2); ctx.stroke();
@@ -347,6 +350,7 @@ async function renderCard({ achievement: a, userName, avatarUrl = null, more = 0
     const t = `и ещё ${more}`;
     ctx.fillText(t, CARD_W - 40 - ctx.measureText(t).width, 70);
   }
+  paintWatermark(ctx, CARD_W, CARD_H, COLORS);
   return canvas.toBuffer('image/png');
 }
 
@@ -356,15 +360,17 @@ async function renderCard({ achievement: a, userName, avatarUrl = null, more = 0
  * with «и ещё N», the name with the description, and under a thin line who got it and the rarity.
  */
 async function renderWideCard({ achievement: a, userName, avatarUrl = null, more = 0, colors = null, headline = null }) {
-  const { ensureFonts, truncateToWidth, drawSquareAvatar, roundRect, COLORS: BASE } = require('./rankCard').cardKit;
+  const { ensureFonts, truncateToWidth, drawSquareAvatar, roundRect, paintWatermark, prepareStyle, cardRadius, COLORS: BASE } = require('./rankCard').cardKit;
   const { openCard } = require('./lookCards');
   const C = colors || BASE;
   ensureFonts();
+  await prepareStyle(C);
   const rar = RARITY[a.rarity] || RARITY.common;
-  const { canvas, ctx, W, H } = openCard('wide', 0, 0, C, 22);
+  const R = cardRadius(C, 22);
+  const { canvas, ctx, W, H } = openCard('wide', 0, 0, C, R);
   // the medal's square: the rarity's light from the left, fading into the plate
   const S = H; // a square as high as the plate
-  ctx.save(); roundRect(ctx, 0, 0, W, H, 22); ctx.clip();
+  ctx.save(); roundRect(ctx, 0, 0, W, H, R); ctx.clip();
   const light = ctx.createLinearGradient(0, 0, S + 60, 0);
   light.addColorStop(0, `${rar.color}38`); light.addColorStop(1, `${rar.color}00`);
   ctx.fillStyle = light; ctx.fillRect(0, 0, S + 60, H);
@@ -373,7 +379,7 @@ async function renderWideCard({ achievement: a, userName, avatarUrl = null, more
   ctx.fillStyle = glow; ctx.fillRect(0, 0, S + 40, H);
   ctx.fillStyle = rar.color; ctx.fillRect(0, 0, 6, H); // the rarity's line along the left edge
   ctx.restore();
-  ctx.strokeStyle = `${rar.color}77`; ctx.lineWidth = 1.5; roundRect(ctx, 0.75, 0.75, W - 1.5, H - 1.5, 22); ctx.stroke();
+  ctx.strokeStyle = `${rar.color}77`; ctx.lineWidth = 1.5; roundRect(ctx, 0.75, 0.75, W - 1.5, H - 1.5, Math.max(0, R - 0.75)); ctx.stroke();
   // the medal
   const cx = S / 2 + 4; const cy = H / 2; const r = 86;
   ctx.save(); ctx.shadowColor = `${rar.color}88`; ctx.shadowBlur = 22;
@@ -416,6 +422,7 @@ async function renderWideCard({ achievement: a, userName, avatarUrl = null, more
   const nx = x + (avatarUrl ? av + 14 : 0);
   ctx.fillText(truncateToWidth(ctx, userName, right - lw - 20 - nx), nx, y + 20);
   ctx.textBaseline = 'alphabetic';
+  paintWatermark(ctx, W, H, C);
   return canvas.toBuffer('image/png');
 }
 
@@ -471,7 +478,7 @@ async function cardMessage(guild, member, userId, fresh, settings = null) {
   if (shape.card) {
     const png = await module.exports.renderCard({ // through the drawing queue
       achievement: a, userName: name, avatarUrl: user?.displayAvatarURL?.({ extension: 'png', size: 128 }) || null, more: fresh.length - 1,
-      colors: appearance.palette(look), headline: shape.headline, format: shape.format }).catch(() => null);
+      colors: appearance.palette(look, { watermark: guild.name }), headline: shape.headline, format: shape.format }).catch(() => null);
     if (png) file = new AttachmentBuilder(png, { name: 'achievement.png' });
   }
   const textOn = shape.text || !file;

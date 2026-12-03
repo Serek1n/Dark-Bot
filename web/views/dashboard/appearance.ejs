@@ -1,101 +1,79 @@
 <!DOCTYPE html>
 <html lang="ru">
-<% const PAGE_TITLES = { appearance: 'Тема', 'appearance-levels': 'Уровни', 'appearance-achievements': 'Достижения', 'appearance-fun': 'Мини-игры', 'appearance-voice': 'Голосовые комнаты' };
-   const INTROS = {
-     appearance: 'Цвета всех картинок бота и рамок его сообщений. Выберите тему — предпросмотр ниже покажет, как это будет выглядеть в Discord.',
-     'appearance-levels': 'Из чего состоят поздравление с новым уровнем, профиль и таблица лидеров: картинка, текст или и то и другое сразу.',
-     'appearance-achievements': 'Как выглядит сообщение «Достижение разблокировано!»: карточка, текст с наградой или оба вместе.',
-     'appearance-fun': 'Ответы /dice, /coinflip, /8ball и /rps: картинка с результатом, текст или оба вместе.',
-     'appearance-voice': 'Сообщение с кнопками управления временной комнатой: значки, подписи, заголовок и текст.'
+<% const INTROS = {
+     appearance: 'Один стиль для всего, что рисует и пишет бот: цвета, статусы ответов, углы, аватары, фон карточек. Витрина меняется сразу, ещё до сохранения.',
+     'appearance-levels': 'Поздравление с новым уровнем, профиль, таблица лидеров и достижения: картинка, текст или оба сразу, формат, метрики и заголовки.',
+     'appearance-community': 'То, что видят все: приветствие и прощание, панель голосовой комнаты и интерактивные панели.',
+     'appearance-fun': 'Мини-игры, музыкальная панель, голосования и розыгрыши.',
+     'appearance-mod': 'Дела модерации в журнале и личные сообщения о наказаниях: цвета по тяжести и подробность.'
    };
+   const tab = page;
    const base = '/dashboard/' + guild.id;
    const M = locals.M || global.__darkModules;
    const th = AP.THEMES[look.theme] || AP.THEMES.dark;
    const accent = look.accent || th.accent;
-   const q = ''; // previews of the other tabs use the saved theme
    const moduleOn = (key) => features.isEnabled(settings, key);
-   const MOD_PAGE = { leveling: 'leveling', achievements: 'achievements', fun: 'features', tempVoice: 'temp-voice' };
-   const PREVIEW = { levelUp: ['levelup'], profile: ['profile'], top: ['top'], achievement: ['achievement'], fun: ['dice', 'coin', '8ball', 'rps'] }; %>
-<head><%- include('../partials/head', { title: guild.name + ' — Оформление: ' + PAGE_TITLES[page] }) %></head>
+   const MOD_PAGE = { leveling: 'leveling', achievements: 'achievements', fun: 'fun', tempVoice: 'temp-voice', welcome: 'welcome', interactive: 'interactive', music: 'music', polls: 'polls', giveaways: 'giveaways', moderation: 'moderation-settings' };
+   const PREVIEW = { levelUp: ['levelup'], profile: ['profile'], top: ['top'], achievement: ['achievement'], fun: ['dice', 'coin', '8ball', 'rps'], welcome: ['welcome'], leave: ['leave'] };
+   const TAB_OF = { levelUp: 'appearance-levels', profile: 'appearance-levels', top: 'appearance-levels', achievement: 'appearance-levels', welcome: 'appearance-community', leave: 'appearance-community', voicePanel: 'appearance-community', fun: 'appearance-fun' };
+   const themesJson = JSON.stringify(Object.fromEntries(Object.entries(AP.THEMES).map(([k, t]) => [k, { accent: t.accent, bg: t.bg, panel: t.panel, paper: t.paper, fog: t.fog }])));
+   const pal = look.palette; const card = look.card;
+   const ownPal = Boolean(pal.bg || pal.panel || pal.paper || pal.fog);
+   const QUEUE = ['Lofi Morning', 'City Lights', 'Ocean Waves', 'Afterglow', 'Starfall', 'Echoes', 'Northern Sky', 'Pulse', 'Glass', 'Low Tide'];
+   const off = (t) => !moduleOn(t.module); %>
+<head><%- include('../partials/head', { title: guild.name + ' — Оформление: ' + (M.PAGE_LABELS[page] || '') }) %></head>
 <body>
   <div class="app-layout with-nav">
     <%- include('../partials/sidebar') %>
-    <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
+    <main class="content <%= M.layoutOf(locals.active) %>" id="main" tabindex="-1">
       <div class="page-header">
         <%- include('../partials/module-head') %>
         <h1>Оформление</h1>
         <p class="page-intro"><%= INTROS[page] %></p>
       </div>
 
-      <form method="post" class="look-form" data-look-form data-base="<%= base %>">
-      <% if (page === 'appearance') { %>
-        <div class="card">
-          <h2>Тема</h2>
-          <div class="preset-row" data-preset-scope="appearance"><span class="muted">Свои оформления:</span></div>
-          <div class="look-themes" role="radiogroup" aria-label="Тема">
-            <% Object.entries(AP.THEMES).forEach(([key, t]) => { %>
-              <label class="look-theme">
-                <input type="radio" name="theme" value="<%= key %>" <%= look.theme === key ? 'checked' : '' %> />
-                <span class="lt-swatch" style="--lt-bg:<%= t.bg %>;--lt-panel:<%= t.panel %>;--lt-ac:<%= t.accent %>;--lt-paper:<%= t.paper %>;--lt-fog:<%= t.fog %>" aria-hidden="true">
-                  <i class="lt-ava"></i><i class="lt-l1"></i><i class="lt-l2"></i><i class="lt-bar"><b></b></i>
-                </span>
-                <span class="lt-text"><b><%= t.title %></b><small><%= t.desc %></small></span>
-              </label>
-            <% }) %>
-          </div>
-          <div class="look-accent">
-            <label class="rule">
-              <span class="rule-text"><b>Свой цвет акцента</b><span>Вместо цвета темы: полоски опыта, рамки, подсветка и боковая линия сообщений.</span></span>
-              <input type="checkbox" name="accentOn" data-accent-on <%= look.accent ? 'checked' : '' %> />
-            </label>
-            <div class="look-color" data-accent-box<%= look.accent ? '' : ' hidden' %>>
-              <input type="color" name="accent" id="accent" value="<%= accent %>" data-accent />
-              <label for="accent"><span data-accent-hex><%= accent %></span></label>
-            </div>
-          </div>
+<% const hexField = (name, title, value, ph, help) => { %>
+        <div class="set-row">
+          <div class="set-text"><label><%= title %></label><% if (help) { %><p class="set-help"><%= help %></p><% } %></div>
+          <div class="set-ctl"><span class="look-hex"><input type="color" value="<%= value || ph %>" data-hex-pick tabindex="-1" aria-hidden="true" /><input type="text" name="<%= name %>" maxlength="7" value="<%= value || '' %>" placeholder="<%= ph %>" data-hex spellcheck="false" autocomplete="off" aria-label="<%= title %>" /></span></div>
         </div>
-
-        <div class="card">
-          <h2>Предпросмотр</h2>
-          <p class="hint" style="margin-top:0">Так картинки выглядят в Discord — с вашим именем и примерными числами.</p>
-          <div class="look-cols">
-            <div class="look-previews">
-              <figure><img src="<%= base %>/appearance/preview/profile.png" alt="Карточка профиля" data-look-preview="profile" loading="lazy" width="900" height="376" /><figcaption>Профиль /profile</figcaption></figure>
-              <figure><img src="<%= base %>/appearance/preview/levelup.png" alt="Карточка нового уровня" data-look-preview="levelup" loading="lazy" width="900" height="260" /><figcaption>Новый уровень</figcaption></figure>
-            </div>
-            <div class="look-previews">
-              <figure><img src="<%= base %>/appearance/preview/achievement.png" alt="Карточка достижения" data-look-preview="achievement" loading="lazy" width="900" height="300" /><figcaption>Достижение</figcaption></figure>
-              <figure><img src="<%= base %>/appearance/preview/dice.png" alt="Картинка мини-игры" data-look-preview="dice" loading="lazy" width="900" height="300" /><figcaption>Мини-игры</figcaption></figure>
-            </div>
-          </div>
-        </div>
-
-        <div class="card">
-          <h2>Из чего состоят сообщения</h2>
-          <p class="hint" style="margin-top:0">Картинку и текст можно включать отдельно — и оба сразу. Настраивается во вкладках модулей.</p>
-          <div class="look-map">
-            <% AP.TARGETS.forEach((t) => { const s = look.targets[t.key]; const tab = { levelUp: 'appearance-levels', profile: 'appearance-levels', top: 'appearance-levels', achievement: 'appearance-achievements', fun: 'appearance-fun', voicePanel: 'appearance-voice' }[t.key]; %>
-              <a class="look-map-item" href="<%= base %>/<%= tab %>#look-<%= t.key %>">
-                <span class="lm-ic"><%- M.icon(t.module, 18) %></span>
-                <span class="lm-text"><b><%= t.title %></b><small><%= t.desc %></small></span>
-                <span class="lm-parts">
-                  <span class="lm-part<%= s.card ? ' on' : '' %>"><%= t.key === 'voicePanel' ? 'Значки' : 'Картинка' %></span>
-                  <span class="lm-part<%= s.text ? ' on' : '' %>">Текст</span>
-                </span>
-              </a>
-            <% }) %>
-          </div>
-        </div>
-      <% } else { %>
-        <% keys.forEach((key) => { const t = AP.BY_KEY.get(key); const s = look.targets[key]; const off = !moduleOn(t.module); %>
-          <section class="card look-target" id="look-<%= key %>">
+<% }; %>
+<% const head = (t) => { %>
             <div class="lt-head">
               <span class="lm-ic"><%- M.icon(t.module, 18) %></span>
               <div><h2><%= t.title %></h2><p class="hint"><%= t.desc %></p></div>
             </div>
-            <% if (off) { %>
+            <% if (off(t)) { %>
               <p class="look-off">Модуль «<%= (features.FEATURES.find((f) => f.key === t.module) || {}).title %>» сейчас выключен — оформление сохранится и заработает, когда его включат. <a href="<%= base %>/<%= MOD_PAGE[t.module] %>">Открыть модуль</a></p>
             <% } %>
+<% }; %>
+<% const formats = (key, t, s) => { %>
+                <div class="look-sub">Формат картинки</div>
+                <div class="look-formats<%= Object.keys(t.formats).length > 2 ? ' look-formats-3' : '' %>" role="radiogroup" aria-label="Формат картинки">
+                  <% Object.entries(t.formats).forEach(([f, size]) => { const F = AP.FORMATS[f]; %>
+                    <label class="look-format">
+                      <input type="radio" name="<%= key %>_format" value="<%= f %>" <%= s.format === f ? 'checked' : '' %> data-look-format="<%= (PREVIEW[key] || [])[0] || '' %>" />
+                      <span class="lf-shape lf-<%= f %>" aria-hidden="true"><i></i></span>
+                      <span class="lf-text"><b><%= F.title %></b><small><%= size %> · <%= F.desc %></small></span>
+                    </label>
+                  <% }) %>
+                </div>
+<% }; %>
+<% const previews = (key) => { %>
+              <div class="look-previews<%= PREVIEW[key].length > 1 ? ' look-previews-2' : '' %>">
+                <% PREVIEW[key].forEach((kind) => { %>
+                  <figure><img src="<%= base %>/appearance/preview/<%= kind %>.png" alt="Предпросмотр" data-look-preview="<%= kind %>" loading="lazy" /></figure>
+                <% }) %>
+              </div>
+<% }; %>
+<% const headline = (key, t, s, title) => { %>
+                <label class="look-field"><%= title %>
+                  <input type="text" name="<%= key + '_headline' %>" maxlength="60" value="<%= s.headline || '' %>" placeholder="<%= t.headline %>" data-look-headline="<%= (PREVIEW[key] || [])[0] || '' %>" />
+                </label>
+<% }; %>
+<% const target = (key) => { const t = AP.BY_KEY.get(key); const s = look.targets[key]; %>
+          <section class="card look-target" id="look-<%= key %>">
+            <% head(t); %>
             <div class="look-body<%= PREVIEW[key] ? '' : ' no-preview' %>">
               <div class="look-controls">
                 <div class="look-sub">Из чего состоит</div>
@@ -111,16 +89,15 @@
                 </div>
                 <p class="hint look-both" data-look-hint><% if (key === 'voicePanel') { %>Можно включить оба: значки на кнопках и строка с их названиями. Хотя бы одно должно остаться.<% } else { %>Можно включить оба — тогда картинка будет внутри сообщения с текстом. Хотя бы одно должно остаться.<% } %></p>
 
-                <% if (t.formats) { %>
-                  <div class="look-sub">Формат картинки</div>
-                  <div class="look-formats" role="radiogroup" aria-label="Формат картинки">
-                    <% Object.entries(t.formats).forEach(([f, size]) => { const F = AP.FORMATS[f]; %>
-                      <label class="look-format">
-                        <input type="radio" name="<%= key %>_format" value="<%= f %>" <%= s.format === f ? 'checked' : '' %> data-look-format="<%= (PREVIEW[key] || [])[0] || '' %>" />
-                        <span class="lf-shape lf-<%= f %>" aria-hidden="true"><i></i></span>
-                        <span class="lf-text"><b><%= F.title %></b><small><%= size %> · <%= F.desc %></small></span>
-                      </label>
-                    <% }) %>
+                <% if (t.formats) formats(key, t, s); %>
+
+                <% if (t.metrics) { %>
+                  <div class="look-sub">Что показывать</div>
+                  <div class="look-checks" data-look-metrics>
+                    <label class="msg-check"><input type="checkbox" name="profile_m_rank" <%= s.metrics.rank ? 'checked' : '' %> data-metric="r" /> Место в рейтинге</label>
+                    <label class="msg-check"><input type="checkbox" name="profile_m_coins" <%= s.metrics.coins ? 'checked' : '' %> data-metric="c" /> Монеты</label>
+                    <label class="msg-check"><input type="checkbox" name="profile_m_crystals" <%= s.metrics.crystals ? 'checked' : '' %> data-metric="x" /> Кристаллы</label>
+                    <label class="msg-check"><input type="checkbox" name="profile_m_voice" <%= s.metrics.voice ? 'checked' : '' %> data-metric="v" /> Время и опыт в голосе</label>
                   </div>
                 <% } %>
 
@@ -136,15 +113,11 @@
                   </label>
                 <% } %>
 
-                <% if (t.headline !== null) { %>
-                  <label class="look-field"><% if (key === 'voicePanel') { %>Заголовок панели<% } else { %>Надпись наверху картинки<% } %>
-                    <input type="text" name="<%= key + '_headline' %>" maxlength="60" value="<%= s.headline || '' %>" placeholder="<%= t.headline %>" data-look-headline="<%= (PREVIEW[key] || [])[0] || '' %>" />
-                  </label>
-                <% } %>
+                <% if (t.headline !== null) headline(key, t, s, key === 'voicePanel' ? 'Заголовок панели' : 'Надпись наверху картинки'); %>
                 <% if (key === 'voicePanel') { %>
                   <div class="fld">
-                    <label for="voicePanel_intro">Текст под заголовком</label>
-                    <textarea id="voicePanel_intro" name="voicePanel_intro" maxlength="300" rows="2" placeholder="Зайдите в свою комнату и нажмите кнопку. Настройки запоминаются для следующего раза."><%= s.intro || '' %></textarea>
+                    <label>Текст под заголовком</label>
+                    <textarea name="voicePanel_intro" maxlength="300" rows="2" aria-label="Текст под заголовком" placeholder="Зайдите в свою комнату и нажмите кнопку. Настройки запоминаются для следующего раза."><%= s.intro || '' %></textarea>
                     <p class="hint">Цвет полосы панели — из темы. После сохранения уже размещённая панель обновится сама.</p>
                   </div>
                 <% } %>
@@ -153,13 +126,7 @@
                 <% } %>
               </div>
 
-              <% if (PREVIEW[key]) { %>
-                <div class="look-previews<%= PREVIEW[key].length > 1 ? ' look-previews-2' : '' %>">
-                  <% PREVIEW[key].forEach((kind) => { %>
-                    <figure><img src="<%= base %>/appearance/preview/<%= kind %>.png<%= q %>" alt="Предпросмотр" data-look-preview="<%= kind %>" loading="lazy" /></figure>
-                  <% }) %>
-                </div>
-              <% } else if (key === 'voicePanel') { %>
+              <% if (PREVIEW[key]) { previews(key); } else if (key === 'voicePanel') { %>
                 <div class="vp-mock<%= s.card ? ' own' : '' %>" style="--vp-ac:<%= accent %>" data-vp-mock aria-label="Предпросмотр панели">
                   <div class="vp-title"><img class="vp-own" src="/app-emoji/mic.png" alt="" width="20" height="20" /><span class="vp-e">🎙️</span> <span data-vp-title><%= s.headline || t.headline %></span></div>
                   <div class="vp-intro" data-vp-intro><%= s.intro || 'Зайдите в свою комнату и нажмите кнопку. Настройки запоминаются для следующего раза.' %></div>
@@ -176,8 +143,347 @@
               <% } %>
             </div>
           </section>
-        <% }) %>
-      <% } %>
+<% }; %>
+<% const joinCard = (key) => { const t = AP.BY_KEY.get(key); const s = look.targets[key]; %>
+          <section class="card look-target" id="look-<%= key %>">
+            <% head(t); %>
+            <div class="look-body">
+              <div class="look-controls">
+                <label class="rule">
+                  <span class="rule-text"><b><%= t.cardLabel %></b><span><%= key === 'welcome' ? 'Картинка с аватаром, именем и номером участника под приветствием. Тот же переключатель — «Картинка» в «Приветствие и прощание».' : 'Картинка «До встречи» с именем ушедшего и числом оставшихся под прощанием.' %></span></span>
+                  <input type="checkbox" name="<%= key %>_card" <%= s.card ? 'checked' : '' %> />
+                </label>
+                <% formats(key, t, s); %>
+                <% headline(key, t, s, 'Надпись наверху картинки'); %>
+                <% if (t.bg) { %>
+                  <label class="look-field">Свой фон карточки входа
+                    <input type="text" inputmode="url" name="welcome_bgImageUrl" maxlength="500" value="<%= s.bgImageUrl || '' %>" placeholder="https://… (пусто — фон из «Палитра и стиль»)" data-look-wbg spellcheck="false" />
+                  </label>
+                  <p class="hint look-tight">Только https. Затемнение и размытие — как у всех карточек.</p>
+                <% } %>
+                <p class="hint">Текст сообщения и канал — в <a href="<%= base %>/welcome">Приветствие и прощание</a>.</p>
+              </div>
+              <% previews(key); %>
+            </div>
+          </section>
+<% }; %>
+<% const musicMock = (mp, rows) => { %>
+                <div class="dc-msg" style="--dc-ac:<%= mp.themeColor ? accent : '#e3a857' %>" data-dc-music data-theme-accent="<%= accent %>">
+                  <div class="dc-embed">
+                    <div class="dc-body">
+                      <div class="dc-author">▶ Сейчас играет</div>
+                      <div class="dc-title">Night Drive — Synthwave Mix</div>
+                      <div class="dc-desc"><code>1:23</code> ▬▬▬▬●▬▬▬▬▬▬▬▬▬ <code>3:45</code></div>
+                      <div class="dc-fields">
+                        <div data-mp-requester<%= mp.showRequester ? '' : ' hidden' %>><b>Заказал</b><span class="dc-mention">@участник</span></div>
+                        <div><b>Громкость</b><code>▰▰▰▰▰▰▱▱▱▱ 60%</code></div>
+                        <div><b>Повтор</b><span>выключен</span></div>
+                      </div>
+                      <div class="dc-field-wide" data-mp-queue<%= rows > 0 ? '' : ' hidden' %>><b>Далее · 12</b><% QUEUE.forEach((n, i) => { %><div data-mp-row="<%= i + 1 %>"<%= i < rows ? '' : ' hidden' %>><code><%= i + 1 %>.</code> <%= n %></div><% }) %><div data-mp-more>…и ещё</div></div>
+                      <div class="dc-field-wide" data-mp-count<%= rows > 0 ? ' hidden' : '' %>><b>Далее</b><div>в очереди 12</div></div>
+                    </div>
+                    <span class="dc-thumb" aria-hidden="true" data-mp-cover<%= mp.showCover ? '' : ' hidden' %>></span>
+                  </div>
+                  <div class="dc-btns" aria-hidden="true"><span>⏮️</span><span class="pri">⏸️</span><span>⏭️</span><span>📜</span><span class="dan">⏹️</span></div>
+                </div>
+<% }; %>
+
+      <form method="post" class="look-form" data-look-form data-base="<%= base %>" data-themes="<%= themesJson %>">
+<% if (tab === 'appearance') { %>
+        <div class="look-studio">
+          <div class="look-studio-main">
+            <section class="card">
+              <h2>Тема</h2>
+              <div class="preset-row" data-preset-scope="appearance" data-preset-fields="theme,accentOn,accent,paletteOn,pal_bg,pal_panel,pal_paper,pal_fog,card_radius,card_avatarShape,card_barStyle,card_bg,card_bgImageUrl,card_bgDim,card_bgBlur,card_watermark,status_success,status_warning,status_danger,status_info,status_mod"><span class="muted">Свои темы:</span></div>
+              <div class="look-themes" role="radiogroup" aria-label="Тема">
+                <% Object.entries(AP.THEMES).forEach(([key, t]) => { %>
+                  <label class="look-theme">
+                    <input type="radio" name="theme" value="<%= key %>" <%= look.theme === key ? 'checked' : '' %> />
+                    <span class="lt-swatch" style="--lt-bg:<%= t.bg %>;--lt-panel:<%= t.panel %>;--lt-ac:<%= t.accent %>;--lt-paper:<%= t.paper %>;--lt-fog:<%= t.fog %>" aria-hidden="true">
+                      <i class="lt-ava"></i><i class="lt-l1"></i><i class="lt-l2"></i><i class="lt-bar"><b></b></i>
+                    </span>
+                    <span class="lt-text"><b><%= t.title %></b><small><%= t.desc %></small></span>
+                  </label>
+                <% }) %>
+              </div>
+              <p class="hint">Своя тема — это тема-основа и ваши цвета ниже. Сохраните её кнопкой «+ Создать пресет», чтобы вернуться к ней в один клик.</p>
+            </section>
+
+            <section class="card">
+              <h2>Цвета</h2>
+              <div class="look-accent">
+                <label class="rule">
+                  <span class="rule-text"><b>Свой цвет акцента</b><span>Вместо цвета темы: полоски опыта, рамки, подсветка и боковая линия сообщений.</span></span>
+                  <input type="checkbox" name="accentOn" data-accent-on <%= look.accent ? 'checked' : '' %> />
+                </label>
+                <div class="look-color" data-accent-box<%= look.accent ? '' : ' hidden' %>>
+                  <input type="color" name="accent" value="<%= accent %>" data-accent aria-label="Цвет акцента" />
+                  <span data-accent-hex><%= accent %></span>
+                </div>
+              </div>
+              <label class="rule">
+                <span class="rule-text"><b>Свои цвета карточек</b><span>Фон, плашки и текст поверх темы. Пустое поле — цвет темы.</span></span>
+                <input type="checkbox" name="paletteOn" data-palette-on <%= ownPal ? 'checked' : '' %> />
+              </label>
+              <div class="look-palette set-section" data-palette-box<%= ownPal ? '' : ' hidden' %>>
+                <% hexField('pal_bg', 'Фон', pal.bg, th.bg, 'Основа карточки'); %>
+                <% hexField('pal_panel', 'Плашки', pal.panel, th.panel, 'Блоки с цифрами и строки топа'); %>
+                <% hexField('pal_paper', 'Текст', pal.paper, th.paper, 'Имя и крупные цифры'); %>
+                <% hexField('pal_fog', 'Подписи', pal.fog, th.fog, 'Мелкий текст'); %>
+              </div>
+              <p class="hint look-contrast" data-contrast hidden></p>
+            </section>
+
+            <section class="card set-section">
+              <h2>Статусы ответов</h2>
+              <p class="hint look-tight-top">Цвет боковой линии ответов команд по их смыслу. Пусто — цвет бота.</p>
+              <% hexField('status_success', 'Успех', v2.palette.success === AP.STATUS_DEFAULTS.success ? '' : v2.palette.success, AP.STATUS_DEFAULTS.success, 'Готово, сохранено, выдано'); %>
+              <% hexField('status_warning', 'Предупреждение', v2.palette.warning === AP.STATUS_DEFAULTS.warning ? '' : v2.palette.warning, AP.STATUS_DEFAULTS.warning, 'Нужно внимание'); %>
+              <% hexField('status_danger', 'Ошибка', v2.palette.danger === AP.STATUS_DEFAULTS.danger ? '' : v2.palette.danger, AP.STATUS_DEFAULTS.danger, 'Не получилось, нет прав'); %>
+              <% hexField('status_info', 'Информация', v2.palette.info, '#e3a857', 'Справка, профиль, списки'); %>
+              <% hexField('status_mod', 'Модерация', v2.palette.mod, '#5cb98a', 'Ответы команд /mod'); %>
+            </section>
+
+            <section class="card">
+              <h2>Карточки</h2>
+              <div class="look-sub">Углы</div>
+              <div class="look-chips" role="radiogroup" aria-label="Углы">
+                <% AP.CARD_ENUMS.radius.forEach((v) => { %>
+                  <label class="look-chip"><input type="radio" name="card_radius" value="<%= v %>" <%= card.radius === v ? 'checked' : '' %> /><span class="lc-shape lc-r-<%= v %>" aria-hidden="true"></span><b><%= AP.CARD_TITLES.radius[v] %></b></label>
+                <% }) %>
+              </div>
+              <div class="look-sub">Форма аватара</div>
+              <div class="look-chips" role="radiogroup" aria-label="Форма аватара">
+                <% AP.CARD_ENUMS.avatarShape.forEach((v) => { %>
+                  <label class="look-chip"><input type="radio" name="card_avatarShape" value="<%= v %>" <%= card.avatarShape === v ? 'checked' : '' %> /><span class="lc-shape lc-a-<%= v %>" aria-hidden="true"></span><b><%= AP.CARD_TITLES.avatarShape[v] %></b></label>
+                <% }) %>
+              </div>
+              <div class="look-sub">Шкала опыта</div>
+              <div class="look-chips" role="radiogroup" aria-label="Шкала опыта">
+                <% AP.CARD_ENUMS.barStyle.forEach((v) => { %>
+                  <label class="look-chip"><input type="radio" name="card_barStyle" value="<%= v %>" <%= card.barStyle === v ? 'checked' : '' %> /><span class="lc-shape lc-b-<%= v %>" aria-hidden="true"><i></i></span><b><%= AP.CARD_TITLES.barStyle[v] %></b></label>
+                <% }) %>
+              </div>
+              <div class="look-sub">Фон</div>
+              <div class="look-chips look-chips-2" role="radiogroup" aria-label="Фон">
+                <label class="look-chip"><input type="radio" name="card_bg" value="theme" <%= card.bgImageUrl ? '' : 'checked' %> /><span class="lc-shape lc-bg-theme" aria-hidden="true"></span><b>Цвет темы</b></label>
+                <label class="look-chip"><input type="radio" name="card_bg" value="image" <%= card.bgImageUrl ? 'checked' : '' %> /><span class="lc-shape lc-bg-image" aria-hidden="true"></span><b>Своя картинка</b></label>
+              </div>
+              <div class="look-bg" data-bg-box<%= card.bgImageUrl ? '' : ' hidden' %>>
+                <label class="look-field">Ссылка на картинку
+                  <input type="text" inputmode="url" name="card_bgImageUrl" maxlength="500" value="<%= card.bgImageUrl || '' %>" placeholder="https://example.com/background.png" spellcheck="false" />
+                </label>
+                <p class="hint look-tight">Только https: PNG, JPG, GIF или WebP до 8 МБ. Бот скачивает картинку сам, адреса внутренних сетей не принимаются.</p>
+                <div class="look-range">
+                  <span class="look-range-name">Затемнение</span>
+                  <input type="range" name="card_bgDim" min="0" max="85" step="5" value="<%= card.bgDim %>" aria-label="Затемнение" data-range="%" />
+                  <output data-range-out><%= card.bgDim %>%</output>
+                </div>
+                <div class="look-range">
+                  <span class="look-range-name">Размытие</span>
+                  <input type="range" name="card_bgBlur" min="0" max="12" step="1" value="<%= card.bgBlur %>" aria-label="Размытие" data-range=" px" />
+                  <output data-range-out><%= card.bgBlur %> px</output>
+                </div>
+              </div>
+              <label class="rule">
+                <span class="rule-text"><b>Водяной знак сервера</b><span>Название сервера мелко в углу каждой карточки.</span></span>
+                <input type="checkbox" name="card_watermark" <%= card.watermark ? 'checked' : '' %> />
+              </label>
+            </section>
+
+            <section class="card set-section">
+              <h2>Сообщения</h2>
+              <div class="set-row">
+                <div class="set-text"><label>Подпись внизу ответов</label><p class="set-help">Только у ответов без своей подписи</p></div>
+                <div class="set-ctl"><input type="text" name="msg_footer" maxlength="100" value="<%= brand.footer %>" placeholder="Например, Night Owls · правила в #rules" aria-label="Подпись внизу ответов" /></div>
+              </div>
+              <div class="set-row">
+                <div class="set-text"><label>Даты в ответах</label><p class="set-help">Как показывать время из команд</p></div>
+                <div class="set-ctl"><select name="msg_dateStyle" aria-label="Даты в ответах">
+                  <% [['', 'Как задумано в команде'], ['R', 'Относительно: «через 2 часа»'], ['f', 'Дата и время: «25 ноября 2026 г., 18:30»'], ['F', 'С днём недели'], ['d', 'Коротко: «25.11.2026»'], ['D', 'Дата словами'], ['t', 'Только время']].forEach(([v, t]) => { %><option value="<%= v %>" <%= brand.dateStyle === v ? 'selected' : '' %>><%= t %></option><% }) %>
+                </select></div>
+              </div>
+              <div class="set-row">
+                <div class="set-text"><label>Значки успеха и ошибки</label><p class="set-help">В начале ответов «готово» и «не получилось»; пусто — без значка</p></div>
+                <div class="set-ctl"><input type="text" name="msg_emojiSuccess" maxlength="32" value="<%= brand.emojiSuccess %>" aria-label="Значок успеха" class="look-emoji" /> <input type="text" name="msg_emojiError" maxlength="32" value="<%= brand.emojiError %>" aria-label="Значок ошибки" class="look-emoji" /></div>
+              </div>
+            </section>
+
+            <section class="card">
+              <h2>Из чего состоят сообщения</h2>
+              <p class="hint look-tight-top">Картинку и текст можно включать отдельно — и оба сразу. Настраивается во вкладках.</p>
+              <div class="look-map">
+                <% Object.keys(TAB_OF).forEach((key) => { const t = AP.BY_KEY.get(key); const s = look.targets[key]; %>
+                  <a class="look-map-item" href="<%= base %>/<%= TAB_OF[key] %>#look-<%= key %>">
+                    <span class="lm-ic"><%- M.icon(t.module, 18) %></span>
+                    <span class="lm-text"><b><%= t.title %></b><small><%= t.desc %></small></span>
+                    <span class="lm-parts">
+                      <span class="lm-part<%= s.card ? ' on' : '' %>"><%= key === 'voicePanel' ? 'Значки' : 'Картинка' %></span>
+                      <% if (t.parts !== false) { %><span class="lm-part<%= s.text ? ' on' : '' %>">Текст</span><% } %>
+                    </span>
+                  </a>
+                <% }) %>
+              </div>
+            </section>
+          </div>
+
+          <aside class="look-stage card" data-stage aria-label="Витрина">
+            <div class="ls-head">
+              <h2>Витрина</h2>
+              <button type="button" class="btn btn-secondary btn-sm" data-stage-light aria-pressed="false">Светлый Discord</button>
+            </div>
+            <div class="ls-tabs" role="tablist" aria-label="Что показать">
+              <% [['profile', 'Профиль'], ['levelup', 'Новый уровень'], ['welcome', 'Приветствие'], ['duel', 'PvP-дуэль'], ['music', 'Музыкальная панель'], ['embed', 'Обычный Embed']].forEach(([k, t], i) => { %>
+                <button type="button" role="tab" class="ls-tab" data-stage-tab="<%= k %>" aria-selected="<%= i === 0 ? 'true' : 'false' %>"><%= t %></button>
+              <% }) %>
+            </div>
+            <div class="ls-screen" data-stage-screen>
+              <div class="ls-view" data-stage-view="card">
+                <img src="<%= base %>/appearance/preview/profile.png" alt="Предпросмотр карточки" data-stage-img />
+              </div>
+              <div class="ls-view" data-stage-view="music" hidden>
+                <% musicMock(look.targets.musicPanel, Math.min(4, look.targets.musicPanel.showQueueCount)); %>
+              </div>
+              <div class="ls-view" data-stage-view="embed" hidden>
+                <div class="dc-msg dc-stack">
+                  <div class="dc-embed" style="--dc-ac:<%= v2.palette.info || accent %>" data-dc-kind="info">
+                    <div class="dc-body"><div class="dc-title">Профиль участника</div><div class="dc-desc">Уровень <b>12</b> · до следующего 560 XP</div><div class="dc-foot" data-dc-foot<%= brand.footer ? '' : ' hidden' %>><%= brand.footer %></div></div>
+                  </div>
+                  <div class="dc-embed" style="--dc-ac:<%= v2.palette.success %>" data-dc-kind="success">
+                    <div class="dc-body"><div class="dc-desc"><span data-dc-ok><%= brand.emojiSuccess %></span> Настройки сохранены.</div><div class="dc-foot" data-dc-foot<%= brand.footer ? '' : ' hidden' %>><%= brand.footer %></div></div>
+                  </div>
+                  <div class="dc-embed" style="--dc-ac:<%= v2.palette.warning %>" data-dc-kind="warning">
+                    <div class="dc-body"><div class="dc-desc">Осталось 2 попытки из 3.</div></div>
+                  </div>
+                  <div class="dc-embed" style="--dc-ac:<%= v2.palette.danger %>" data-dc-kind="danger">
+                    <div class="dc-body"><div class="dc-desc"><span data-dc-err><%= brand.emojiError %></span> У бота нет права выдавать эту роль.</div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p class="hint ls-note">Картинки рисует сам бот — так они выглядят в Discord. Сохраните, чтобы применить.</p>
+          </aside>
+        </div>
+<% } %>
+<% if (tab === 'appearance-levels') { %>
+        <% ['levelUp', 'profile', 'top', 'achievement'].forEach((key) => target(key)) %>
+<% } %>
+<% if (tab === 'appearance-community') { %>
+        <% joinCard('welcome'); joinCard('leave'); target('voicePanel'); %>
+          <section class="card look-target" id="look-panels">
+            <% head(AP.BY_KEY.get('panels')); %>
+            <label class="rule">
+              <span class="rule-text"><b>Рамка в цвет темы</b><span>Боковая линия панелей с кнопками ролей — цвета акцента вместо фиолетового.</span></span>
+              <input type="checkbox" name="panels_themeColor" <%= look.targets.panels.themeColor ? 'checked' : '' %> />
+            </label>
+            <p class="hint">Тексты и кнопки панелей — в <a href="<%= base %>/interactive">Роли → Кнопки и списки</a>.</p>
+          </section>
+<% } %>
+<% if (tab === 'appearance-fun') { %>
+        <% target('fun'); %>
+          <section class="card look-target" id="look-musicPanel">
+            <% const mp = look.targets.musicPanel; head(AP.BY_KEY.get('musicPanel')); %>
+            <div class="look-body">
+              <div class="look-controls">
+                <label class="rule">
+                  <span class="rule-text"><b>Рамка в цвет темы</b><span>Иначе — фирменный золотой.</span></span>
+                  <input type="checkbox" name="musicPanel_themeColor" <%= mp.themeColor ? 'checked' : '' %> data-mp="theme" />
+                </label>
+                <label class="rule">
+                  <span class="rule-text"><b>Кто заказал трек</b><span>Упоминание рядом с громкостью.</span></span>
+                  <input type="checkbox" name="musicPanel_showRequester" <%= mp.showRequester ? 'checked' : '' %> data-mp="requester" />
+                </label>
+                <label class="rule">
+                  <span class="rule-text"><b>Обложка</b><span>Картинка трека справа.</span></span>
+                  <input type="checkbox" name="musicPanel_showCover" <%= mp.showCover ? 'checked' : '' %> data-mp="cover" />
+                </label>
+                <div class="set-row">
+                  <div class="set-text"><label>Строк очереди</label><p class="set-help">0 — только число треков</p></div>
+                  <div class="set-ctl"><input type="number" name="musicPanel_showQueueCount" min="0" max="10" value="<%= mp.showQueueCount %>" aria-label="Строк очереди" data-mp="rows" class="look-num" /></div>
+                </div>
+              </div>
+              <% musicMock(mp, mp.showQueueCount); %>
+            </div>
+          </section>
+
+          <section class="card look-target" id="look-polls">
+            <% head(AP.BY_KEY.get('polls')); %>
+            <div class="look-body">
+              <div class="look-controls set-section">
+                <% hexField('polls_color', 'Цвет голосования', polls.color, accent, 'Пусто — цвет бота'); %>
+                <% hexField('polls_resultColor', 'Цвет итогов', polls.resultColor, '#2b2d31', null); %>
+                <div class="set-row">
+                  <div class="set-text"><label>Полоса итогов</label><p class="set-help">Знак заполненной части и пустой</p></div>
+                  <div class="set-ctl"><input type="text" name="polls_barFull" maxlength="2" value="<%= polls.barFull %>" aria-label="Заполненная часть" class="look-emoji" data-poll-full /> <input type="text" name="polls_barEmpty" maxlength="2" value="<%= polls.barEmpty %>" aria-label="Пустая часть" class="look-emoji" data-poll-empty /></div>
+                </div>
+                <div class="set-row">
+                  <div class="set-text"><label>Подпись внизу</label><p class="set-help">Пусто — «Голосование от» и имя автора</p></div>
+                  <div class="set-ctl"><input type="text" name="polls_footer" maxlength="100" value="<%= polls.footer %>" aria-label="Подпись внизу голосования" /></div>
+                </div>
+              </div>
+              <div class="dc-msg">
+                <div class="dc-embed" style="--dc-ac:<%= polls.resultColor || '#2b2d31' %>" data-poll-mock>
+                  <div class="dc-body">
+                    <div class="dc-title">Итоги: во что играем в пятницу?</div>
+                    <% [['Шахматы', 6], ['Мафия', 3], ['Квиз', 1]].forEach(([n, v]) => { %>
+                      <div class="dc-poll"><span><%= n %></span><code data-poll-bar="<%= v %>"><%= polls.barFull.repeat(v) + polls.barEmpty.repeat(10 - v) %></code><span><%= v * 10 %>%</span></div>
+                    <% }) %>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card look-target set-section" id="look-giveaways">
+            <% head(AP.BY_KEY.get('giveaways')); %>
+            <% hexField('giveaways_color', 'Цвет розыгрыша', look.targets.giveaways.color, '#e3a857', 'Пока идёт приём участников; у итога — нейтральный тёмный'); %>
+          </section>
+<% } %>
+<% if (tab === 'appearance-mod') { %>
+        <% const md = look.targets.mod; %>
+          <section class="card look-target set-section" id="look-mod">
+            <% head(AP.BY_KEY.get('mod')); %>
+            <div class="look-sub">Цвет по тяжести</div>
+            <% hexField('mod_color_warn', 'Предупреждение', md.colors.warn, AP.SEVERITY_DEFAULTS.warn, 'Варны и баллы'); %>
+            <% hexField('mod_color_mute', 'Мут и ограничения', md.colors.mute, AP.SEVERITY_DEFAULTS.mute, 'Тайм-аут, мут ролью, карантин'); %>
+            <% hexField('mod_color_ban', 'Бан и кик', md.colors.ban, AP.SEVERITY_DEFAULTS.ban, null); %>
+          </section>
+
+          <section class="card look-target" id="look-mod-view">
+            <h2>Вид дел и уведомлений</h2>
+            <div class="look-body">
+              <div class="look-controls">
+                <div class="look-sub">Дело в журнале модерации</div>
+                <div class="look-formats" role="radiogroup" aria-label="Дело в журнале">
+                  <label class="look-format"><input type="radio" name="mod_caseStyle" value="detailed" <%= md.caseStyle === 'detailed' ? 'checked' : '' %> /><span class="lf-text"><b>Подробно</b><small>Участник, модератор, срок и причина — отдельными полями</small></span></label>
+                  <label class="look-format"><input type="radio" name="mod_caseStyle" value="compact" <%= md.caseStyle === 'compact' ? 'checked' : '' %> /><span class="lf-text"><b>Компактно</b><small>Две строки: кто, кому, срок — и причина</small></span></label>
+                </div>
+                <div class="look-sub">Личное сообщение о наказании</div>
+                <div class="look-formats" role="radiogroup" aria-label="Личное сообщение">
+                  <label class="look-format"><input type="radio" name="mod_dmStyle" value="text" <%= md.dmStyle === 'text' ? 'checked' : '' %> /><span class="lf-text"><b>Обычный текст</b><small>Как раньше</small></span></label>
+                  <label class="look-format"><input type="radio" name="mod_dmStyle" value="embed" <%= md.dmStyle === 'embed' ? 'checked' : '' %> /><span class="lf-text"><b>В рамке</b><small>Цветом тяжести, с названием сервера внизу</small></span></label>
+                </div>
+                <p class="hint">Отправлять ли личные сообщения вообще — в <a href="<%= base %>/moderation-settings">Модерация → Настройки</a>.</p>
+              </div>
+              <div class="dc-msg dc-stack" data-mod-mock>
+                <div class="dc-embed" style="--dc-ac:<%= md.colors.mute || AP.SEVERITY_DEFAULTS.mute %>" data-mod-sample="detailed"<%= md.caseStyle === 'detailed' ? '' : ' hidden' %>>
+                  <div class="dc-body">
+                    <div class="dc-title">🔇 Мут · дело #128</div>
+                    <div class="dc-fields"><div><b>Участник</b><span class="dc-mention">@Лиса</span></div><div><b>Модератор</b><span class="dc-mention">@Ник</span></div><div><b>Срок</b><span>1 ч</span></div></div>
+                    <div class="dc-field-wide"><b>Причина</b><div>Флуд в #общение</div></div>
+                  </div>
+                </div>
+                <div class="dc-embed" style="--dc-ac:<%= md.colors.mute || AP.SEVERITY_DEFAULTS.mute %>" data-mod-sample="compact"<%= md.caseStyle === 'compact' ? '' : ' hidden' %>>
+                  <div class="dc-body"><div class="dc-title">🔇 Мут · дело #128</div><div class="dc-desc"><span class="dc-mention">@Лиса</span> ← <span class="dc-mention">@Ник</span> · 1 ч<br />Флуд в #общение</div></div>
+                </div>
+                <div class="dc-dm" data-mod-dm-sample="text"<%= md.dmStyle === 'text' ? '' : ' hidden' %>>🔇 Вы получили мут на 1 ч: Флуд в #общение<br />— сервер <b><%= guild.name %></b></div>
+                <div class="dc-embed" style="--dc-ac:<%= md.colors.mute || AP.SEVERITY_DEFAULTS.mute %>" data-mod-dm-sample="embed"<%= md.dmStyle === 'embed' ? '' : ' hidden' %>>
+                  <div class="dc-body"><div class="dc-desc">🔇 Вы получили мут на 1 ч: Флуд в #общение</div><div class="dc-foot"><%= guild.name %></div></div>
+                </div>
+              </div>
+            </div>
+          </section>
+<% } %>
       </form>
     </main>
   </div>

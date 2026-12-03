@@ -132,18 +132,19 @@ module.exports = {
       const appearance = require('../../modules/appearance');
       const look = appearance.read(settings);
       const shape = look.targets.profile;
+      const show = shape.metrics || { voice: true, coins: true, crystals: true, rank: true };
       const voiceSeconds = Number(profile.voiceSeconds || 0) + pendingSeconds(interaction.guild.id, target.id);
       const textEmbed = () => {
         const e = embeds
           .baseEmbed(appearance.embedColor(look))
           .setAuthor({ name: target.globalName || target.username, iconURL: target.displayAvatarURL() })
-          .setDescription(`# ${profile.level}\nУровень\n\n\`${embeds.progressBar(xpIntoLevel, needed)}\`  ${xpIntoLevel}/${needed} XP`)
-          .addFields(
-            { name: 'Баланс', value: `${profile.balance} ${settings.currencyName} · ${profile.crystals || 0} ${settings.crystalName}`, inline: true },
-            { name: 'XP за чат / голос', value: `${profile.chatXp || 0} / ${profile.voiceXp || 0}`, inline: true },
-            { name: 'Сообщений', value: `${profile.messageCount}`, inline: true },
-            { name: 'В голосовых', value: formatDuration(voiceSeconds), inline: true }
-          );
+          .setDescription(`# ${profile.level}\nУровень\n\n\`${embeds.progressBar(xpIntoLevel, needed)}\`  ${xpIntoLevel}/${needed} XP`);
+        // the metrics the server shows («Оформление» → «Профиль, уровни и достижения»)
+        const money = [show.coins && `${profile.balance} ${settings.currencyName}`, show.crystals && `${profile.crystals || 0} ${settings.crystalName}`].filter(Boolean).join(' · ');
+        if (money) e.addFields({ name: 'Баланс', value: money, inline: true });
+        e.addFields(show.voice ? { name: 'XP за чат / голос', value: `${profile.chatXp || 0} / ${profile.voiceXp || 0}`, inline: true } : { name: 'XP за чат', value: `${profile.chatXp || 0}`, inline: true });
+        e.addFields({ name: 'Сообщений', value: `${profile.messageCount}`, inline: true });
+        if (show.voice) e.addFields({ name: 'В голосовых', value: formatDuration(voiceSeconds), inline: true });
         return e;
       };
       const components = await achievementsRow(interaction.guild, target.id, settings);
@@ -169,7 +170,8 @@ module.exports = {
             messageCount: Number(profile.messageCount),
             voiceSeconds,
             badge: await require('../../modules/econ/seasons').badgeText(interaction.guild.id, target.id).catch(() => null),
-            colors: appearance.palette(look)
+            show,
+            colors: appearance.palette(look, { watermark: interaction.guild.name })
           });
         } catch (err) {
           // Canvas/network hiccup — the text instead of a dead command.

@@ -1,5 +1,56 @@
 [
  {
+  "bot": "3.25.0",
+  "panel": "3.49.0",
+  "date": "2026-12-03",
+  "botChanges": [
+   "Карточки в стиле сервера: углы, форма аватара (круг, квадрат, шестиугольник), вид шкалы",
+   "Свой фон карточек по ссылке https с затемнением и размытием; текст всегда читается",
+   "Водяной знак с названием сервера на карточках",
+   "Компактный формат карточек нового уровня и приветствия",
+   "Карточка прощания «До встречи» с числом оставшихся участников",
+   "Профиль: можно скрыть голос, монеты, кристаллы или место в рейтинге",
+   "Музыкальная панель: строки очереди, кто заказал, обложка, цвет темы",
+   "Дела модерации: цвет по тяжести и компактный вид; ЛС о наказании — в рамке",
+   "Розыгрыши и интерактивные панели берут цвет из «Оформления»",
+   "PvP-дуэль в карточке камень-ножницы-бумага: имена обоих игроков"
+  ],
+  "panelChanges": [
+   "«Оформление» — пять вкладок: палитра, уровни, сообщество, игры и медиа, модерация",
+   "Витрина рядом с формой: профиль, уровень, приветствие, дуэль, музыка, embed",
+   "Свои цвета карточек с проверкой контраста и подсказкой",
+   "Статусы ответов, подпись, значки и вид дат перенесены в «Палитра и стиль»",
+   "Вид голосований перенесён в «Игры, медиа и события» с предпросмотром",
+   "Переключатель «Светлый Discord» в витрине",
+   "Старые адреса вкладок «Достижения» и «Голосовая комната» ведут на новые места",
+   "Ошибки в цветах и ссылках подсвечиваются у полей, ничего не сохраняется"
+  ],
+  "en": {
+   "botChanges": [
+    "Cards in the server's style: corners, avatar shape (circle, square, hexagon), bar style",
+    "Own card background from an https link with dim and blur; text always stays readable",
+    "A watermark with the server name on cards",
+    "Compact format of the level-up and welcome cards",
+    "A «See you» farewell card with the number of members left",
+    "Profile: voice, coins, crystals or rank can be hidden",
+    "Music panel: queue rows, who requested, cover, theme colour",
+    "Moderation cases: colour by severity and a compact view; punishment DMs in a frame",
+    "Giveaways and interactive panels take their colour from «Appearance»",
+    "PvP duel in the rock-paper-scissors card: names of both players"
+   ],
+   "panelChanges": [
+    "«Appearance» — five tabs: palette, levels, community, games and media, moderation",
+    "A showcase next to the form: profile, level, welcome, duel, music, embed",
+    "Own card colours with a contrast check and a hint",
+    "Reply statuses, caption, icons and date style moved to «Palette and style»",
+    "Poll look moved to «Games, media and events» with a preview",
+    "A «Light Discord» switch in the showcase",
+    "Old addresses of the «Achievements» and «Voice room» tabs lead to the new places",
+    "Errors in colours and links are shown at the fields, nothing is saved"
+   ]
+  }
+ },
+ {
   "bot": "3.24.0",
   "panel": "3.48.0",
   "date": "2026-12-03",

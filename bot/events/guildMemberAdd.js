@@ -45,12 +45,15 @@ module.exports = {
         const payload = { ...built, allowedMentions: { users: [member.id] } };
         if (settings.welcomeCard) {
           try {
+            // the theme, the format, the headline and the own background of «Оформление» → «Сообщество и вход»
+            const ap = require('../modules/appearance'); const look = ap.read(settings); const shape = look.targets.welcome;
             const png = await renderWelcomeCard({
               username: member.displayName || member.user?.username || 'участник',
               avatarURL: member.user?.displayAvatarURL?.({ extension: 'png', size: 256 }),
               serverName: member.guild.name,
               memberCount: member.guild.memberCount,
-              colors: (() => { const ap = require('../modules/appearance'); return ap.palette(ap.read(settings)); })() // the theme of «Оформление»
+              format: shape.format, headline: shape.headline,
+              colors: ap.palette(look, { watermark: member.guild.name, bgImageUrl: shape.bgImageUrl })
             });
             payload.files = [new AttachmentBuilder(png, { name: 'welcome.png' })];
           } catch (err) {

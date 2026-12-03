@@ -36,31 +36,11 @@
       </form>
       <form method="post" action="/dashboard/<%= guild.id %>/config/brand" class="card set-section">
         <h2>Ответы бота</h2>
-        <p class="set-lead">Как выглядят ответы команд на этом сервере. Пусто — как у бота по умолчанию.</p>
-        <input type="hidden" name="_fields" value="colorInfo,colorSuccess,colorWarning,colorError,colorMod,emojiSuccess,emojiError,footer,ephemeral,dateStyle" />
-        <% [['colorInfo', 'Цвет информации', '#e3a857'], ['colorSuccess', 'Цвет успеха', '#5cb98a'], ['colorWarning', 'Цвет предупреждения', '#e3a857'], ['colorError', 'Цвет ошибки', '#e5686c'], ['colorMod', 'Цвет ответов модерации', 'как у успеха']].forEach(([k, t, ph]) => { %>
-          <div class="set-row">
-            <div class="set-text"><label for="<%= k %>"><%= t %></label></div>
-            <div class="set-ctl"><input type="text" id="<%= k %>" name="<%= k %>" maxlength="7" value="<%= brand[k] %>" placeholder="<%= ph %>" data-color-field /></div>
-          </div>
-        <% }) %>
-        <div class="set-row">
-          <div class="set-text"><label for="emojiSuccess">Значки успеха и ошибки</label><p class="set-help">Стоят в начале ответа; пусто — без значка</p></div>
-          <div class="set-ctl"><input type="text" id="emojiSuccess" name="emojiSuccess" maxlength="32" value="<%= brand.emojiSuccess %>" aria-label="Значок успеха" style="width:96px;text-align:center" /> <input type="text" name="emojiError" maxlength="32" value="<%= brand.emojiError %>" aria-label="Значок ошибки" style="width:96px;text-align:center" /></div>
-        </div>
-        <div class="set-row">
-          <div class="set-text"><label for="brandFooter">Подпись внизу ответов</label><p class="set-help">Только у ответов без своей подписи</p></div>
-          <div class="set-ctl"><input type="text" id="brandFooter" name="footer" maxlength="100" value="<%= brand.footer %>" placeholder="Например, Night Owls · правила в #rules" /></div>
-        </div>
+        <p class="set-lead">Цвета ответов, значки, подпись и вид дат теперь в <a href="/dashboard/<%= guild.id %>/appearance">Оформление → Палитра и стиль</a> — там же витрина, как это выглядит.</p>
+        <input type="hidden" name="_fields" value="ephemeral" />
         <div class="set-row">
           <div class="set-text"><label for="brandEphemeral">Справочные ответы видит только автор</label><p class="set-help"><code>/help</code>, <code>/info</code>, <code>/profile</code>, <code>/balance</code>, <code>/top</code>, <code>/stats</code> и подобные</p></div>
           <div class="set-ctl"><input type="checkbox" class="switch" id="brandEphemeral" name="ephemeral" <%= brand.ephemeral ? 'checked' : '' %> /></div>
-        </div>
-        <div class="set-row">
-          <div class="set-text"><label for="dateStyle">Вид дат в ответах</label><p class="set-help">Discord показывает их каждому в его часовом поясе</p></div>
-          <div class="set-ctl"><select id="dateStyle" name="dateStyle">
-            <% [['', 'Как задумано в команде'], ['R', 'Относительно: «через 2 часа»'], ['f', 'Дата и время: «25 ноября 2026 г., 18:30»'], ['F', 'С днём недели'], ['d', 'Коротко: «25.11.2026»'], ['D', 'Дата словами'], ['t', 'Только время']].forEach(([v, t]) => { %><option value="<%= v %>" <%= brand.dateStyle === v ? 'selected' : '' %>><%= t %></option><% }) %>
-          </select></div>
         </div>
         <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
       </form>
