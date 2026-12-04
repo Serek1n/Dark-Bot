@@ -46,6 +46,12 @@ async function createBatch(guildId, { count, amount, source }) {
 
 /** Redeems a code once. Returns { amount, creatorId } or { error: 'unknown' | 'used' | 'own' }. */
 async function redeem(guildId, userId, rawCode) {
+  const r = await redeemOnce(guildId, userId, rawCode);
+  // quests: a member's gift was taken by someone else
+  if (r && !r.error && r.creatorId) await require('../quests').progress(guildId, r.creatorId, 'gifts', 1).catch(() => {});
+  return r;
+}
+async function redeemOnce(guildId, userId, rawCode) {
   const code = normalize(rawCode);
   return inTransaction(async (t) => {
     const gift = await EconomyGift.findOne({ where: { guildId, code }, transaction: t });

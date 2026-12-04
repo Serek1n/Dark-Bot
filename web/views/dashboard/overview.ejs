@@ -111,6 +111,16 @@
           </div>
           <% } %>
 
+          <% if (locals.access && locals.access.full && locals.setupProfiles && !settings.setupProfile) { const WP = setupProfiles; %>
+          <section class="card su-card" aria-labelledby="su-title">
+            <h2 id="su-title">Быстрая настройка за 2 минуты</h2>
+            <p class="muted">Выберите, какое у вас сообщество, — бот включит нужные модули, тему, автомодерацию и каналы. Сначала покажет, что изменит.</p>
+            <div class="su-quick">
+              <% Object.entries(WP).forEach(([k, p]) => { %><a class="btn btn-secondary" href="/dashboard/<%= guild.id %>/setup?profile=<%= k %>"><%= p.icon %> <%= p.title %></a><% }) %>
+            </div>
+          </section>
+          <% } %>
+
           <% const hr = locals.health; if (hr && M.canOpen(locals.access, 'settings')) { const fixable = hr.items.filter((i) => i.fix).length; %>
           <section class="card hd-health" id="health" aria-labelledby="health-title">
             <div class="hh-head">

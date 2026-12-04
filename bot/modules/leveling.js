@@ -263,6 +263,13 @@ function grantVoiceXp(guildId, userId, amount, coinMultiplier = 1) {
   });
 }
 
+/** XP (chat track, no coins) from a quest or a custom command, under the member's lock. */
+function grantBonusXp(guildId, userId, xp, settings = null) {
+  const amount = Math.max(0, Math.trunc(Number(xp) || 0));
+  if (!amount) return Promise.resolve(null);
+  return withLock(`xp:${guildId}:${userId}`, async () => addGain(guildId, userId, { track: 'chat', xp: amount, coins: 0, settings: settings || await getOrCreateSettings(guildId) }));
+}
+
 /**
  * Voice XP for many members of one server at once (the once-a-minute tick). One additive statement
  * writes the whole group — about 20x faster than one round trip per member.
@@ -327,6 +334,7 @@ module.exports = {
   grantMessageXp,
   grantVoiceXp,
   grantVoiceXpBatch,
+  grantBonusXp,
   getLeaderboard,
   applyGain,
   parseBoosts,

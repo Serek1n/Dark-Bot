@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: guild.name + ' — Быстрая настройка' }) %></head>
+<body>
+  <div class="app-layout with-nav">
+    <%- include('../partials/sidebar') %>
+    <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
+      <div class="page-header">
+        <h1>Быстрая настройка</h1>
+        <p class="page-intro">Выберите, какое у вас сообщество, — бот включит подходящие модули, тему оформления, автомодерацию и лестницу наказаний, найдёт или создаст нужные каналы. Уже настроенное останется как есть. Любое изменение потом можно откатить в «Журнале изменений». То же в Discord: <code>/setup</code>.</p>
+      </div>
+      <% const g = '/dashboard/' + guild.id;
+         const GROUP = { modules: 'Модули', look: 'Оформление', automod: 'Автомодерация', moderation: 'Наказания', channels: 'Каналы' };
+         const changes = items.filter((i) => i.change).length; %>
+      <% if (result) { %>
+        <div class="callout<%= result.failed ? ' callout-danger' : '' %>" role="status">
+          Готово: изменений — <%= result.done %>.<% if (result.failed) { %> Не получилось: <%= result.failed %> — <%= result.why %>.<% } %>
+          Проверьте права бота на <a href="<%= g %>#health">Обзоре</a>; откатить — в <a href="<%= g %>/audit">Журнале изменений</a>.
+        </div>
+      <% } %>
+      <% if (!canApply) { %><div class="callout callout-danger" role="alert">Применить мастер могут только владелец сервера и администраторы. Вы можете посмотреть, что он сделает.</div><% } %>
+
+      <nav class="su-profiles" aria-label="Профиль сообщества">
+        <% Object.entries(PROFILES).forEach(([k, p]) => { %>
+          <a class="card su-profile<%= k === profile ? ' is-on' : '' %>" href="<%= g %>/setup?profile=<%= k %><%= createChannels ? '' : '&channels=0' %>"<%= k === profile ? ' aria-current="true"' : '' %>>
+            <span class="su-ico" aria-hidden="true"><%= p.icon %></span>
+            <b><%= p.title %></b>
+            <small><%= p.desc %></small>
+          </a>
+        <% }) %>
+      </nav>
+
+      <form method="post" action="<%= g %>/setup" class="card set-section" data-no-guard data-confirm="Применить профиль «<%= PROFILES[profile].title %>»? Уже настроенное не изменится." data-confirm-soft data-confirm-ok="Применить">
+        <h2><%= PROFILES[profile].icon %> <%= PROFILES[profile].title %>: что будет сделано</h2>
+        <input type="hidden" name="profile" value="<%= profile %>" />
+        <% Object.entries(GROUP).forEach(([gk, title]) => { const list = items.filter((i) => i.group === gk); if (!list.length) return; %>
+          <fieldset class="su-group">
+            <legend><%= title %></legend>
+            <% list.forEach((i) => { %>
+              <label class="checkbox-row su-step<%= i.change ? '' : ' is-same' %>">
+                <input type="checkbox" name="step" value="<%= i.key %>" <%= i.change ? 'checked' : 'disabled' %> />
+                <span><%= i.text %><% if (!i.change) { %> <small class="muted">— уже так</small><% } %></span>
+              </label>
+            <% }) %>
+          </fieldset>
+        <% }) %>
+        <label class="checkbox-row">
+          <input type="checkbox" name="channels" <%= createChannels ? 'checked' : '' %><%= botHere ? '' : ' disabled' %> />
+          <span>Создавать недостающие каналы<% if (!botHere) { %> <small class="muted">— бот сейчас не на связи с панелью, каналы можно создать командой /setup</small><% } %></span>
+        </label>
+        <div class="set-actions">
+          <button class="btn" type="submit"<%= canApply && changes ? '' : ' disabled' %>>Применить (<%= changes %>)</button>
+          <a class="btn btn-secondary" href="<%= g %>">На обзор</a>
+        </div>
+      </form>
+    </main>
+  </div>
+</body>
+</html>

@@ -122,6 +122,8 @@ async function xpTick(client) {
           logger.error('voice xp batch failed', err);
           return new Map();
         });
+        // quests: a minute in voice for everyone who earned it
+        require('./quests').progress(guild.id, group.filter((m) => results.get(m.id)).map((m) => m.id), 'voice', 1, { settings }).catch(() => {});
         for (const member of group) {
           const result = results.get(member.id);
           if (!result) continue;

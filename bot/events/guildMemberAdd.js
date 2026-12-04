@@ -29,6 +29,7 @@ module.exports = {
     await require('../modules/appealGuild').onJoin(member).catch((err) => logger.warn('Appeal server check failed:', err.message)); // on an appeal server: a pass, a punishment, or a stranger
     const settings = await getOrCreateSettings(member.guild.id);
     await require('../modules/antiRaid').onJoin(member, settings).catch((err) => logger.warn(`Anti-raid join check failed: ${err.message}`)); // a flood of joins: the alarm mode
+    await require('../modules/customCommands').onJoin(member, settings).catch((err) => logger.warn(`Custom join rules failed: ${err.message}`)); // rules «a member joined»
     if (settings?.automodEnabled && (settings.automodNicknames || settings.automodDehoist)) await require('../modules/automod').checkMemberName(member, settings);
     if (!settings || !settings.welcomeEnabled) return;
 

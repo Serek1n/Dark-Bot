@@ -25,7 +25,7 @@
         <div class="card empty-state">
           <h2>Изменений пока нет</h2>
           <p class="muted">Журнал начнёт заполняться со следующего сохранения<%= section ? ' в разделе «' + SECTIONS[section].title + '»' : '' %>.</p>
-          <a class="btn" href="<%= g %>/<%= ({ mod: 'moderation-settings', automod: 'automod', appearance: 'appearance', fun: 'fun', access: 'access' })[section] || 'moderation-settings' %>">Открыть настройки</a>
+          <a class="btn" href="<%= g %>/<%= ({ mod: 'moderation-settings', automod: 'automod', appearance: 'appearance', fun: 'fun', quests: 'economy-quests', music: 'music', access: 'access' })[section] || 'moderation-settings' %>">Открыть настройки</a>
         </div>
       <% } %>
       <% entries.forEach((e) => { const u = e.userId ? users[e.userId] : null; %>

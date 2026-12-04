@@ -14,45 +14,102 @@
          const LOOP = { off: 'Повтор выключен', track: 'Повтор трека', queue: 'Повтор очереди', playlist: 'Повтор плейлиста' }; %>
       <% if (fail) { %><div class="card mod-alert"><p style="margin:0"><b>Не получилось:</b> <%= fail %></p></div><% } %>
 
-      <div class="card mus-now">
-        <h2>Сейчас играет<% if (now) { %><span class="sub">🔊 <%= now.channel %><%= now.playlist ? ' · плейлист «' + now.playlist + '»' : '' %></span><% } %></h2>
-        <% if (!now) { %>
-          <p class="empty-state">Сейчас ничего не играет. Зайдите в голосовой канал и напишите <code>/play</code> или <code>/playlist play</code>.</p>
-        <% } else { const pct = now.durationSec ? Math.min(100, (now.position / now.durationSec) * 100) : 0; %>
+      <section class="card mus-now" id="live" data-music-live="<%= g %>" aria-labelledby="musNowH">
+        <h2 id="musNowH">Сейчас играет<span class="sub" data-ml="where"><% if (now) { %>🔊 <%= now.channel %><%= now.playlist ? ' · плейлист «' + now.playlist + '»' : '' %><% } %></span></h2>
+        <p class="empty-state" data-ml="idle"<%= now ? ' hidden' : '' %>>Сейчас ничего не играет. Зайдите в голосовой канал и напишите <code>/play</code> или <code>/playlist play</code> — плеер появится здесь сам.</p>
+        <div data-ml="player"<%= now ? '' : ' hidden' %>>
+          <% const n = now || { title: '', position: 0, durationSec: 0, paused: false, loop: 'off', volume: 50, next: [], total: 0, more: 0, playlist: null };
+             const pct = n.durationSec ? Math.min(100, (n.position / n.durationSec) * 100) : 0; %>
           <div class="mus-track">
-            <% if (now.thumbnail) { %><img class="mus-cover" src="<%= now.thumbnail %>" alt="" loading="lazy" referrerpolicy="no-referrer" /><% } %>
+            <img class="mus-cover" data-ml="cover" src="<%= n.thumbnail || '' %>" alt="" loading="lazy" referrerpolicy="no-referrer"<%= n.thumbnail ? '' : ' hidden' %> />
             <div class="mus-meta">
-              <b><%= now.title %></b>
-              <div class="mus-bar" aria-hidden="true"><i style="width:<%= pct.toFixed(1) %>%"></i></div>
-              <div class="hint" style="margin:0"><%= fmt(now.position) %> / <%= now.durationSec ? fmt(now.durationSec) : '—' %> · <%= now.paused ? 'пауза' : 'играет' %> · <%= LOOP[now.loop] %> · громкость <%= now.volume %>%</div>
+              <b data-ml="title"><%= n.title %></b>
+              <div class="mus-bar" aria-hidden="true"><i data-ml="bar" style="width:<%= pct.toFixed(1) %>%"></i></div>
+              <div class="hint" style="margin:0"><span data-ml="time"><%= fmt(n.position) %> / <%= n.durationSec ? fmt(n.durationSec) : '—' %></span> · <span data-ml="state"><%= n.paused ? 'пауза' : 'играет' %></span><span data-ml="votes"><%= n.votes ? ' · голосов за пропуск: ' + n.votes : '' %></span></div>
             </div>
           </div>
-          <div class="btn-row">
-            <% [['toggle', now.paused ? '▶ Продолжить' : '⏸ Пауза'], ['skip', '⏭ Дальше'], ['shuffle', '🔀 Перемешать']].forEach(([a, l]) => { %>
-              <form method="post" action="<%= g %>/music/control" data-no-guard><input type="hidden" name="action" value="<%= a %>" /><button class="btn btn-secondary" type="submit"><%= l %></button></form>
-            <% }) %>
-            <form method="post" action="<%= g %>/music/control" data-no-guard data-confirm="Остановить музыку и очистить очередь?" data-confirm-ok="Остановить"><input type="hidden" name="action" value="stop" /><button class="btn btn-danger" type="submit">⏹ Стоп</button></form>
+          <div class="btn-row mus-ctl">
+            <form method="post" action="<%= g %>/music/control" data-no-guard data-ml-form><input type="hidden" name="action" value="toggle" /><button class="btn btn-secondary" type="submit" data-ml="toggle"><%= n.paused ? '▶ Продолжить' : '⏸ Пауза' %></button></form>
+            <form method="post" action="<%= g %>/music/control" data-no-guard data-ml-form><input type="hidden" name="action" value="skip" /><button class="btn btn-secondary" type="submit">⏭ Дальше</button></form>
+            <form method="post" action="<%= g %>/music/control" data-no-guard data-ml-form><input type="hidden" name="action" value="shuffle" /><button class="btn btn-secondary" type="submit">🔀 Перемешать</button></form>
+            <form method="post" action="<%= g %>/music/control" data-no-guard data-ml-form data-confirm="Остановить музыку и очистить очередь?" data-confirm-ok="Остановить"><input type="hidden" name="action" value="stop" /><button class="btn btn-danger" type="submit">⏹ Стоп</button></form>
           </div>
-          <form method="post" action="<%= g %>/music/control" class="mus-loop" data-no-guard>
-            <input type="hidden" name="action" value="loop" />
-            <div class="fld fld-inline">
+          <div class="mus-opts">
+            <form method="post" action="<%= g %>/music/control" class="fld fld-inline" data-no-guard data-ml-form data-ml-auto>
+              <input type="hidden" name="action" value="loop" />
               <label for="mus_loop">Повтор</label>
-              <select id="mus_loop" name="mode">
-                <option value="off" <%= now.loop === 'off' ? 'selected' : '' %>>Выключен</option>
-                <option value="track" <%= now.loop === 'track' ? 'selected' : '' %>>Текущий трек</option>
-                <option value="queue" <%= now.loop === 'queue' ? 'selected' : '' %>>Вся очередь</option>
-                <% if (now.playlist) { %><option value="playlist" <%= now.loop === 'playlist' ? 'selected' : '' %>>Плейлист</option><% } %>
+              <select id="mus_loop" name="mode" data-ml="loop">
+                <option value="off" <%= n.loop === 'off' ? 'selected' : '' %>>Выключен</option>
+                <option value="track" <%= n.loop === 'track' ? 'selected' : '' %>>Текущий трек</option>
+                <option value="queue" <%= n.loop === 'queue' ? 'selected' : '' %>>Вся очередь</option>
+                <option value="playlist" <%= n.loop === 'playlist' ? 'selected' : '' %><%= n.playlist ? '' : ' disabled' %>>Плейлист</option>
               </select>
-            </div>
-            <button class="btn btn-secondary" type="submit">Применить</button>
+            </form>
+            <form method="post" action="<%= g %>/music/control" class="fld fld-inline mus-vol" data-no-guard data-ml-form data-ml-auto>
+              <input type="hidden" name="action" value="volume" />
+              <label for="mus_vol">Громкость</label>
+              <input type="range" id="mus_vol" name="volume" min="0" max="150" step="5" value="<%= n.volume %>" data-ml="volume" />
+              <output for="mus_vol" data-ml="volout"><%= n.volume %>%</output>
+            </form>
+          </div>
+          <form method="post" action="<%= g %>/music/queue/add" class="mus-inline" data-no-guard data-ml-form>
+            <label for="mus_add">Добавить в очередь</label>
+            <div class="mus-row"><input id="mus_add" type="text" name="query" maxlength="300" placeholder="Ссылка или название трека" required /><button class="btn" type="submit">Добавить</button></div>
           </form>
-          <% if (now.next.length) { %>
-            <h3 class="econ-sub">Далее · <%= now.total %></h3>
-            <div class="mini-list"><% now.next.forEach((t, i) => { %><div class="mini-row"><span class="rk"><%= i + 1 %></span><span class="person"><span><%= t.title %></span></span><span class="val"><%= t.duration || '' %></span></div><% }) %></div>
-            <% if (now.more) { %><p class="hint">…и ещё <%= now.more %></p><% } %>
-          <% } %>
+          <h3 class="econ-sub">Далее · <span data-ml="total"><%= n.total %></span></h3>
+          <p class="hint" data-ml="qhint">Перетащите трек, чтобы поменять порядок. Изменения сразу видны и в Discord.</p>
+          <ol class="mus-queue" data-ml="queue" aria-label="Очередь">
+            <% n.next.forEach((t) => { %><li draggable="true" data-i="<%= t.i %>" data-key="<%= t.key %>"><span class="mq-grip" aria-hidden="true">⋮⋮</span><span class="mq-title"><%= t.title %></span><span class="mq-dur"><%= t.duration || '' %></span><button type="button" class="mq-btn" data-ml-act="jump" title="Включить сейчас">▶</button><button type="button" class="mq-btn" data-ml-act="remove" title="Убрать из очереди">✕</button></li><% }) %>
+          </ol>
+          <p class="hint" data-ml="more"<%= n.more ? '' : ' hidden' %>>…и ещё <span><%= n.more %></span></p>
+        </div>
+        <p class="hint mus-live-note" data-ml="status" role="status" aria-live="polite"></p>
+      </section>
+
+      <form method="post" action="<%= g %>/config/music" class="card set-section" id="dj">
+        <h2>DJ и голосование</h2>
+        <input type="hidden" name="_fields" value="djRoleId,djOnly,voteSkip,voteSkipPct" />
+        <div class="set-row">
+          <div class="set-text"><label for="djRole">Роль DJ</label><p class="set-help">DJ управляет плеером всегда. Ещё DJ — у кого право «Управлять сервером» или «Перемещать участников», и тот, кто один с ботом в канале</p></div>
+          <div class="set-ctl"><select id="djRole" name="djRoleId"><option value="">— нет —</option><% roles.forEach((r) => { %><option value="<%= r.id %>"<%= cfg.djRoleId === r.id ? ' selected' : '' %>>@<%= r.name %></option><% }) %></select></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><label for="djOnly">Управлять плеером может только DJ</label><p class="set-help">Пауза, стоп, громкость, повтор, перемешивание и очередь. Выключено — любой в голосовом канале</p></div>
+          <div class="set-ctl"><input type="checkbox" class="switch" id="djOnly" name="djOnly" <%= cfg.djOnly ? 'checked' : '' %> /></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><label for="voteSkip">Пропуск голосованием</label><p class="set-help">Кнопка ⏭ и <code>/music voteskip</code>: DJ и тот, кто включил трек, пропускают сразу, остальные голосуют</p></div>
+          <div class="set-ctl"><input type="checkbox" class="switch" id="voteSkip" name="voteSkip" <%= cfg.voteSkip ? 'checked' : '' %> /></div>
+        </div>
+        <div class="set-row" data-depends="voteSkip">
+          <div class="set-text"><label for="voteSkipPct">Нужно голосов</label><p class="set-help">Доля слушателей в канале, с округлением вверх</p></div>
+          <div class="set-ctl"><input type="number" id="voteSkipPct" name="voteSkipPct" min="10" max="100" step="5" value="<%= cfg.voteSkipPct %>" /> <span class="set-unit">%</span></div>
+        </div>
+        <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+      </form>
+
+      <section class="card" id="server" aria-labelledby="srvPlH">
+        <h2 id="srvPlH">Плейлисты сервера<span class="sub">Общие для всех: <code>/playlist play</code> находит их по названию · <%= server.length %> из <%= max %></span></h2>
+        <% if (!server.length) { %>
+          <%- include('../partials/empty-state', { icon: 'music', text: 'Общих плейлистов пока нет. Создайте пустой или сохраните то, что сейчас играет.', action: null }) %>
+        <% } else { %>
+          <div class="mini-list">
+            <% server.forEach((p) => { %>
+              <div class="mini-row mus-pl">
+                <a class="person" href="<%= g %>/music/playlist/<%= p.id %>"><span><b><%= p.name %></b></span></a>
+                <span class="val"><%= p.count %> тр.</span>
+                <form method="post" action="<%= g %>/music/server-playlists/<%= p.id %>/enqueue" data-no-guard data-ml-form><button class="btn btn-sm btn-secondary" type="submit" title="Добавить треки в очередь того, что играет">В очередь</button></form>
+              </div>
+            <% }) %>
+          </div>
         <% } %>
-      </div>
+        <form method="post" action="<%= g %>/music/server-playlists" class="mus-inline" data-no-guard>
+          <label for="srv_name">Новый плейлист сервера</label>
+          <div class="mus-row"><input id="srv_name" type="text" name="name" maxlength="60" placeholder="Название" required />
+            <button class="btn btn-secondary" type="submit">Создать</button>
+            <button class="btn" type="submit" name="fromQueue" value="1"<%= now ? '' : ' disabled' %>>Сохранить очередь</button></div>
+        </form>
+      </section>
 
       <div class="card">
         <h2>Мои плейлисты<span class="sub">Они ваши: играют на любом сервере с ботом · <%= mine.length %> из <%= max %></span></h2>
@@ -89,5 +146,6 @@
       </div>
     </main>
   </div>
+  <script src="/js/music-live.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script>
 </body>
 </html>

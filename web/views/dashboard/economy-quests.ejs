@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: guild.name + ' — Квесты' }) %></head>
+<body>
+  <div class="app-layout with-nav">
+    <%- include('../partials/sidebar') %>
+    <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
+      <div class="page-header">
+        <%- include('../partials/module-head') %>
+        <h1>Квесты</h1>
+        <p class="page-intro">Каждый участник получает задания на день и на неделю: написать сообщения, посидеть в голосовых, сыграть дуэли, подарить подарочный код. Награда приходит сама, как только задание выполнено. Свои задания участник видит командой <code>/quests</code> и в <code>/profile</code>.</p>
+      </div>
+      <% const g = '/dashboard/' + guild.id; const cur = { coins: settings.currencyName || 'монет', crystals: settings.crystalName || 'кристаллов' }; %>
+      <% if (!economyOn) { %><div class="callout" role="status">Модуль «Экономика» выключен — квесты не выдаются. Включить: <a href="<%= g %>/modules">Модули</a>.</div><% } %>
+
+      <div class="card qs-stats">
+        <div><b><%= Number(today.members || 0) %></b><span>участников с квестами сегодня</span></div>
+        <div><b><%= Number(today.done || 0) %> / <%= Number(today.total || 0) %></b><span>дневных заданий выполнено</span></div>
+        <div><b><%= Number(week.done || 0) %></b><span>заданий за неделю</span></div>
+        <div><b><%= Number(week.coins || 0) %></b><span><%= cur.coins %> выдано за неделю</span></div>
+      </div>
+
+      <form method="post" action="<%= g %>/config/quests" class="card set-section">
+        <h2>Задания</h2>
+        <input type="hidden" name="_fields" value="enabled,daily,weekly,tMessages,tVoice,tPvp,tGifts" />
+        <div class="set-row">
+          <div class="set-text"><label for="qEnabled">Квесты включены</label></div>
+          <div class="set-ctl"><input type="checkbox" class="switch" id="qEnabled" name="enabled" <%= cfg.enabled ? 'checked' : '' %> /></div>
+        </div>
+        <div class="set-row" data-depends="enabled">
+          <div class="set-text"><label for="qDaily">Заданий на день</label><p class="set-help">0 — без дневных. Новые — в полночь по UTC</p></div>
+          <div class="set-ctl"><input type="number" id="qDaily" name="daily" min="0" max="5" value="<%= cfg.daily %>" /></div>
+        </div>
+        <div class="set-row" data-depends="enabled">
+          <div class="set-text"><label for="qWeekly">Заданий на неделю</label><p class="set-help">0 — без недельных. Новые — в понедельник</p></div>
+          <div class="set-ctl"><input type="number" id="qWeekly" name="weekly" min="0" max="5" value="<%= cfg.weekly %>" /></div>
+        </div>
+        <% [['tMessages', 'Сообщения', 'Сообщение засчитывается не чаще раза в 10 секунд'], ['tVoice', 'Минуты в голосовых', 'Считаются те же минуты, за которые идёт опыт за голос'], ['tPvp', 'Дуэли', 'Сыгранные дуэли в мини-играх'], ['tGifts', 'Подарки', 'Подарочный код, который забрал другой участник']].forEach(([k, t, h]) => { %>
+          <div class="set-row" data-depends="enabled">
+            <div class="set-text"><label for="q-<%= k %>"><%= t %></label><p class="set-help"><%= h %></p></div>
+            <div class="set-ctl"><input type="checkbox" class="switch" id="q-<%= k %>" name="<%= k %>" <%= cfg[k] ? 'checked' : '' %> /></div>
+          </div>
+        <% }) %>
+        <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+      </form>
+
+      <form method="post" action="<%= g %>/config/quests" class="card set-section">
+        <h2>Награды</h2>
+        <p class="set-lead">За лёгкое задание дня. Среднее — ×1,5, трудное — ×2; задания недели — ещё × множитель.</p>
+        <input type="hidden" name="_fields" value="coins,crystals,xp,weeklyMult" />
+        <div class="set-row">
+          <div class="set-text"><label for="qCoins"><%= cur.coins[0].toUpperCase() + cur.coins.slice(1) %></label></div>
+          <div class="set-ctl"><input type="number" id="qCoins" name="coins" min="0" max="1000000" value="<%= cfg.coins %>" /></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><label for="qCrystals"><%= cur.crystals[0].toUpperCase() + cur.crystals.slice(1) %></label></div>
+          <div class="set-ctl"><input type="number" id="qCrystals" name="crystals" min="0" max="100000" value="<%= cfg.crystals %>" /></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><label for="qXp">Опыт</label></div>
+          <div class="set-ctl"><input type="number" id="qXp" name="xp" min="0" max="100000" value="<%= cfg.xp %>" /></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><label for="qMult">Множитель недели</label></div>
+          <div class="set-ctl"><input type="number" id="qMult" name="weeklyMult" min="1" max="20" value="<%= cfg.weeklyMult %>" /> <span class="set-unit">×</span></div>
+        </div>
+        <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+      </form>
+
+      <section class="card" aria-labelledby="qsSample">
+        <h2 id="qsSample">Как это выглядит у участника</h2>
+        <p class="set-help">Пример заданий по текущим настройкам. У каждого участника свой набор.</p>
+        <% if (!sample.daily.length && !sample.weekly.length) { %>
+          <%- include('../partials/empty-state', { icon: 'economy', text: 'Заданий нет: включите квесты и хотя бы один вид заданий.', action: null }) %>
+        <% } %>
+        <% [['daily', 'За день'], ['weekly', 'За неделю']].forEach(([k, t]) => { if (!sample[k].length) return; %>
+          <h3 class="qs-h"><%= t %></h3>
+          <ul class="qs-list">
+            <% sample[k].forEach((q) => { %><li><span><%= titleOf(q) %></span><small class="muted"><%= rewardText(q, cur) %></small></li><% }) %>
+          </ul>
+        <% }) %>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

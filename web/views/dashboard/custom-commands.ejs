@@ -7,8 +7,8 @@
     <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
       <div class="page-header">
         <%- include('../partials/module-head') %>
-        <h1>Кастомные команды</h1>
-        <p class="page-intro">Простые текстовые команды по префиксу — участник пишет триггер, бот отвечает заданным текстом.</p>
+        <h1>Свои команды и автореакции</h1>
+        <p class="page-intro">Правило — это «когда → при каких условиях → что сделать»: ответить на !команду или ключевое слово, встретить новичка, отреагировать на выданную роль; выдать роль, опыт и монеты, открыть приватную ветку.</p>
       </div>
 
       <form method="post" action="/dashboard/<%= guild.id %>/custom-commands/prefix" class="card set-section" data-api="customCommands.prefix">
@@ -20,38 +20,107 @@
         <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
       </form>
 
-      <form method="post" class="card" id="ccAdd" data-drawer="Новая команда">
-        <h2>Новая команда</h2>
-        <div class="fld">
-          <label>Триггер (без префикса)</label>
-          <input type="text" name="trigger" placeholder="правила" required />
+      <% const E = edit || { kind: 'command', key: '', response: '', embed: null, conditions: { roles: [], notRoles: [], channels: [], minBalance: 0 }, actions: { reply: true, channelId: null, giveRole: null, takeRole: null, xp: 0, coins: 0, thread: false, threadName: '' }, cooldownSec: 3, enabled: true };
+         const KIND = { command: 'Команда', keyword: 'Ключевое слово', join: 'Вход на сервер', role: 'Выдана роль' };
+         const roleName = (id) => { const r = roles.find((x) => x.id === id); return r ? '@' + r.name : 'удалённая роль'; };
+         const chName = (id) => { const c = channels.find((x) => x.id === id); return c ? '#' + c.name : 'удалённый канал'; };
+         const textCh = channels.filter((c) => [0, 5, 2, 13, 15].includes(c.type)).map((c) => ({ id: c.id, label: '#' + c.name }));
+         const postCh = channels.filter((c) => [0, 5].includes(c.type));
+         const roleItems = roles.map((r) => ({ id: r.id, label: r.name }));
+         const p = settings.prefix || '!'; %>
+      <form method="post" action="/dashboard/<%= guild.id %>/custom-commands" class="card cc-form" id="ccAdd"<% if (!edit) { %> data-drawer="Новое правило"<% } %>>
+        <h2><%= edit ? 'Изменить правило' : 'Новое правило' %></h2>
+        <% if (edit) { %><input type="hidden" name="id" value="<%= edit.id %>" /><% } %>
+        <fieldset class="cc-step">
+          <legend>1. Когда</legend>
+          <div class="fld">
+            <label for="ccKind">Что запускает правило</label>
+            <select id="ccKind" name="kind">
+              <option value="command"<%= E.kind === 'command' ? ' selected' : '' %>>Команда: участник пишет <%= p %>слово</option>
+              <option value="keyword"<%= E.kind === 'keyword' ? ' selected' : '' %>>Ключевое слово в любом сообщении</option>
+              <option value="join"<%= E.kind === 'join' ? ' selected' : '' %>>Участник зашёл на сервер</option>
+              <option value="role"<%= E.kind === 'role' ? ' selected' : '' %>>Участнику выдали роль</option>
+            </select>
+          </div>
+          <div class="fld" data-depends="kind!=join&kind!=role">
+            <label for="ccTrigger">Слово или фраза</label>
+            <input type="text" id="ccTrigger" name="trigger" value="<%= E.kind === 'command' || E.kind === 'keyword' ? E.key : '' %>" maxlength="60" placeholder="правила" />
+            <small class="hint">Команда — одно слово после префикса «<%= p %>». Ключевое слово — фраза, которая есть где угодно в сообщении, без учёта регистра.</small>
+          </div>
+          <div class="fld" data-depends="kind=role">
+            <label for="ccRoleKey">Какая роль</label>
+            <select id="ccRoleKey" name="roleKey"><option value="">— выберите роль —</option><% roles.forEach((r) => { %><option value="<%= r.id %>"<%= E.kind === 'role' && E.key === r.id ? ' selected' : '' %>>@<%= r.name %></option><% }) %></select>
+          </div>
+        </fieldset>
+        <fieldset class="cc-step">
+          <legend>2. Условия <small class="muted">— необязательно</small></legend>
+          <div class="fld"><label>Только у ролей (хотя бы одна)</label><%- include('../partials/pick-list', { name: 'cond_roles', items: roleItems, selected: E.conditions.roles, kind: 'roles', empty: 'Ролей не найдено' }) %></div>
+          <div class="fld"><label>Не у ролей</label><%- include('../partials/pick-list', { name: 'cond_notRoles', items: roleItems, selected: E.conditions.notRoles, kind: 'roles', empty: 'Ролей не найдено' }) %></div>
+          <div class="fld" data-depends="kind!=join&kind!=role"><label>Только в каналах</label><%- include('../partials/pick-list', { name: 'cond_channels', items: textCh, selected: E.conditions.channels, kind: 'channels', empty: 'Каналов не найдено' }) %></div>
+          <div class="fld"><label for="ccMinBal">Баланс не меньше (монет)</label><input type="number" id="ccMinBal" name="cond_minBalance" min="0" value="<%= E.conditions.minBalance || 0 %>" /><small class="hint">0 — не проверять. Монеты не списываются.</small></div>
+        </fieldset>
+        <fieldset class="cc-step">
+          <legend>3. Действия</legend>
+          <label class="checkbox-row"><input type="checkbox" name="act_reply" <%= E.actions.reply ? 'checked' : '' %> /><span>Ответить сообщением</span></label>
+          <div class="fld" data-depends="act_reply">
+            <label for="ccResponse">Текст ответа</label>
+            <textarea name="response" id="ccResponse" data-md placeholder="Правила сервера: ... (можно оставить пустым, если ответ — эмбед)"><%= E.response %></textarea>
+            <%- include('../partials/replacers-help', { target: 'ccResponse' }) %>
+          </div>
+          <div data-depends="act_reply"><%- include('../partials/embed-editor', { prefix: 'ccEmbed', data: E.embed, textFor: 'ccResponse' }) %></div>
+          <div class="fld" data-depends="act_reply">
+            <label for="ccChan">Куда отвечать</label>
+            <select id="ccChan" name="act_channelId"><option value="">Туда же, где написали (вход и роль — в личные сообщения)</option><% postCh.forEach((c) => { %><option value="<%= c.id %>"<%= E.actions.channelId === c.id ? ' selected' : '' %>>#<%= c.name %></option><% }) %></select>
+          </div>
+          <div class="fld-pair">
+            <div class="fld"><label for="ccGive">Выдать роль</label><select id="ccGive" name="act_giveRole"><option value="">—</option><% roles.forEach((r) => { %><option value="<%= r.id %>"<%= E.actions.giveRole === r.id ? ' selected' : '' %>>@<%= r.name %></option><% }) %></select></div>
+            <div class="fld"><label for="ccTake">Снять роль</label><select id="ccTake" name="act_takeRole"><option value="">—</option><% roles.forEach((r) => { %><option value="<%= r.id %>"<%= E.actions.takeRole === r.id ? ' selected' : '' %>>@<%= r.name %></option><% }) %></select></div>
+          </div>
+          <small class="hint">Роли с правами управления сервером бот сам не выдаёт.</small>
+          <div class="fld-pair">
+            <div class="fld"><label for="ccXp">Начислить опыт</label><input type="number" id="ccXp" name="act_xp" min="0" max="100000" value="<%= E.actions.xp %>" /></div>
+            <div class="fld"><label for="ccCoins">Начислить монеты</label><input type="number" id="ccCoins" name="act_coins" min="0" max="10000000" value="<%= E.actions.coins %>" /></div>
+          </div>
+          <div data-depends="kind!=join&kind!=role">
+            <label class="checkbox-row"><input type="checkbox" name="act_thread" <%= E.actions.thread ? 'checked' : '' %> /><span>Открыть приватную ветку с участником</span></label>
+            <div class="fld" data-depends="act_thread"><label for="ccThread">Название ветки</label><input type="text" id="ccThread" name="act_threadName" maxlength="80" value="<%= E.actions.threadName %>" placeholder="Слово · имя участника" /></div>
+          </div>
+          <div class="fld"><label for="ccCd">Перезарядка для участника, сек</label><input type="number" id="ccCd" name="cooldownSec" min="0" max="86400" value="<%= E.cooldownSec %>" /><small class="hint">Пока она идёт, правило этому участнику не отвечает и наград не даёт.</small></div>
+        </fieldset>
+        <div class="set-actions">
+          <button class="btn" type="submit"><%= edit ? 'Сохранить правило' : 'Добавить правило' %></button>
+          <% if (edit) { %><a class="btn btn-secondary" href="/dashboard/<%= guild.id %>/custom-commands">Отмена</a><% } %>
         </div>
-        <div class="fld">
-          <label>Ответ бота</label>
-          <textarea name="response" id="ccResponse" data-md placeholder="Правила сервера: ... (можно оставить пустым, если ответ — эмбед)"></textarea>
-          <%- include('../partials/replacers-help', { target: 'ccResponse' }) %>
-        </div>
-        <%- include('../partials/embed-editor', { prefix: 'ccEmbed', data: null, textFor: 'ccResponse', hint: 'Чтобы изменить команду, введите тот же триггер — ответ и эмбед заменятся.' }) %>
-        <button class="btn" type="submit">Добавить / обновить</button>
       </form>
 
       <div class="card" id="ccList">
-        <h2>Команды</h2>
-        <div class="table-toolbar"><button type="button" class="btn tt-add" data-drawer-open="ccAdd" hidden>+ Новая команда</button></div>
-        <% if (!commands.length) { %>
+        <h2>Правила <small class="muted"><%= rules.length %> из <%= max %></small></h2>
+        <div class="table-toolbar"><button type="button" class="btn tt-add" data-drawer-open="ccAdd" hidden>+ Новое правило</button></div>
+        <% if (!rules.length) { %>
           <%- include('../partials/empty-state', { icon: 'customCommands', text: 'Своих команд пока нет. Добавьте первую — например, !правила с текстом правил сервера.', action: { label: '+ Добавить первую команду', drawer: 'ccAdd' } }) %>
         <% } else { %>
-          <div class="table-scroll"><table data-ft>
-            <thead><tr><th>Триггер</th><th>Ответ</th><th></th></tr></thead>
+          <div class="table-scroll"><table data-ft class="cc-table">
+            <thead><tr><th>Когда</th><th>Условия</th><th>Действия</th><th></th></tr></thead>
             <tbody>
-              <% commands.forEach(c => { %>
-                <tr>
-                  <td><code><%= c.trigger %></code></td>
-                  <td><%= c.response.length > 80 ? c.response.slice(0, 80) + '…' : c.response %><% if (c.embed) { %> <span class="badge badge-mute">эмбед</span><% } %></td>
-                  <td>
-                    <form method="post" action="/dashboard/<%= guild.id %>/custom-commands/delete/<%= c.id %>">
-                      <button class="btn btn-danger" type="submit">Удалить</button>
-                    </form>
+              <% rules.forEach((c) => { const cond = []; const act = [];
+                   if (c.conditions.roles.length) cond.push('роли: ' + c.conditions.roles.map(roleName).join(', '));
+                   if (c.conditions.notRoles.length) cond.push('кроме: ' + c.conditions.notRoles.map(roleName).join(', '));
+                   if (c.conditions.channels.length) cond.push('в ' + c.conditions.channels.map(chName).join(', '));
+                   if (c.conditions.minBalance) cond.push('баланс ≥ ' + c.conditions.minBalance);
+                   if (c.actions.reply && (c.response || c.embed)) act.push(c.embed ? 'ответ с эмбедом' : 'ответ: «' + (c.response.length > 50 ? c.response.slice(0, 50) + '…' : c.response) + '»');
+                   if (c.actions.giveRole) act.push('+ ' + roleName(c.actions.giveRole));
+                   if (c.actions.takeRole) act.push('− ' + roleName(c.actions.takeRole));
+                   if (c.actions.xp) act.push('+' + c.actions.xp + ' опыта');
+                   if (c.actions.coins) act.push('+' + c.actions.coins + ' монет');
+                   if (c.actions.thread) act.push('приватная ветка'); %>
+                <tr<%= c.enabled ? '' : ' class="cc-off"' %>>
+                  <td><span class="badge badge-mute"><%= KIND[c.kind] %></span> <% if (c.kind === 'command') { %><code><%= p %><%= c.key %></code><% } else if (c.kind === 'keyword') { %><code><%= c.key %></code><% } else if (c.kind === 'role') { %><%= roleName(c.key) %><% } %></td>
+                  <td><%= cond.length ? cond.join('; ') : '—' %></td>
+                  <td><%= act.join(', ') %><% if (c.cooldownSec > 3) { %> <small class="muted">· раз в <%= c.cooldownSec %> с</small><% } %></td>
+                  <td class="cc-row-act">
+                    <form method="post" action="/dashboard/<%= guild.id %>/custom-commands/toggle/<%= c.id %>"><button class="btn btn-sm btn-secondary" type="submit" aria-pressed="<%= c.enabled ? 'true' : 'false' %>"><%= c.enabled ? 'Выключить' : 'Включить' %></button></form>
+                    <a class="btn btn-sm btn-secondary" href="/dashboard/<%= guild.id %>/custom-commands?edit=<%= c.id %>#ccAdd">Изменить</a>
+                    <form method="post" action="/dashboard/<%= guild.id %>/custom-commands/delete/<%= c.id %>" data-confirm="Удалить это правило?"><button class="btn btn-sm btn-danger" type="submit">Удалить</button></form>
                   </td>
                 </tr>
               <% }) %>

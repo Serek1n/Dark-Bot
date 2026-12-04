@@ -1,5 +1,56 @@
 [
  {
+  "bot": "3.29.0",
+  "panel": "3.53.0",
+  "date": "2026-12-04",
+  "botChanges": [
+   "/setup — мастер настройки: профиль «Игровой», «Творческий», «Обучение / клан» или «Хаб»",
+   "Мастер показывает план, включает модули и автомод, находит или создаёт нужные каналы",
+   "Мастер не трогает уже настроенное: повторный запуск ничего не меняет",
+   "/quests — задания дня и недели: сообщения, голос, дуэли, подарки; награда приходит сама",
+   "В /profile — прогресс квестов за день и неделю",
+   "Свои команды v2: команда, ключевое слово, вход на сервер или выданная роль",
+   "Условия правила: роли, каналы, баланс; действия: ответ, роль, опыт, монеты, ветка",
+   "Роль DJ и «только DJ» для управления музыкой; /music voteskip — пропуск голосованием",
+   "Плейлисты сервера: /playlist play находит их по названию для всех участников"
+  ],
+  "panelChanges": [
+   "«Обзор»: карточка «Быстрая настройка за 2 минуты» и страница мастера с планом изменений",
+   "«Свои команды»: правило «Когда → Условия → Действия», включение и правка без удаления",
+   "«Экономика → Квесты»: число заданий, виды, награды, множитель недели и пример",
+   "«Музыка»: живой плеер — прогресс, громкость, повтор, очередь без перезагрузки",
+   "Очередь: перетаскивание треков, Alt+↑/↓, «включить сейчас», убрать, добавить по ссылке",
+   "«Музыка»: роль DJ, «только DJ» и доля голосов для пропуска",
+   "«Музыка»: плейлисты сервера — создать пустой, сохранить очередь, поставить в очередь",
+   "Изменения мастера, квестов и музыки видны в «Журнале изменений» и откатываются",
+   "Мастер в панели применяют только владелец и администраторы; остальные видят план"
+  ],
+  "en": {
+   "botChanges": [
+    "/setup — a setup wizard: «Gaming», «Creative», «Learning / clan» or «Hub» profile",
+    "The wizard shows a plan, turns on modules and automod, finds or creates the channels",
+    "The wizard keeps what is already set up: a second run changes nothing",
+    "/quests — daily and weekly tasks: messages, voice, duels, gifts; auto rewards",
+    "/profile shows the quest progress for the day and the week",
+    "Custom commands v2: a command, a keyword, a server join or a given role",
+    "Rule conditions: roles, channels, balance; actions: reply, role, XP, coins, thread",
+    "A DJ role and «DJ only» for music controls; /music voteskip — skip by vote",
+    "Server playlists: /playlist play finds them by name for every member"
+   ],
+   "panelChanges": [
+    "«Overview»: a «Quick setup in 2 minutes» card and a wizard page with the plan of changes",
+    "«Custom commands»: a «When → Conditions → Actions» rule, turn on/off and edit in place",
+    "«Economy → Quests»: number of tasks, kinds, rewards, the week multiplier and a sample",
+    "«Music»: a live player — progress, volume, repeat, the queue without reloading",
+    "Queue: drag tracks, Alt+↑/↓, «play now», remove, add by link",
+    "«Music»: the DJ role, «DJ only» and the share of votes to skip",
+    "«Music»: server playlists — create an empty one, save the queue, add to the queue",
+    "Wizard, quest and music changes show in the «Change log» and can be rolled back",
+    "In the panel only the owner and administrators apply the wizard; others see the plan"
+   ]
+  }
+ },
+ {
   "bot": "3.28.0",
   "panel": "3.52.0",
   "date": "2026-12-03",

@@ -32,14 +32,21 @@ async function own(ownerId, nameOrId) {
   return p;
 }
 
-/** A playlist to play: your own by name, or anyone's shared one by its code. */
-async function playable(viewerId, nameOrCode) {
+// A server's shared playlists («Музыка» → «Плейлисты сервера»): the same rows, owned by the server's pseudo-owner.
+const guildOwner = (guildId) => `guild:${guildId}`;
+const isGuildOwner = (ownerId) => String(ownerId || '').startsWith('guild:');
+
+/** A playlist to play: your own by name, the server's by name, or anyone's shared one by its code. */
+async function playable(viewerId, nameOrCode, guildId = null) {
   const code = String(nameOrCode || '').trim().toUpperCase();
   if (/^[A-Z0-9]{8}$/.test(code)) {
     const shared = await Playlist.findOne({ where: { shareCode: code } });
     if (shared) return shared;
   }
-  return own(viewerId, nameOrCode);
+  try { return await own(viewerId, nameOrCode); } catch (err) {
+    if (!guildId || !(err instanceof PlaylistError)) throw err;
+    try { return await own(guildOwner(guildId), nameOrCode); } catch { throw err; }
+  }
 }
 
 async function create(ownerId, name, { source = null } = {}) {
@@ -47,7 +54,7 @@ async function create(ownerId, name, { source = null } = {}) {
   if (!name) fail('Назовите плейлист.');
   if ((await Playlist.count({ where: { ownerId } })) >= MAX_PLAYLISTS) fail(`Можно иметь не больше ${MAX_PLAYLISTS} плейлистов. Удалите ненужный: /playlist delete`);
   if ((await Playlist.findAll({ where: { ownerId } })).some((p) => p.name.toLowerCase() === name.toLowerCase())) fail(`Плейлист «${name}» уже есть.`);
-  return Playlist.create({ ownerId, name, source });
+  return Playlist.create({ ownerId, name, source, ...(isGuildOwner(ownerId) ? { scope: 'guild', guildId: ownerId.slice(6) } : {}) });
 }
 
 async function rename(ownerId, nameOrId, newName) {
@@ -150,8 +157,8 @@ function toPlayerTracks(rows, requestedBy) {
 }
 
 /** Everything the player needs to play a playlist: { playlist, tracks } (order kept, or shuffled). */
-async function forPlaying(viewerId, nameOrCode, { shuffle = false } = {}) {
-  const p = await playable(viewerId, nameOrCode);
+async function forPlaying(viewerId, nameOrCode, { shuffle = false, guildId = null } = {}) {
+  const p = await playable(viewerId, nameOrCode, guildId);
   const tracks = toPlayerTracks(await tracksOf(p.id), viewerId);
   if (!tracks.length) fail(`Плейлист «${p.name}» пуст. Добавьте треки: /playlist add`);
   if (shuffle) for (let i = tracks.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [tracks[i], tracks[j]] = [tracks[j], tracks[i]]; }
@@ -159,4 +166,4 @@ async function forPlaying(viewerId, nameOrCode, { shuffle = false } = {}) {
   return { playlist: { id: p.id, name: p.name, tracks: toPlayerTracks(await tracksOf(p.id), viewerId), shuffle }, tracks };
 }
 
-module.exports = { listOf, own, playable, create, rename, remove, tracksOf, addTracks, removeTrack, moveTrack, share, copyShared, toPlayerTracks, forPlaying, PlaylistError, MAX_PLAYLISTS, MAX_TRACKS, cleanName };
+module.exports = { guildOwner, isGuildOwner, listOf, own, playable, create, rename, remove, tracksOf, addTracks, removeTrack, moveTrack, share, copyShared, toPlayerTracks, forPlaying, PlaylistError, MAX_PLAYLISTS, MAX_TRACKS, cleanName };

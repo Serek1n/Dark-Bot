@@ -136,6 +136,11 @@ module.exports = {
       const voiceSeconds = Number(profile.voiceSeconds || 0) + pendingSeconds(interaction.guild.id, target.id);
       // mini-games: the winrate and the duels (bot/modules/funPvp.js → MiniGameStats)
       const games = await require('../../modules/funPvp').statsOf(interaction.guild.id, target.id).catch(() => null);
+      // quests of the day and the week: how many are done (bot/modules/quests.js)
+      const qv = await require('../../modules/quests').listOf(interaction.guild.id, target.id, { settings }).catch(() => null);
+      const questLine = qv && (qv.daily.length || qv.weekly.length)
+        ? [qv.daily.length && `день ${qv.daily.filter((q) => q.completedAt).length}/${qv.daily.length}`, qv.weekly.length && `неделя ${qv.weekly.filter((q) => q.completedAt).length}/${qv.weekly.length}`].filter(Boolean).join(' · ')
+        : null;
       const textEmbed = () => {
         const e = embeds
           .baseEmbed(appearance.embedColor(look))
@@ -148,6 +153,7 @@ module.exports = {
         e.addFields({ name: 'Сообщений', value: `${profile.messageCount}`, inline: true });
         if (show.voice) e.addFields({ name: 'В голосовых', value: formatDuration(voiceSeconds), inline: true });
         if (games?.played) e.addFields({ name: 'Мини-игры', value: `${games.played} игр · винрейт ${games.winrate ?? 0}% · дуэли ${games.pvpWins}–${games.pvpLosses}`, inline: true });
+        if (questLine) e.addFields({ name: 'Квесты', value: questLine, inline: true });
         return e;
       };
       const components = await achievementsRow(interaction.guild, target.id, settings);

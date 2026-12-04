@@ -1,11 +1,9 @@
-const { findCustomCommand } = require('../modules/customCommands');
+const { onMessage: onCustomMessage } = require('../modules/customCommands');
 const { grantMessageXp, getOrCreateSettings } = require('../modules/leveling');
 const { evaluate, handleViolation } = require('../modules/automod');
 const { announceLevelUp, levelUpTarget } = require('../utils/levelUp');
 const { applyLevelRoles } = require('../modules/levelRoles');
 const logger = require('../utils/logger');
-
-const commandCooldown = new Map(); // "channel:user" -> time until which a custom command is not answered again
 
 module.exports = {
   name: 'messageCreate',
@@ -65,37 +63,10 @@ module.exports = {
       logger.error('Leveling error:', err);
     }
 
-    // Custom commands (prefix-based, e.g. "!rules")
-    const prefix = settings?.prefix || '!';
-    if (settings.customCommandsEnabled && message.content.startsWith(prefix)) {
-      const trigger = message.content.slice(prefix.length).trim().split(/\s+/)[0]?.toLowerCase();
-      if (trigger) {
-        const cmd = await findCustomCommand(message.guild.id, trigger);
-        // Users may be mentioned, roles and @everyone never: anyone can call a command, and a command with a role in it would
-        // let them ping that role as often as they like. One answer per person per channel every 3 seconds.
-        const key = `${message.channelId}:${message.author.id}`;
-        if (cmd && !(commandCooldown.get(key) > Date.now())) {
-          if (commandCooldown.size > 5000) commandCooldown.clear();
-          commandCooldown.set(key, Date.now() + 3000);
-          // Templates: { member.* }, { guild.* }, { message.args.0 }, functions — only worked out when the text has them.
-          const { buildMessage, usesTemplates } = require('../utils/messageBuilder');
-          const uses = usesTemplates(cmd.response, cmd.embed);
-          let fill = (t) => t;
-          if (uses.full) {
-            const { render, buildContext } = require('../utils/replacers');
-            const level = uses.level ? await require('../modules/leveling').levelContext(message.guild.id, message.author.id).catch(() => null) : null;
-            const ctx = buildContext({ member: message.member || { id: message.author.id, user: message.author }, guild: message.guild, message, level });
-            fill = (t) => render(t, ctx);
-          }
-          const images = { avatar: message.author.displayAvatarURL?.({ extension: 'png', size: 256 }), icon: message.guild.iconURL?.({ extension: 'png', size: 256 }) };
-          const built = buildMessage({ text: cmd.response, embed: cmd.embed, fill, images });
-          if (built.content || built.embeds.length) {
-            message.channel
-              .send({ ...built, allowedMentions: { parse: ['users'] } })
-              .catch(() => {});
-          }
-        }
-      }
-    }
+    // Custom commands v2: «!word» after the prefix, keywords anywhere (bot/modules/customCommands.js)
+    try { await onCustomMessage(message, settings); } catch (err) { logger.warn(`Custom commands failed: ${err.message}`); }
+
+    // Quests: a counted message (bot/modules/quests.js)
+    require('../modules/quests').progress(message.guild.id, message.author.id, 'messages', 1, { settings }).catch(() => {});
   }
 };

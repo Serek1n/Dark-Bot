@@ -6,12 +6,17 @@ const { saved, getSettings } = require('../../utils/common');
 
 const router = express.Router();
 
-// ---- Custom commands ----
+// ---- Custom commands v2: «Когда → Условия → Действия» (bot/modules/customCommands.js) ----
+const cc = () => require('../../../bot/modules/customCommands');
+const MAX_RULES = 200; // the bot keeps them in memory
+
 router.get('/:guildId/custom-commands', ensureGuildAccess, async (req, res) => {
-  const guild = await getGuild(req.params.guildId);
-  const commands = await CustomCommand.findAll({ where: { guildId: req.params.guildId } });
-  const settings = await getSettings(req.params.guildId);
-  res.render('dashboard/custom-commands', { guild, commands, settings, active: 'custom-commands' });
+  const { getGuildChannels, getGuildRoles } = require('../../discordApi');
+  const [guild, rows, settings, channels, roles] = await Promise.all([getGuild(req.params.guildId), CustomCommand.findAll({ where: { guildId: req.params.guildId }, order: [['id', 'ASC']], raw: true }),
+    getSettings(req.params.guildId), getGuildChannels(req.params.guildId).catch(() => []), getGuildRoles(req.params.guildId).catch(() => [])]);
+  const rules = rows.map((r) => cc().normalize(r));
+  const edit = req.query.edit ? rules.find((r) => String(r.id) === String(req.query.edit)) || null : null;
+  res.render('dashboard/custom-commands', { guild, commands: rules, rules, edit, settings, channels, roles: roles.filter((r) => r.name !== '@everyone' && !r.managed), max: MAX_RULES, active: 'custom-commands' });
 });
 
 router.post('/:guildId/custom-commands/prefix', ensureGuildAccess, async (req, res) => {
@@ -23,20 +28,58 @@ router.post('/:guildId/custom-commands/prefix', ensureGuildAccess, async (req, r
   res.redirect(saved(req.params.guildId, 'custom-commands'));
 });
 
-router.post('/:guildId/custom-commands', ensureGuildAccess, async (req, res) => {
-  const settings = await getSettings(req.params.guildId);
-  // Triggers are a single word; strip the prefix if the admin typed it ("!rules" -> "rules").
-  let trigger = String(req.body.trigger || '').trim().toLowerCase().split(/\s+/)[0] || '';
-  if (settings.prefix && trigger.startsWith(settings.prefix.toLowerCase())) trigger = trigger.slice(settings.prefix.length);
-  trigger = trigger.slice(0, 32);
-  const response = String(req.body.response || '').trim().slice(0, 2000);
-  const embed = require('../../utils/embedForm').embedFromBody(req.body, 'ccEmbed');
+/** The rule of the form: { row, error }. */
+function ruleFromBody(body, prefix) {
+  const kind = cc().KINDS.includes(body.kind) ? body.kind : 'command';
+  let key = '';
+  if (kind === 'command') {
+    // a single word; strip the prefix if the admin typed it ("!rules" -> "rules")
+    key = String(body.trigger || '').trim().toLowerCase().split(/\s+/)[0] || '';
+    if (prefix && key.startsWith(prefix.toLowerCase())) key = key.slice(prefix.length);
+    key = key.slice(0, 32);
+    if (!key) return { error: 'trigger' };
+  } else if (kind === 'keyword') {
+    key = String(body.trigger || '').trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 60);
+    if (key.length < 2) return { error: 'trigger' };
+  } else if (kind === 'role') {
+    key = /^\d{15,25}$/.test(String(body.roleKey || '')) ? String(body.roleKey) : '';
+    if (!key) return { error: 'role' };
+  }
+  const response = String(body.response || '').trim().slice(0, 2000);
+  const embed = require('../../utils/embedForm').embedFromBody(body, 'ccEmbed');
   const { hasBody, parseEmbed } = require('../../../bot/utils/messageBuilder');
-  if (!trigger || (!response && !hasBody(parseEmbed(embed)))) return res.redirect(saved(req.params.guildId, 'custom-commands', 'invalid'));
-  // Up to 100 commands per server (the bot keeps them in memory); editing an existing one is always allowed.
-  const exists = await CustomCommand.findOne({ where: { guildId: req.params.guildId, trigger } });
-  if (!exists && (await CustomCommand.count({ where: { guildId: req.params.guildId } })) >= 100) return res.redirect(saved(req.params.guildId, 'custom-commands', 'toomany'));
-  await CustomCommand.upsert({ guildId: req.params.guildId, trigger, response, embed, createdBy: req.user.id });
+  const list = (v) => (Array.isArray(v) ? v : v ? [v] : []);
+  const conditions = cc().conditionsOf({ roles: list(body.cond_roles), notRoles: list(body.cond_notRoles), channels: list(body.cond_channels), minBalance: Number(body.cond_minBalance || 0) });
+  const actions = cc().actionsOf({ reply: body.act_reply === 'on' || !('kind' in body), // a form without «kind» (the old one) always replies
+    channelId: body.act_channelId, giveRole: body.act_giveRole, takeRole: body.act_takeRole,
+    xp: Number(body.act_xp || 0), coins: Number(body.act_coins || 0), thread: body.act_thread === 'on', threadName: body.act_threadName }, kind);
+  const hasReply = actions.reply && (response || hasBody(parseEmbed(embed)));
+  if (!hasReply && !actions.giveRole && !actions.takeRole && !actions.xp && !actions.coins && !actions.thread) return { error: 'action' };
+  const cooldownSec = Math.max(0, Math.min(86400, Math.trunc(Number(body.cooldownSec)) || 0)) || (kind === 'keyword' ? 30 : 3);
+  return { kind, key, row: { kind, response, embed, conditionsJson: JSON.stringify(conditions), actionsJson: JSON.stringify(actions), cooldownSec, enabled: body.enabled !== 'off' } };
+}
+
+router.post('/:guildId/custom-commands', ensureGuildAccess, async (req, res) => {
+  const guildId = req.params.guildId;
+  const settings = await getSettings(guildId);
+  const r = ruleFromBody(req.body, settings.prefix);
+  if (r.error) return res.redirect(saved(guildId, 'custom-commands', 'invalid'));
+  const editId = Number(req.body.id) || 0;
+  let row = editId ? await CustomCommand.findOne({ where: { id: editId, guildId } }) : null;
+  // a command or a keyword with the same text is the same rule: saving it again replaces it
+  if (!row && (r.kind === 'command' || r.kind === 'keyword')) row = await CustomCommand.findOne({ where: { guildId, trigger: cc().storedTrigger(r.kind, r.key) } });
+  if (!row && (await CustomCommand.count({ where: { guildId } })) >= MAX_RULES) return res.redirect(saved(guildId, 'custom-commands', 'toomany'));
+  const same = row && row.kind === r.kind && cc().keyOf(row) === r.key;
+  const trigger = same ? row.trigger : cc().storedTrigger(r.kind, r.key);
+  if (row && !same && await CustomCommand.findOne({ where: { guildId, trigger } })) return res.redirect(saved(guildId, 'custom-commands', 'invalid'));
+  if (row) await row.update({ ...r.row, trigger });
+  else await CustomCommand.create({ guildId, trigger, createdBy: req.user.id, ...r.row });
+  res.redirect(saved(guildId, 'custom-commands'));
+});
+
+router.post('/:guildId/custom-commands/toggle/:id', ensureGuildAccess, async (req, res) => {
+  const row = await CustomCommand.findOne({ where: { id: Number(req.params.id) || 0, guildId: req.params.guildId } });
+  if (row) await row.update({ enabled: !row.enabled });
   res.redirect(saved(req.params.guildId, 'custom-commands'));
 });
 

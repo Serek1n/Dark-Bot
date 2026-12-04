@@ -380,6 +380,7 @@ async function settleDuel(m, winner, text, card) {
     const net = !m.bet ? 0 : outcome === 'draw' ? 0 : outcome === 'win' ? (money.prize || 0) - m.bet : -m.bet;
     await record(m.guildId, p.id, m.game, outcome, { pvp: true, net });
   }
+  await require('./quests').progress(m.guildId, [m.a.id, m.b.id], 'pvp', 1).catch(() => {}); // quests: a duel played
   return resultPayload(m, `${text}${moneyLine(m, money, winner)}`, card);
 }
 

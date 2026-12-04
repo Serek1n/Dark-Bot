@@ -10,6 +10,8 @@ const SECTIONS = {
   automod: { title: 'Автомодерация', cols: null, prefix: 'automod' }, // every automod* column
   appearance: { title: 'Оформление', cols: ['appearance', 'brandConfig', 'pollConfig', 'levelUpEmbed', 'welcomeCard'] },
   fun: { title: 'Мини-игры', cols: ['funConfig', 'funEnabled'] },
+  quests: { title: 'Квесты', cols: ['questConfig'] },
+  music: { title: 'Музыка', cols: ['musicConfig'] },
   access: { title: 'Права доступа', cols: ['panelStrict', 'panelAuditChannelId'], rows: true }
 };
 const KEEP = 300; // config rows kept per server

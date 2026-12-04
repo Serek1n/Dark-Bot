@@ -202,6 +202,21 @@ class GuildQueue {
     return this.tracks.length;
   }
 
+  /** Takes the waiting track at index i (0-based) out of the queue; returns it or null. */
+  removeAt(i) {
+    if (!(Number.isInteger(i) && i >= 0 && i < this.tracks.length)) return null;
+    return this.tracks.splice(i, 1)[0];
+  }
+
+  /** Moves a waiting track from index `from` to index `to` (0-based); false when either is out of the queue. */
+  move(from, to) {
+    const n = this.tracks.length;
+    if (!(Number.isInteger(from) && Number.isInteger(to) && from >= 0 && to >= 0 && from < n && to < n)) return false;
+    const [t] = this.tracks.splice(from, 1);
+    this.tracks.splice(to, 0, t);
+    return true;
+  }
+
   /** Seconds played of the current track. */
   position() {
     const ms = this.player.state?.resource?.playbackDuration;

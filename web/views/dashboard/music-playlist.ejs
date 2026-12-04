@@ -8,7 +8,7 @@
       <div class="page-header">
         <%- include('../partials/module-head') %>
         <h1><%= p.name %></h1>
-        <p class="page-intro"><a href="/dashboard/<%= guild.id %>/music">← Мои плейлисты</a> · <%= rows.length %> из <%= max %> треков<%= p.source ? ' · импортирован' : '' %>. Включить: <code>/playlist play name:<%= p.name %></code></p>
+        <p class="page-intro"><% if (locals.isServer) { %><a href="/dashboard/<%= guild.id %>/music#server">← Плейлисты сервера</a> · общий плейлист сервера · <% } else { %><a href="/dashboard/<%= guild.id %>/music">← Мои плейлисты</a> · <% } %><%= rows.length %> из <%= max %> треков<%= p.source ? ' · импортирован' : '' %>. Включить: <code>/playlist play name:<%= p.name %></code></p>
       </div>
       <% const base = '/dashboard/' + guild.id + '/music/playlist/' + p.id; %>
       <% if (fail) { %><div class="card mod-alert"><p style="margin:0"><b>Не получилось:</b> <%= fail %></p></div><% } %>

@@ -81,6 +81,11 @@ async function handleMusicButton(interaction) {
     return interaction.reply(ephemeral(`Управлять музыкой можно из голосового канала **${queue.voiceChannel.name}**.`));
   }
 
+  // DJ: «Только DJ» keeps the controls for DJs; «skip» from anyone else is a vote (bot/modules/music/dj.js)
+  const dj = require('./dj');
+  const settings = await require('../leveling').getOrCreateSettings(interaction.guildId).catch(() => null); // no settings: the defaults (anyone controls)
+  if (action !== 'queue' && action !== 'skip' && !dj.canControl(interaction.member, settings, queue)) return interaction.reply(ephemeral(dj.DJ_ONLY));
+
   // the menus of the queue message (an ephemeral message of its own, not the panel)
   if (action === 'qjump' || action === 'qdel') return queuePick(interaction, queue, action);
 
@@ -99,6 +104,11 @@ async function handleMusicButton(interaction) {
     const before = queue.playing;
     if (action === 'prev' && !queue.history.length) {
       return interaction.reply(ephemeral('Предыдущих треков нет.'));
+    }
+    if (action === 'skip') {
+      const vote = dj.decideSkip(queue, interaction.member, settings);
+      if (vote.refused) return interaction.reply(ephemeral(dj.DJ_ONLY));
+      if (!vote.skip) return interaction.reply(note(dj.voteText(vote)));
     }
     await interaction.deferUpdate();
     if (action === 'prev') queue.back();

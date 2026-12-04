@@ -78,6 +78,7 @@ router.get('/:guildId', ensureGuildAccess, async (req, res) => {
   const live = require('../../botBridge').getClient?.()?.guilds?.cache?.get(req.params.guildId);
   const healthReport = live ? await require('../../../bot/modules/health').inspect(live, settings).catch((err) => { require('../../../bot/utils/logger').warn(`Health check failed: ${err.message}`); return null; }) : null;
   res.render('dashboard/overview', {
+    setupProfiles: require('../../../bot/modules/setupWizard').PROFILES,
     health: healthReport,
     healthFixed: req.query.fixed !== undefined ? { ok: Number(req.query.fixed) || 0, fail: Number(req.query.failed) || 0, why: String(req.query.why || '').slice(0, 300) } : null,
     attention,
@@ -107,6 +108,37 @@ router.post('/:guildId/health/fix', ensureGuildAccess, async (req, res) => {
   const done = await require('../../../bot/modules/health').autofix(live, settings, key ? [key] : null);
   const fail = done.filter((d) => !d.ok);
   res.redirect(`/dashboard/${guildId}?fixed=${done.length - fail.length}&failed=${fail.length}${fail.length ? `&why=${encodeURIComponent(String(fail[0].error).slice(0, 200))}` : ''}#health`);
+});
+
+// ---- «Быстрая настройка»: the setup wizard (bot/modules/setupWizard.js) — owners and administrators only ----
+const wizard = () => require('../../../bot/modules/setupWizard');
+const liveGuild = (guildId) => require('../../botBridge').getClient?.()?.guilds?.cache?.get(guildId) || null;
+
+router.get('/:guildId/setup', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const [guild, settings] = await Promise.all([getGuild(guildId), getSettings(guildId)]);
+  const live = liveGuild(guildId);
+  const profile = wizard().PROFILES[req.query.profile] ? String(req.query.profile) : (settings.setupProfile && wizard().PROFILES[settings.setupProfile] ? settings.setupProfile : 'gaming');
+  const createChannels = req.query.channels !== '0' && Boolean(live);
+  const items = wizard().plan(live || { id: guildId }, settings, profile, { createChannels });
+  res.render('dashboard/setup', { guild, settings, PROFILES: wizard().PROFILES, profile, items, createChannels, botHere: Boolean(live), canApply: Boolean(req.access?.full),
+    result: req.query.done ? { done: Number(req.query.done) || 0, failed: Number(req.query.failed) || 0, why: String(req.query.why || '').slice(0, 200) } : null, active: 'overview' });
+});
+
+router.post('/:guildId/setup', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  if (!req.access?.full) return res.redirect(`/dashboard/${guildId}/setup?noperm=1`);
+  const profile = String(req.body.profile || '');
+  if (!wizard().PROFILES[profile]) return res.redirect(`/dashboard/${guildId}/setup?invalid=1`);
+  const live = liveGuild(guildId);
+  const settings = await getSettings(guildId);
+  // the boxes the admin left ticked; a step not ticked is skipped
+  const ticked = new Set([].concat(req.body.step || []).map(String));
+  const createChannels = req.body.channels === 'on' && Boolean(live);
+  const skip = wizard().plan(live || { id: guildId }, settings, profile, { createChannels }).filter((i) => i.change && !ticked.has(i.key)).map((i) => i.key);
+  const r = await wizard().apply(live || { id: guildId }, settings, profile, { createChannels, skip, by: req.user?.id });
+  const why = r.failed.length ? `&why=${encodeURIComponent(r.failed[0].text + ': ' + r.failed[0].error)}` : '';
+  res.redirect(`/dashboard/${guildId}/setup?profile=${profile}&done=${r.done.length}&failed=${r.failed.length}${why}`);
 });
 
 module.exports = router;

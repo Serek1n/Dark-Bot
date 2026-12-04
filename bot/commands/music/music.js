@@ -148,7 +148,8 @@ module.exports = {
         .setName('play')
         .setDescription('Включить трек (YouTube/SoundCloud/Spotify/Apple Music-ссылка или поиск)')
         .addStringOption((opt) => opt.setName('query').setDescription('Ссылка или название трека').setRequired(true).setMaxLength(300))
-    ),
+    )
+    .addSubcommand((sub) => sub.setName('voteskip').setDescription('Пропустить трек или проголосовать за пропуск')),
 
   async execute(interaction) {
     const sub = interaction.options.getSubcommand();
@@ -161,6 +162,20 @@ module.exports = {
       if (!queue.setLoop(mode)) return interaction.reply({ embeds: [embeds.error('Повтор плейлиста включается, когда играет плейлист: /playlist play.')], flags: MessageFlags.Ephemeral });
       queue.refreshPanel();
       return interaction.reply({ embeds: [embeds.success(LOOP_TEXT[mode])] });
+    }
+
+    if (sub === 'voteskip') {
+      const queue = getQueue(interaction.guild.id);
+      if (!queue || !queue.playing) return interaction.reply({ embeds: [embeds.error('Сейчас ничего не играет.')], flags: MessageFlags.Ephemeral });
+      if (interaction.member.voice?.channelId !== queue.voiceChannel.id) return interaction.reply({ embeds: [embeds.error(`Управлять музыкой можно из голосового канала **${queue.voiceChannel.name}**.`)], flags: MessageFlags.Ephemeral });
+      const dj = require('../../modules/music/dj');
+      const settings = await require('../../modules/leveling').getOrCreateSettings(interaction.guild.id).catch(() => null);
+      const vote = dj.decideSkip(queue, interaction.member, settings);
+      if (vote.refused) return interaction.reply({ embeds: [embeds.error(dj.DJ_ONLY)], flags: MessageFlags.Ephemeral });
+      if (!vote.skip) return interaction.reply({ embeds: [embeds.info(dj.voteText(vote))] });
+      const title = queue.playing?.title || '';
+      queue.skip();
+      return interaction.reply({ embeds: [embeds.success(`⏭ Пропущено: **${String(title).slice(0, 100)}**`)] });
     }
 
     if (sub === 'play') {

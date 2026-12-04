@@ -60,8 +60,8 @@ router.post('/:guildId/reminders/:id(\\d+)/delete', ensureGuildAccess, async (re
 router.post('/:guildId/config/:key', ensureGuildAccess, async (req, res) => {
   const { guildId } = req.params;
   const key = String(req.params.key);
-  if (!['polls', 'fun', 'reminders', 'brand'].includes(key)) return res.status(404).json({ ok: false });
-  const page = key === 'brand' ? 'settings' : PAGES[key];
+  if (!['polls', 'fun', 'reminders', 'brand', 'quests', 'music'].includes(key)) return res.status(404).json({ ok: false });
+  const page = key === 'brand' ? 'settings' : key === 'quests' ? 'economy-quests' : key === 'music' ? 'music' : PAGES[key];
   const { values, fieldErrors } = mc.fromForm(key, req.body);
   const wantsJson = require('../../middleware/fetchProtocol').wantsJson(req);
   if (Object.keys(fieldErrors).length) return wantsJson ? res.status(400).json({ ok: false, fieldErrors }) : res.redirect(`/dashboard/${guildId}/${page}?invalid=1&err=${Object.keys(fieldErrors).join(',')}`);
@@ -72,6 +72,26 @@ router.post('/:guildId/config/:key', ensureGuildAccess, async (req, res) => {
   if (key === 'brand') require('../../../bot/modules/branding').forget(guildId);
   if (wantsJson) return res.json({ ok: true });
   res.redirect(saved(guildId, page));
+});
+
+// «Экономика → Квесты»: the settings and how members do today (bot/modules/quests.js)
+router.get('/:guildId/economy-quests', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const q = require('../../../bot/modules/quests');
+  const [guild, settings] = await Promise.all([getGuild(guildId), getSettings(guildId)]);
+  const { sequelize } = require('../../../db');
+  const { QueryTypes } = require('sequelize');
+  const [today] = await sequelize.query(
+    "SELECT COUNT(DISTINCT userId) AS members, SUM(CASE WHEN completedAt IS NOT NULL THEN 1 ELSE 0 END) AS done, COUNT(*) AS total FROM member_quests WHERE guildId = ? AND period = 'daily' AND periodKey = ?",
+    { replacements: [guildId, q.dayKey()], type: QueryTypes.SELECT });
+  const [week] = await sequelize.query(
+    "SELECT SUM(CASE WHEN completedAt IS NOT NULL THEN 1 ELSE 0 END) AS done, SUM(CASE WHEN completedAt IS NOT NULL THEN rewardCoins ELSE 0 END) AS coins FROM member_quests WHERE guildId = ? AND periodKey >= ?",
+    { replacements: [guildId, q.weekKey()], type: QueryTypes.SELECT });
+  const cfg = mc.read(settings, 'quests');
+  // what a member would get today: the same generator the bot uses
+  const sample = { daily: q.generate(cfg, 'daily', guildId, 'example', q.dayKey()), weekly: q.generate(cfg, 'weekly', guildId, 'example', q.weekKey()) };
+  res.render('dashboard/economy-quests', { guild, settings, cfg, today: today || {}, week: week || {}, sample, titleOf: q.titleOf, rewardText: q.rewardText,
+    economyOn: require('../../../bot/utils/features').isEnabled(settings, 'economy'), active: 'economy-quests' });
 });
 
 module.exports = router;

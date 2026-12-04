@@ -521,3 +521,53 @@ form.card > h2 { margin-bottom: 0; }
 .ft-chips .chip[aria-pressed="true"] { background: var(--ember-tint); color: var(--ember); border-color: transparent; }
 .copy-id { border: 1px solid var(--hairline-soft); background: transparent; color: var(--fog-dim); border-radius: var(--r-pill); padding: 0 7px; font: inherit; font-size: var(--fs-11); line-height: 18px; cursor: pointer; vertical-align: middle; }
 .copy-id:hover, .copy-id:focus-visible { color: var(--paper); border-color: var(--hairline); }
+
+/* Custom commands v2: the three steps of a rule */
+.cc-step { border: 1px solid var(--hairline-soft); border-radius: var(--r-12); padding: 12px 14px 4px; margin: 0 0 14px; min-width: 0; }
+.cc-step legend { padding: 0 6px; font-weight: 600; }
+.cc-step legend small { font-weight: 400; }
+.cc-table td { overflow-wrap: anywhere; }
+.cc-row-act { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.cc-row-act form { margin: 0; }
+tr.cc-off td { opacity: .55; }
+
+/* Quests */
+.qs-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.qs-stats div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.qs-stats b { font-size: var(--fs-20); }
+.qs-stats span { color: var(--fog-dim); font-size: var(--fs-13); }
+.qs-h { margin: 14px 0 6px; font-size: var(--fs-14); }
+.qs-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.qs-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 8px 12px; border: 1px solid var(--hairline-soft); border-radius: var(--r-10); }
+
+/* «Музыка»: the live player */
+.mus-ctl { margin-top: 12px; }
+.mus-opts { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin: 12px 0; }
+.mus-opts form { margin: 0; }
+.mus-vol input[type=range] { width: min(220px, 50vw); }
+.mus-vol output { min-width: 4ch; font-variant-numeric: tabular-nums; }
+.mus-queue { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; counter-reset: mq; }
+.mus-queue li { counter-increment: mq; display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--hairline-soft); border-radius: var(--r-8); background: var(--soft); cursor: grab; }
+.mus-queue li::before { content: counter(mq); color: var(--fog-dim); font-size: var(--fs-12); min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; }
+.mus-queue li:focus-visible { outline: 2px solid var(--ember); outline-offset: 1px; }
+.mus-queue li.is-drag { opacity: .45; }
+.mus-queue li.is-over { border-color: var(--ember); }
+.mq-grip { color: var(--fog-dim); letter-spacing: -2px; }
+.mq-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mq-dur { color: var(--fog-dim); font-size: var(--fs-12); font-variant-numeric: tabular-nums; }
+.mq-btn { border: 0; background: transparent; color: var(--fog-dim); cursor: pointer; padding: 4px 6px; border-radius: var(--r-6); font: inherit; }
+.mq-btn:hover { color: inherit; background: var(--hairline-soft); }
+.mus-live-note { min-height: 1.2em; margin: 8px 0 0; }
+#server .mini-row form { margin: 0 0 0 8px; }
+
+/* «Быстрая настройка»: the setup wizard */
+.su-profiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.su-profile { display: flex; flex-direction: column; gap: 4px; text-decoration: none; color: inherit; border: 1px solid var(--hairline-soft); margin: 0; }
+.su-profile:hover { border-color: var(--hairline); }
+.su-profile.is-on { border-color: var(--ember); box-shadow: 0 0 0 1px var(--ember) inset; }
+.su-profile small { color: var(--fog-dim); line-height: 1.4; }
+.su-ico { font-size: var(--fs-24); line-height: 1; }
+.su-group { border: 0; padding: 0; margin: 0 0 12px; min-width: 0; }
+.su-group legend { font-weight: 600; margin-bottom: 4px; padding: 0; }
+.su-step.is-same { opacity: .6; }
+.su-quick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }

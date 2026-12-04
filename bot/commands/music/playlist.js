@@ -28,7 +28,12 @@ module.exports = {
   async autocomplete(interaction) {
     const typed = String(interaction.options.getFocused() || '').toLowerCase();
     const mine = await pl.listOf(interaction.user.id).catch(() => []);
-    return interaction.respond(mine.filter((p) => p.name.toLowerCase().includes(typed)).slice(0, 25).map((p) => ({ name: `${p.name} · ${p.count}`.slice(0, 100), value: p.name })));
+    // the server's shared playlists come after your own (only where a server playlist can be played)
+    const sub = interaction.options.getSubcommand(false);
+    const server = interaction.guild && ['play', 'show'].includes(sub) ? await pl.listOf(pl.guildOwner(interaction.guild.id)).catch(() => []) : [];
+    const names = new Set(mine.map((p) => p.name.toLowerCase()));
+    const list = [...mine.map((p) => ({ name: `${p.name} · ${p.count}`, value: p.name })), ...server.filter((p) => !names.has(p.name.toLowerCase())).map((p) => ({ name: `🏠 ${p.name} · ${p.count} · сервер`, value: p.name }))];
+    return interaction.respond(list.filter((x) => x.value.toLowerCase().includes(typed)).slice(0, 25).map((x) => ({ name: x.name.slice(0, 100), value: x.value })));
   },
 
   async execute(interaction) {
@@ -38,13 +43,17 @@ module.exports = {
     try {
       if (sub === 'list') {
         const mine = await pl.listOf(me);
-        if (!mine.length) return say(embeds.info('У вас пока нет плейлистов. Создайте: `/playlist create`, импортируйте: `/playlist import` или сохраните очередь: `/playlist save`.'));
-        return say(embeds.baseEmbed().setTitle('Мои плейлисты').setDescription(mine.map((p) => `**${p.name}** · ${p.count} тр.${p.shareCode ? ` · код \`${p.shareCode}\`` : ''}${p.plays ? ` · включали ${p.plays} раз` : ''}`).join('\n')).setFooter({ text: `${mine.length} из ${pl.MAX_PLAYLISTS}` }));
+        const server = await pl.listOf(pl.guildOwner(interaction.guild.id)).catch(() => []);
+        if (!mine.length && !server.length) return say(embeds.info('У вас пока нет плейлистов. Создайте: `/playlist create`, импортируйте: `/playlist import` или сохраните очередь: `/playlist save`.'));
+        const e = embeds.baseEmbed().setTitle('Мои плейлисты').setDescription(mine.length ? mine.map((p) => `**${p.name}** · ${p.count} тр.${p.shareCode ? ` · код \`${p.shareCode}\`` : ''}${p.plays ? ` · включали ${p.plays} раз` : ''}`).join('\n') : 'Своих пока нет.').setFooter({ text: `${mine.length} из ${pl.MAX_PLAYLISTS}` });
+        if (server.length) e.addFields({ name: '🏠 Плейлисты сервера', value: server.map((p) => `**${p.name}** · ${p.count} тр.`).join('\n').slice(0, 1024) });
+        return say(e);
       }
       if (sub === 'show') { // Components V2: six tracks a page, ◀ ▶ (bot/modules/music/playlistView.js)
-        const p = await pl.playable(me, interaction.options.getString('name'));
+        const p = await pl.playable(me, interaction.options.getString('name'), interaction.guild.id);
         const rows = await pl.tracksOf(p.id);
         const ownerName = p.ownerId === me ? (interaction.user.globalName || interaction.user.username)
+          : pl.isGuildOwner(p.ownerId) ? interaction.guild.name
           : (await interaction.client?.users?.fetch(p.ownerId).catch(() => null))?.username || 'владелец';
         const { renderPlaylistPage } = require('../../modules/music/playlistView');
         return interaction.reply(renderPlaylistPage({ playlist: p, rows, page: interaction.options.getInteger('page') || 1, ownerName, ephemeral: true }));
@@ -118,7 +127,7 @@ module.exports = {
         const gate = await music.voiceGate(interaction);
         if (gate) return gate;
         const shuffle = Boolean(interaction.options.getBoolean('shuffle'));
-        const { playlist, tracks } = await pl.forPlaying(me, interaction.options.getString('name'), { shuffle });
+        const { playlist, tracks } = await pl.forPlaying(me, interaction.options.getString('name'), { shuffle, guildId: interaction.guild.id });
         await interaction.deferReply();
         return music.enqueueAndPlay(interaction, tracks, { playlist, note: `Плейлист «${playlist.name}»${shuffle ? ' в случайном порядке' : ''}. Повторить его целиком — кнопка 🔁 на панели.` });
       }

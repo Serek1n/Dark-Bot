@@ -95,6 +95,33 @@ const SPECS = {
       stripMentions: { type: 'bool', def: true }
     }
   },
+  // «Музыка»: the DJ role and the vote to skip (bot/modules/music/dj.js)
+  music: {
+    column: 'musicConfig',
+    fields: {
+      djRoleId: { type: 'id', def: null },
+      djOnly: { type: 'bool', def: false }, // controls (skip, stop, volume, queue) only for the DJ role and moderators
+      voteSkip: { type: 'bool', def: false }, // off: anyone in the channel skips at once (as before)
+      voteSkipPct: { type: 'int', min: 10, max: 100, def: 50 }
+    }
+  },
+  // «Квесты»: daily and weekly tasks with rewards (bot/modules/quests.js)
+  quests: {
+    column: 'questConfig',
+    fields: {
+      enabled: { type: 'bool', def: true },
+      daily: { type: 'int', min: 0, max: 5, def: 3 },
+      weekly: { type: 'int', min: 0, max: 5, def: 2 },
+      tMessages: { type: 'bool', def: true },
+      tVoice: { type: 'bool', def: true },
+      tPvp: { type: 'bool', def: true },
+      tGifts: { type: 'bool', def: true },
+      coins: { type: 'int', min: 0, max: 1000000, def: 100 },
+      crystals: { type: 'int', min: 0, max: 100000, def: 0 },
+      xp: { type: 'int', min: 0, max: 100000, def: 50 },
+      weeklyMult: { type: 'int', min: 1, max: 20, def: 5 }
+    }
+  },
   // «Наказания» → roles of punishments, warning points, the ladder of automatic punishments, reason presets
   mod: {
     column: 'modConfig',

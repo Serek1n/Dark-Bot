@@ -85,8 +85,8 @@ const LAYOUT = [
       const [total, members] = await Promise.all([MemberAchievement.count(where(g)), MemberAchievement.count({ ...where(g), distinct: true, col: 'userId' })]);
       return [{ value: total, label: 'достижений открыто' }, { value: members, label: 'участников с достижениями' }];
     } },
-  { key: 'economy', group: 'activity', pages: ['economy', 'shop', 'economy-bank', 'economy-treasury', 'economy-deals', 'economy-journal'],
-    parts: [{ key: 'shop', tab: 'shop' }], keywords: 'монеты кристаллы валюта деньги баланс магазин банк казна',
+  { key: 'economy', group: 'activity', pages: ['economy', 'shop', 'economy-quests', 'economy-bank', 'economy-treasury', 'economy-deals', 'economy-journal'],
+    parts: [{ key: 'shop', tab: 'shop' }], keywords: 'монеты кристаллы валюта деньги баланс магазин банк казна квесты задания',
     stats: async (g) => {
       const { MemberProfile } = db();
       const [coins, crystals, holders] = await Promise.all([MemberProfile.sum('balance', where(g)), MemberProfile.sum('crystals', where(g)),
@@ -225,7 +225,7 @@ const PAGE_LABELS = { leveling: 'Начисление', 'leveling-rewards': 'Н�
   appearance: 'Палитра и стиль', 'appearance-levels': 'Профиль, уровни и достижения', 'appearance-community': 'Сообщество и вход', 'appearance-fun': 'Игры, медиа и события', 'appearance-mod': 'Служебные и модерация',
   access: 'Кто и что может', audit: 'Журнал изменений',
   'server-stats': 'Обзор', 'server-stats-channels': 'Каналы-счётчики',
-  economy: 'Валюты и награды', shop: 'Магазин', 'economy-bank': 'Центробанк', 'economy-treasury': 'Казна и цели', 'economy-deals': 'Сделки и коды', 'economy-journal': 'Журнал' };
+  economy: 'Валюты и награды', shop: 'Магазин', 'economy-bank': 'Центробанк', 'economy-treasury': 'Казна и цели', 'economy-quests': 'Квесты', 'economy-deals': 'Сделки и коды', 'economy-journal': 'Журнал' };
 // A page shown only while one of these economy sections is on (bot/modules/econ/config.js).
 const PAGE_NEEDS = { 'economy-bank': ['bank', 'seasons'], 'economy-treasury': ['treasury', 'goals'], 'economy-deals': ['deals', 'gifts'] };
 // Tabs whose pages are not built yet in this version (they appear as soon as their stage ships).

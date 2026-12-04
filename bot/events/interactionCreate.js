@@ -158,7 +158,7 @@ module.exports = {
     }
 
     // /diagnostics «Исправить автоматически» and /lockdown «Снять lockdown»
-    for (const [file, is, handle] of [['../commands/utility/diagnostics', 'isHealthButton', 'handleHealthButton'], ['../modules/lockdown', 'isLockdownButton', 'handleLockdownButton']]) {
+    for (const [file, is, handle] of [['../commands/utility/diagnostics', 'isHealthButton', 'handleHealthButton'], ['../modules/lockdown', 'isLockdownButton', 'handleLockdownButton'], ['../commands/utility/setup', 'isSetupButton', 'handleSetupButton']]) {
       const mod = require(file);
       if (!mod[is](interaction)) continue;
       try {

@@ -42,7 +42,7 @@ const lastSaid = (i) => textOf(i.out.replies.at(-1));
   const test = async (l, f) => { try { await f(); results.push({ l, ok: true }); } catch (e) { results.push({ l, ok: false, e: e.stack.split('\n').slice(0, 3).join(' | ') }); } };
   const assert = (c, m) => { if (!c) throw new Error(m); };
 
-  const settings = await GuildSettings.create({ guildId: G, currencyName: 'монет' });
+  const settings = await GuildSettings.create({ guildId: G, currencyName: 'монет', questConfig: JSON.stringify({ enabled: false }) }); // quests pay for duels: off, the bets are checked to the coin
   const cfg = { ...mc.read(settings, 'fun'), bets: true, betMin: 1, betMax: 1000, dailyWinCap: 0, taxPct: 10 };
   const setBalance = async (id, n) => { const [p] = await MemberProfile.findOrCreate({ where: { guildId: G, userId: id }, defaults: { guildId: G, userId: id } }); await p.update({ balance: n }); };
   const bal = async (id) => Number((await MemberProfile.findOne({ where: { guildId: G, userId: id } }))?.balance || 0);
