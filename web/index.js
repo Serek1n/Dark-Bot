@@ -14,6 +14,7 @@ const { csrfGuard } = require('./middleware/csrf');
 const { rateLimit } = require('./middleware/rateLimit');
 const { panelAudit } = require('./middleware/panelAudit');
 const { requireSessionSecret } = require('./security');
+const { systemInfo, buildLine } = require('./utils/systemInfo'); // read on every page: required once, not per request
 
 const app = express();
 app.set('trust proxy', 1); // needed behind nginx so secure cookies and req.protocol work correctly
@@ -132,7 +133,6 @@ app.use((req, res, next) => {
   res.locals.user = req.user || null;
   res.locals.baseUrl = process.env.WEB_BASE_URL || '';
   // Versions of the bot and the panel, shown at the bottom of the side menu and on the overview page.
-  const { systemInfo, buildLine } = require('./utils/systemInfo');
   res.locals.sys = systemInfo();
   res.locals.sysLine = buildLine(res.locals.sys);
   next();

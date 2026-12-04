@@ -58,20 +58,49 @@ async function importUrl(guildId, url) {
   if (u.protocol !== 'https:' || !REMOTE_HOSTS.includes(u.hostname)) throw new MediaError(`Картинки по ссылке — только с ${REMOTE_HOSTS.join(', ')}. Или загрузите файл.`);
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 15000);
-  let res;
   try {
-    res = await fetch(u.href, { signal: ctrl.signal, redirect: 'follow', headers: { 'User-Agent': 'DarkBot (catalog pictures)' } });
-  } catch {
+    // redirects are followed by hand: every hop must stay on an allowed host before anything is asked of it (an open
+    // redirect must not make the server call an address inside its own network)
+    let res = null; let at = u;
+    for (let hop = 0; hop < 4; hop++) {
+      try {
+        res = await fetch(at.href, { signal: ctrl.signal, redirect: 'manual', headers: { 'User-Agent': 'DarkBot (catalog pictures)' } });
+      } catch {
+        throw new MediaError('Не удалось скачать картинку по ссылке. Загрузите её файлом.');
+      }
+      if (res.status < 300 || res.status >= 400) break;
+      res.body?.cancel?.().catch?.(() => {});
+      let next; try { next = new URL(res.headers.get('location') || '', at); } catch { next = null; }
+      if (!next || next.protocol !== 'https:' || !REMOTE_HOSTS.includes(next.hostname)) throw new MediaError('Ссылка на картинку ведёт на другой сайт. Загрузите картинку файлом.');
+      at = next; res = null;
+    }
+    let final; try { final = res && new URL(res.url || at.href); } catch { final = null; }
+    if (!res || !final || final.protocol !== 'https:' || !REMOTE_HOSTS.includes(final.hostname)) { res?.body?.cancel?.().catch?.(() => {}); throw new MediaError('Ссылка на картинку ведёт на другой сайт. Загрузите картинку файлом.'); }
+    if (!res.ok) throw new MediaError(res.status === 404 || res.status === 403 ? 'Ссылка на картинку устарела (Discord выдаёт такие ссылки на сутки). Загрузите картинку файлом.' : `Картинка по ссылке недоступна (${res.status}). Загрузите её файлом.`);
+    const len = Number(res.headers.get('content-length') || 0);
+    if (len > MAX_BYTES) { res.body?.cancel?.().catch?.(() => {}); throw new MediaError('Картинка больше 8 МБ — уменьшите её.'); }
+    // read with a hard limit: an answer without Content-Length cannot fill the memory
+    const parts = []; let got = 0;
+    if (res.body?.getReader) {
+      const reader = res.body.getReader();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        got += value.length;
+        if (got > MAX_BYTES) { reader.cancel().catch(() => {}); throw new MediaError('Картинка больше 8 МБ — уменьшите её.'); }
+        parts.push(Buffer.from(value));
+      }
+    } else {
+      const b = Buffer.from(await res.arrayBuffer());
+      if (b.length > MAX_BYTES) throw new MediaError('Картинка больше 8 МБ — уменьшите её.');
+      parts.push(b);
+    }
+    const buf = Buffer.concat(parts);
+    return api.store(guildId, buf); // through the drawing queue
+  } catch (err) {
+    if (err instanceof MediaError) throw err;
     throw new MediaError('Не удалось скачать картинку по ссылке. Загрузите её файлом.');
   } finally { clearTimeout(timer); }
-  // a redirect may lead anywhere: the picture is taken only if it still comes from one of the allowed hosts
-  let final; try { final = new URL(res.url || u.href); } catch { final = null; }
-  if (!final || final.protocol !== 'https:' || !REMOTE_HOSTS.includes(final.hostname)) { res.body?.cancel?.().catch?.(() => {}); throw new MediaError('Ссылка на картинку ведёт на другой сайт. Загрузите картинку файлом.'); }
-  if (!res.ok) throw new MediaError(res.status === 404 || res.status === 403 ? 'Ссылка на картинку устарела (Discord выдаёт такие ссылки на сутки). Загрузите картинку файлом.' : `Картинка по ссылке недоступна (${res.status}). Загрузите её файлом.`);
-  const len = Number(res.headers.get('content-length') || 0);
-  if (len > MAX_BYTES) throw new MediaError('Картинка больше 8 МБ — уменьшите её.');
-  const buf = Buffer.from(await res.arrayBuffer());
-  return api.store(guildId, buf); // through the drawing queue
 }
 
 /** A picture of a card: our own one stays (if the file is there), a link from Discord or Imgur is downloaded and kept. */

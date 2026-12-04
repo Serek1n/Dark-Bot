@@ -1,5 +1,38 @@
 [
  {
+  "bot": "3.30.0",
+  "panel": "3.54.0",
+  "date": "2026-12-04",
+  "botChanges": [
+   "Поиск музыки: не больше 4 процессов yt-dlp сразу, лишние ждут или получают отказ",
+   "Поток /play с разных серверов больше не может занять всю память и процессор",
+   "Картинки каталога: каждый редирект проверяется до запроса, ответ режется на 8 МБ",
+   "Обновлён ws (Discord): закрыта уязвимость с переполнением памяти"
+  ],
+  "panelChanges": [
+   "nginx: запросы по IP и с чужим доменом закрываются без ответа",
+   "nginx: лимит сохранений с одного адреса, странные методы отклоняются сразу",
+   "nginx: формы до 1 МБ, большие файлы — только для импорта и картинок",
+   "nginx: версия скрыта, меньше потоков HTTP/2 на соединение",
+   "Опрос живого плеера стал быстрее на четверть, страницы панели — на 5–7%"
+  ],
+  "en": {
+   "botChanges": [
+    "Music search: at most 4 yt-dlp processes at once, the rest wait or are refused",
+    "A flood of /play from many servers can no longer take all memory and CPU",
+    "Catalog pictures: each redirect is checked before the request, the answer is cut at 8 MB",
+    "Updated ws (Discord): a memory exhaustion vulnerability is closed"
+   ],
+   "panelChanges": [
+    "nginx: requests by IP or with a foreign domain are closed without an answer",
+    "nginx: a limit on saves per address, odd methods are refused at once",
+    "nginx: forms up to 1 MB, large files only for imports and pictures",
+    "nginx: the version is hidden, fewer HTTP/2 streams per connection",
+    "The live player poll is a quarter faster, panel pages 5–7% faster"
+   ]
+  }
+ },
+ {
   "bot": "3.29.0",
   "panel": "3.53.0",
   "date": "2026-12-04",

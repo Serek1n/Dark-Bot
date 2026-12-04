@@ -632,7 +632,27 @@ function withTimeout(promise, ms, label) {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
-function ytDlpJson(args, timeoutMs = 20000) {
+// Lookups (search, a link, a playlist) start a yt-dlp process each (python, ~100 MB). Many /play at once — from one server
+// or from many — must not eat the machine: at most YTDLP_MAX_PARALLEL run together, a few more wait, the rest are refused at
+// once (the callers then fall back to play-dl, which costs no process). Playback is not counted: it is one per voice session.
+const LOOKUP = { max: Math.max(1, Number(process.env.YTDLP_MAX_PARALLEL) || 4), maxWaiting: Math.max(0, Number(process.env.YTDLP_MAX_WAITING) || 40), running: 0, waiting: [] };
+function lookupSlot() {
+  if (LOOKUP.running < LOOKUP.max) { LOOKUP.running++; return Promise.resolve(); }
+  if (LOOKUP.waiting.length >= LOOKUP.maxWaiting) return Promise.reject(Object.assign(new Error('yt-dlp: слишком много поисков сразу, попробуйте через минуту'), { busy: true }));
+  return new Promise((resolve) => LOOKUP.waiting.push(resolve));
+}
+function lookupDone() {
+  const next = LOOKUP.waiting.shift();
+  if (next) next(); else LOOKUP.running = Math.max(0, LOOKUP.running - 1);
+}
+ytDlpJson.stats = () => ({ running: LOOKUP.running, waiting: LOOKUP.waiting.length, max: LOOKUP.max, maxWaiting: LOOKUP.maxWaiting });
+
+async function ytDlpJson(args, timeoutMs = 20000) {
+  await lookupSlot();
+  try { return await ytDlpJsonNow(args, timeoutMs); } finally { lookupDone(); }
+}
+
+function ytDlpJsonNow(args, timeoutMs) {
   return new Promise((resolve, reject) => {
     const proc = spawn(YTDLP_BIN, [...ytDlpBaseArgs(), ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
@@ -866,5 +886,5 @@ async function resolveQueryInner(query, requestedBy) {
   ];
 }
 
-module.exports = { ytDlpJson, spawnYtDlpAudio, ytDlpBaseArgs, ytDlpFailReason, ytDlpAdminHint, ytDlpAudioArgs, probeYtDlp, jsRuntimeArgs, versionAtLeast, _ytDlp: ytDlp, getQueue, getOrCreateQueue, destroyQueue, resolveQuery, GuildQueue,
+module.exports = { ytDlpJson, _lookup: LOOKUP, spawnYtDlpAudio, ytDlpBaseArgs, ytDlpFailReason, ytDlpAdminHint, ytDlpAudioArgs, probeYtDlp, jsRuntimeArgs, versionAtLeast, _ytDlp: ytDlp, getQueue, getOrCreateQueue, destroyQueue, resolveQuery, GuildQueue,
   ytDlpSearchBest, lazyTrack, resolveLazy, parseDurationSec, formatSeconds, LOOP_MODES, MAX_PLAYLIST };

@@ -8,6 +8,7 @@
 // Every address of the panel needs a scope: RULES below, read by ensureGuildAccess for every request (an address that
 // no rule names is refused to anyone without full access). The same table goes to the page (js/ui.js), which locks the
 // forms the viewer may not send.
+const { Op } = require('sequelize'); // a package name: required once, not on every page
 const SNOW = /^\d{15,25}$/;
 
 const SCOPES = [
@@ -184,7 +185,6 @@ function forgetGuild(guildId) { for (const k of memberCache.keys()) if (k.starts
 /** The scopes of the entries of this member and his roles. */
 async function grantedScopes(guildId, userId, roles) {
   const { PanelRoleAccess } = require('../../db');
-  const { Op } = require('sequelize');
   const rows = await PanelRoleAccess.findAll({ where: { guildId, [Op.or]: [{ targetType: 'user', targetId: userId }, { targetType: 'role', targetId: roles.length ? roles : ['-'] }] } });
   const set = new Set();
   for (const r of rows) parseScopes(r.scopes).forEach((s) => set.add(s));

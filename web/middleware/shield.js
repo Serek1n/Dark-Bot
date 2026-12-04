@@ -7,6 +7,7 @@
 //     built once in a few seconds, whatever the number of visitors.
 // The answers are short plain text: building an error page costs as much as the page itself.
 const { monitorEventLoopDelay } = require('perf_hooks');
+const { unsign } = require('cookie-signature'); // read on every request: required once (a package name is looked up on disk each time)
 
 const num = (v, d) => (Number(v) > 0 ? Number(v) : d);
 const CFG = {
@@ -26,7 +27,7 @@ function hasSession(req) {
   if (!m) return false;
   let v; try { v = decodeURIComponent(m[1]); } catch { return false; }
   if (!v.startsWith('s:')) return false;
-  return require('cookie-signature').unsign(v.slice(2), process.env.SESSION_SECRET || 'not-configured') !== false;
+  return unsign(v.slice(2), process.env.SESSION_SECRET || 'not-configured') !== false;
 }
 
 // ---- 1. per address: a fixed window per minute (cheap, enough with nginx in front) ----

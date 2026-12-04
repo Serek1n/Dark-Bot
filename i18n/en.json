@@ -7060,5 +7060,6 @@
  "— бот сейчас не на связи с панелью, каналы можно создать командой /setup": "— the bot is not connected to the panel right now; channels can be created with /setup",
  "Применить (⟦0⟧)": "Apply (⟦0⟧)",
  "На обзор": "To overview",
- "Очередь изменилась — показана новая": "The queue changed — the new one is shown"
+ "Очередь изменилась — показана новая": "The queue changed — the new one is shown",
+ "yt-dlp: слишком много поисков сразу, попробуйте через минуту": "yt-dlp: too many searches at once, try again in a minute"
 }

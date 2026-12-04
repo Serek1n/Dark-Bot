@@ -101,6 +101,9 @@ fs.mkdirSync('./data', { recursive: true });
   await test('nginx config: limits per address and in total, short timeouts for slow clients, the real address passed on', () => {
     const n = fs.readFileSync('deploy/nginx/darkbot-space.conf', 'utf8');
     ['limit_req_zone  $binary_remote_addr zone=dark_pages', 'zone=dark_total', 'limit_conn dark_conn', 'client_header_timeout', 'client_body_timeout', 'proxy_set_header X-Forwarded-For $remote_addr', 'zone=dark_auth'].forEach((s) => assert(n.includes(s), s));
+    // writes limited per address, junk methods and requests by IP closed in nginx, small bodies except the three uploads
+    ['zone=dark_write', 'map $request_method $dark_write_key', 'return 405', 'default_server', 'ssl_reject_handshake on', 'return 444', 'server_tokens off', 'client_max_body_size 1m', 'http2_max_concurrent_streams'].forEach((s) => assert(n.includes(s), s));
+    assert(/leveling\/import\$ \{\s*client_max_body_size 26m/.test(n) && /community\/upload\|settings\/import\)\$ \{\s*client_max_body_size 9m/.test(n), 'upload limits');
   });
 
   await test('the panel sets timeouts on its http server', () => {
@@ -127,6 +130,40 @@ fs.mkdirSync('./data', { recursive: true });
     let msg = '';
     try { await media.importUrl('800000000000000301', 'https://cdn.discordapp.com/attachments/1/2/a.png'); } catch (e) { msg = e.message; } finally { global.fetch = real; }
     assert(/другой сайт/.test(msg), msg);
+  });
+
+  await test('catalog pictures: each redirect hop is checked before it is asked; a body without length is cut at 8 MB', async () => {
+    const media = require('../bot/modules/communityMedia');
+    const real = global.fetch; const asked = [];
+    global.fetch = async (url, o) => {
+      asked.push(url);
+      assert(o.redirect === 'manual', 'redirects by hand');
+      return { ok: false, status: 302, url, headers: new Map([['location', 'http://127.0.0.1:3000/admin']]), body: null };
+    };
+    let msg = '';
+    try { await media.importUrl('800000000000000301', 'https://i.imgur.com/a.png'); } catch (e) { msg = e.message; } finally { global.fetch = real; }
+    assert(/другой сайт/.test(msg) && asked.length === 1, `${msg} ${asked}`);
+    // an endless body with no Content-Length
+    let sent = 0;
+    global.fetch = async (url) => ({ ok: true, status: 200, url, headers: new Map(), body: { getReader: () => ({ read: async () => { sent += 1 << 20; return { done: false, value: new Uint8Array(1 << 20) }; }, cancel: async () => {} }) } });
+    msg = '';
+    try { await media.importUrl('800000000000000301', 'https://i.imgur.com/a.png'); } catch (e) { msg = e.message; } finally { global.fetch = real; }
+    assert(/8 МБ/.test(msg) && sent <= 9 << 20, `${msg} ${sent}`);
+  });
+
+  await test('music lookups: at most YTDLP_MAX_PARALLEL yt-dlp processes at once, a few wait, the rest are refused at once', async () => {
+    const player = require('../bot/modules/music/player');
+    const L = player._lookup; const keep = { max: L.max, maxWaiting: L.maxWaiting };
+    L.max = 2; L.maxWaiting = 3;
+    // six lookups at once (yt-dlp may be missing here: then they fail fast — the slots are what is checked)
+    try {
+      const calls = Array.from({ length: 6 }, () => player.ytDlpJson(['--version'], 2000).then(() => 'ok', (e) => (e.busy ? 'busy' : 'err:' + e.message)));
+      const st = player.ytDlpJson.stats();
+      assert(st.running === 2 && st.waiting === 3, JSON.stringify(st));
+      const res = await Promise.all(calls);
+      assert(res.filter((r) => r === 'busy').length === 1, res.join());
+      assert(player.ytDlpJson.stats().running === 0 && player.ytDlpJson.stats().waiting === 0, 'drained');
+    } finally { Object.assign(L, keep); }
   });
 
   await test('sessions: the expiry is written at most every 10 minutes per session, not on every click', async () => {
