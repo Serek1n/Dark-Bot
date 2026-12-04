@@ -25,6 +25,17 @@ stub('discordApi.js', { getBotGuildIds: async () => new Set(), getBotGuilds: asy
     const csp = h('content-security-policy'); assert(csp.includes("object-src 'none'") && csp.includes("base-uri 'none'") && csp.includes("frame-ancestors 'none'"), csp);
     assert(!r.headers.get('x-powered-by'), 'no x-powered-by');
   });
+  await test('the home page names the site «Dark Bot» for search engines (not the bare domain)', async () => {
+    const h = await (await fetch(base + '/')).text();
+    const head = h.split('</head>')[0];
+    assert(/<title>Dark Bot — /.test(head), 'title');
+    assert(head.includes('<meta property="og:site_name" content="Dark Bot" />') && head.includes('<meta name="application-name" content="Dark Bot" />'), 'site name');
+    assert(/<meta name="description" content="[^"]{50,}"/.test(head) && head.includes('<link rel="canonical" href="https://panel.example.com/" />'), 'description, canonical');
+    const ld = JSON.parse(/<script type="application\/ld\+json">([^<]+)<\/script>/.exec(head)[1]);
+    assert(ld['@type'] === 'WebSite' && ld.name === 'Dark Bot' && ld.url === 'https://panel.example.com/', JSON.stringify(ld));
+    const terms = await (await fetch(base + '/terms')).text();
+    assert(/<title>[^<]+ — Dark Bot<\/title>/.test(terms) && !terms.includes('ld+json'), 'other pages: the suffix only');
+  });
   await test('private pages are never cached; the public ones are not forced to be', async () => {
     const d = await fetch(base + '/dashboard', { redirect: 'manual' });
     assert((d.headers.get('cache-control') || '').includes('no-store'), 'dashboard: ' + d.headers.get('cache-control'));

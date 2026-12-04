@@ -3,8 +3,18 @@
 <meta name="theme-color" content="#0e1016" />
 <% if (locals.season) { %><meta name="dark-season" content="<%= season %>" />
 <% } %><script src="/js/theme.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>"></script>
-<title><%= typeof title !== 'undefined' ? title + ' — Dark' : 'Dark' %></title>
-<script src="/js/dcp.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script>
+<title><%= locals.fullTitle || (typeof title !== 'undefined' ? title + ' — Dark Bot' : 'Dark Bot') %></title>
+<meta name="application-name" content="Dark Bot" />
+<meta name="apple-mobile-web-app-title" content="Dark Bot" />
+<meta property="og:site_name" content="Dark Bot" />
+<% if (locals.seo) { const site = (locals.baseUrl || '').replace(/\/+$/, ''); %><meta name="description" content="<%= seo.description %>" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="<%= locals.fullTitle || 'Dark Bot' %>" />
+<meta property="og:description" content="<%= seo.description %>" />
+<% if (site) { %><meta property="og:url" content="<%= site %>/" />
+<link rel="canonical" href="<%= site %>/" />
+<% } %><script type="application/ld+json"><%- JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebSite', name: 'Dark Bot', alternateName: ['Dark', 'DarkBot'], url: (site || 'https://darkbot.space') + '/' }).replace(/</g, '\\u003c') %></script>
+<% } %><script src="/js/dcp.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script>
 <script src="/js/ui.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 <link rel="preload" href="/fonts/manrope-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin />

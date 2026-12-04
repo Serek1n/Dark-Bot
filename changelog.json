@@ -1,6 +1,25 @@
 [
  {
   "bot": "3.30.0",
+  "panel": "3.55.0",
+  "date": "2026-12-04",
+  "botChanges": [],
+  "panelChanges": [
+   "Поисковики видят сайт как «Dark Bot», а не как адрес darkbot.space",
+   "Главная: заголовок, описание и превью для ссылок в мессенджерах и соцсетях",
+   "Во вкладке браузера — «… — Dark Bot»"
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "Search engines show the site as «Dark Bot», not as the address darkbot.space",
+    "Home page: a title, a description and a link preview for messengers and social networks",
+    "The browser tab reads «… — Dark Bot»"
+   ]
+  }
+ },
+ {
+  "bot": "3.30.0",
   "panel": "3.54.0",
   "date": "2026-12-04",
   "botChanges": [
