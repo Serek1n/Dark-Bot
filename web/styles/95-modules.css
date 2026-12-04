@@ -403,8 +403,8 @@ td form .btn, td > .btn { white-space: nowrap; }
 .mus-loop label { margin: 0; }
 .mus-loop select, .mus-loop .btn { margin: 0; }
 .mus-inline { margin-top: 14px; }
-.mus-row { display: flex; gap: 8px; align-items: center; }
-.mus-row input { margin: 0; flex: 1; min-width: 0; }
+.mus-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mus-row input { margin: 0; flex: 1 1 12em; min-width: 0; } /* on a phone the buttons go to the next line */
 .mus-row .btn { margin: 0; flex: none; }
 .mus-inline > input { margin-top: 8px; }
 .mus-pl { color: inherit; text-decoration: none; }
@@ -527,6 +527,9 @@ form.card > h2 { margin-bottom: 0; }
 .cc-step legend { padding: 0 6px; font-weight: 600; }
 .cc-step legend small { font-weight: 400; }
 .cc-table td { overflow-wrap: anywhere; }
+.cc-table code { white-space: normal; overflow-wrap: anywhere; } /* a long keyword without spaces wraps on a phone */
+.cc-table td:first-child { flex-wrap: wrap; gap: 4px 6px; }
+.cc-table .badge { flex-shrink: 0; } /* the kind of the rule is never cut by a long keyword */
 .cc-row-act { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 .cc-row-act form { margin: 0; }
 tr.cc-off td { opacity: .55; }

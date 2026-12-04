@@ -39,7 +39,7 @@
           <%- include('../partials/empty-state', { icon: 'leveling', text: 'Бонусов каналов пока нет: опыт везде начисляется как обычно.', action: { label: '+ Добавить первый бонус канала', drawer: 'chAdd' } }) %>
         <% } else { %>
           <div class="table-scroll"><table data-ft>
-            <thead><tr><th>Канал</th><th class="nowrap">Опыт</th><th class="nowrap">Монеты</th><th></th></tr></thead>
+            <thead><tr><th scope="col"><button type="button" class="ft-sort" data-ft-sort="0">Канал</button></th><th class="nowrap" scope="col"><button type="button" class="ft-sort" data-ft-sort="1" data-ft-num>Опыт</button></th><th class="nowrap" scope="col"><button type="button" class="ft-sort" data-ft-sort="2" data-ft-num>Монеты</button></th><th></th></tr></thead>
             <tbody>
               <% rows.forEach(r => { %>
                 <tr>
@@ -47,8 +47,8 @@
                     <% if (r.channel) { %><%= ({ 0: '#', 5: '#', 15: '#', 2: '🔊 ', 13: '🔊 ', 4: '📁 ' })[r.channel.type] %><%= r.channel.name %><%= r.channel.type === 4 ? ' · вся категория' : '' %>
                     <% } else { %><span class="hint" style="margin:0;">канал удалён (<%= r.id %>)</span><% } %>
                   </td>
-                  <td class="nowrap"><span class="badge <%= r.xp === 0 ? 'badge-ban' : r.xp > 1 ? 'badge-unban' : 'badge-mute' %>">×<%= String(r.xp).replace('.', ',') %></span></td>
-                  <td class="nowrap"><span class="badge <%= r.coins === 0 ? 'badge-ban' : r.coins > 1 ? 'badge-unban' : 'badge-mute' %>">×<%= String(r.coins).replace('.', ',') %></span></td>
+                  <td class="nowrap" data-ft-v="<%= r.xp %>"><span class="badge <%= r.xp === 0 ? 'badge-ban' : r.xp > 1 ? 'badge-unban' : 'badge-mute' %>">×<%= String(r.xp).replace('.', ',') %></span></td>
+                  <td class="nowrap" data-ft-v="<%= r.coins %>"><span class="badge <%= r.coins === 0 ? 'badge-ban' : r.coins > 1 ? 'badge-unban' : 'badge-mute' %>">×<%= String(r.coins).replace('.', ',') %></span></td>
                   <td class="nowrap" style="text-align:right;">
                     <form method="post" action="/dashboard/<%= guild.id %>/channel-boosts/delete/<%= r.id %>" data-no-guard style="display:inline;">
                       <button class="btn btn-secondary" type="submit">Убрать</button>
@@ -69,13 +69,13 @@
           <%- include('../partials/empty-state', { icon: 'leveling', text: 'Бонусов ролей пока нет.', action: { label: '+ Добавить первый бонус роли', drawer: 'roleAdd' } }) %>
         <% } else { %>
           <div class="table-scroll"><table data-ft>
-            <thead><tr><th>Роль</th><th class="nowrap">Опыт</th><th class="nowrap">Монеты</th><th></th></tr></thead>
+            <thead><tr><th scope="col"><button type="button" class="ft-sort" data-ft-sort="0">Роль</button></th><th class="nowrap" scope="col"><button type="button" class="ft-sort" data-ft-sort="1" data-ft-num>Опыт</button></th><th class="nowrap" scope="col"><button type="button" class="ft-sort" data-ft-sort="2" data-ft-num>Монеты</button></th><th></th></tr></thead>
             <tbody>
               <% roleRows.forEach(r => { %>
                 <tr>
                   <td><% if (r.role) { %>@<%= r.role.name %><% } else { %><span class="hint" style="margin:0;">роль удалена (<%= r.id %>)</span><% } %></td>
-                  <td class="nowrap"><span class="badge <%= r.xp === 0 ? 'badge-ban' : r.xp > 1 ? 'badge-unban' : 'badge-mute' %>">×<%= String(r.xp).replace('.', ',') %></span></td>
-                  <td class="nowrap"><span class="badge <%= r.coins === 0 ? 'badge-ban' : r.coins > 1 ? 'badge-unban' : 'badge-mute' %>">×<%= String(r.coins).replace('.', ',') %></span></td>
+                  <td class="nowrap" data-ft-v="<%= r.xp %>"><span class="badge <%= r.xp === 0 ? 'badge-ban' : r.xp > 1 ? 'badge-unban' : 'badge-mute' %>">×<%= String(r.xp).replace('.', ',') %></span></td>
+                  <td class="nowrap" data-ft-v="<%= r.coins %>"><span class="badge <%= r.coins === 0 ? 'badge-ban' : r.coins > 1 ? 'badge-unban' : 'badge-mute' %>">×<%= String(r.coins).replace('.', ',') %></span></td>
                   <td class="nowrap" style="text-align:right;">
                     <form method="post" action="/dashboard/<%= guild.id %>/channel-boosts/roles/delete/<%= r.id %>" data-no-guard style="display:inline;">
                       <button class="btn btn-secondary" type="submit">Убрать</button>

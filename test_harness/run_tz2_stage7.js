@@ -271,6 +271,16 @@ function fakeGuild() {
     assert(mc.read(settings, 'quests').daily === 2 && mc.read(settings, 'quests').weekly === 1, 'stored');
   });
 
+  await test('final acceptance: role items can be reordered; level roles and boosts sort by their columns', async () => {
+    const i = await (await fetch(`${base}/interactive`)).text();
+    assert(/class="im-grip" draggable="true"/.test(i) && /data-im="up"/.test(i) && /data-im="del"/.test(i), 'reorder controls');
+    assert(/До 100 сообщений на сервер/.test(i), 'the limit of 20 messages is gone');
+    const l = await (await fetch(`${base}/leveling-rewards`)).text();
+    assert(!/Ролей за уровни пока нет/.test(l) ? /data-ft-sort="0" data-ft-num>Уровень/.test(l) : true, 'level roles sort');
+    const b = await (await fetch(`${base}/channel-boosts`)).text();
+    assert(b.includes('class="ft-sort"') || /Бустов пока нет|пока нет/.test(b), 'boosts sort');
+  });
+
   srv.close();
   for (const r of results) console.log(`${r.ok ? '✅' : '❌'} ${r.l}${r.ok ? '' : `\n   ${r.e}`}`);
   const failed = results.filter((r) => !r.ok).length;

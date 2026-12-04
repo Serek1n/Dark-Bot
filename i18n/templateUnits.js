@@ -23,6 +23,16 @@ function jsLiterals(code, offset = 0) {
   return out;
 }
 
+// A JS string that is a piece of HTML (' data-drawer="Текст"'): only the attribute values are translated, so the
+// dictionary key is the plain text and the quotes of the snippet stay as they are.
+const ATTR_IN_JS = /([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*"([^"]*)"/g;
+function jsUnits(l) {
+  const subs = []; let m; ATTR_IN_JS.lastIndex = 0;
+  while ((m = ATTR_IN_JS.exec(l.text))) if (CYR.test(m[2])) subs.push({ at: m.index + m[0].indexOf('"') + 1, text: m[2] });
+  if (subs.length && !CYR.test(l.text.replace(ATTR_IN_JS, ''))) return subs.map((x) => ({ start: l.start + x.at, end: l.start + x.at + x.text.length, key: x.text, tokens: [], type: 'js', quote: l.quote }));
+  return [{ start: l.start, end: l.end, key: l.text, tokens: [], type: 'js', quote: l.quote }];
+}
+
 /** Tokens of the template: { t: 'ejs'|'tag'|'text', s, start, end, kind } */
 function tokenize(src) {
   const toks = []; let i = 0;
@@ -87,14 +97,14 @@ function units(src) {
   for (const t of toks) {
     if (skip) {
       if (t.t === 'tag' && t.closing && t.name === skip) { skip = null; continue; }
-      if (skip === 'script' && t.t === 'text') for (const l of jsLiterals(t.s, t.start)) out.push({ start: l.start, end: l.end, key: l.text, tokens: [], type: 'js', quote: l.quote });
+      if (skip === 'script' && t.t === 'text') for (const l of jsLiterals(t.s, t.start)) out.push(...jsUnits(l));
       if (skip === 'script' && t.t === 'ejs') { /* JSON from the server: translated as data */ }
       continue;
     }
     if (t.t === 'ejs') {
       if (t.kind === 'code' || t.kind === 'out') {
         const body = t.s.slice(t.kind === 'out' ? 3 : 2, -2);
-        for (const l of jsLiterals(body, t.start + (t.kind === 'out' ? 3 : 2))) out.push({ start: l.start, end: l.end, key: l.text, tokens: [], type: 'js', quote: l.quote });
+        for (const l of jsLiterals(body, t.start + (t.kind === 'out' ? 3 : 2))) out.push(...jsUnits(l));
       }
       if (t.kind === 'out' && !/^\s*<%-\s*include\(/.test(t.s)) { run.push(t); continue; }
       flush(); continue;
@@ -103,10 +113,18 @@ function units(src) {
       // attributes with text
       const re = /([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*("([^"]*)"|'([^']*)')/g; let m;
       const body = t.s;
+      const ejsIn = []; { const er = /<%[\s\S]*?%>/g; let e; while ((e = er.exec(body))) ejsIn.push([e.index, e.index + e[0].length]); }
+      // EJS code inside the tag (<form<%- x ? ' data-drawer="Текст"' : '' %>>): its JS strings, as for any other code
+      for (const [a, b] of ejsIn) {
+        const code = body.slice(a, b); if (code[2] === '#') continue;
+        const skipMark = code[2] === '=' || code[2] === '-' ? 3 : 2;
+        for (const l of jsLiterals(code.slice(skipMark, -2), t.start + a + skipMark)) out.push(...jsUnits(l));
+      }
       while ((m = re.exec(body))) {
+        if (ejsIn.some(([a, b]) => m.index > a && m.index < b)) continue; // inside EJS code: a JS string, handled above
         const name = m[1].toLowerCase(); const val = m[3] ?? m[4]; if (!CYR.test(val)) continue;
         const vStart = t.start + m.index + m[0].indexOf(m[2]) + 1;
-        if (name.startsWith('on')) { for (const l of jsLiterals(val, vStart)) out.push({ start: l.start, end: l.end, key: l.text, tokens: [], type: 'js', quote: l.quote }); continue; }
+        if (name.startsWith('on')) { for (const l of jsLiterals(val, vStart)) out.push(...jsUnits(l)); continue; }
         if (!TEXT_ATTRS.has(name) && !name.startsWith('data-')) continue;
         // EJS inside the value becomes tokens
         const parts = val.split(/(<%[\s\S]*?%>)/); const tokens = []; let key = '';

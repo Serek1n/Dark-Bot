@@ -7,8 +7,8 @@
       <%- include('empty-state', { icon: 'leveling', text: 'Ролей за уровни пока нет.', action: { label: 'Добавить роль', drawer: 'lrAdd' } }) %>
     <% } else { %>
       <div class="table-toolbar"><button type="button" class="btn tt-add" data-drawer-open="lrAdd" hidden>+ Добавить роль</button></div>
-      <div class="table-scroll"><table class="data-table">
-        <thead><tr><th class="num">Уровень</th><th>Роль</th><th>Оставлять</th><th><span class="sr-only">Действия</span></th></tr></thead>
+      <div class="table-scroll"><table class="data-table" data-ft>
+        <thead><tr><th class="num" scope="col"><button type="button" class="ft-sort" data-ft-sort="0" data-ft-num>Уровень</button></th><th scope="col"><button type="button" class="ft-sort" data-ft-sort="1">Роль</button></th><th scope="col">Оставлять</th><th><span class="sr-only">Действия</span></th></tr></thead>
         <tbody>
           <% levelRoles.forEach(lr => { const role = roles.find(r => r.id === lr.roleId); %>
             <tr>

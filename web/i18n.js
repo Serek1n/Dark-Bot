@@ -35,7 +35,10 @@ function translateTemplate(src) {
       if (t !== key) en = t;
     }
     if (en === undefined || en === null) return null;
-    if (unit.type === 'js') en = en.replace(/\\/g, '\\\\').replace(unit.quote === "'" ? /'/g : unit.quote === '"' ? /"/g : /`/g, (q) => `\\${q}`);
+    // inside JS code every quote is escaped, not only the one that seems to open the string: a text can sit in an HTML
+    // attribute inside a JS string (' data-drawer="…"'), and «member's» would close the outer string. In JS \' \" \` inside
+    // any string are the same characters, so this is always safe.
+    if (unit.type === 'js') en = en.replace(/\\/g, '\\\\').replace(/['"`]/g, (q) => `\\${q}`);
     if (!tokensOk(key, en)) return null;
     return en;
   });

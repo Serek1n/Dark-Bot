@@ -185,6 +185,18 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     assert.strictEqual(i18n.langOf(G), 'en');
   });
 
+  await test('panel: every English copy of a template compiles (a translated quote never breaks the code of a page)', async () => {
+    const ejs = require('ejs'); const fs = require('fs'); const path = require('path');
+    const { translateTemplate } = require('../web/i18n');
+    const root = path.join(__dirname, '..', 'web', 'views'); const bad = [];
+    const walk = (d) => { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (f.endsWith('.ejs')) { try { ejs.compile(translateTemplate(fs.readFileSync(p, 'utf8')), { filename: p }); } catch (e) { bad.push(path.relative(root, p) + ': ' + String(e.message).split('\n').pop()); } } } };
+    walk(root);
+    assert.deepStrictEqual(bad, []);
+    // the case that broke «Levels → Leaderboard»: an apostrophe in an attribute inside a JS string
+    const out = translateTemplate(`<%- x ? ' data-drawer="Изменить уровень участника"' : '' %>`);
+    assert.strictEqual(ejs.render(out, { x: true, __t: (v) => v }), ' data-drawer="Change a member\'s level"');
+  });
+
   server.close();
   console.log(results.join('\n')); console.log(`\nИтого: ${results.length - failed}/${results.length} прошли успешно`);
   process.exit(failed ? 1 : 0);

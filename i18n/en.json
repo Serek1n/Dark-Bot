@@ -7063,5 +7063,8 @@
  "Очередь изменилась — показана новая": "The queue changed — the new one is shown",
  "yt-dlp: слишком много поисков сразу, попробуйте через минуту": "yt-dlp: too many searches at once, try again in a minute",
  "Dark Bot — бот для Discord: уровни, модерация, музыка": "Dark Bot — a Discord bot: levels, moderation, music",
- "Dark Bot — бот для Discord: уровни, модерация, роли по реакциям, музыка и оповещения. Всё настраивается в одной панели.": "Dark Bot — a Discord bot: levels, moderation, reaction roles, music and alerts. Everything is set up in one panel."
+ "Dark Bot — бот для Discord: уровни, модерация, роли по реакциям, музыка и оповещения. Всё настраивается в одной панели.": "Dark Bot — a Discord bot: levels, moderation, reaction roles, music and alerts. Everything is set up in one panel.",
+ "Убрать из избранного": "Remove from favourites",
+ "Перетащите, чтобы поменять порядок": "Drag to change the order",
+ "Убрать пункт": "Remove the item"
 }

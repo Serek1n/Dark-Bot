@@ -1,6 +1,35 @@
 [
  {
   "bot": "3.30.0",
+  "panel": "3.56.0",
+  "date": "2026-12-04",
+  "botChanges": [],
+  "panelChanges": [
+   "Телефон: в «Своих командах» длинное ключевое слово переносится, тип правила виден целиком",
+   "Музыка: поле и кнопки в строке плейлистов переносятся на узком экране",
+   "Роли за кнопки и списки: пункты двигаются ↑/↓, перетаскиванием за ⋮⋮ и убираются ✕",
+   "Роли за кнопки и списки: до 100 сообщений на сервер вместо 20",
+   "Роли за уровни и бусты каналов: сортировка по колонкам и поиск по списку",
+   "Английская версия: таблица лидеров и «Данные уровней» снова открываются",
+   "Переведена кнопка «Убрать из избранного»",
+   "Все страницы проверены на ПК, планшете и телефоне: ничего не вылезает за края"
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "Phone: in «Custom commands» a long keyword wraps and the rule type is shown in full",
+    "Music: the field and buttons of the playlist row wrap on a narrow screen",
+    "Button and menu roles: items move with ↑/↓, by dragging ⋮⋮ and are removed with ✕",
+    "Button and menu roles: up to 100 messages per server instead of 20",
+    "Level roles and channel boosts: sorting by columns and a search over the list",
+    "English version: the leaderboard and «Level data» open again",
+    "The «Remove from favourites» button is translated",
+    "Every page checked on desktop, tablet and phone: nothing sticks out of the edges"
+   ]
+  }
+ },
+ {
+  "bot": "3.30.0",
   "panel": "3.55.0",
   "date": "2026-12-04",
   "botChanges": [],

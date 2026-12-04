@@ -45,6 +45,7 @@
         <div class="im-items">
           <% const imItem = () => { %>
             <div class="im-item">
+              <span class="im-grip" draggable="true" title="Перетащите, чтобы поменять порядок" aria-hidden="true">⋮⋮</span>
               <input type="text" name="emoji" maxlength="64" placeholder="🎮" class="im-emoji" aria-label="Эмодзи" />
               <input type="text" name="label" maxlength="80" placeholder="Название" aria-label="Название" />
               <select name="role" aria-label="Роль">
@@ -53,6 +54,7 @@
               </select>
               <select name="style" class="im-buttons-only" aria-label="Цвет кнопки"><option value="secondary">Серая</option><option value="primary">Синяя</option><option value="success">Зелёная</option><option value="danger">Красная</option></select>
               <input type="text" name="description" maxlength="100" placeholder="Описание (для списка)" class="im-select-only" hidden aria-label="Описание" />
+              <span class="im-act"><button type="button" class="btn btn-secondary btn-sm" data-im="up" aria-label="Выше">↑</button><button type="button" class="btn btn-secondary btn-sm" data-im="down" aria-label="Ниже">↓</button><button type="button" class="btn btn-secondary btn-sm" data-im="del" aria-label="Убрать пункт">✕</button></span>
             </div>
           <% }; for (let i = 0; i < 3; i++) imItem(); %>
         </div>

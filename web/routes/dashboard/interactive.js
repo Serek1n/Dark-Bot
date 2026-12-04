@@ -11,7 +11,7 @@ const router = express.Router();
 // what the bot posts goes out in the server's language
 const i18nOut = (body, guildId) => require('../../../i18n').translatePayload(body, require('../../../i18n').langOf(guildId));
 const CHANNEL_TYPES = [0, 5];
-const MAX_PER_GUILD = 20;
+const MAX_PER_GUILD = 100; // a guard against abuse, not a design limit (TZ2 §5.2)
 const list = (v) => (Array.isArray(v) ? v : v === undefined ? [] : [v]);
 
 // ---- "Интерактивные сообщения": buttons and drop-down lists that give roles ----
