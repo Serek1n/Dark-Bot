@@ -1,5 +1,44 @@
 [
  {
+  "bot": "3.37.0",
+  "panel": "3.63.0",
+  "date": "2026-12-05",
+  "botChanges": [
+   "Проверка картинок больше не использует OpenAI: обе нейросети работают на сервере бота",
+   "Без ключей и бесплатно; картинки никуда не отправляются",
+   "«Жестокость и кровь» теперь работает без ключа — нейросеть CLIP",
+   "Проверка на 101 картинке с кровью: при обычной чувствительности ловит 95",
+   "Ложных срабатываний на 500 обычных фото нет: еда с кетчупом, ножи, спорт",
+   "«Самоповреждение» тоже через CLIP: порезы и шрамы на руках; ловит слабее",
+   "Одна проверка CLIP даёт сразу три оценки: символика, кровь, самоповреждение",
+   "Модель CLIP скачивается, как только сервер включит одну из трёх проверок",
+   "Удалены настройки OPENAI_API_KEY, OPENAI_BASE_URL, IMAGE_MOD_ENGINE, IMAGE_MOD_PARALLEL"
+  ],
+  "panelChanges": [
+   "«Картинки (ИИ)»: убраны упоминания ключа OpenAI, общий статус двух нейросетей",
+   "Жестокость и самоповреждение включаются без ключа, с понятным описанием",
+   "Политика конфиденциальности бота: убран пункт о передаче картинок в OpenAI"
+  ],
+  "en": {
+   "botChanges": [
+    "Picture checks no longer use OpenAI: both neural networks run on the bot's server",
+    "No keys and free of charge; pictures are not sent anywhere",
+    "«Violence and blood» now works without a key — the CLIP network",
+    "Tested on 101 bloody pictures: at normal sensitivity it catches 95",
+    "No false hits on 500 ordinary photos: food with ketchup, knives, sports",
+    "«Self-harm» also goes through CLIP: cuts and scars on arms; it catches less",
+    "One CLIP look gives all three scores: symbols, blood, self-harm",
+    "The CLIP model is downloaded as soon as a server turns on one of the three checks",
+    "Removed OPENAI_API_KEY, OPENAI_BASE_URL, IMAGE_MOD_ENGINE, IMAGE_MOD_PARALLEL"
+   ],
+   "panelChanges": [
+    "«Pictures (AI)»: no more OpenAI key notes, one status for both networks",
+    "Violence and self-harm switch on without a key, with clear descriptions",
+    "Bot privacy policy: removed the item on sending pictures to OpenAI"
+   ]
+  }
+ },
+ {
   "bot": "3.36.0",
   "panel": "3.62.0",
   "date": "2026-12-05",

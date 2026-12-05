@@ -122,7 +122,7 @@ const SPECS = {
       weeklyMult: { type: 'int', min: 1, max: 20, def: 5 }
     }
   },
-  // «Автомодерация» → «Картинки (ИИ)»: pictures in messages checked by an AI moderation model (bot/modules/imageMod.js)
+  // «Автомодерация» → «Картинки (ИИ)»: pictures in messages checked by AI models on the bot's server (bot/modules/imageMod.js)
   images: {
     column: 'imageModConfig',
     fields: {
@@ -130,8 +130,8 @@ const SPECS = {
       sexual: { type: 'bool', def: true }, // 18+
       suggestive: { type: 'bool', def: false }, // revealing: cleavage, underwear, swimsuits (not nude)
       extremism: { type: 'bool', def: false }, // nazi symbols (CLIP, imageClip.js): ~600 MB of memory while in use
-      violence: { type: 'bool', def: true }, // blood, injuries, gore
-      selfHarm: { type: 'bool', def: true },
+      violence: { type: 'bool', def: true }, // blood, injuries, gore (CLIP)
+      selfHarm: { type: 'bool', def: true }, // cuts, scars (CLIP)
       level: { type: 'enum', values: ['soft', 'normal', 'strict'], def: 'normal' },
       allowNsfwChannels: { type: 'bool', def: true }, // 18+ is allowed in channels marked age-restricted
       links: { type: 'bool', def: false } // also the pictures of link previews (Discord shows them a moment later)

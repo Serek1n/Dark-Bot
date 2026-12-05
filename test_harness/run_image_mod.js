@@ -1,5 +1,5 @@
-// «Автомодерация» → «Картинки (ИИ)» (bot/modules/imageMod.js): what is sent to the model, the verdict by sensitivity and
-// category, the exceptions, the cache, the limits and the errors — with the OpenAI API and Discord's CDN replaced.
+// «Автомодерация» → «Картинки (ИИ)» (bot/modules/imageMod.js): what the models are given, the verdict by sensitivity and
+// category, the exceptions, the cache, the limits and the errors — with the models and Discord's CDN replaced.
 process.env.DATABASE_PATH = './data/test_image_mod.sqlite';
 const fs = require('fs'); const path = require('path'); const assert = require('assert');
 fs.mkdirSync('./data', { recursive: true });
@@ -22,26 +22,33 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
   const { createCanvas } = require('@napi-rs/canvas');
   const png = (color, w = 900, h = 600) => { const c = createCanvas(w, h); const x = c.getContext('2d'); x.fillStyle = color; x.fillRect(0, 0, w, h); return c.toBuffer('image/png'); };
   const PICS = { red: png('#ff0000'), blue: png('#0000ff', 300, 300), green: png('#00ff00', 40, 40) };
-  // what the «model» answers for each picture (by its main colour), and what was sent to it
-  const SCORES = { red: { sexual: 0.92, 'violence/graphic': 0.02 }, blue: { sexual: 0.05, 'violence/graphic': 0.7 }, green: { sexual: 0.4, 'self-harm': 0.1 } };
-  const sent = []; const downloaded = []; let apiError = null;
-  const colourOf = async (jpeg) => {
-    const { loadImage } = require('@napi-rs/canvas'); const img = await loadImage(jpeg); const c = createCanvas(img.width, img.height); c.getContext('2d').drawImage(img, 0, 0);
-    const [r, g, b] = c.getContext('2d').getImageData(Math.floor(img.width / 2), Math.floor(img.height / 2), 1, 1).data;
-    return { colour: r > 200 && g < 80 ? 'red' : b > 200 && r < 80 ? 'blue' : 'green', w: img.width, h: img.height };
-  };
+  // the models answer by the picture's colour: red is 18+ (NSFWJS), blue is gore (CLIP), green is fine
+  const sent = []; const downloaded = []; const looks = []; let modelError = null;
   axios.get = async (url) => { downloaded.push(url); const name = /\/(\w+)\.png/.exec(url)[1]; if (!PICS[name]) throw Object.assign(new Error('404'), { response: { status: 404 } }); return { data: PICS[name] }; };
-  axios.post = async (url, body, opts) => {
-    if (apiError) throw apiError;
-    const data = body.input[0].image_url.url; assert(data.startsWith('data:image/jpeg;base64,'), 'a JPEG data URL');
-    const info = await colourOf(Buffer.from(data.split(',')[1], 'base64'));
-    sent.push({ url, model: body.model, auth: opts.headers.Authorization, keys: Object.keys(body), ...info });
-    return { data: { results: [{ flagged: true, category_scores: SCORES[info.colour] }] } };
+  axios.post = async (url) => { sent.push(url); throw new Error('nothing is sent anywhere'); };
+  const labels = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'bot', 'assets', 'clip-labels.json'), 'utf8'));
+  const colourOfRgb = (rgb) => { const [r, g, b] = [rgb[0], rgb[1], rgb[2]]; return r > 200 && g < 80 ? 'red' : b > 200 && r < 80 ? 'blue' : 'green'; };
+  const nsfwModel = async (job) => {
+    if (modelError) throw modelError;
+    looks.push('nsfw');
+    return colourOfRgb(job.rgb) === 'red' ? { Porn: 0.92, Neutral: 0.08 } : { Neutral: 0.97, Porn: 0.01 };
   };
-  process.env.OPENAI_API_KEY = 'sk-test';
+  // CLIP's input is normalised: blue is high in the third channel, low in the first
+  const clipModel = async (px) => { looks.push('clip'); const n = 224 * 224; const blue = px[2 * n] > 1.5 && px[0] < 0; return blue ? labels.vectors.gore[1] : labels.vectors.neutral[0]; };
+  // a «downloaded» CLIP model (the right size; it is never loaded, the embedding is replaced)
+  const clipDir = path.join('data', 'test_clip_models');
+  const fakeModel = (ready) => {
+    const imageClip = require('../bot/modules/imageClip');
+    fs.rmSync(clipDir, { recursive: true, force: true }); fs.mkdirSync(clipDir, { recursive: true });
+    if (ready) { const fd = fs.openSync(path.join(clipDir, imageClip.MODEL.file), 'w'); fs.ftruncateSync(fd, imageClip.MODEL.bytes); fs.closeSync(fd); }
+  };
+  process.env.IMAGE_MOD_MODELS_DIR = clipDir; fakeModel(true);
   const imageMod = require('../bot/modules/imageMod');
   const automod = require('../bot/modules/automod');
   const mc = require('../bot/utils/moduleConfig');
+  const imageClip = require('../bot/modules/imageClip');
+  const realNsfw = imageMod._test.setLocalClassifier(nsfwModel);
+  const realClip = imageClip._test.setEmbed(clipModel);
 
   // a message with pictures; what happened to it is recorded
   let n = 0;
@@ -69,38 +76,38 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     assert.strictEqual(imageMod.verdict({ ...on, level: 'soft' }, { sexual: 0.8 }), null, 'soft: 0.85');
     assert.strictEqual(imageMod.verdict(on, { sexual: 0.95 }, { nsfwChannel: true }), null, '18+ channel');
     assert.strictEqual(imageMod.verdict({ ...on, allowNsfwChannels: false }, { sexual: 0.95 }, { nsfwChannel: true }).key, 'sexual');
-    assert.strictEqual(imageMod.verdict(on, { 'violence/graphic': 0.9 }, { nsfwChannel: true }).key, 'violence', 'gore is checked everywhere');
-    assert.strictEqual(imageMod.verdict(on, { 'self-harm/intent': 0.7 }).key, 'selfHarm');
+    const all = { ...on, violence: true, selfHarm: true };
+    assert.strictEqual(imageMod.verdict(all, { violence: 0.95 }, { nsfwChannel: true }).key, 'violence', 'gore is checked everywhere');
+    assert.strictEqual(imageMod.verdict(all, { selfHarm: 0.95 }).key, 'selfHarm');
+    assert.strictEqual(imageMod.verdict(all, { violence: 0.3, selfHarm: 0.3 }), null, 'CLIP\'s own steps: 0.3 is an ordinary picture');
     assert.strictEqual(imageMod.verdict({ ...on, sexual: false }, { sexual: 0.99 }), null);
-    assert.strictEqual(imageMod.verdict(on, { sexual: 0.7, 'violence/graphic': 0.9 }).key, 'violence', 'the worst one');
+    assert.strictEqual(imageMod.verdict({ ...on, violence: false }, { violence: 0.99 }), null, 'gore switched off');
+    assert.strictEqual(imageMod.verdict(all, { sexual: 0.7, violence: 0.99 }).key, 'violence', 'the worst one');
   });
 
-  await test('a bad picture: made small, sent to the moderation API, the message removed through automod with the reason', async () => {
+  await test('a bad picture: looked at on the bot\'s server, the message removed through automod with the reason', async () => {
     const { m, log } = message(['red']);
-    const v = await imageMod.scan(m, settingsWith({}));
+    const v = await imageMod.scan(m, settingsWith({ violence: false, selfHarm: false }));
     assert.strictEqual(v?.key, 'sexual', JSON.stringify(v));
     assert(log.deleted, 'deleted'); assert(/картинка 18\+ \(ИИ, 92%\)/.test(log.notices[0]), log.notices[0]);
-    const s = sent.at(-1);
-    assert(s.url === 'https://api.openai.com/v1/moderations' && s.model === 'omni-moderation-latest' && s.auth === 'Bearer sk-test', JSON.stringify(s));
-    assert.deepStrictEqual(s.keys, ['model', 'input'], 'only the picture is sent — no text, author or server');
-    assert(s.w === 512 && s.h === 341, `made small: ${s.w}×${s.h}`);
+    assert.strictEqual(sent.length, 0, 'nothing is sent anywhere');
     assert(downloaded.at(-1).startsWith('https://media.discordapp.net/'), 'from Discord\'s CDN');
+    assert(!looks.includes('clip'), 'CLIP is not started for 18+ alone');
     const cases = await db.ModLog.findAll({ where: { guildId: G, action: 'automod' } });
     assert(cases.some((c) => /картинка 18\+/.test(c.reason)), 'a case in the log');
   });
 
   await test('a fine picture stays; the same picture is checked once (cache by its bytes)', async () => {
-    const before = sent.length;
     const { m, log } = message(['green']);
     assert.strictEqual(await imageMod.scan(m, settingsWith({})), null); assert(!log.deleted);
+    const before = looks.length;
     const { m: m2 } = message(['green']);
     await imageMod.scan(m2, settingsWith({}));
-    assert.strictEqual(sent.length, before + 1, 'the second time from the cache');
-    assert(sent.at(-1).w === 40, 'a small picture is not made bigger');
+    assert.strictEqual(looks.length, before, 'the second time from the cache');
   });
 
-  await test('exceptions: moderators, ignored channels and roles, the rule\'s own channels; off, no automod or no key — nothing is sent', async () => {
-    const before = sent.length;
+  await test('exceptions: moderators, ignored channels and roles, the rule\'s own channels; off or no automod — nothing is looked at', async () => {
+    const before = looks.length;
     const cases = [
       [message(['blue'], { member: { permissions: { has: (p) => p === 'ManageMessages' }, roles: { cache: new Map() } } }).m, settingsWith({})],
       [message(['blue'], { channelId: 'SKIP' }).m, settingsWith({}, { automodIgnoredChannels: '["SKIP"]' })],
@@ -110,9 +117,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
       [message(['blue'], { author: { id: 'B', bot: true } }).m, settingsWith({})]
     ];
     for (const [m, s] of cases) assert.strictEqual(await imageMod.scan(m, s), null);
-    const key = process.env.OPENAI_API_KEY; delete process.env.OPENAI_API_KEY; process.env.IMAGE_MOD_ENGINE = 'openai';
-    try { assert.strictEqual(await imageMod.scan(message(['blue']).m, settingsWith({})), null); assert.strictEqual(imageMod.status().configured, false); } finally { process.env.OPENAI_API_KEY = key; delete process.env.IMAGE_MOD_ENGINE; }
-    assert.strictEqual(sent.length, before, 'nothing was sent');
+    assert.strictEqual(looks.length, before, 'nothing was looked at');
     assert.strictEqual(downloaded.filter((u) => /blue/.test(u)).length, 0, 'nothing was even downloaded');
   });
 
@@ -121,7 +126,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     mod.muteMember = async (g, mem, ms) => { muted.push(ms); };
     try {
       const { m } = message(['blue']); m.member.id = m.author.id;
-      const v = await imageMod.scan(m, settingsWith({}, { automodRules: JSON.stringify({ images: { action: 'mute', mute: 60 } }) }));
+      const v = await imageMod.scan(m, settingsWith({ violence: true }, { automodRules: JSON.stringify({ images: { action: 'mute', mute: 60 } }) }));
       assert.strictEqual(v.key, 'violence'); assert.deepStrictEqual(muted, [60 * 60000]);
     } finally { mod.muteMember = real; }
   });
@@ -134,21 +139,15 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     assert.strictEqual(imageMod.picturesOf({ attachments: new Map([att('big.png', 'https://cdn.discordapp.com/big.png')].map(([k, v]) => [k, { ...v, size: 50 * 1024 * 1024 }])), embeds: [] }).length, 0, 'over 10 MB');
   });
 
-  await test('errors: the picture is let through, the panel shows why (a key that does not fit, a country OpenAI does not serve)', async () => {
+  await test('errors: the picture is let through, the panel shows why; a working check clears it', async () => {
     imageMod._test.cache.clear();
-    apiError = Object.assign(new Error('x'), { response: { status: 403, data: { error: { code: 'unsupported_country_region_territory', message: 'Country, region, or territory not supported' } } } });
+    modelError = Object.assign(new Error('out of memory'), { code: 'ELOCAL' });
     const { m, log } = message(['red']);
     assert.strictEqual(await imageMod.scan(m, settingsWith({})), null); assert(!log.deleted, 'let through');
-    assert(/OPENAI_BASE_URL/.test(imageMod.status().lastError), imageMod.status().lastError);
-    apiError = Object.assign(new Error('x'), { response: { status: 401, data: {} } });
+    assert(/встроенная нейросеть: out of memory/.test(imageMod.status().lastError), imageMod.status().lastError);
+    modelError = null;
     await imageMod.scan(message(['red']).m, settingsWith({}));
-    assert(/не подходит \(401\)/.test(imageMod.status().lastError));
-    apiError = null;
-    await imageMod.scan(message(['red']).m, settingsWith({}));
-    assert.strictEqual(imageMod.status().lastError, null, 'a working call clears it');
-    process.env.OPENAI_BASE_URL = 'https://gw.example/v1/';
-    imageMod._test.cache.clear(); await imageMod.scan(message(['red']).m, settingsWith({}));
-    assert.strictEqual(sent.at(-1).url, 'https://gw.example/v1/moderations', 'a gateway'); delete process.env.OPENAI_BASE_URL;
+    assert.strictEqual(imageMod.status().lastError, null, 'a working check clears it');
   });
 
   await test('limits: pictures an hour per server; a full queue lets pictures through', async () => {
@@ -158,17 +157,17 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
       assert(imageMod._test.takeQuota('Q2'), 'per server');
       assert(imageMod._test.takeQuota('Q', Date.now() + 3600_001), 'a new hour');
     } finally { delete process.env.IMAGE_MOD_PER_HOUR; imageMod._test.hourly.clear(); }
-    process.env.IMAGE_MOD_PARALLEL = '1'; process.env.IMAGE_MOD_QUEUE = '1'; imageMod._test.cache.clear();
-    let release; const gate = new Promise((r) => { release = r; }); const realPost = axios.post; let calls = 0;
-    axios.post = async (...a) => { calls++; await gate; return realPost(...a); };
+    process.env.IMAGE_MOD_QUEUE = '1'; imageMod._test.cache.clear();
+    let release; const gate = new Promise((r) => { release = r; }); let calls = 0;
+    imageMod._test.setLocalClassifier(async (job) => { calls++; await gate; return nsfwModel(job); });
     try {
       const dropped = imageMod.status().dropped;
       const runs = ['red', 'blue', 'green'].map((c) => imageMod.scan(message([c]).m, settingsWith({})));
       await new Promise((r) => setTimeout(r, 200));
-      assert.strictEqual(calls, 1, 'one at a time');
+      assert.strictEqual(calls, 1, 'one at a time (its first view)');
       release(); await Promise.all(runs);
       assert.strictEqual(imageMod.status().dropped, dropped + 1, 'the third did not fit the queue');
-    } finally { axios.post = realPost; delete process.env.IMAGE_MOD_PARALLEL; delete process.env.IMAGE_MOD_QUEUE; }
+    } finally { imageMod._test.setLocalClassifier(nsfwModel); delete process.env.IMAGE_MOD_QUEUE; }
   });
 
   await test('link previews: an edit that adds a preview is checked only with «links» on', async () => {
@@ -179,18 +178,18 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     const c = mk(); assert.strictEqual(await imageMod.onUpdate({ embeds: c.m.embeds }, c.m, settingsWith({ links: true })), null, 'no new preview');
   });
 
-  await test('the engine: OpenAI with a key, the built-in network without one or by IMAGE_MOD_ENGINE; it knows 18+ only', async () => {
-    assert.strictEqual(imageMod.engine(), 'openai');
-    process.env.IMAGE_MOD_ENGINE = 'local';
-    try {
-      assert.strictEqual(imageMod.engine(), 'local');
-      const st = imageMod.status();
-      assert.strictEqual(st.configured, true, 'the packages are installed'); assert.deepStrictEqual(st.categories, ['sexual', 'suggestive']);
-      assert.strictEqual(imageMod.activeFor(settingsWith({ sexual: false, violence: true, selfHarm: true })), null, 'nothing it can see is on');
-      assert(imageMod.activeFor(settingsWith({ sexual: true, violence: false, selfHarm: false })));
-    } finally { delete process.env.IMAGE_MOD_ENGINE; }
-    const key = process.env.OPENAI_API_KEY; delete process.env.OPENAI_API_KEY;
-    try { assert.strictEqual(imageMod.engine(), 'local'); } finally { process.env.OPENAI_API_KEY = key; }
+  await test('the models: NSFWJS for 18+, CLIP for symbols, gore and self-harm; no outside service at all', async () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'bot', 'modules', 'imageMod.js'), 'utf8');
+    assert(!/openai|OPENAI|axios\.post/.test(src), 'no OpenAI left');
+    assert(!/OPENAI/.test(fs.readFileSync(path.join(__dirname, '..', '.env.example'), 'utf8')), 'not in .env.example');
+    const st = imageMod.status();
+    assert.strictEqual(st.configured, true, 'the packages are installed'); assert(!('engine' in st));
+    assert.deepStrictEqual(imageMod.CLIP_KEYS.sort(), ['extremism', 'selfHarm', 'violence']);
+    assert(imageMod.activeFor(settingsWith({ sexual: false, violence: true }))?._clip, 'gore needs CLIP');
+    assert(!imageMod.activeFor(settingsWith({ sexual: false, violence: true }))._main, '…and not NSFWJS');
+    process.env.IMAGE_MOD_CLIP = 'off';
+    try { assert.strictEqual(imageMod.activeFor(settingsWith({ sexual: false, violence: true, selfHarm: true })), null, 'CLIP forbidden: nothing it could see is on'); } finally { delete process.env.IMAGE_MOD_CLIP; }
+    assert(imageMod.usesClip({ enabled: true, selfHarm: true }) && !imageMod.usesClip({ enabled: true, sexual: true }) && !imageMod.usesClip({ enabled: false, violence: true }));
     assert.deepStrictEqual(imageMod.localScores({ Porn: 0.5, Hentai: 0.3, Sexy: 0.9, Neutral: 0.1 }), { sexual: 0.8, suggestive: 1 });
     // a stream preview with deep cleavage, as the built-in network saw it: not 18+, but revealing
     const preview = imageMod.localScores({ Sexy: 0.589, Porn: 0.287, Hentai: 0.048, Neutral: 0.057, Drawing: 0.019 });
@@ -204,7 +203,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
   });
 
   await test('the built-in network: 224×224 pixels go to it, nothing is sent out; a bad picture is removed', async () => {
-    process.env.IMAGE_MOD_ENGINE = 'local'; imageMod._test.cache.clear(); imageMod._test.hourly.clear();
+    imageMod._test.cache.clear(); imageMod._test.hourly.clear();
     const jobs = [];
     const old = imageMod._test.setLocalClassifier(async (job) => {
       jobs.push(job); assert.strictEqual(job.rgb.length, 224 * 224 * 3);
@@ -215,16 +214,16 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     try {
       const bad = message(['red']); const v = await imageMod.scan(bad.m, settingsWith({}));
       assert.strictEqual(v?.key, 'sexual'); assert(bad.log.deleted, 'removed');
-      const ok = message(['blue']); assert.strictEqual(await imageMod.scan(ok.m, settingsWith({ violence: true })), null, 'violence is not seen locally');
+      const ok = message(['blue']); assert.strictEqual(await imageMod.scan(ok.m, settingsWith({ violence: false })), null, 'blue is not 18+');
       assert(!ok.log.deleted);
       assert.strictEqual(jobs.length, 10, 'from 300 px: whole and in four parts');
-      assert.strictEqual(sent.length, before, 'nothing went to OpenAI');
+      assert.strictEqual(sent.length, before, 'nothing was sent anywhere');
       await imageMod.scan(message(['red']).m, settingsWith({})); assert.strictEqual(jobs.length, 10, 'the cache');
-    } finally { imageMod._test.setLocalClassifier(old); delete process.env.IMAGE_MOD_ENGINE; imageMod._test.cache.clear(); }
+    } finally { imageMod._test.setLocalClassifier(old); imageMod._test.cache.clear(); }
   });
 
   await test('a big screenshot: a small bad part is found in one of the four parts', async () => {
-    process.env.IMAGE_MOD_ENGINE = 'local'; imageMod._test.cache.clear(); imageMod._test.hourly.clear();
+    imageMod._test.cache.clear(); imageMod._test.hourly.clear();
     const old = imageMod._test.setLocalClassifier(async (job) => {
       let red = 0; for (let i = 0; i < job.rgb.length; i += 3) if (job.rgb[i] > 200 && job.rgb[i + 1] < 80) red++;
       return red / (224 * 224) > 0.2 ? { Sexy: 0.9, Neutral: 0.1 } : { Neutral: 0.97, Sexy: 0.03 };
@@ -235,11 +234,11 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     try {
       const m = message(['shot']); const v = await imageMod.scan(m.m, settingsWith({ suggestive: true }));
       assert.strictEqual(v?.key, 'suggestive'); assert(m.log.deleted);
-    } finally { imageMod._test.setLocalClassifier(old); delete process.env.IMAGE_MOD_ENGINE; imageMod._test.cache.clear(); delete PICS.shot; }
+    } finally { imageMod._test.setLocalClassifier(old); imageMod._test.cache.clear(); delete PICS.shot; }
   });
 
   await test('the built-in network for real: loads in its thread, answers with its five classes', async () => {
-    const old = imageMod._test.setLocalClassifier(null); imageMod._test.setLocalClassifier(old);
+    const old = realNsfw;
     const c = createCanvas(600, 400); const x = c.getContext('2d'); x.fillStyle = '#4a90d9'; x.fillRect(0, 0, 600, 400); x.fillStyle = '#2e7d32'; x.fillRect(0, 280, 600, 120);
     const px = (await imageMod._test.views(c.toBuffer('image/png')))[0];
     try {
@@ -279,7 +278,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     for (const [name, buf] of Object.entries(copies)) {
       PICS[name] = buf;
       const m = message([name]);
-      // the AI check is off and has no key: the list works on its own
+      // the AI check is off: the list works on its own
       const v = await imageMod.scan(m.m, settingsWith({ enabled: false }));
       assert.strictEqual(v?.key, 'banned', name); assert(m.log.deleted, name + ' removed');
     }
@@ -289,7 +288,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
       assert.strictEqual(await imageMod.scan(m.m, settingsWith({ enabled: false })), null, 'a different picture ' + seed);
       assert(!m.log.deleted);
     }
-    assert.strictEqual(sent.length, before, 'nothing went to OpenAI');
+    assert.strictEqual(sent.length, before, 'nothing was sent anywhere');
     const row = await db.BannedImage.findOne({ where: { guildId: G } });
     assert.strictEqual(row.hits, 5); assert(/^data:image\/jpeg;base64,/.test(row.thumb), 'a small preview for the panel');
     // automod off: nothing is removed
@@ -319,16 +318,27 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     await cmd.execute({ ...yes.i, targetMessage: plain.m }); assert(/нет картинок/.test(JSON.stringify(replies.pop())));
   });
 
-  // ---- «Нацистская символика»: CLIP ----
-  const imageClip = require('../bot/modules/imageClip');
-  const clipDir = path.join('data', 'test_clip_models');
+  // ---- CLIP: nazi symbols, gore, self-harm ----
   const withClipDir = async (fn, { ready }) => {
-    fs.rmSync(clipDir, { recursive: true, force: true }); fs.mkdirSync(clipDir, { recursive: true });
-    if (ready) { const fd = fs.openSync(path.join(clipDir, imageClip.MODEL.file), 'w'); fs.ftruncateSync(fd, imageClip.MODEL.bytes); fs.closeSync(fd); }
-    process.env.IMAGE_MOD_MODELS_DIR = clipDir;
-    try { await fn(); } finally { delete process.env.IMAGE_MOD_MODELS_DIR; fs.rmSync(clipDir, { recursive: true, force: true }); }
+    fakeModel(ready);
+    try { await fn(); } finally { fakeModel(true); }
   };
-  const labels = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'bot', 'assets', 'clip-labels.json'), 'utf8'));
+
+  await test('gore and self-harm: CLIP\'s descriptions; one look gives all three scores; a bloody picture is removed', async () => {
+    assert(labels.vectors.gore.length >= 5 && labels.vectors.selfharm.length >= 4);
+    assert(imageClip.sharesOf(labels.vectors.gore[0]).gore > 0.5, 'the text of a gore description itself');
+    assert(imageClip.sharesOf(labels.vectors.selfharm[0]).selfharm > 0.5, 'a self-harm description');
+    const food = labels.prompts.neutral.indexOf('ketchup on food'); assert(food >= 0);
+    assert(imageClip.sharesOf(labels.vectors.neutral[food]).gore < 0.2, 'ketchup is not blood');
+    imageMod._test.cache.clear(); imageMod._test.hourly.clear(); looks.length = 0;
+    const bad = message(['blue']); const v = await imageMod.scan(bad.m, settingsWith({ sexual: false, violence: true }));
+    assert.strictEqual(v?.key, 'violence', JSON.stringify(v)); assert(bad.log.deleted); assert(/жестокостью или кровью/.test(bad.log.notices[0]));
+    assert(!looks.includes('nsfw'), 'NSFWJS is not asked when only CLIP categories are on');
+    const scores = await imageClip.score(PICS.blue);
+    assert.deepStrictEqual(Object.keys(scores).sort(), ['extremism', 'selfHarm', 'violence']);
+    assert(scores.violence > 0.5 && scores.extremism < 0.2 && scores.selfHarm < 0.5, JSON.stringify(scores));
+    const fine = message(['green']); assert.strictEqual(await imageMod.scan(fine.m, settingsWith({ violence: true, selfHarm: true, extremism: true })), null); assert(!fine.log.deleted);
+  });
 
   await test('nazi symbols: CLIP\'s share of the nazi descriptions; its own steps; a picture with a symbol is removed', async () => {
     assert(labels.vectors.nazi.length >= 5 && labels.vectors.neutral.length >= 20 && labels.vectors.nazi[0].length === 512);
@@ -340,7 +350,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     assert.strictEqual(imageMod.verdict(cfgOf({ extremism: false }), { extremism: 0.99 }), null, 'off by default');
     assert.strictEqual(imageMod.verdict(cfgOf({ extremism: true }), { extremism: 0.99 }, { nsfwChannel: true })?.key, 'extremism', 'not allowed by the 18+ channel switch');
     await withClipDir(async () => {
-      process.env.IMAGE_MOD_ENGINE = 'local'; imageMod._test.cache.clear(); imageMod._test.hourly.clear();
+      imageMod._test.cache.clear(); imageMod._test.hourly.clear();
       const looks = [];
       const oldEmbed = imageClip._test.setEmbed(async (px) => { looks.push(px.length); const red = px[0] > 1.5; return red ? labels.vectors.nazi[1] : labels.vectors.neutral[0]; });
       const oldLocal = imageMod._test.setLocalClassifier(async () => ({ Neutral: 0.99 }));
@@ -357,7 +367,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
         process.env.IMAGE_MOD_CLIP = 'off'; looks.length = 0; imageMod._test.cache.clear();
         assert.strictEqual(imageMod.activeFor(settingsWith({ sexual: false, suggestive: false, extremism: true })), null);
         assert.strictEqual(imageMod.status().clip.allowed, false);
-      } finally { imageClip._test.setEmbed(oldEmbed); imageMod._test.setLocalClassifier(oldLocal); delete process.env.IMAGE_MOD_CLIP; delete process.env.IMAGE_MOD_ENGINE; imageMod._test.cache.clear(); }
+      } finally { imageClip._test.setEmbed(oldEmbed); imageMod._test.setLocalClassifier(oldLocal); delete process.env.IMAGE_MOD_CLIP; imageMod._test.cache.clear(); }
     }, { ready: true });
   });
 
@@ -369,7 +379,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
         if (opts?.responseType === 'stream') { asked.push(url); return { data: Readable.from([Buffer.from('not the model')]) }; }
         return realGet(url, opts);
       };
-      process.env.IMAGE_MOD_ENGINE = 'local'; imageMod._test.cache.clear(); imageMod._test.hourly.clear();
+      imageMod._test.cache.clear(); imageMod._test.hourly.clear();
       const oldLocal = imageMod._test.setLocalClassifier(async () => ({ Neutral: 0.99 }));
       try {
         assert.strictEqual(imageMod.status().clip.ready, false);
@@ -380,7 +390,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
         await assert.rejects(imageClip.ensureModel(), /контрольная сумма/);
         assert(!fs.existsSync(path.join(clipDir, imageClip.MODEL.file)) && !fs.existsSync(path.join(clipDir, imageClip.MODEL.file + '.part')), 'a wrong file is not kept');
         assert(/контрольная сумма/.test(imageMod.status().clip.lastError));
-      } finally { axios.get = realGet; imageMod._test.setLocalClassifier(oldLocal); delete process.env.IMAGE_MOD_ENGINE; imageMod._test.cache.clear(); }
+      } finally { axios.get = realGet; imageMod._test.setLocalClassifier(oldLocal); imageMod._test.cache.clear(); }
     }, { ready: false });
   });
 
@@ -398,12 +408,9 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
       assert.strictEqual(page.status, 200, html.slice(0, 300));
       assert(/id="images"/.test(html) && /Проверять картинки/.test(html) && /name="img_level"/.test(html), 'the block');
       assert(/rule_images_action/.test(html), 'the rule in «Особое наказание»');
-      process.env.IMAGE_MOD_ENGINE = 'local';
-      try {
-        const local = await (await fetch(`${base}/automod`)).text();
-        assert(/Работает встроенная нейросеть/.test(local) && /Только с ключом OpenAI/.test(local) && /никуда не отправляется/.test(local), 'the built-in network is explained');
-      } finally { delete process.env.IMAGE_MOD_ENGINE; }
-      assert(!/Работает встроенная нейросеть/.test(html), 'not with OpenAI');
+      assert(/Нейросети работают на сервере бота/.test(html) && /никуда не отправляется/.test(html) && /Модель CLIP готова/.test(html), 'the built-in networks are explained');
+      assert(!/OpenAI|OPENAI/.test(html), 'no word of OpenAI');
+      assert(/name="img_violence"/.test(html) && /name="img_selfHarm"/.test(html), 'gore and self-harm switches');
       assert(/Последняя проверка|Работает: проверено/.test(html), 'the state');
       assert(/name="img_extremism"/.test(html) && /Нацистская символика/.test(html), 'the nazi symbols switch');
       assert(/id="banned"/.test(html) && /class="ban-item"/.test(html) && /src="data:image\/jpeg;base64,/.test(html), 'the banned pictures with previews');
@@ -421,9 +428,17 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
       assert.strictEqual(cfg.suggestive, true);
       assert(/name="img_suggestive"/.test(html), 'the «revealing» switch');
       assert.deepStrictEqual({ e: cfg.enabled, sx: cfg.sexual, v: cfg.violence, sh: cfg.selfHarm, l: cfg.level, n: cfg.allowNsfwChannels, k: cfg.links }, { e: true, sx: true, v: false, sh: false, l: 'strict', n: false, k: true });
+      // turning gore on starts CLIP's download at once
+      const realEnsure = imageClip.ensureModel; let ensured = 0; imageClip.ensureModel = async () => { ensured++; };
+      try {
+        await fetch(`${base}/automod`, { method: 'POST', body: new URLSearchParams({ img_enabled: 'on', img_violence: 'on', automodAction: 'delete' }), redirect: 'manual' });
+        assert.strictEqual(ensured, 1, 'the model is fetched on save');
+        assert.strictEqual(mc.read(await db.GuildSettings.findOne({ where: { guildId: G } }), 'images').violence, true);
+      } finally { imageClip.ensureModel = realEnsure; }
     } finally { srv.close(); }
   });
 
+  imageClip._test.setEmbed(realClip); fs.rmSync(clipDir, { recursive: true, force: true });
   results.forEach((r) => console.log(r));
   console.log(`\n${results.length - failed}/${results.length} passed`);
   await db.sequelize.close().catch(() => {});

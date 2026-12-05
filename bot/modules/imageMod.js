@@ -1,17 +1,14 @@
-// «Автомодерация» → «Картинки (ИИ)»: pictures in messages are looked at by an AI moderation model, and a picture that is
-// 18+, gore or self-harm is removed the way the other automod rules remove a message (its punishment, its exceptions).
-//
-// Two engines (IMAGE_MOD_ENGINE; by default «openai» when OPENAI_API_KEY is set, otherwise «local»):
-// - local: a model built into the bot (NSFWJS, MobileNetV2) in its own thread (imageModWorker.js). Free, needs no key and
-//   no network, the picture never leaves the bot's server. Knows 18+ only. ~0.1–0.5 s a picture, ~300 MB of memory while
-//   in use (the thread stops after 30 minutes without pictures).
-// - openai: OpenAI omni-moderation (free of charge, needs OPENAI_API_KEY): 18+, gore and self-harm. OPENAI_BASE_URL
-//   points it to an OpenAI-compatible gateway (OpenAI does not serve some countries). Only the picture is sent, made
-//   small first (at most 512 px, JPEG) — never the text, the author or the server.
-// Each answers with a score 0…1 per category; the server's sensitivity decides from which score a picture counts.
+// «Автомодерация» → «Картинки (ИИ)»: pictures in messages are looked at by AI models that run on the bot's own server —
+// free, no keys, the picture never leaves the server — and a bad one is removed the way the other automod rules remove a
+// message (its punishment, its exceptions). Two models, each in its own thread (bot/utils/modelThread.js):
+// - NSFWJS (MobileNetV2, bundled with the package, imageModWorker.js): 18+ and «revealing». ~0.1 s a look, ~300 MB.
+// - CLIP (ViT-B/32, imageClip.js, downloaded on first use): nazi symbols, gore and self-harm — it compares the picture
+//   with descriptions of these and of ordinary pictures. ~0.2 s a look, ~600 MB. Started only for those categories.
+// Both stop after 30 minutes without pictures. A big picture is also looked at in four parts (a small thing on a big
+// screenshot). Each category gets a score 0…1; the server's sensitivity decides from which score a picture counts.
 // Pictures come from Discord's own CDN only (attachments, and with «links» the previews Discord made of links).
-// Cost and load: at most IMAGE_MOD_PARALLEL checks at once, a queue of IMAGE_MOD_QUEUE, IMAGE_MOD_PER_HOUR pictures per
-// server an hour, 4 pictures per message; the same picture (by its bytes) is checked once and remembered for a day.
+// Load: one check at a time, a queue of IMAGE_MOD_QUEUE, IMAGE_MOD_PER_HOUR pictures per server an hour, 4 pictures per
+// message; the same picture (by its bytes) is checked once and remembered for a day.
 const crypto = require('crypto');
 const path = require('path');
 const axios = require('axios');
@@ -19,7 +16,6 @@ const mc = require('../utils/moduleConfig');
 const logger = require('../utils/logger');
 
 const MAX_BYTES = 10 * 1024 * 1024; // a bigger file is not downloaded (Discord's own previews are smaller anyway)
-const MAX_SIDE = 512; // the model needs no more; a smaller picture is faster and cheaper to send
 const PER_MESSAGE = 4;
 const CACHE_MS = 24 * 3600_000;
 const CACHE_MAX = 2000;
@@ -27,35 +23,27 @@ const IMAGE_EXT = /\.(png|jpe?g|webp|gif|bmp|avif)(?:$|\?)/i;
 const DISCORD_HOSTS = new Set(['cdn.discordapp.com', 'media.discordapp.net', 'images-ext-1.discordapp.net', 'images-ext-2.discordapp.net']);
 
 // The categories a server can switch on, the model's names for them, and the words a member sees.
+const VIOLENCE_STEPS = { soft: 0.85, normal: 0.7, strict: 0.55 }; // blood pictures: 95 % from 0.7; 500 photos: none
+const SELFHARM_STEPS = { soft: 0.8, normal: 0.6, strict: 0.45 }; // 500 photos: none from 0.5
 const CATEGORIES = {
-  sexual: { scores: ['sexual'], reason: 'картинка 18+' },
-  // the built-in network tells «revealing» apart (its Sexy class); OpenAI has one «sexual» score for both
-  suggestive: { scores: ['suggestive', 'sexual'], reason: 'откровенная картинка' },
-  violence: { scores: ['violence/graphic'], reason: 'картинка с жестокостью или кровью' },
-  selfHarm: { scores: ['self-harm', 'self-harm/intent', 'self-harm/instructions'], reason: 'картинка о самоповреждении' },
-  // CLIP (imageClip.js), with either engine; its own steps — it is sure of a real symbol (~0.98) and rarely passes 0.3 on others
-  extremism: { scores: ['extremism'], reason: 'нацистская символика', thresholds: { soft: 0.9, normal: 0.8, strict: 0.6 } }
+  sexual: { model: 'nsfw', scores: ['sexual'], reason: 'картинка 18+' },
+  suggestive: { model: 'nsfw', scores: ['suggestive', 'sexual'], reason: 'откровенная картинка' },
+  // CLIP (imageClip.js) has its own steps: the share of the category's descriptions among all of them
+  // (a real symbol ~0.98, ordinary pictures rarely pass 0.3 — measured on photos, screenshots and memes)
+  violence: { model: 'clip', scores: ['violence'], reason: 'картинка с жестокостью или кровью', thresholds: VIOLENCE_STEPS },
+  selfHarm: { model: 'clip', scores: ['selfHarm'], reason: 'картинка о самоповреждении', thresholds: SELFHARM_STEPS },
+  extremism: { model: 'clip', scores: ['extremism'], reason: 'нацистская символика', thresholds: { soft: 0.9, normal: 0.8, strict: 0.6 } }
 };
+const NSFW_KEYS = Object.keys(CATEGORIES).filter((k) => CATEGORIES[k].model === 'nsfw');
+const CLIP_KEYS = Object.keys(CATEGORIES).filter((k) => CATEGORIES[k].model === 'clip');
 // From which score a picture counts, by the server's sensitivity
 const THRESHOLDS = { soft: 0.85, normal: 0.6, strict: 0.35 };
 
 const num = (v, def, min, max) => { const n = Number(v); return Number.isFinite(n) && n >= min && n <= max ? n : def; };
 const limits = () => ({
-  parallel: num(process.env.IMAGE_MOD_PARALLEL, 2, 1, 16),
   queue: num(process.env.IMAGE_MOD_QUEUE, 50, 1, 1000),
   perHour: num(process.env.IMAGE_MOD_PER_HOUR, 300, 1, 100000)
 });
-const apiKey = () => String(process.env.OPENAI_API_KEY || '').trim();
-const baseUrl = () => String(process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, '');
-const model = () => String(process.env.IMAGE_MOD_MODEL || 'omni-moderation-latest');
-/** «local» (built-in model) or «openai». */
-function engine() {
-  const e = String(process.env.IMAGE_MOD_ENGINE || '').trim().toLowerCase();
-  if (e === 'local' || e === 'openai') return e;
-  return apiKey() ? 'openai' : 'local';
-}
-// Which categories each engine can see
-const ENGINE_CATEGORIES = { local: ['sexual', 'suggestive'], openai: ['sexual', 'suggestive', 'violence', 'selfHarm'] };
 let localInstalled = null;
 function localAvailable() {
   if (localInstalled === null) {
@@ -63,41 +51,30 @@ function localAvailable() {
   }
   return localInstalled;
 }
-const configured = () => (engine() === 'local' ? localAvailable() : Boolean(apiKey()));
 
-// ---- the state the panel shows: is a key set, did the last call work ----
+// ---- the state the panel shows: are the models there, did the last check work ----
 const state = { checked: 0, flagged: 0, banned: 0, lastOk: null, lastError: null, lastErrorAt: null, dropped: 0 };
 function status() {
-  const e = engine();
   let clip = null;
   try { clip = require('./imageClip').status(); } catch { /* not installed */ }
-  return { clip, engine: e, configured: configured(), categories: ENGINE_CATEGORIES[e], model: e === 'local' ? 'NSFWJS MobileNetV2' : model(), ...state };
+  return { clip, configured: localAvailable(), model: 'NSFWJS MobileNetV2 + CLIP ViT-B/32', ...state };
 }
 function noteError(msg) {
   const first = state.lastError !== msg || Date.now() - (state.lastErrorAt || 0) > 10 * 60_000; // one log line per error per 10 min
   state.lastError = msg; state.lastErrorAt = Date.now();
   if (first) logger.warn(`Image moderation: ${msg}`);
 }
-/** The words an admin understands for an error of the API. */
+/** The words an admin understands for an error of a model. */
 function explain(err) {
-  if (err?.code === 'ELOCAL') return `встроенная нейросеть: ${err.message}`;
-  const s = err?.response?.status; const code = err?.response?.data?.error?.code || err?.code || '';
-  if (s === 401) return 'ключ OPENAI_API_KEY не подходит (401)';
-  if (s === 403 && /region|country|territory/i.test(JSON.stringify(err.response.data || ''))) return 'OpenAI не работает из страны сервера (403) — укажите OPENAI_BASE_URL';
-  if (s === 403) return 'доступ запрещён (403)';
-  if (s === 429) return 'слишком много запросов к OpenAI (429)';
-  if (s) return `OpenAI ответил ${s}`;
-  if (/ECONNABORTED|ETIMEDOUT/.test(code)) return 'OpenAI не ответил вовремя';
-  return `нет связи с OpenAI (${code || err?.message || 'ошибка'})`;
+  return `встроенная нейросеть: ${err?.message || 'ошибка'}`;
 }
 
-// ---- the queue: at most `parallel` checks at once ----
+// ---- the queue: one check at a time (each model works in one thread) ----
 let running = 0;
 const waiting = [];
 function slot() {
   const { queue } = limits();
-  const parallel = engine() === 'local' ? 1 : limits().parallel; // one thread does the built-in model's work
-  if (running < parallel) { running++; return Promise.resolve(true); }
+  if (running < 1) { running++; return Promise.resolve(true); }
   if (waiting.length >= queue) { state.dropped++; return Promise.resolve(false); }
   return new Promise((resolve) => waiting.push(resolve));
 }
@@ -158,21 +135,6 @@ async function download(url) {
   return Buffer.from(res.data);
 }
 
-/** The picture made small, as JPEG (the first frame of a GIF). null: not a picture the canvas can read. */
-async function shrink(buf) {
-  const { createCanvas, loadImage } = require('@napi-rs/canvas');
-  let img;
-  try { img = await loadImage(buf); } catch { return null; }
-  if (!img.width || !img.height) return null;
-  const k = Math.min(1, MAX_SIDE / Math.max(img.width, img.height));
-  const w = Math.max(1, Math.round(img.width * k)); const h = Math.max(1, Math.round(img.height * k));
-  const canvas = createCanvas(w, h);
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h); // a transparent PNG must not turn black
-  ctx.drawImage(img, 0, 0, w, h);
-  return canvas.encode('jpeg', 80);
-}
-
 const TILE_FROM = 300; // from 300 px a picture (a screenshot, a stream preview) is also looked at in four overlapping parts
 /**
  * What the built-in model looks at: the whole picture and, when it is big, its four corners (60 % of each side), each
@@ -223,17 +185,6 @@ async function localScoresOf(list) {
   return out;
 }
 
-/** The model's scores for one picture: { sexual: 0.01, 'violence/graphic': 0.9, … }. Throws on an API error. */
-async function classify(jpeg) {
-  const res = await axios.post(`${baseUrl()}/moderations`, {
-    model: model(),
-    input: [{ type: 'image_url', image_url: { url: `data:image/jpeg;base64,${jpeg.toString('base64')}` } }]
-  }, { timeout: 30_000, headers: { Authorization: `Bearer ${apiKey()}`, 'Content-Type': 'application/json' } });
-  const r = res.data?.results?.[0];
-  if (!r || typeof r.category_scores !== 'object') throw Object.assign(new Error('unexpected answer'), { code: 'EBADANSWER' });
-  return r.category_scores;
-}
-
 /** Which switched-on category the scores break: { key, reason, score } or null. Pure. */
 function verdict(cfg, scores, { nsfwChannel = false } = {}) {
   let worst = null;
@@ -249,19 +200,18 @@ function verdict(cfg, scores, { nsfwChannel = false } = {}) {
   return worst;
 }
 
-/** Scores of one picture: from the cache, or downloaded, made small and sent. null: skipped (a limit, not a picture). */
+/** Scores of one picture: from the cache, or by the models. null: skipped (a limit, not a picture). */
 async function scoresOf(buf, guildId, { main = true, clip = false } = {}) {
   const hash = crypto.createHash('sha1').update(buf).digest('hex');
-  const e = engine();
-  const key = `${main ? e : '-'}:${clip ? 'c' : '-'}:${hash}`;
+  const key = `${main ? 'n' : '-'}:${clip ? 'c' : '-'}:${hash}`;
   const hit = cached(key);
   if (hit) return hit;
   if (!takeQuota(guildId)) return null;
-  const input = !main ? true : e === 'local' ? await views(buf) : await shrink(buf);
+  const input = main ? await views(buf) : true;
   if (!input || input.length === 0) return null;
   if (!(await slot())) return null; // the queue is full: the picture is let through rather than the bot falling behind
   try {
-    const scores = !main ? {} : e === 'local' ? await localScoresOf(input) : await classify(input);
+    const scores = main ? await localScoresOf(input) : {};
     let complete = true;
     if (clip) {
       const x = await require('./imageClip').score(buf);
@@ -273,18 +223,21 @@ async function scoresOf(buf, guildId, { main = true, clip = false } = {}) {
   } finally { release(); }
 }
 
-/** Can CLIP («Нацистская символика») run on this bot at all? */
+/** Can CLIP (nazi symbols, gore, self-harm) run on this bot at all? */
 function clipUsable() {
   try { const s = require('./imageClip').status(); return s.allowed && s.installed; } catch { return false; }
 }
+
+/** Does this config need CLIP (so its model should be downloaded)? */
+const usesClip = (cfg) => Boolean(cfg?.enabled) && CLIP_KEYS.some((k) => cfg[k]);
 
 /** Is the check on for this server (and can it work at all)? */
 function activeFor(settings) {
   if (!settings?.automodEnabled) return null;
   const cfg = mc.read(settings, 'images');
   if (!cfg.enabled) return null;
-  const main = configured() && ENGINE_CATEGORIES[engine()].some((k) => cfg[k]);
-  const clip = Boolean(cfg.extremism) && clipUsable();
+  const main = localAvailable() && NSFW_KEYS.some((k) => cfg[k]);
+  const clip = CLIP_KEYS.some((k) => cfg[k]) && clipUsable();
   return main || clip ? { ...cfg, _main: main, _clip: clip } : null;
 }
 
@@ -329,7 +282,7 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
       if (!cfg || (isPreview && !cfg.links)) continue; // the AI looks at link previews only with «links» on
       let scores;
       try { scores = await scoresOf(buf, message.guild.id, { main: cfg._main, clip: cfg._clip }); } catch (err) {
-        if (err?.response || /ECONN|ETIMEDOUT|ENOTFOUND|EBADANSWER|ELOCAL/.test(err?.code || '')) noteError(explain(err));
+        noteError(explain(err));
         continue; // a picture that could not be checked is let through
       }
       if (!scores) continue;
@@ -358,6 +311,6 @@ async function onUpdate(oldMessage, message, settings) {
 }
 
 module.exports = {
-  scan, onUpdate, verdict, picturesOf, download, status, activeFor, engine, localScores, CATEGORIES, THRESHOLDS, ENGINE_CATEGORIES,
-  _test: { cache, hourly, state, shrink, views, takeQuota, stopWorker, setLocalClassifier: (fn) => { const old = localClassifier; localClassifier = fn; return old; } }
+  scan, onUpdate, verdict, picturesOf, download, status, activeFor, usesClip, localScores, CATEGORIES, THRESHOLDS, CLIP_KEYS,
+  _test: { cache, hourly, state, views, takeQuota, stopWorker, setLocalClassifier: (fn) => { const old = localClassifier; localClassifier = fn; return old; } }
 };
