@@ -1,6 +1,8 @@
 // «Картинки (ИИ)» → «Нацистская символика»: CLIP (ViT-B/32, OpenAI's picture-and-text model, the int8 ONNX build of
 // Xenova/clip-vit-base-patch32) compares a picture with descriptions — «a swastika», «a nazi flag», «Adolf Hitler»… —
-// and with ordinary ones («a video game screenshot», «a meme with text»…); the share that falls on the nazi ones is the score.
+// and with ordinary ones («a video game screenshot», «a meme with text»…); the share of the nazi ones is the score.
+// Not for politics: CLIP takes any screenshot with Cyrillic text for «a photo of Zelensky» (tried: 0.5–0.75 on chat
+// screenshots), so politics is caught in text only (bot/utils/politics.js).
 // The descriptions were turned into numbers once (bot/assets/clip-labels.json), so only the picture half runs here.
 //
 // Free and offline once the model is on disk: the file (~89 MB) is downloaded on first use from Hugging Face
@@ -85,14 +87,14 @@ function labelsOf() {
   return labels;
 }
 
-/** The share of the nazi descriptions for one image embedding (softmax over all descriptions, CLIP's scale 100). Pure. */
-function shareOf(embedding) {
+/** The share of one kind of descriptions («nazi», «politics») for an image embedding (softmax over all, CLIP's scale 100). Pure. */
+function shareOf(embedding, kind = 'nazi') {
   const ls = labelsOf();
   const logits = ls.map(({ v }) => { let s = 0; for (let i = 0; i < v.length; i++) s += v[i] * embedding[i]; return 100 * s; });
   const m = Math.max(...logits);
   const ex = logits.map((l) => Math.exp(l - m));
   const z = ex.reduce((a, b) => a + b, 0);
-  return ex.reduce((sum, e, i) => sum + (ls[i].kind === 'nazi' ? e / z : 0), 0);
+  return ex.reduce((sum, e, i) => sum + (ls[i].kind === kind ? e / z : 0), 0);
 }
 
 /** CLIP's input for a region: resized so its short side is 224, the middle square, normalised. */
@@ -111,7 +113,7 @@ function inputOf(img, [sx, sy, sw, sh]) {
 let embed = (pixels) => thread.run({ pixels: pixels.buffer }, [pixels.buffer]);
 
 /**
- * The «extremism» score of a picture (0…1), the highest of its views. null: the model is not on disk yet (its download
+ * The scores of a picture (0…1), the highest of its views: { extremism }. null: the model is not on disk yet (its download
  * starts in the background — the picture is let through rather than waiting for 89 MB), CLIP is off or not installed.
  */
 async function score(buf) {
@@ -127,8 +129,8 @@ async function score(buf) {
     const w = Math.round(W * 0.6); const h = Math.round(H * 0.6);
     for (const [x, y] of [[0, 0], [W - w, 0], [0, H - h], [W - w, H - h]]) regions.push([x, y, w, h]);
   }
-  let best = 0;
-  for (const r of regions) best = Math.max(best, shareOf(await embed(inputOf(img, r))));
+  const best = { extremism: 0 };
+  for (const r of regions) best.extremism = Math.max(best.extremism, shareOf(await embed(inputOf(img, r)), 'nazi'));
   return best;
 }
 

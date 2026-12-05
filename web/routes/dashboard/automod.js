@@ -41,6 +41,8 @@ router.post('/:guildId/automod', ensureGuildAccess, async (req, res) => {
   settings.automodDuplicates = req.body.automodDuplicates === 'on';
   settings.automodProfanity = req.body.automodProfanity === 'on';
   settings.automodZalgo = req.body.automodZalgo === 'on';
+  settings.automodExtremist = req.body.automodExtremist === 'on';
+  settings.automodPolitics = req.body.automodPolitics === 'on';
   settings.automodMentionLimit = clampInt(req.body.automodMentionLimit, 0, 50, settings.automodMentionLimit);
   settings.automodEmojiLimit = clampInt(req.body.automodEmojiLimit, 0, 100, settings.automodEmojiLimit);
   settings.automodCapsPercent = clampInt(req.body.automodCapsPercent, 0, 100, settings.automodCapsPercent);

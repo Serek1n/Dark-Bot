@@ -71,7 +71,7 @@ const assert = require('assert');
     const events = require('../bot/events/automodEdits');
     assert(Array.isArray(events) && events[0].name === 'messageUpdate');
     const src = fs.readFileSync(path.join(__dirname, '..', 'bot', 'modules', 'automod.js'), 'utf8');
-    assert(/edited && RATE_FILTERS\.includes\(f\.key\)/.test(src), 'rate filters are skipped for an edit');
+    assert(/\(edited \|\| previewsOnly\) && RATE_FILTERS\.includes\(f\.key\)/.test(src), 'rate filters are skipped for an edit');
     let checked = 0;
     const settingsMod = require('../bot/modules/leveling');
     await (await settingsMod.getOrCreateSettings(G)).update({ automodEnabled: false });

@@ -265,7 +265,7 @@ async function scoresOf(buf, guildId, { main = true, clip = false } = {}) {
     let complete = true;
     if (clip) {
       const x = await require('./imageClip').score(buf);
-      if (x === null) complete = false; else scores.extremism = x; // the model is still downloading: not remembered
+      if (x === null) complete = false; else Object.assign(scores, x); // the model is still downloading: not remembered
     }
     state.checked++; state.lastOk = Date.now(); state.lastError = null;
     if (complete) remember(key, scores);

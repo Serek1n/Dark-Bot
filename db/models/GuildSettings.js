@@ -183,6 +183,8 @@ module.exports = (sequelize) => {
       automodEmojiLimit: { type: DataTypes.INTEGER, defaultValue: 0 }, // 0 = off
       automodDuplicates: { type: DataTypes.BOOLEAN, defaultValue: false },
       automodProfanity: { type: DataTypes.BOOLEAN, defaultValue: false }, // the built-in list of obscene words
+      automodExtremist: { type: DataTypes.BOOLEAN, defaultValue: false }, // «1488», «зиг хайль»… (bot/utils/extremist.js)
+      automodPolitics: { type: DataTypes.BOOLEAN, defaultValue: false }, // politicians, the war, slogans (bot/utils/politics.js)
       automodZalgo: { type: DataTypes.BOOLEAN, defaultValue: false }, // "z̷a̸l̶g̵o̷" text with piles of combining marks
       automodIgnoredChannels: { type: DataTypes.TEXT, defaultValue: '[]' }, // JSON array of channel ids
       automodRules: { type: DataTypes.TEXT, defaultValue: '{}' }, // per filter: { action, muteMinutes, ignoredChannels, ignoredRoles } (automod.js)

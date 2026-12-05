@@ -6,7 +6,7 @@ const EN = require('./en.json');
 const ROOT = path.join(__dirname, '..');
 const CYR = /[А-Яа-яЁё]/;
 // Not shown to people: word lists, input words the bot understands, SQL defaults, single letters used in code.
-const IGNORE_FILES = /(profanity|duration)\.js$|[\\/]migrations[\\/]|[\\/]i18n[\\/]/;
+const IGNORE_FILES = /(profanity|extremist|politics|duration)\.js$|[\\/]migrations[\\/]|[\\/]i18n[\\/]/;
 const IGNORE = new Set(['е', 'л', 'Л', 'и', 'ь']);
 
 function walk(dir, ext, out = []) {

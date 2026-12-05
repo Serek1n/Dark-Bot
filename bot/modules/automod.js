@@ -5,6 +5,8 @@ const { recordAndAnnounce } = require('../utils/modlog');
 const { MINUTE, MAX_TIMEOUT } = require('../utils/duration');
 const logger = require('../utils/logger');
 const { containsProfanity, isZalgo } = require('../utils/profanity');
+const { containsExtremist } = require('../utils/extremist');
+const { containsPolitics } = require('../utils/politics');
 
 const INVITE_REGEX = /(discord\.gg|discord(app)?\.com\/invite)\/[a-zA-Z0-9-]+/i;
 const URL_REGEX = /(?:https?:\/\/|www\.)([^\s/<>]+)/gi;
@@ -149,6 +151,8 @@ function isExempt(settings, message) {
 const FILTERS = [
   { key: 'words', title: 'Свои запрещённые слова', reason: 'запрещённое слово', test: (s, c) => checkBannedWords(s, c) },
   { key: 'profanity', title: 'Мат', reason: 'нецензурная лексика', test: (s, c) => Boolean(s.automodProfanity) && containsProfanity(c) },
+  { key: 'extremist', title: 'Нацистские коды и лозунги', reason: 'нацистский код или лозунг', test: (s, c) => Boolean(s.automodExtremist) && containsExtremist(c) },
+  { key: 'politics', title: 'Политика', reason: 'политика на сервере запрещена', test: (s, c) => Boolean(s.automodPolitics) && containsPolitics(c) },
   { key: 'zalgo', title: 'Zalgo-текст', reason: 'Zalgo-текст (символы друг на друге)', test: (s, c) => Boolean(s.automodZalgo) && isZalgo(c) },
   { key: 'invites', title: 'Приглашения на другие серверы', reason: 'ссылка-приглашение на другой сервер', test: (s, c) => checkInvite(s, c) },
   { key: 'links', title: 'Все ссылки', reason: 'ссылки здесь запрещены', test: (s, c) => checkLinks(s, c) },
@@ -185,17 +189,37 @@ function skipsRule(rule, message) {
   return Boolean(Array.isArray(rule.roles) && rule.roles.length && roles && rule.roles.some((id) => roles.has(id)));
 }
 
+/**
+ * Text the member put in besides the message itself: the title of a forum post they started, and what Discord shows
+ * under their links (a video's or an article's title, its description, its channel) — «…напал на деревню 1488» in a
+ * YouTube preview is the member's message as much as its text.
+ */
+function extraText(message) {
+  const parts = [];
+  const ch = message.channel;
+  if (ch?.isThread?.() && ch.id === message.id && ch.name) parts.push(ch.name); // the first message of a forum post
+  for (const e of message.embeds || []) {
+    if (e.data?.type === 'rich') continue; // an embed made by a bot or a webhook, not a link preview
+    parts.push(e.title, e.description, e.author?.name);
+  }
+  return parts.filter(Boolean).join('\n').slice(0, 4000);
+}
+
 /** Runs automod on a message: { key, reason } of the first rule it breaks, or null. */
 const RATE_FILTERS = ['duplicates', 'spam']; // count messages, so an edit must not be counted as one more
-async function evaluate(settings, message, { edited = false } = {}) {
+const TEXT_FILTERS = ['words', 'profanity', 'extremist', 'politics']; // these also read the post's title and link previews
+async function evaluate(settings, message, { edited = false, previewsOnly = false } = {}) {
   if (!settings.automodEnabled) return null;
   if (isExempt(settings, message)) return null;
   const content = message.content || '';
+  const extra = extraText(message);
   const rules = rulesOf(settings);
   for (const f of FILTERS) {
-    if (edited && RATE_FILTERS.includes(f.key)) continue;
+    if ((edited || previewsOnly) && RATE_FILTERS.includes(f.key)) continue;
+    if (previewsOnly && !TEXT_FILTERS.includes(f.key)) continue;
     if (skipsRule(rules[f.key], message)) continue;
-    if (f.test(settings, content, message)) return { key: f.key, reason: f.reason };
+    const text = !TEXT_FILTERS.includes(f.key) ? content : previewsOnly ? extra : extra ? `${content}\n${extra}` : content;
+    if (text && f.test(settings, text, message)) return { key: f.key, reason: f.reason };
   }
   return null;
 }
@@ -306,4 +330,4 @@ async function handleViolation(settings, message, reason, ruleKey = null) {
   timer.unref?.();
 }
 
-module.exports = { evaluate, evaluateMessage, handleViolation, logModAction, punishmentFor, nameVerdict, checkMemberName, isExempt, skipsRule, rulesOf, FILTERS, ACTIONS };
+module.exports = { extraText, evaluate, evaluateMessage, handleViolation, logModAction, punishmentFor, nameVerdict, checkMemberName, isExempt, skipsRule, rulesOf, FILTERS, ACTIONS };

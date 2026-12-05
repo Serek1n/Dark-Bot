@@ -57,6 +57,14 @@
               <span class="rule-text"><b>Блокировать мат</b><span>Встроенный список русского и английского мата. Свои слова добавьте в поле ниже — они работают и без этого переключателя.</span></span>
               <input type="checkbox" name="automodProfanity" data-am="profanity" <%= settings.automodProfanity ? 'checked' : '' %> />
             </label>
+            <label class="rule">
+              <span class="rule-text"><b>Нацистские коды и лозунги</b><span>1488, 14/88, «зиг хайль», «хайль Гитлер», «white power», знак 卐 — и в написании с пробелами, латиницей или цифрами вместо букв. Число 1488 считается, только если стоит отдельно.</span></span>
+              <input type="checkbox" name="automodExtremist" data-am="extremist" <%= settings.automodExtremist ? 'checked' : '' %> />
+            </label>
+            <label class="rule">
+              <span class="rule-text"><b>Политика</b><span>Имена политиков, война и СВО, лозунги и оскорбления сторон: «Путин», «Зеленский», «слава Украине», «хохлы», «ZOV» и подобное. Для серверов, где политика под запретом. Названия стран и обычные слова вроде «Россия» не считаются.</span></span>
+              <input type="checkbox" name="automodPolitics" data-am="politics" <%= settings.automodPolitics ? 'checked' : '' %> />
+            </label>
           </div>
           <div class="am-field">
             <label for="am-words">Свои запрещённые слова</label>

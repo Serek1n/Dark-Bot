@@ -17,7 +17,11 @@ module.exports = [
         const settings = await getOrCreateSettings(message.guild.id);
         if (!settings.automodEnabled) return;
         if (sameText) { // an embed appeared, a pin: the text is the same — only the previews of links may be new
-          if (message.embeds?.length) await require('../modules/imageMod').onUpdate(oldMessage, message, settings);
+          if (!message.embeds?.length) return;
+          if (!message.member) await message.guild.members.fetch(message.author.id).catch(() => null);
+          const byText = await evaluate(settings, message, { previewsOnly: true }); // the title of a video, of an article
+          if (byText) return handleViolation(settings, message, byText.reason, byText.key);
+          await require('../modules/imageMod').onUpdate(oldMessage, message, settings);
           return;
         }
         if (!message.member) await message.guild.members.fetch(message.author.id).catch(() => null);
