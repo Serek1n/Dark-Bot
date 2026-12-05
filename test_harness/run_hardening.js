@@ -41,6 +41,8 @@ stub('discordApi.js', { getBotGuildIds: async () => new Set(), getBotGuilds: asy
     assert(r.status === 200 && /text\/plain/.test(r.headers.get('content-type')) && t.includes('Disallow: /dashboard') && t.includes('Sitemap: https://panel.example.com/sitemap.xml'), t);
     const s = await (await fetch(base + '/sitemap.xml')).text();
     assert(s.includes('<loc>https://panel.example.com/</loc>') && s.includes('<loc>https://panel.example.com/terms</loc>') && !s.includes('dashboard'), s);
+    const gv = await fetch(base + '/google0198ed4045b323ef.html'); // Google Search Console ownership: must stay
+    assert(gv.status === 200 && (await gv.text()).includes('google-site-verification: google0198ed4045b323ef.html'), 'google verification file');
     for (const f of ['/favicon.ico', '/icon-192.png', '/icon-512.png']) assert((await fetch(base + f)).status === 200, f);
     const head = (await (await fetch(base + '/')).text()).split('</head>')[0];
     assert(head.includes('href="/icon-192.png"') && head.includes('rel="apple-touch-icon"'), 'icon links');
