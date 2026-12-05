@@ -133,16 +133,22 @@
         <div class="card" id="images">
           <h2>Картинки (ИИ)<span class="sub">Нейросеть смотрит картинки в сообщениях</span></h2>
           <% const ago = (t) => { if (!t) return ''; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'только что' : m < 60 ? m + ' мин назад' : Math.round(m / 60) + ' ч назад'; }; %>
-          <% if (!imgStatus.configured) { %>
+          <% const imgLocal = imgStatus.engine === 'local'; const imgCan = (k) => (imgStatus.categories || []).includes(k); %>
+          <% if (!imgStatus.configured && imgLocal) { %>
+            <div class="callout callout-warn">Встроенная нейросеть не установлена: владельцу бота нужно выполнить <code>npm install</code> на сервере бота. Настройки ниже сохранятся и заработают после установки.</div>
+          <% } else if (!imgStatus.configured) { %>
             <div class="callout callout-warn">Проверка картинок пока недоступна: владелец бота не указал ключ <code>OPENAI_API_KEY</code> в настройках сервера бота. Настройки ниже сохранятся и заработают, когда ключ появится.</div>
           <% } else if (imgStatus.lastError) { %>
             <div class="callout callout-warn">Последняя проверка не удалась: <%= imgStatus.lastError %> (<%= ago(imgStatus.lastErrorAt) %>). Картинки, которые не удалось проверить, бот пропускает.</div>
           <% } else { %>
             <p class="set-help">Работает: проверено картинок — <%= imgStatus.checked %>, удалено — <%= imgStatus.flagged %><%= imgStatus.lastOk ? ', последняя проверка ' + ago(imgStatus.lastOk) : '' %>.</p>
           <% } %>
+          <% if (imgLocal) { %>
+            <p class="set-help">Работает встроенная нейросеть: бесплатно и без ключей, картинки не покидают сервер бота. Она распознаёт только 18+. Чтобы проверять ещё жестокость и самоповреждение, владелец бота может указать ключ <code>OPENAI_API_KEY</code>.</p>
+          <% } %>
           <div class="rules">
             <label class="rule">
-              <span class="rule-text"><b>Проверять картинки</b><span>Вложения в сообщениях проверяет модель модерации OpenAI. Плохая картинка удаляется вместе с сообщением через несколько секунд, автору — наказание, как за другие правила.</span></span>
+              <span class="rule-text"><b>Проверять картинки</b><span>Вложения в сообщениях проверяет нейросеть. Плохая картинка удаляется вместе с сообщением через несколько секунд, автору — наказание, как за другие правила.</span></span>
               <input type="checkbox" name="img_enabled" <%= imgCfg.enabled ? 'checked' : '' %> />
             </label>
             <label class="rule">
@@ -150,11 +156,11 @@
               <input type="checkbox" name="img_sexual" <%= imgCfg.sexual ? 'checked' : '' %> />
             </label>
             <label class="rule">
-              <span class="rule-text"><b>Жестокость и кровь</b><span>Раны, увечья, расчленение.</span></span>
+              <span class="rule-text"><b>Жестокость и кровь</b><span>Раны, увечья, расчленение.<% if (!imgCan('violence')) { %> Только с ключом OpenAI.<% } %></span></span>
               <input type="checkbox" name="img_violence" <%= imgCfg.violence ? 'checked' : '' %> />
             </label>
             <label class="rule">
-              <span class="rule-text"><b>Самоповреждение</b><span>Порезы и другие сцены, где человек вредит себе.</span></span>
+              <span class="rule-text"><b>Самоповреждение</b><span>Порезы и другие сцены, где человек вредит себе.<% if (!imgCan('selfHarm')) { %> Только с ключом OpenAI.<% } %></span></span>
               <input type="checkbox" name="img_selfHarm" <%= imgCfg.selfHarm ? 'checked' : '' %> />
             </label>
             <div class="rule">
@@ -176,7 +182,7 @@
           </div>
           <ul class="am-notes">
             <li>Отдельное наказание и каналы, где картинки не проверяются, задаются в блоке «Особое наказание» → «Картинки (ИИ)».</li>
-            <li>Нейросеть получает только уменьшенную картинку — без текста сообщения, автора и названия сервера. Одна и та же картинка проверяется один раз.</li>
+            <li><% if (imgLocal) { %>Картинка проверяется прямо на сервере бота и никуда не отправляется.<% } else { %>Нейросеть получает только уменьшенную картинку — без текста сообщения, автора и названия сервера.<% } %> Одна и та же картинка проверяется один раз.</li>
             <li>У GIF проверяется первый кадр. Модераторов, исключённые каналы и роли бот не проверяет.</li>
           </ul>
         </div>

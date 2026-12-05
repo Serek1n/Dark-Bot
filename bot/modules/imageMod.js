@@ -1,15 +1,19 @@
 // «Автомодерация» → «Картинки (ИИ)»: pictures in messages are looked at by an AI moderation model, and a picture that is
 // 18+, gore or self-harm is removed the way the other automod rules remove a message (its punishment, its exceptions).
 //
-// The model: OpenAI omni-moderation (free of charge, needs OPENAI_API_KEY). It answers with a score 0…1 per category;
-// the server's sensitivity decides from which score a picture counts. OPENAI_BASE_URL points it to an OpenAI-compatible
-// gateway (OpenAI does not serve some countries). Nothing is sent while the module is off or the key is missing.
-//
-// What is sent: the picture only, made small first (at most 512 px, JPEG) — never the text, the author or the server.
+// Two engines (IMAGE_MOD_ENGINE; by default «openai» when OPENAI_API_KEY is set, otherwise «local»):
+// - local: a model built into the bot (NSFWJS, MobileNetV2) in its own thread (imageModWorker.js). Free, needs no key and
+//   no network, the picture never leaves the bot's server. Knows 18+ only. ~0.1 s a picture, ~300 MB of memory while
+//   in use (the thread stops after 30 minutes without pictures).
+// - openai: OpenAI omni-moderation (free of charge, needs OPENAI_API_KEY): 18+, gore and self-harm. OPENAI_BASE_URL
+//   points it to an OpenAI-compatible gateway (OpenAI does not serve some countries). Only the picture is sent, made
+//   small first (at most 512 px, JPEG) — never the text, the author or the server.
+// Each answers with a score 0…1 per category; the server's sensitivity decides from which score a picture counts.
 // Pictures come from Discord's own CDN only (attachments, and with «links» the previews Discord made of links).
 // Cost and load: at most IMAGE_MOD_PARALLEL checks at once, a queue of IMAGE_MOD_QUEUE, IMAGE_MOD_PER_HOUR pictures per
 // server an hour, 4 pictures per message; the same picture (by its bytes) is checked once and remembered for a day.
 const crypto = require('crypto');
+const path = require('path');
 const axios = require('axios');
 const mc = require('../utils/moduleConfig');
 const logger = require('../utils/logger');
@@ -40,11 +44,28 @@ const limits = () => ({
 const apiKey = () => String(process.env.OPENAI_API_KEY || '').trim();
 const baseUrl = () => String(process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, '');
 const model = () => String(process.env.IMAGE_MOD_MODEL || 'omni-moderation-latest');
+/** «local» (built-in model) or «openai». */
+function engine() {
+  const e = String(process.env.IMAGE_MOD_ENGINE || '').trim().toLowerCase();
+  if (e === 'local' || e === 'openai') return e;
+  return apiKey() ? 'openai' : 'local';
+}
+// Which categories each engine can see
+const ENGINE_CATEGORIES = { local: ['sexual'], openai: ['sexual', 'violence', 'selfHarm'] };
+let localInstalled = null;
+function localAvailable() {
+  if (localInstalled === null) {
+    try { require.resolve('nsfwjs'); require.resolve('@tensorflow/tfjs'); require.resolve('@tensorflow/tfjs-backend-wasm'); localInstalled = true; } catch { localInstalled = false; }
+  }
+  return localInstalled;
+}
+const configured = () => (engine() === 'local' ? localAvailable() : Boolean(apiKey()));
 
 // ---- the state the panel shows: is a key set, did the last call work ----
 const state = { checked: 0, flagged: 0, lastOk: null, lastError: null, lastErrorAt: null, dropped: 0 };
 function status() {
-  return { configured: Boolean(apiKey()), model: model(), ...state };
+  const e = engine();
+  return { engine: e, configured: configured(), categories: ENGINE_CATEGORIES[e], model: e === 'local' ? 'NSFWJS MobileNetV2' : model(), ...state };
 }
 function noteError(msg) {
   const first = state.lastError !== msg || Date.now() - (state.lastErrorAt || 0) > 10 * 60_000; // one log line per error per 10 min
@@ -53,6 +74,7 @@ function noteError(msg) {
 }
 /** The words an admin understands for an error of the API. */
 function explain(err) {
+  if (err?.code === 'ELOCAL') return `встроенная нейросеть: ${err.message}`;
   const s = err?.response?.status; const code = err?.response?.data?.error?.code || err?.code || '';
   if (s === 401) return 'ключ OPENAI_API_KEY не подходит (401)';
   if (s === 403 && /region|country|territory/i.test(JSON.stringify(err.response.data || ''))) return 'OpenAI не работает из страны сервера (403) — укажите OPENAI_BASE_URL';
@@ -67,7 +89,8 @@ function explain(err) {
 let running = 0;
 const waiting = [];
 function slot() {
-  const { parallel, queue } = limits();
+  const { queue } = limits();
+  const parallel = engine() === 'local' ? 1 : limits().parallel; // one thread does the built-in model's work
   if (running < parallel) { running++; return Promise.resolve(true); }
   if (waiting.length >= queue) { state.dropped++; return Promise.resolve(false); }
   return new Promise((resolve) => waiting.push(resolve));
@@ -144,6 +167,69 @@ async function shrink(buf) {
   return canvas.encode('jpeg', 80);
 }
 
+/** The picture as RGB bytes of side × side (stretched, as the built-in model was trained). null: not a picture. */
+async function pixels(buf, side = 224) {
+  const { createCanvas, loadImage } = require('@napi-rs/canvas');
+  let img;
+  try { img = await loadImage(buf); } catch { return null; }
+  if (!img.width || !img.height) return null;
+  const canvas = createCanvas(side, side);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, side, side);
+  ctx.drawImage(img, 0, 0, side, side);
+  const rgba = ctx.getImageData(0, 0, side, side).data;
+  const rgb = new Uint8Array(side * side * 3);
+  for (let i = 0, j = 0; i < rgba.length; i += 4, j += 3) { rgb[j] = rgba[i]; rgb[j + 1] = rgba[i + 1]; rgb[j + 2] = rgba[i + 2]; }
+  return { w: side, h: side, rgb };
+}
+
+// ---- the built-in model's thread: started with the first picture, stopped after 30 minutes without pictures ----
+const IDLE_MS = 30 * 60_000;
+const JOB_MS = 60_000; // the first picture also waits for the model to load (a few seconds)
+let worker = null; let seq = 0; let idleTimer = null;
+const pending = new Map(); // id -> { resolve, reject, timer }
+const localError = (msg) => Object.assign(new Error(msg), { code: 'ELOCAL' });
+function stopWorker() {
+  if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
+  const w = worker; worker = null;
+  if (w) w.terminate().catch(() => {});
+}
+function getWorker() {
+  if (worker) return worker;
+  const { Worker } = require('worker_threads');
+  const w = new Worker(path.join(__dirname, 'imageModWorker.js'), { resourceLimits: { maxOldGenerationSizeMb: 512 } });
+  w.unref();
+  w.on('message', ({ id, probs, error }) => {
+    const p = pending.get(id);
+    if (!p) return;
+    pending.delete(id); clearTimeout(p.timer);
+    if (error) p.reject(localError(error)); else p.resolve(probs);
+  });
+  const fail = (err) => {
+    if (worker === w) worker = null;
+    for (const p of pending.values()) { clearTimeout(p.timer); p.reject(localError(err?.message || 'поток модели остановился')); }
+    pending.clear();
+  };
+  w.on('error', fail);
+  w.on('exit', (code) => { if (code) fail(new Error(`поток модели завершился (код ${code})`)); else if (worker === w) worker = null; });
+  worker = w;
+  return w;
+}
+let localClassifier = (job) => new Promise((resolve, reject) => {
+  const id = ++seq;
+  const timer = setTimeout(() => { pending.delete(id); reject(localError('не ответила за минуту')); stopWorker(); }, JOB_MS);
+  timer.unref?.();
+  pending.set(id, { resolve, reject, timer });
+  getWorker().postMessage({ id, w: job.w, h: job.h, rgb: job.rgb.buffer }, [job.rgb.buffer]);
+  if (idleTimer) clearTimeout(idleTimer);
+  idleTimer = setTimeout(stopWorker, IDLE_MS); idleTimer.unref?.();
+});
+/** The built-in model's classes turned into the scores the verdict reads. Pure. */
+function localScores(probs) {
+  const p = (k) => Number(probs?.[k]) || 0;
+  return { sexual: Math.min(1, p('Porn') + p('Hentai')), 'sexual/suggestive': p('Sexy') };
+}
+
 /** The model's scores for one picture: { sexual: 0.01, 'violence/graphic': 0.9, … }. Throws on an API error. */
 async function classify(jpeg) {
   const res = await axios.post(`${baseUrl()}/moderations`, {
@@ -172,25 +258,27 @@ function verdict(cfg, scores, { nsfwChannel = false } = {}) {
 async function scoresOf(url, guildId) {
   const buf = await download(url);
   const hash = crypto.createHash('sha1').update(buf).digest('hex');
-  const hit = cached(hash);
+  const e = engine();
+  const key = `${e}:${hash}`;
+  const hit = cached(key);
   if (hit) return hit;
   if (!takeQuota(guildId)) return null;
-  const jpeg = await shrink(buf);
-  if (!jpeg) return null;
+  const input = e === 'local' ? await pixels(buf) : await shrink(buf);
+  if (!input) return null;
   if (!(await slot())) return null; // the queue is full: the picture is let through rather than the bot falling behind
   try {
-    const scores = await classify(jpeg);
+    const scores = e === 'local' ? localScores(await localClassifier(input)) : await classify(input);
     state.checked++; state.lastOk = Date.now(); state.lastError = null;
-    remember(hash, scores);
+    remember(key, scores);
     return scores;
   } finally { release(); }
 }
 
 /** Is the check on for this server (and can it work at all)? */
 function activeFor(settings) {
-  if (!settings?.automodEnabled || !apiKey()) return null;
+  if (!settings?.automodEnabled || !configured()) return null;
   const cfg = mc.read(settings, 'images');
-  return cfg.enabled && (cfg.sexual || cfg.violence || cfg.selfHarm) ? cfg : null;
+  return cfg.enabled && ENGINE_CATEGORIES[engine()].some((k) => cfg[k]) ? cfg : null;
 }
 
 /**
@@ -210,7 +298,7 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
     for (const p of pics) {
       let scores;
       try { scores = await scoresOf(p.url, message.guild.id); } catch (err) {
-        if (err?.response || /ECONN|ETIMEDOUT|ENOTFOUND|EBADANSWER/.test(err?.code || '')) noteError(explain(err));
+        if (err?.response || /ECONN|ETIMEDOUT|ENOTFOUND|EBADANSWER|ELOCAL/.test(err?.code || '')) noteError(explain(err));
         continue; // a picture that could not be checked is let through
       }
       if (!scores) continue;
@@ -238,4 +326,7 @@ async function onUpdate(oldMessage, message, settings) {
   return scan(message, settings, { attachments: false, embeds: true });
 }
 
-module.exports = { scan, onUpdate, verdict, picturesOf, status, activeFor, CATEGORIES, THRESHOLDS, _test: { cache, hourly, state, shrink, takeQuota } };
+module.exports = {
+  scan, onUpdate, verdict, picturesOf, status, activeFor, engine, localScores, CATEGORIES, THRESHOLDS, ENGINE_CATEGORIES,
+  _test: { cache, hourly, state, shrink, pixels, takeQuota, stopWorker, setLocalClassifier: (fn) => { const old = localClassifier; localClassifier = fn; return old; } }
+};

@@ -110,8 +110,8 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
       [message(['blue'], { author: { id: 'B', bot: true } }).m, settingsWith({})]
     ];
     for (const [m, s] of cases) assert.strictEqual(await imageMod.scan(m, s), null);
-    const key = process.env.OPENAI_API_KEY; delete process.env.OPENAI_API_KEY;
-    try { assert.strictEqual(await imageMod.scan(message(['blue']).m, settingsWith({})), null); assert.strictEqual(imageMod.status().configured, false); } finally { process.env.OPENAI_API_KEY = key; }
+    const key = process.env.OPENAI_API_KEY; delete process.env.OPENAI_API_KEY; process.env.IMAGE_MOD_ENGINE = 'openai';
+    try { assert.strictEqual(await imageMod.scan(message(['blue']).m, settingsWith({})), null); assert.strictEqual(imageMod.status().configured, false); } finally { process.env.OPENAI_API_KEY = key; delete process.env.IMAGE_MOD_ENGINE; }
     assert.strictEqual(sent.length, before, 'nothing was sent');
     assert.strictEqual(downloaded.filter((u) => /blue/.test(u)).length, 0, 'nothing was even downloaded');
   });
@@ -179,6 +179,52 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     const c = mk(); assert.strictEqual(await imageMod.onUpdate({ embeds: c.m.embeds }, c.m, settingsWith({ links: true })), null, 'no new preview');
   });
 
+  await test('the engine: OpenAI with a key, the built-in network without one or by IMAGE_MOD_ENGINE; it knows 18+ only', async () => {
+    assert.strictEqual(imageMod.engine(), 'openai');
+    process.env.IMAGE_MOD_ENGINE = 'local';
+    try {
+      assert.strictEqual(imageMod.engine(), 'local');
+      const st = imageMod.status();
+      assert.strictEqual(st.configured, true, 'the packages are installed'); assert.deepStrictEqual(st.categories, ['sexual']);
+      assert.strictEqual(imageMod.activeFor(settingsWith({ sexual: false, violence: true, selfHarm: true })), null, 'nothing it can see is on');
+      assert(imageMod.activeFor(settingsWith({ sexual: true, violence: false, selfHarm: false })));
+    } finally { delete process.env.IMAGE_MOD_ENGINE; }
+    const key = process.env.OPENAI_API_KEY; delete process.env.OPENAI_API_KEY;
+    try { assert.strictEqual(imageMod.engine(), 'local'); } finally { process.env.OPENAI_API_KEY = key; }
+    assert.deepStrictEqual(imageMod.localScores({ Porn: 0.5, Hentai: 0.3, Sexy: 0.9, Neutral: 0.1 }), { sexual: 0.8, 'sexual/suggestive': 0.9 });
+  });
+
+  await test('the built-in network: 224×224 pixels go to it, nothing is sent out; a bad picture is removed', async () => {
+    process.env.IMAGE_MOD_ENGINE = 'local'; imageMod._test.cache.clear(); imageMod._test.hourly.clear();
+    const jobs = [];
+    const old = imageMod._test.setLocalClassifier(async (job) => {
+      jobs.push(job); assert.strictEqual(job.rgb.length, 224 * 224 * 3);
+      const red = job.rgb[0] > 200 && job.rgb[1] < 80;
+      return red ? { Porn: 0.7, Hentai: 0.2, Neutral: 0.1 } : { Neutral: 0.95, Porn: 0.02 };
+    });
+    const before = sent.length;
+    try {
+      const bad = message(['red']); const v = await imageMod.scan(bad.m, settingsWith({}));
+      assert.strictEqual(v?.key, 'sexual'); assert(bad.log.deleted, 'removed');
+      const ok = message(['blue']); assert.strictEqual(await imageMod.scan(ok.m, settingsWith({ violence: true })), null, 'violence is not seen locally');
+      assert(!ok.log.deleted);
+      assert.strictEqual(jobs.length, 2); assert.strictEqual(sent.length, before, 'nothing went to OpenAI');
+      await imageMod.scan(message(['red']).m, settingsWith({})); assert.strictEqual(jobs.length, 2, 'the cache');
+    } finally { imageMod._test.setLocalClassifier(old); delete process.env.IMAGE_MOD_ENGINE; imageMod._test.cache.clear(); }
+  });
+
+  await test('the built-in network for real: loads in its thread, answers with its five classes', async () => {
+    const old = imageMod._test.setLocalClassifier(null); imageMod._test.setLocalClassifier(old);
+    const c = createCanvas(600, 400); const x = c.getContext('2d'); x.fillStyle = '#4a90d9'; x.fillRect(0, 0, 600, 400); x.fillStyle = '#2e7d32'; x.fillRect(0, 280, 600, 120);
+    const px = await imageMod._test.pixels(c.toBuffer('image/png'));
+    try {
+      const probs = await old(px);
+      assert.deepStrictEqual(Object.keys(probs).sort(), ['Drawing', 'Hentai', 'Neutral', 'Porn', 'Sexy']);
+      assert(imageMod.localScores(probs).sexual < 0.35, 'a landscape is not 18+');
+      const t = Date.now(); await old(await imageMod._test.pixels(c.toBuffer('image/png'))); assert(Date.now() - t < 5000, 'quick once loaded');
+    } finally { imageMod._test.stopWorker(); }
+  });
+
   await test('the panel: the «Картинки (ИИ)» block shows the state, saves the settings; the rule has its own punishment', async () => {
     const express = require('express'); const app = express();
     app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views'));
@@ -193,6 +239,12 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
       assert.strictEqual(page.status, 200, html.slice(0, 300));
       assert(/id="images"/.test(html) && /Проверять картинки/.test(html) && /name="img_level"/.test(html), 'the block');
       assert(/rule_images_action/.test(html), 'the rule in «Особое наказание»');
+      process.env.IMAGE_MOD_ENGINE = 'local';
+      try {
+        const local = await (await fetch(`${base}/automod`)).text();
+        assert(/Работает встроенная нейросеть/.test(local) && /Только с ключом OpenAI/.test(local) && /никуда не отправляется/.test(local), 'the built-in network is explained');
+      } finally { delete process.env.IMAGE_MOD_ENGINE; }
+      assert(!/Работает встроенная нейросеть/.test(html), 'not with OpenAI');
       assert(/Последняя проверка|Работает: проверено/.test(html), 'the state');
       const body = new URLSearchParams({ img_enabled: 'on', img_sexual: 'on', img_level: 'strict', img_links: 'on', automodAction: 'delete' });
       const r = await fetch(`${base}/automod`, { method: 'POST', body, redirect: 'manual' });

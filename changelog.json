@@ -1,5 +1,34 @@
 [
  {
+  "bot": "3.32.0",
+  "panel": "3.58.1",
+  "date": "2026-12-05",
+  "botChanges": [
+   "Картинки 18+ теперь проверяет встроенная нейросеть: бесплатно, без ключей и интернета",
+   "Картинки не покидают сервер бота; ~0,1 с на картинку, работа идёт в отдельном потоке",
+   "Нейросеть грузится с первой картинкой и выгружается через 30 минут без картинок",
+   "С ключом OPENAI_API_KEY — как раньше: ещё жестокость и самоповреждение",
+   "IMAGE_MOD_ENGINE выбирает нейросеть: local — встроенная, openai — OpenAI"
+  ],
+  "panelChanges": [
+   "«Картинки (ИИ)»: какая нейросеть работает и что она умеет распознавать",
+   "Политика данных бота: по умолчанию картинки никуда не отправляются"
+  ],
+  "en": {
+   "botChanges": [
+    "18+ pictures are now checked by a built-in network: free, no keys, no internet",
+    "Pictures never leave the bot's server; ~0.1 s a picture, the work runs in its own thread",
+    "The network loads with the first picture and unloads after 30 minutes without pictures",
+    "With OPENAI_API_KEY — as before: violence and self-harm as well",
+    "IMAGE_MOD_ENGINE picks the network: local — built-in, openai — OpenAI"
+   ],
+   "panelChanges": [
+    "«Pictures (AI)»: which network is at work and what it can recognise",
+    "Bot privacy policy: by default pictures are sent nowhere"
+   ]
+  }
+ },
+ {
   "bot": "3.31.0",
   "panel": "3.58.0",
   "date": "2026-12-05",
