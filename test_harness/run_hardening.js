@@ -34,6 +34,7 @@ stub('discordApi.js', { getBotGuildIds: async () => new Set(), getBotGuilds: asy
     const ld = JSON.parse(/<script type="application\/ld\+json">([^<]+)<\/script>/.exec(head)[1]);
     assert(ld['@type'] === 'WebSite' && ld.name === 'Dark Bot' && ld.url === 'https://panel.example.com/', JSON.stringify(ld));
     const terms = await (await fetch(base + '/terms')).text();
+    assert(/<a href="https:\/\/github\.com\/[^"]+" rel="noopener" target="_blank">(Исходный код|Source code)<\/a>/.test(terms), 'AGPL §13: a link to the source on every public page');
     assert(/<title>[^<]+ — Dark Bot<\/title>/.test(terms) && !terms.includes('ld+json'), 'other pages: the suffix only');
   });
   await test('robots.txt, sitemap.xml and the icons that search engines show', async () => {

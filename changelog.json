@@ -1,6 +1,25 @@
 [
  {
   "bot": "3.30.0",
+  "panel": "3.57.0",
+  "date": "2026-12-05",
+  "botChanges": [],
+  "panelChanges": [
+   "Лицензия проекта сменилась с MIT на GNU AGPL-3.0",
+   "Ссылка «Исходный код» внизу главной, документов и меню панели",
+   "SOURCE_URL в .env: адрес исходного кода, если вы запускаете свою копию"
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "The project licence changed from MIT to GNU AGPL-3.0",
+    "A «Source code» link at the bottom of the home page, documents and panel menu",
+    "SOURCE_URL in .env: where the source is, if you run your own copy"
+   ]
+  }
+ },
+ {
+  "bot": "3.30.0",
   "panel": "3.56.1",
   "date": "2026-12-05",
   "botChanges": [],

@@ -6,7 +6,7 @@
   <img src="https://img.shields.io/badge/Node.js-20%2B-e3a857?style=flat-square" alt="Node.js 20+" />
   <img src="https://img.shields.io/badge/discord.js-v14-e3a857?style=flat-square" alt="discord.js v14" />
   <img src="https://img.shields.io/badge/SQLite-Sequelize-e3a857?style=flat-square" alt="SQLite" />
-  <img src="https://img.shields.io/badge/license-MIT-e3a857?style=flat-square" alt="MIT" />
+  <img src="https://img.shields.io/badge/license-AGPL--3.0-e3a857?style=flat-square" alt="AGPL-3.0" />
 </p>
 
 # Dark
@@ -327,7 +327,17 @@ Dockerfile, docker-compose.yml
 
 ## Лицензия
 
-MIT
+Copyright © 2026 Dark Bot contributors.
+
+[GNU AGPL-3.0](LICENSE) (или более поздняя версия). Код можно изучать, менять и запускать, но тот, кто запускает
+изменённую копию как сервис (бот или панель, доступные другим людям), обязан открыть её исходный код пользователям
+под той же лицензией. Для этого в подвале панели есть ссылка «Исходный код» (переменная `SOURCE_URL` в `.env`).
+
+Версии до перехода на AGPL (до панели 3.56.1 включительно) были выпущены под MIT.
+
+Название «Dark Bot», логотип и домен darkbot.space лицензией не передаются.
+
+Зависимости: `play-dl` и `ffmpeg-static` распространяются под GPL-3.0, остальные — под MIT, ISC, Apache-2.0, BSD.
 
 ## Множители опыта (каналы и роли)
 Раздел «Множители» в панели: бонусы для каналов или категорий и для ролей. Как складываются несколько ролей и роль с каналом, выбирается там же. ×0 у роли или канала значит «ничего не начислять» и всегда побеждает.

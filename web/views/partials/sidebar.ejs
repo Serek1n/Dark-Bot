@@ -143,7 +143,7 @@
     </nav>
     <div class="nd-foot">
       <a href="/dashboard" class="nd-foot-link">← Все серверы</a>
-      <span class="nd-docs"><a href="/terms">Соглашение</a><a href="/privacy">Конфиденциальность</a><a href="/support">Поддержка</a></span>
+      <span class="nd-docs"><a href="/terms">Соглашение</a><a href="/privacy">Конфиденциальность</a><a href="/support">Поддержка</a><a href="<%= process.env.SOURCE_URL || 'https://github.com/Serek1n/Dark-Bot' %>" rel="noopener" target="_blank">Исходный код</a></span>
       <%- include('lang-switch', { cls: 'nd-foot-link nd-lang', labelCls: '' }) %>
       <%- include('season-switch', { variant: 'row', cls: 'nd-season' }) %>
       <% if (locals.sys) { %><a class="nd-foot-link" href="/dashboard/<%= gid %>/changelog">Бот v<%= sys.bot %> · панель v<%= sys.panel %></a><% } %>
