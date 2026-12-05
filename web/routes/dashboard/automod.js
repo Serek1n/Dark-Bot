@@ -65,10 +65,12 @@ router.post('/:guildId/automod', ensureGuildAccess, async (req, res) => {
   // Pictures (AI)
   const img = req.body;
   mc.write(settings, 'images', {
-    enabled: img.img_enabled === 'on', sexual: img.img_sexual === 'on', suggestive: img.img_suggestive === 'on', violence: img.img_violence === 'on', selfHarm: img.img_selfHarm === 'on',
+    enabled: img.img_enabled === 'on', sexual: img.img_sexual === 'on', suggestive: img.img_suggestive === 'on', extremism: img.img_extremism === 'on', violence: img.img_violence === 'on', selfHarm: img.img_selfHarm === 'on',
     level: ['soft', 'normal', 'strict'].includes(img.img_level) ? img.img_level : 'normal',
     allowNsfwChannels: img.img_allowNsfw === 'on', links: img.img_links === 'on'
   });
+  // «Нацистская символика»: the model is downloaded now, not with the first picture
+  if (img.img_extremism === 'on' && img.img_enabled === 'on') require('../../../bot/modules/imageClip').ensureModel().catch(() => {});
   // Exceptions
   settings.automodIgnoredChannels = JSON.stringify(ids(req.body.ignoredChannels));
   settings.automodIgnoredRoles = JSON.stringify(ids(req.body.ignoredRoles));

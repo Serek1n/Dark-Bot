@@ -319,6 +319,71 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     await cmd.execute({ ...yes.i, targetMessage: plain.m }); assert(/нет картинок/.test(JSON.stringify(replies.pop())));
   });
 
+  // ---- «Нацистская символика»: CLIP ----
+  const imageClip = require('../bot/modules/imageClip');
+  const clipDir = path.join('data', 'test_clip_models');
+  const withClipDir = async (fn, { ready }) => {
+    fs.rmSync(clipDir, { recursive: true, force: true }); fs.mkdirSync(clipDir, { recursive: true });
+    if (ready) { const fd = fs.openSync(path.join(clipDir, imageClip.MODEL.file), 'w'); fs.ftruncateSync(fd, imageClip.MODEL.bytes); fs.closeSync(fd); }
+    process.env.IMAGE_MOD_MODELS_DIR = clipDir;
+    try { await fn(); } finally { delete process.env.IMAGE_MOD_MODELS_DIR; fs.rmSync(clipDir, { recursive: true, force: true }); }
+  };
+  const labels = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'bot', 'assets', 'clip-labels.json'), 'utf8'));
+
+  await test('nazi symbols: CLIP\'s share of the nazi descriptions; its own steps; a picture with a symbol is removed', async () => {
+    assert(labels.vectors.nazi.length >= 5 && labels.vectors.neutral.length >= 20 && labels.vectors.nazi[0].length === 512);
+    assert(imageClip.shareOf(labels.vectors.nazi[0]) > 0.9, 'the text of «a swastika» itself');
+    assert(imageClip.shareOf(labels.vectors.neutral[1]) < 0.1, 'a video game screenshot');
+    const cfgOf = (x) => mc.read(settingsWith(x), 'images');
+    assert.strictEqual(imageMod.verdict(cfgOf({ extremism: true }), { extremism: 0.7 }), null, '0.7 is below «normal»');
+    assert.strictEqual(imageMod.verdict(cfgOf({ extremism: true, level: 'strict' }), { extremism: 0.7 })?.key, 'extremism');
+    assert.strictEqual(imageMod.verdict(cfgOf({ extremism: false }), { extremism: 0.99 }), null, 'off by default');
+    assert.strictEqual(imageMod.verdict(cfgOf({ extremism: true }), { extremism: 0.99 }, { nsfwChannel: true })?.key, 'extremism', 'not allowed by the 18+ channel switch');
+    await withClipDir(async () => {
+      process.env.IMAGE_MOD_ENGINE = 'local'; imageMod._test.cache.clear(); imageMod._test.hourly.clear();
+      const looks = [];
+      const oldEmbed = imageClip._test.setEmbed(async (px) => { looks.push(px.length); const red = px[0] > 1.5; return red ? labels.vectors.nazi[1] : labels.vectors.neutral[0]; });
+      const oldLocal = imageMod._test.setLocalClassifier(async () => ({ Neutral: 0.99 }));
+      try {
+        const bad = message(['red']); const v = await imageMod.scan(bad.m, settingsWith({ extremism: true }));
+        assert.strictEqual(v?.key, 'extremism'); assert(bad.log.deleted);
+        assert.strictEqual(looks[0], 3 * 224 * 224, 'CLIP\'s input'); assert.strictEqual(looks.length, 5, 'a big picture whole and in four parts');
+        const ok = message(['blue']); assert.strictEqual(await imageMod.scan(ok.m, settingsWith({ extremism: true })), null); assert(!ok.log.deleted);
+        // only CLIP on: the 18+ network is not even asked
+        looks.length = 0; imageMod._test.cache.clear(); let asked = 0; imageMod._test.setLocalClassifier(async () => { asked++; return { Neutral: 1 }; });
+        await imageMod.scan(message(['red']).m, settingsWith({ sexual: false, suggestive: false, violence: false, selfHarm: false, extremism: true }));
+        assert.strictEqual(asked, 0); assert(looks.length > 0);
+        // IMAGE_MOD_CLIP=off: the category does nothing
+        process.env.IMAGE_MOD_CLIP = 'off'; looks.length = 0; imageMod._test.cache.clear();
+        assert.strictEqual(imageMod.activeFor(settingsWith({ sexual: false, suggestive: false, extremism: true })), null);
+        assert.strictEqual(imageMod.status().clip.allowed, false);
+      } finally { imageClip._test.setEmbed(oldEmbed); imageMod._test.setLocalClassifier(oldLocal); delete process.env.IMAGE_MOD_CLIP; delete process.env.IMAGE_MOD_ENGINE; imageMod._test.cache.clear(); }
+    }, { ready: true });
+  });
+
+  await test('nazi symbols: the model is downloaded once and checked; until then pictures are let through', async () => {
+    await withClipDir(async () => {
+      const { Readable } = require('stream');
+      const realGet = axios.get; const asked = [];
+      axios.get = async (url, opts) => {
+        if (opts?.responseType === 'stream') { asked.push(url); return { data: Readable.from([Buffer.from('not the model')]) }; }
+        return realGet(url, opts);
+      };
+      process.env.IMAGE_MOD_ENGINE = 'local'; imageMod._test.cache.clear(); imageMod._test.hourly.clear();
+      const oldLocal = imageMod._test.setLocalClassifier(async () => ({ Neutral: 0.99 }));
+      try {
+        assert.strictEqual(imageMod.status().clip.ready, false);
+        const m = message(['red']);
+        assert.strictEqual(await imageMod.scan(m.m, settingsWith({ extremism: true })), null, 'let through while there is no model'); assert(!m.log.deleted);
+        await new Promise((r) => setTimeout(r, 50));
+        assert.strictEqual(asked[0], imageClip.MODEL.url, 'the download started in the background');
+        await assert.rejects(imageClip.ensureModel(), /контрольная сумма/);
+        assert(!fs.existsSync(path.join(clipDir, imageClip.MODEL.file)) && !fs.existsSync(path.join(clipDir, imageClip.MODEL.file + '.part')), 'a wrong file is not kept');
+        assert(/контрольная сумма/.test(imageMod.status().clip.lastError));
+      } finally { axios.get = realGet; imageMod._test.setLocalClassifier(oldLocal); delete process.env.IMAGE_MOD_ENGINE; imageMod._test.cache.clear(); }
+    }, { ready: false });
+  });
+
   await test('the panel: the «Картинки (ИИ)» block shows the state, saves the settings; the rule has its own punishment', async () => {
     const express = require('express'); const app = express();
     app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views'));
@@ -340,6 +405,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
       } finally { delete process.env.IMAGE_MOD_ENGINE; }
       assert(!/Работает встроенная нейросеть/.test(html), 'not with OpenAI');
       assert(/Последняя проверка|Работает: проверено/.test(html), 'the state');
+      assert(/name="img_extremism"/.test(html) && /Нацистская символика/.test(html), 'the nazi symbols switch');
       assert(/id="banned"/.test(html) && /class="ban-item"/.test(html) && /src="data:image\/jpeg;base64,/.test(html), 'the banned pictures with previews');
       const one = await db.BannedImage.findOne({ where: { guildId: G } });
       const del = await fetch(`${base}/automod/banned/${one.id}/delete`, { method: 'POST', redirect: 'manual' });

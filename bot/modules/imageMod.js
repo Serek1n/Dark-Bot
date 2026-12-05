@@ -32,7 +32,9 @@ const CATEGORIES = {
   // the built-in network tells «revealing» apart (its Sexy class); OpenAI has one «sexual» score for both
   suggestive: { scores: ['suggestive', 'sexual'], reason: 'откровенная картинка' },
   violence: { scores: ['violence/graphic'], reason: 'картинка с жестокостью или кровью' },
-  selfHarm: { scores: ['self-harm', 'self-harm/intent', 'self-harm/instructions'], reason: 'картинка о самоповреждении' }
+  selfHarm: { scores: ['self-harm', 'self-harm/intent', 'self-harm/instructions'], reason: 'картинка о самоповреждении' },
+  // CLIP (imageClip.js), with either engine; its own steps — it is sure of a real symbol (~0.98) and rarely passes 0.3 on others
+  extremism: { scores: ['extremism'], reason: 'нацистская символика', thresholds: { soft: 0.9, normal: 0.8, strict: 0.6 } }
 };
 // From which score a picture counts, by the server's sensitivity
 const THRESHOLDS = { soft: 0.85, normal: 0.6, strict: 0.35 };
@@ -67,7 +69,9 @@ const configured = () => (engine() === 'local' ? localAvailable() : Boolean(apiK
 const state = { checked: 0, flagged: 0, banned: 0, lastOk: null, lastError: null, lastErrorAt: null, dropped: 0 };
 function status() {
   const e = engine();
-  return { engine: e, configured: configured(), categories: ENGINE_CATEGORIES[e], model: e === 'local' ? 'NSFWJS MobileNetV2' : model(), ...state };
+  let clip = null;
+  try { clip = require('./imageClip').status(); } catch { /* not installed */ }
+  return { clip, engine: e, configured: configured(), categories: ENGINE_CATEGORIES[e], model: e === 'local' ? 'NSFWJS MobileNetV2' : model(), ...state };
 }
 function noteError(msg) {
   const first = state.lastError !== msg || Date.now() - (state.lastErrorAt || 0) > 10 * 60_000; // one log line per error per 10 min
@@ -200,46 +204,10 @@ function rgbOf(img, [sx, sy, sw, sh], side) {
 }
 
 // ---- the built-in model's thread: started with the first picture, stopped after 30 minutes without pictures ----
-const IDLE_MS = 30 * 60_000;
-const JOB_MS = 60_000; // the first picture also waits for the model to load (a few seconds)
-let worker = null; let seq = 0; let idleTimer = null;
-const pending = new Map(); // id -> { resolve, reject, timer }
 const localError = (msg) => Object.assign(new Error(msg), { code: 'ELOCAL' });
-function stopWorker() {
-  if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
-  const w = worker; worker = null;
-  if (w) w.terminate().catch(() => {});
-}
-function getWorker() {
-  if (worker) return worker;
-  const { Worker } = require('worker_threads');
-  const w = new Worker(path.join(__dirname, 'imageModWorker.js'), { resourceLimits: { maxOldGenerationSizeMb: 512 } });
-  w.unref();
-  w.on('message', ({ id, probs, error }) => {
-    const p = pending.get(id);
-    if (!p) return;
-    pending.delete(id); clearTimeout(p.timer);
-    if (error) p.reject(localError(error)); else p.resolve(probs);
-  });
-  const fail = (err) => {
-    if (worker === w) worker = null;
-    for (const p of pending.values()) { clearTimeout(p.timer); p.reject(localError(err?.message || 'поток модели остановился')); }
-    pending.clear();
-  };
-  w.on('error', fail);
-  w.on('exit', (code) => { if (code) fail(new Error(`поток модели завершился (код ${code})`)); else if (worker === w) worker = null; });
-  worker = w;
-  return w;
-}
-let localClassifier = (job) => new Promise((resolve, reject) => {
-  const id = ++seq;
-  const timer = setTimeout(() => { pending.delete(id); reject(localError('не ответила за минуту')); stopWorker(); }, JOB_MS);
-  timer.unref?.();
-  pending.set(id, { resolve, reject, timer });
-  getWorker().postMessage({ id, w: job.w, h: job.h, rgb: job.rgb.buffer }, [job.rgb.buffer]);
-  if (idleTimer) clearTimeout(idleTimer);
-  idleTimer = setTimeout(stopWorker, IDLE_MS); idleTimer.unref?.();
-});
+const nsfwThread = require('../utils/modelThread').create({ file: path.join(__dirname, 'imageModWorker.js'), error: localError });
+const stopWorker = () => nsfwThread.stop();
+let localClassifier = (job) => nsfwThread.run({ w: job.w, h: job.h, rgb: job.rgb.buffer }, [job.rgb.buffer]);
 /** The built-in model's classes turned into the scores the verdict reads. Pure. */
 function localScores(probs) {
   const p = (k) => Number(probs?.[k]) || 0;
@@ -268,10 +236,11 @@ async function classify(jpeg) {
 
 /** Which switched-on category the scores break: { key, reason, score } or null. Pure. */
 function verdict(cfg, scores, { nsfwChannel = false } = {}) {
-  const min = THRESHOLDS[cfg.level] || THRESHOLDS.normal;
   let worst = null;
   for (const [key, c] of Object.entries(CATEGORIES)) {
     if (!cfg[key]) continue;
+    const steps = c.thresholds || THRESHOLDS;
+    const min = steps[cfg.level] || steps.normal;
     if ((key === 'sexual' || key === 'suggestive') && nsfwChannel && cfg.allowNsfwChannels) continue;
     if (key === 'suggestive' && worst?.key === 'sexual') continue; // 18+ is the more exact reason
     const score = Math.max(0, ...c.scores.map((n) => Number(scores?.[n]) || 0));
@@ -281,29 +250,42 @@ function verdict(cfg, scores, { nsfwChannel = false } = {}) {
 }
 
 /** Scores of one picture: from the cache, or downloaded, made small and sent. null: skipped (a limit, not a picture). */
-async function scoresOf(buf, guildId) {
+async function scoresOf(buf, guildId, { main = true, clip = false } = {}) {
   const hash = crypto.createHash('sha1').update(buf).digest('hex');
   const e = engine();
-  const key = `${e}:${hash}`;
+  const key = `${main ? e : '-'}:${clip ? 'c' : '-'}:${hash}`;
   const hit = cached(key);
   if (hit) return hit;
   if (!takeQuota(guildId)) return null;
-  const input = e === 'local' ? await views(buf) : await shrink(buf);
+  const input = !main ? true : e === 'local' ? await views(buf) : await shrink(buf);
   if (!input || input.length === 0) return null;
   if (!(await slot())) return null; // the queue is full: the picture is let through rather than the bot falling behind
   try {
-    const scores = e === 'local' ? await localScoresOf(input) : await classify(input);
+    const scores = !main ? {} : e === 'local' ? await localScoresOf(input) : await classify(input);
+    let complete = true;
+    if (clip) {
+      const x = await require('./imageClip').score(buf);
+      if (x === null) complete = false; else scores.extremism = x; // the model is still downloading: not remembered
+    }
     state.checked++; state.lastOk = Date.now(); state.lastError = null;
-    remember(key, scores);
+    if (complete) remember(key, scores);
     return scores;
   } finally { release(); }
 }
 
+/** Can CLIP («Нацистская символика») run on this bot at all? */
+function clipUsable() {
+  try { const s = require('./imageClip').status(); return s.allowed && s.installed; } catch { return false; }
+}
+
 /** Is the check on for this server (and can it work at all)? */
 function activeFor(settings) {
-  if (!settings?.automodEnabled || !configured()) return null;
+  if (!settings?.automodEnabled) return null;
   const cfg = mc.read(settings, 'images');
-  return cfg.enabled && ENGINE_CATEGORIES[engine()].some((k) => cfg[k]) ? cfg : null;
+  if (!cfg.enabled) return null;
+  const main = configured() && ENGINE_CATEGORIES[engine()].some((k) => cfg[k]);
+  const clip = Boolean(cfg.extremism) && clipUsable();
+  return main || clip ? { ...cfg, _main: main, _clip: clip } : null;
 }
 
 /** Does the server ban pictures by hand («Ban picture»)? Needs automod on, as the removal goes through it. */
@@ -346,7 +328,7 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
       }
       if (!cfg || (isPreview && !cfg.links)) continue; // the AI looks at link previews only with «links» on
       let scores;
-      try { scores = await scoresOf(buf, message.guild.id); } catch (err) {
+      try { scores = await scoresOf(buf, message.guild.id, { main: cfg._main, clip: cfg._clip }); } catch (err) {
         if (err?.response || /ECONN|ETIMEDOUT|ENOTFOUND|EBADANSWER|ELOCAL/.test(err?.code || '')) noteError(explain(err));
         continue; // a picture that could not be checked is let through
       }

@@ -7133,5 +7133,16 @@
  "Удалено копий:": "Copies removed:",
  "Разрешить картинку снова? Её копии больше не будут удаляться.": "Allow the picture again? Its copies will no longer be removed.",
  "Разрешить": "Allow",
- "картинки, которые модераторы запретили командой «Ban picture»: их отпечаток (набор чисел, по которому узнаются копии) и уменьшенная до 96 пикселей копия для списка в панели;": "pictures moderators banned with «Ban picture»: their fingerprint (a set of numbers by which copies are recognised) and a copy reduced to 96 pixels for the list in the panel;"
+ "картинки, которые модераторы запретили командой «Ban picture»: их отпечаток (набор чисел, по которому узнаются копии) и уменьшенная до 96 пикселей копия для списка в панели;": "pictures moderators banned with «Ban picture»: their fingerprint (a set of numbers by which copies are recognised) and a copy reduced to 96 pixels for the list in the panel;",
+ "файл модели больше ожидаемого": "the model file is bigger than expected",
+ "файл модели не совпал с ожидаемым (контрольная сумма)": "the model file did not match the expected one (checksum)",
+ "не удалось скачать модель CLIP: {0}": "could not download the CLIP model: {0}",
+ "ответ {0}": "answer {0}",
+ "нацистская символика": "nazi symbols",
+ "Нацистская символика⟦0⟧⟦1⟧Свастика, нацистский флаг, руны SS, Гитлер — отдельная нейросеть CLIP, бесплатно и на сервере бота. Узнаёт только сами символы: мемы и намёки не понимает. Пока работает, занимает около 600 МБ памяти сервера бота; при первом включении скачивает модель (~90 МБ).": "Nazi symbols⟦0⟧⟦1⟧Swastika, the nazi flag, SS runes, Hitler — a separate CLIP network, free and on the bot's server. It recognises the symbols themselves only: it does not get memes or hints. While at work it takes about 600 MB of the bot server's memory; when first turned on it downloads the model (~90 MB).",
+ "Владелец бота отключил эту проверку.": "The bot's owner turned this check off.",
+ "Не установлена: владельцу бота нужно выполнить ⟦0⟧npm install⟦1⟧.": "Not installed: the bot's owner needs to run ⟦0⟧npm install⟦1⟧.",
+ "Модель готова.": "The model is ready.",
+ "Модель скачивается…": "The model is downloading…",
+ "Ошибка: ⟦0⟧.": "Error: ⟦0⟧."
 }

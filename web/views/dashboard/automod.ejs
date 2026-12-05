@@ -160,6 +160,10 @@
               <input type="checkbox" name="img_suggestive" <%= imgCfg.suggestive ? 'checked' : '' %> />
             </label>
             <label class="rule">
+              <span class="rule-text"><b>Нацистская символика</b><span>Свастика, нацистский флаг, руны SS, Гитлер — отдельная нейросеть CLIP, бесплатно и на сервере бота. Узнаёт только сами символы: мемы и намёки не понимает. Пока работает, занимает около 600 МБ памяти сервера бота; при первом включении скачивает модель (~90 МБ).<% const cs = imgStatus.clip; %><% if (!cs || !cs.allowed) { %> Владелец бота отключил эту проверку.<% } else if (!cs.installed) { %> Не установлена: владельцу бота нужно выполнить <code>npm install</code>.<% } else if (cs.ready) { %> Модель готова.<% } else if (cs.downloading) { %> Модель скачивается…<% } else if (cs.lastError) { %> Ошибка: <%= cs.lastError %>.<% } %></span></span>
+              <input type="checkbox" name="img_extremism" <%= imgCfg.extremism ? 'checked' : '' %> />
+            </label>
+            <label class="rule">
               <span class="rule-text"><b>Жестокость и кровь</b><span>Раны, увечья, расчленение.<% if (!imgCan('violence')) { %> Только с ключом OpenAI.<% } %></span></span>
               <input type="checkbox" name="img_violence" <%= imgCfg.violence ? 'checked' : '' %> />
             </label>

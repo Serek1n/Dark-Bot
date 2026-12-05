@@ -129,6 +129,7 @@ const SPECS = {
       enabled: { type: 'bool', def: false },
       sexual: { type: 'bool', def: true }, // 18+
       suggestive: { type: 'bool', def: false }, // revealing: cleavage, underwear, swimsuits (not nude)
+      extremism: { type: 'bool', def: false }, // nazi symbols (CLIP, imageClip.js): ~600 MB of memory while in use
       violence: { type: 'bool', def: true }, // blood, injuries, gore
       selfHarm: { type: 'bool', def: true },
       level: { type: 'enum', values: ['soft', 'normal', 'strict'], def: 'normal' },
