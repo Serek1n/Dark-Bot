@@ -156,6 +156,10 @@
               <input type="checkbox" name="img_sexual" <%= imgCfg.sexual ? 'checked' : '' %> />
             </label>
             <label class="rule">
+              <span class="rule-text"><b>Откровенные картинки</b><span>Без обнажёнки, но на грани: глубокий вырез, бельё, купальники, вызывающие позы. Включайте, если на сервере такое не нужно.</span></span>
+              <input type="checkbox" name="img_suggestive" <%= imgCfg.suggestive ? 'checked' : '' %> />
+            </label>
+            <label class="rule">
               <span class="rule-text"><b>Жестокость и кровь</b><span>Раны, увечья, расчленение.<% if (!imgCan('violence')) { %> Только с ключом OpenAI.<% } %></span></span>
               <input type="checkbox" name="img_violence" <%= imgCfg.violence ? 'checked' : '' %> />
             </label>
@@ -172,7 +176,7 @@
               </select></span>
             </div>
             <label class="rule">
-              <span class="rule-text"><b>Разрешать 18+ в каналах с возрастным ограничением</b><span>В каналах, отмеченных в Discord как 18+, такие картинки не удаляются. Жестокость и самоповреждение проверяются везде.</span></span>
+              <span class="rule-text"><b>Разрешать 18+ в каналах с возрастным ограничением</b><span>В каналах, отмеченных в Discord как 18+, картинки 18+ и откровенные не удаляются. Жестокость и самоповреждение проверяются везде.</span></span>
               <input type="checkbox" name="img_allowNsfw" <%= imgCfg.allowNsfwChannels ? 'checked' : '' %> />
             </label>
             <label class="rule">

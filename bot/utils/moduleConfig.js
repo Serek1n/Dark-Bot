@@ -128,6 +128,7 @@ const SPECS = {
     fields: {
       enabled: { type: 'bool', def: false },
       sexual: { type: 'bool', def: true }, // 18+
+      suggestive: { type: 'bool', def: false }, // revealing: cleavage, underwear, swimsuits (not nude)
       violence: { type: 'bool', def: true }, // blood, injuries, gore
       selfHarm: { type: 'bool', def: true },
       level: { type: 'enum', values: ['soft', 'normal', 'strict'], def: 'normal' },

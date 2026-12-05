@@ -3,7 +3,7 @@
 //
 // Two engines (IMAGE_MOD_ENGINE; by default «openai» when OPENAI_API_KEY is set, otherwise «local»):
 // - local: a model built into the bot (NSFWJS, MobileNetV2) in its own thread (imageModWorker.js). Free, needs no key and
-//   no network, the picture never leaves the bot's server. Knows 18+ only. ~0.1 s a picture, ~300 MB of memory while
+//   no network, the picture never leaves the bot's server. Knows 18+ only. ~0.1–0.5 s a picture, ~300 MB of memory while
 //   in use (the thread stops after 30 minutes without pictures).
 // - openai: OpenAI omni-moderation (free of charge, needs OPENAI_API_KEY): 18+, gore and self-harm. OPENAI_BASE_URL
 //   points it to an OpenAI-compatible gateway (OpenAI does not serve some countries). Only the picture is sent, made
@@ -29,6 +29,8 @@ const DISCORD_HOSTS = new Set(['cdn.discordapp.com', 'media.discordapp.net', 'im
 // The categories a server can switch on, the model's names for them, and the words a member sees.
 const CATEGORIES = {
   sexual: { scores: ['sexual'], reason: 'картинка 18+' },
+  // the built-in network tells «revealing» apart (its Sexy class); OpenAI has one «sexual» score for both
+  suggestive: { scores: ['suggestive', 'sexual'], reason: 'откровенная картинка' },
   violence: { scores: ['violence/graphic'], reason: 'картинка с жестокостью или кровью' },
   selfHarm: { scores: ['self-harm', 'self-harm/intent', 'self-harm/instructions'], reason: 'картинка о самоповреждении' }
 };
@@ -51,7 +53,7 @@ function engine() {
   return apiKey() ? 'openai' : 'local';
 }
 // Which categories each engine can see
-const ENGINE_CATEGORIES = { local: ['sexual'], openai: ['sexual', 'violence', 'selfHarm'] };
+const ENGINE_CATEGORIES = { local: ['sexual', 'suggestive'], openai: ['sexual', 'suggestive', 'violence', 'selfHarm'] };
 let localInstalled = null;
 function localAvailable() {
   if (localInstalled === null) {
@@ -167,16 +169,30 @@ async function shrink(buf) {
   return canvas.encode('jpeg', 80);
 }
 
-/** The picture as RGB bytes of side × side (stretched, as the built-in model was trained). null: not a picture. */
-async function pixels(buf, side = 224) {
-  const { createCanvas, loadImage } = require('@napi-rs/canvas');
+const TILE_FROM = 300; // from 300 px a picture (a screenshot, a stream preview) is also looked at in four overlapping parts
+/**
+ * What the built-in model looks at: the whole picture and, when it is big, its four corners (60 % of each side), each
+ * as RGB bytes of side × side (stretched, as the model was trained). [] : not a picture.
+ */
+async function views(buf, side = 224) {
+  const { loadImage } = require('@napi-rs/canvas');
   let img;
-  try { img = await loadImage(buf); } catch { return null; }
-  if (!img.width || !img.height) return null;
+  try { img = await loadImage(buf); } catch { return []; }
+  const W = img.width; const H = img.height;
+  if (!W || !H) return [];
+  const out = [rgbOf(img, [0, 0, W, H], side)];
+  if (Math.max(W, H) >= TILE_FROM) {
+    const w = Math.round(W * 0.6); const h = Math.round(H * 0.6);
+    for (const [x, y] of [[0, 0], [W - w, 0], [0, H - h], [W - w, H - h]]) out.push(rgbOf(img, [x, y, w, h], side));
+  }
+  return out;
+}
+function rgbOf(img, [sx, sy, sw, sh], side) {
+  const { createCanvas } = require('@napi-rs/canvas');
   const canvas = createCanvas(side, side);
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, side, side);
-  ctx.drawImage(img, 0, 0, side, side);
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, side, side);
   const rgba = ctx.getImageData(0, 0, side, side).data;
   const rgb = new Uint8Array(side * side * 3);
   for (let i = 0, j = 0; i < rgba.length; i += 4, j += 3) { rgb[j] = rgba[i]; rgb[j + 1] = rgba[i + 1]; rgb[j + 2] = rgba[i + 2]; }
@@ -227,7 +243,16 @@ let localClassifier = (job) => new Promise((resolve, reject) => {
 /** The built-in model's classes turned into the scores the verdict reads. Pure. */
 function localScores(probs) {
   const p = (k) => Number(probs?.[k]) || 0;
-  return { sexual: Math.min(1, p('Porn') + p('Hentai')), 'sexual/suggestive': p('Sexy') };
+  return { sexual: Math.min(1, p('Porn') + p('Hentai')), suggestive: Math.min(1, p('Porn') + p('Hentai') + p('Sexy')) };
+}
+
+/** The built-in model on every view of a picture: the highest score of each category. */
+async function localScoresOf(list) {
+  const out = {};
+  for (const v of list) {
+    for (const [k, n] of Object.entries(localScores(await localClassifier(v)))) out[k] = Math.max(out[k] || 0, n);
+  }
+  return out;
 }
 
 /** The model's scores for one picture: { sexual: 0.01, 'violence/graphic': 0.9, … }. Throws on an API error. */
@@ -247,7 +272,8 @@ function verdict(cfg, scores, { nsfwChannel = false } = {}) {
   let worst = null;
   for (const [key, c] of Object.entries(CATEGORIES)) {
     if (!cfg[key]) continue;
-    if (key === 'sexual' && nsfwChannel && cfg.allowNsfwChannels) continue;
+    if ((key === 'sexual' || key === 'suggestive') && nsfwChannel && cfg.allowNsfwChannels) continue;
+    if (key === 'suggestive' && worst?.key === 'sexual') continue; // 18+ is the more exact reason
     const score = Math.max(0, ...c.scores.map((n) => Number(scores?.[n]) || 0));
     if (score >= min && (!worst || score > worst.score)) worst = { key, reason: c.reason, score };
   }
@@ -263,11 +289,11 @@ async function scoresOf(url, guildId) {
   const hit = cached(key);
   if (hit) return hit;
   if (!takeQuota(guildId)) return null;
-  const input = e === 'local' ? await pixels(buf) : await shrink(buf);
-  if (!input) return null;
+  const input = e === 'local' ? await views(buf) : await shrink(buf);
+  if (!input || input.length === 0) return null;
   if (!(await slot())) return null; // the queue is full: the picture is let through rather than the bot falling behind
   try {
-    const scores = e === 'local' ? localScores(await localClassifier(input)) : await classify(input);
+    const scores = e === 'local' ? await localScoresOf(input) : await classify(input);
     state.checked++; state.lastOk = Date.now(); state.lastError = null;
     remember(key, scores);
     return scores;
@@ -328,5 +354,5 @@ async function onUpdate(oldMessage, message, settings) {
 
 module.exports = {
   scan, onUpdate, verdict, picturesOf, status, activeFor, engine, localScores, CATEGORIES, THRESHOLDS, ENGINE_CATEGORIES,
-  _test: { cache, hourly, state, shrink, pixels, takeQuota, stopWorker, setLocalClassifier: (fn) => { const old = localClassifier; localClassifier = fn; return old; } }
+  _test: { cache, hourly, state, shrink, views, takeQuota, stopWorker, setLocalClassifier: (fn) => { const old = localClassifier; localClassifier = fn; return old; } }
 };

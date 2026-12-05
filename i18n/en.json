@@ -7095,7 +7095,7 @@
  "Мягкая": "Soft",
  "Обычная": "Normal",
  "Строгая": "Strict",
- "Разрешать 18+ в каналах с возрастным ограничением⟦0⟧⟦1⟧В каналах, отмеченных в Discord как 18+, такие картинки не удаляются. Жестокость и самоповреждение проверяются везде.": "Allow 18+ in age-restricted channels⟦0⟧⟦1⟧In channels marked 18+ in Discord such pictures are not removed. Violence and self-harm are checked everywhere.",
+ "Разрешать 18+ в каналах с возрастным ограничением⟦0⟧⟦1⟧В каналах, отмеченных в Discord как 18+, картинки 18+ и откровенные не удаляются. Жестокость и самоповреждение проверяются везде.": "Allow 18+ in age-restricted channels⟦0⟧⟦1⟧In channels marked 18+ in Discord, 18+ and revealing pictures are not removed. Violence and self-harm are checked everywhere.",
  "Проверять и превью ссылок⟦0⟧⟦1⟧Картинки, которые Discord показывает под ссылками и GIF. Таких картинок много, поэтому включайте, если они правда нужны.": "Check link previews too⟦0⟧⟦1⟧The pictures Discord shows under links and GIFs. There are many of them, so switch this on only if you really need it.",
  "Отдельное наказание и каналы, где картинки не проверяются, задаются в блоке «Особое наказание» → «Картинки (ИИ)».": "A separate punishment and the channels where pictures are not checked are set in «Special punishment» → «Pictures (AI)».",
  "Нейросеть получает только уменьшенную картинку — без текста сообщения, автора и названия сервера.": "The network receives only a reduced copy of the picture — without the message text, the author or the server name.",
@@ -7109,5 +7109,7 @@
  "Работает встроенная нейросеть: бесплатно и без ключей, картинки не покидают сервер бота. Она распознаёт только 18+. Чтобы проверять ещё жестокость и самоповреждение, владелец бота может указать ключ ⟦0⟧OPENAI_API_KEY⟦1⟧.": "The built-in network is at work: free and with no keys, pictures never leave the bot's server. It recognises 18+ only. To also check violence and self-harm, the bot's owner can set the ⟦0⟧OPENAI_API_KEY⟦1⟧ key.",
  "Только с ключом OpenAI.": "Only with an OpenAI key.",
  "Картинка проверяется прямо на сервере бота и никуда не отправляется.": "The picture is checked right on the bot's server and is sent nowhere.",
- "Одна и та же картинка проверяется один раз.": "The same picture is checked once."
+ "Одна и та же картинка проверяется один раз.": "The same picture is checked once.",
+ "откровенная картинка": "a revealing picture",
+ "Откровенные картинки⟦0⟧⟦1⟧Без обнажёнки, но на грани: глубокий вырез, бельё, купальники, вызывающие позы. Включайте, если на сервере такое не нужно.": "Revealing pictures⟦0⟧⟦1⟧No nudity, but on the edge: deep cleavage, underwear, swimsuits, provocative poses. Turn on if the server does not want these."
 }

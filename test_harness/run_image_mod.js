@@ -185,13 +185,22 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     try {
       assert.strictEqual(imageMod.engine(), 'local');
       const st = imageMod.status();
-      assert.strictEqual(st.configured, true, 'the packages are installed'); assert.deepStrictEqual(st.categories, ['sexual']);
+      assert.strictEqual(st.configured, true, 'the packages are installed'); assert.deepStrictEqual(st.categories, ['sexual', 'suggestive']);
       assert.strictEqual(imageMod.activeFor(settingsWith({ sexual: false, violence: true, selfHarm: true })), null, 'nothing it can see is on');
       assert(imageMod.activeFor(settingsWith({ sexual: true, violence: false, selfHarm: false })));
     } finally { delete process.env.IMAGE_MOD_ENGINE; }
     const key = process.env.OPENAI_API_KEY; delete process.env.OPENAI_API_KEY;
     try { assert.strictEqual(imageMod.engine(), 'local'); } finally { process.env.OPENAI_API_KEY = key; }
-    assert.deepStrictEqual(imageMod.localScores({ Porn: 0.5, Hentai: 0.3, Sexy: 0.9, Neutral: 0.1 }), { sexual: 0.8, 'sexual/suggestive': 0.9 });
+    assert.deepStrictEqual(imageMod.localScores({ Porn: 0.5, Hentai: 0.3, Sexy: 0.9, Neutral: 0.1 }), { sexual: 0.8, suggestive: 1 });
+    // a stream preview with deep cleavage, as the built-in network saw it: not 18+, but revealing
+    const preview = imageMod.localScores({ Sexy: 0.589, Porn: 0.287, Hentai: 0.048, Neutral: 0.057, Drawing: 0.019 });
+    const cfgOf = (x) => mc.read(settingsWith(x), 'images');
+    assert.strictEqual(imageMod.verdict(cfgOf({}), preview), null, '«revealing» is off by default');
+    assert.strictEqual(imageMod.verdict(cfgOf({ suggestive: true }), preview)?.key, 'suggestive');
+    assert.strictEqual(imageMod.verdict(cfgOf({ suggestive: true }), preview, { nsfwChannel: true }), null, 'allowed in an age-restricted channel');
+    assert.strictEqual(imageMod.verdict(cfgOf({ suggestive: true }), imageMod.localScores({ Porn: 0.9 }))?.key, 'sexual', '18+ is the reason when both fit');
+    const landscape = imageMod.localScores({ Neutral: 0.93, Sexy: 0.03, Porn: 0.02 });
+    assert.strictEqual(imageMod.verdict(cfgOf({ suggestive: true, level: 'strict' }), landscape), null);
   });
 
   await test('the built-in network: 224×224 pixels go to it, nothing is sent out; a bad picture is removed', async () => {
@@ -208,20 +217,36 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
       assert.strictEqual(v?.key, 'sexual'); assert(bad.log.deleted, 'removed');
       const ok = message(['blue']); assert.strictEqual(await imageMod.scan(ok.m, settingsWith({ violence: true })), null, 'violence is not seen locally');
       assert(!ok.log.deleted);
-      assert.strictEqual(jobs.length, 2); assert.strictEqual(sent.length, before, 'nothing went to OpenAI');
-      await imageMod.scan(message(['red']).m, settingsWith({})); assert.strictEqual(jobs.length, 2, 'the cache');
+      assert.strictEqual(jobs.length, 10, 'from 300 px: whole and in four parts');
+      assert.strictEqual(sent.length, before, 'nothing went to OpenAI');
+      await imageMod.scan(message(['red']).m, settingsWith({})); assert.strictEqual(jobs.length, 10, 'the cache');
     } finally { imageMod._test.setLocalClassifier(old); delete process.env.IMAGE_MOD_ENGINE; imageMod._test.cache.clear(); }
+  });
+
+  await test('a big screenshot: a small bad part is found in one of the four parts', async () => {
+    process.env.IMAGE_MOD_ENGINE = 'local'; imageMod._test.cache.clear(); imageMod._test.hourly.clear();
+    const old = imageMod._test.setLocalClassifier(async (job) => {
+      let red = 0; for (let i = 0; i < job.rgb.length; i += 3) if (job.rgb[i] > 200 && job.rgb[i + 1] < 80) red++;
+      return red / (224 * 224) > 0.2 ? { Sexy: 0.9, Neutral: 0.1 } : { Neutral: 0.97, Sexy: 0.03 };
+    });
+    // a 1600×900 «screenshot»: grey, with a red patch in the lower right that is ~8 % of the whole
+    const c = createCanvas(1600, 900); const x = c.getContext('2d'); x.fillStyle = '#888888'; x.fillRect(0, 0, 1600, 900); x.fillStyle = '#ff0000'; x.fillRect(1180, 560, 380, 300);
+    PICS.shot = c.toBuffer('image/png');
+    try {
+      const m = message(['shot']); const v = await imageMod.scan(m.m, settingsWith({ suggestive: true }));
+      assert.strictEqual(v?.key, 'suggestive'); assert(m.log.deleted);
+    } finally { imageMod._test.setLocalClassifier(old); delete process.env.IMAGE_MOD_ENGINE; imageMod._test.cache.clear(); delete PICS.shot; }
   });
 
   await test('the built-in network for real: loads in its thread, answers with its five classes', async () => {
     const old = imageMod._test.setLocalClassifier(null); imageMod._test.setLocalClassifier(old);
     const c = createCanvas(600, 400); const x = c.getContext('2d'); x.fillStyle = '#4a90d9'; x.fillRect(0, 0, 600, 400); x.fillStyle = '#2e7d32'; x.fillRect(0, 280, 600, 120);
-    const px = await imageMod._test.pixels(c.toBuffer('image/png'));
+    const px = (await imageMod._test.views(c.toBuffer('image/png')))[0];
     try {
       const probs = await old(px);
       assert.deepStrictEqual(Object.keys(probs).sort(), ['Drawing', 'Hentai', 'Neutral', 'Porn', 'Sexy']);
       assert(imageMod.localScores(probs).sexual < 0.35, 'a landscape is not 18+');
-      const t = Date.now(); await old(await imageMod._test.pixels(c.toBuffer('image/png'))); assert(Date.now() - t < 5000, 'quick once loaded');
+      const t = Date.now(); await old((await imageMod._test.views(c.toBuffer('image/png')))[0]); assert(Date.now() - t < 5000, 'quick once loaded');
     } finally { imageMod._test.stopWorker(); }
   });
 
@@ -246,11 +271,13 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
       } finally { delete process.env.IMAGE_MOD_ENGINE; }
       assert(!/Работает встроенная нейросеть/.test(html), 'not with OpenAI');
       assert(/Последняя проверка|Работает: проверено/.test(html), 'the state');
-      const body = new URLSearchParams({ img_enabled: 'on', img_sexual: 'on', img_level: 'strict', img_links: 'on', automodAction: 'delete' });
+      const body = new URLSearchParams({ img_enabled: 'on', img_sexual: 'on', img_suggestive: 'on', img_level: 'strict', img_links: 'on', automodAction: 'delete' });
       const r = await fetch(`${base}/automod`, { method: 'POST', body, redirect: 'manual' });
       assert.strictEqual(r.status, 302);
       const s = await db.GuildSettings.findOne({ where: { guildId: G } });
       const cfg = mc.read(s, 'images');
+      assert.strictEqual(cfg.suggestive, true);
+      assert(/name="img_suggestive"/.test(html), 'the «revealing» switch');
       assert.deepStrictEqual({ e: cfg.enabled, sx: cfg.sexual, v: cfg.violence, sh: cfg.selfHarm, l: cfg.level, n: cfg.allowNsfwChannels, k: cfg.links }, { e: true, sx: true, v: false, sh: false, l: 'strict', n: false, k: true });
     } finally { srv.close(); }
   });

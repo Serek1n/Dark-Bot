@@ -1,5 +1,28 @@
 [
  {
+  "bot": "3.33.0",
+  "panel": "3.59.0",
+  "date": "2026-12-05",
+  "botChanges": [
+   "Новая категория «Откровенные картинки»: вырез, бельё, купальники — без обнажёнки",
+   "Картинка от 300 px проверяется целиком и по 4 частям: мелкое на скриншоте не теряется",
+   "18+ в канале с возрастным ограничением разрешает и откровенные картинки"
+  ],
+  "panelChanges": [
+   "«Картинки (ИИ)»: переключатель «Откровенные картинки» (по умолчанию выключен)"
+  ],
+  "en": {
+   "botChanges": [
+    "New «Revealing pictures» category: cleavage, underwear, swimsuits — no nudity",
+    "A picture from 300 px is checked whole and in 4 parts: small things on screenshots count",
+    "18+ allowed in an age-restricted channel also allows revealing pictures"
+   ],
+   "panelChanges": [
+    "«Pictures (AI)»: a «Revealing pictures» switch (off by default)"
+   ]
+  }
+ },
+ {
   "bot": "3.32.0",
   "panel": "3.58.1",
   "date": "2026-12-05",
