@@ -6,12 +6,13 @@ const { clampInt, parseWords, snowflake, saved, getSettings } = require('../../u
 const { FILTERS, ACTIONS } = require('../../../bot/modules/automod');
 const mc = require('../../../bot/utils/moduleConfig');
 const imageMod = require('../../../bot/modules/imageMod');
+const imageBans = require('../../../bot/modules/imageBans');
 
 const router = express.Router();
 
 // ---- Automod ----
 router.get('/:guildId/automod', ensureGuildAccess, async (req, res) => {
-  const [guild, settings, channels, roles] = await Promise.all([getGuild(req.params.guildId), getSettings(req.params.guildId), getGuildChannels(req.params.guildId), getGuildRoles(req.params.guildId)]);
+  const [guild, settings, channels, roles, banned] = await Promise.all([getGuild(req.params.guildId), getSettings(req.params.guildId), getGuildChannels(req.params.guildId), getGuildRoles(req.params.guildId), imageBans.list(req.params.guildId)]);
   res.render('dashboard/automod', {
     guild, settings, channels, roles,
     bannedWords: parseWords(settings.automodBannedWords),
@@ -20,6 +21,7 @@ router.get('/:guildId/automod', ensureGuildAccess, async (req, res) => {
     ignoredRoles: parseWords(settings.automodIgnoredRoles),
     filters: FILTERS, ruleCfg: (() => { try { const v = JSON.parse(settings.automodRules || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; } })(),
     imgCfg: mc.read(settings, 'images'), imgStatus: imageMod.status(),
+    banned, bannedMax: imageBans.MAX_PER_GUILD,
     active: 'automod'
   });
 });
@@ -72,6 +74,12 @@ router.post('/:guildId/automod', ensureGuildAccess, async (req, res) => {
   settings.automodIgnoredRoles = JSON.stringify(ids(req.body.ignoredRoles));
   await settings.save();
   res.redirect(saved(req.params.guildId, 'automod'));
+});
+
+// «Запрещённые картинки»: allow a picture again
+router.post('/:guildId/automod/banned/:id/delete', ensureGuildAccess, async (req, res) => {
+  await imageBans.unban(req.params.guildId, Number(req.params.id) || 0);
+  res.redirect(saved(req.params.guildId, 'automod', 'deleted') + '#banned');
 });
 
 module.exports = router;

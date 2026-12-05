@@ -250,6 +250,75 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     } finally { imageMod._test.stopWorker(); }
   });
 
+  // ---- «Ban picture»: pictures banned by hand ----
+  const meme = (seed, w = 800, h = 600) => {
+    const c = createCanvas(w, h); const x = c.getContext('2d');
+    let r = seed; const rnd = () => { r = (r * 16807) % 2147483647; return r / 2147483647; };
+    const g = x.createLinearGradient(0, 0, w, h); g.addColorStop(0, `hsl(${seed % 360},60%,60%)`); g.addColorStop(1, `hsl(${(seed * 7) % 360},50%,30%)`);
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 14; i++) { x.fillStyle = `hsl(${Math.floor(rnd() * 360)},70%,${30 + Math.floor(rnd() * 50)}%)`; x.beginPath(); x.arc(rnd() * w, rnd() * h, 30 + rnd() * 120, 0, 7); x.fill(); }
+    return c;
+  };
+  const copyOf = async (canvas, fn) => { const c = createCanvas(canvas.width, canvas.height); fn(c.getContext('2d'), canvas); return c; };
+  const imageBans = require('../bot/modules/imageBans');
+
+  await test('banned pictures: copies (recompressed, resized, captioned, on bars) are removed, other pictures stay', async () => {
+    const original = meme(42);
+    const r = await imageBans.ban(G, original.toBuffer('image/png'), 'MOD');
+    assert(r.ok && !r.already);
+    assert.strictEqual((await imageBans.ban(G, (await original.encode('jpeg', 60)), 'MOD')).already, true, 'the same picture twice is one entry');
+    const W = original.width; const H = original.height;
+    const copies = {
+      jpeg: await original.encode('jpeg', 35),
+      half: (await copyOf({ width: W / 2, height: H / 2 }, (x) => x.drawImage(original, 0, 0, W / 2, H / 2))).toBuffer('image/png'),
+      caption: (await copyOf(original, (x) => { x.drawImage(original, 0, 0); x.fillStyle = '#fff'; x.fillRect(0, H * 0.85, W, H * 0.15); x.fillStyle = '#000'; x.font = 'bold 50px sans-serif'; x.fillText('КТО ЭТО', 20, H * 0.97); })).toBuffer('image/png'),
+      bars: (await copyOf({ width: W, height: H * 1.3 }, (x) => { x.fillStyle = '#fff'; x.fillRect(0, 0, W, H * 1.3); x.drawImage(original, 0, H * 0.15); })).toBuffer('image/png'),
+      crop: (await copyOf({ width: W * 0.9, height: H * 0.9 }, (x) => x.drawImage(original, W * 0.05, H * 0.05, W * 0.9, H * 0.9, 0, 0, W * 0.9, H * 0.9))).toBuffer('image/png')
+    };
+    const before = sent.length;
+    for (const [name, buf] of Object.entries(copies)) {
+      PICS[name] = buf;
+      const m = message([name]);
+      // the AI check is off and has no key: the list works on its own
+      const v = await imageMod.scan(m.m, settingsWith({ enabled: false }));
+      assert.strictEqual(v?.key, 'banned', name); assert(m.log.deleted, name + ' removed');
+    }
+    for (let seed = 1; seed <= 25; seed++) {
+      PICS['other' + seed] = meme(seed * 977 + 5).toBuffer('image/png');
+      const m = message(['other' + seed]);
+      assert.strictEqual(await imageMod.scan(m.m, settingsWith({ enabled: false })), null, 'a different picture ' + seed);
+      assert(!m.log.deleted);
+    }
+    assert.strictEqual(sent.length, before, 'nothing went to OpenAI');
+    const row = await db.BannedImage.findOne({ where: { guildId: G } });
+    assert.strictEqual(row.hits, 5); assert(/^data:image\/jpeg;base64,/.test(row.thumb), 'a small preview for the panel');
+    // automod off: nothing is removed
+    const off = message(['jpeg']); assert.strictEqual(await imageMod.scan(off.m, settingsWith({ enabled: false }, { automodEnabled: false })), null);
+  });
+
+  await test('«Ban picture»: only with «Manage Messages»; bans the pictures and removes the message', async () => {
+    const cmd = require('../bot/commands/moderation/banPicture');
+    assert.strictEqual(cmd.data.toJSON().type, 3); assert.strictEqual(cmd.data.toJSON().name, 'Ban picture');
+    PICS.fresh = meme(7).toBuffer('image/png');
+    const replies = [];
+    const interaction = (can) => {
+      const m = message(['fresh']);
+      return { m, i: {
+        guildId: G, user: { id: 'MOD' }, memberPermissions: { has: () => can }, targetMessage: m.m,
+        reply: async (x) => replies.push(x), deferReply: async () => {}, editReply: async (x) => replies.push(x)
+      } };
+    };
+    const no = interaction(false); await cmd.execute(no.i);
+    assert(!no.m.log.deleted && /Управлять сообщениями/.test(JSON.stringify(replies.pop())));
+    const count = await db.BannedImage.count({ where: { guildId: G } });
+    const yes = interaction(true); await cmd.execute(yes.i);
+    assert(yes.m.log.deleted, 'the message is removed');
+    assert(/Запрещено картинок: 1/.test(JSON.stringify(replies.pop())));
+    assert.strictEqual(await db.BannedImage.count({ where: { guildId: G } }), count + 1);
+    const plain = message([]); replies.length = 0;
+    await cmd.execute({ ...yes.i, targetMessage: plain.m }); assert(/нет картинок/.test(JSON.stringify(replies.pop())));
+  });
+
   await test('the panel: the «Картинки (ИИ)» block shows the state, saves the settings; the rule has its own punishment', async () => {
     const express = require('express'); const app = express();
     app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views'));
@@ -271,6 +340,13 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
       } finally { delete process.env.IMAGE_MOD_ENGINE; }
       assert(!/Работает встроенная нейросеть/.test(html), 'not with OpenAI');
       assert(/Последняя проверка|Работает: проверено/.test(html), 'the state');
+      assert(/id="banned"/.test(html) && /class="ban-item"/.test(html) && /src="data:image\/jpeg;base64,/.test(html), 'the banned pictures with previews');
+      const one = await db.BannedImage.findOne({ where: { guildId: G } });
+      const del = await fetch(`${base}/automod/banned/${one.id}/delete`, { method: 'POST', redirect: 'manual' });
+      assert.strictEqual(del.status, 302); assert.strictEqual(await db.BannedImage.count({ where: { id: one.id } }), 0, 'allowed again');
+      const foreign = await db.BannedImage.create({ guildId: '999', hashes: '0000000000000000' });
+      await fetch(`${base}/automod/banned/${foreign.id}/delete`, { method: 'POST', redirect: 'manual' });
+      assert.strictEqual(await db.BannedImage.count({ where: { id: foreign.id } }), 1, 'another server\'s entry stays');
       const body = new URLSearchParams({ img_enabled: 'on', img_sexual: 'on', img_suggestive: 'on', img_level: 'strict', img_links: 'on', automodAction: 'delete' });
       const r = await fetch(`${base}/automod`, { method: 'POST', body, redirect: 'manual' });
       assert.strictEqual(r.status, 302);

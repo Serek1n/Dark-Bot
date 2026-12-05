@@ -19,6 +19,8 @@ function createScheduler({ name, nextDue, run, maxWaitMs = 5 * 60_000 }) {
   let stopped = true;
   let generation = 0; // each arm() takes a number; only the latest one may set the timer
 
+  // afterRun: the time the last run started. An item that was already due then and is still pending could not be finished
+  // (retried after RETRY_MS); one that became due only after it (a timer may fire a millisecond early) runs at once.
   async function arm(afterRun) {
     clearTimeout(timer);
     if (stopped) return;
@@ -29,7 +31,7 @@ function createScheduler({ name, nextDue, run, maxWaitMs = 5 * 60_000 }) {
       if (due !== null && due !== undefined) {
         const t = new Date(due).getTime();
         const diff = Number.isFinite(t) ? t - Date.now() : 0;
-        wait = diff > 0 ? Math.min(maxWaitMs, diff) : afterRun ? RETRY_MS : 0;
+        wait = diff > 0 ? Math.min(maxWaitMs, diff) : afterRun && t <= afterRun ? RETRY_MS : 0;
       }
     } catch (err) {
       logger.error(`Scheduler ${name}: could not read the next due time:`, err.message);
@@ -46,6 +48,7 @@ function createScheduler({ name, nextDue, run, maxWaitMs = 5 * 60_000 }) {
   async function fire() {
     if (running) { again = true; return; }
     running = true;
+    const startedAt = Date.now();
     try {
       await run();
     } catch (err) {
@@ -54,7 +57,7 @@ function createScheduler({ name, nextDue, run, maxWaitMs = 5 * 60_000 }) {
       running = false;
     }
     const rerun = again; again = false;
-    await arm(!rerun);
+    await arm(rerun ? false : startedAt);
   }
 
   const api = {

@@ -64,7 +64,7 @@ function localAvailable() {
 const configured = () => (engine() === 'local' ? localAvailable() : Boolean(apiKey()));
 
 // ---- the state the panel shows: is a key set, did the last call work ----
-const state = { checked: 0, flagged: 0, lastOk: null, lastError: null, lastErrorAt: null, dropped: 0 };
+const state = { checked: 0, flagged: 0, banned: 0, lastOk: null, lastError: null, lastErrorAt: null, dropped: 0 };
 function status() {
   const e = engine();
   return { engine: e, configured: configured(), categories: ENGINE_CATEGORIES[e], model: e === 'local' ? 'NSFWJS MobileNetV2' : model(), ...state };
@@ -281,8 +281,7 @@ function verdict(cfg, scores, { nsfwChannel = false } = {}) {
 }
 
 /** Scores of one picture: from the cache, or downloaded, made small and sent. null: skipped (a limit, not a picture). */
-async function scoresOf(url, guildId) {
-  const buf = await download(url);
+async function scoresOf(buf, guildId) {
   const hash = crypto.createHash('sha1').update(buf).digest('hex');
   const e = engine();
   const key = `${e}:${hash}`;
@@ -307,23 +306,47 @@ function activeFor(settings) {
   return cfg.enabled && ENGINE_CATEGORIES[engine()].some((k) => cfg[k]) ? cfg : null;
 }
 
+/** Does the server ban pictures by hand («Ban picture»)? Needs automod on, as the removal goes through it. */
+async function bansFor(settings, guildId) {
+  if (!settings?.automodEnabled || !guildId) return false;
+  try { return await require('./imageBans').any(guildId); } catch { return false; }
+}
+
 /**
- * Checks the pictures of a message; a bad one removes the message through automod (its punishment for «images», the
- * exceptions of automod and of the rule). Never throws. Returns the verdict or null.
+ * Checks the pictures of a message: first against the pictures moderators banned, then by the AI. A bad one removes the
+ * message through automod (its punishment for «images», the exceptions of automod and of the rule). Never throws.
+ * Returns the verdict or null.
  */
 async function scan(message, settings, { attachments = true, embeds = null } = {}) {
   try {
+    if (!message?.guild || message.author?.bot) return null;
     const cfg = activeFor(settings);
-    if (!cfg || !message?.guild || message.author?.bot) return null;
+    const bans = await bansFor(settings, message.guild.id);
+    if (!cfg && !bans) return null;
     const automod = require('./automod');
     if (automod.isExempt(settings, message)) return null;
     if (automod.skipsRule(automod.rulesOf(settings).images, message)) return null;
-    const pics = picturesOf(message, { attachments, embeds: embeds ?? cfg.links });
+    // banned pictures are also looked for in link previews: memes travel as links (Tenor, Imgur) as often as files
+    const pics = picturesOf(message, { attachments, embeds: embeds ?? (bans || Boolean(cfg?.links)) });
     if (!pics.length) return null;
     const nsfwChannel = Boolean(message.channel?.nsfw || message.channel?.parent?.nsfw);
     for (const p of pics) {
+      const isPreview = !/\/attachments\//.test(p.url);
+      let buf;
+      try { buf = await download(p.url); } catch { continue; }
+      if (bans) {
+        const ib = require('./imageBans');
+        const b = await ib.match(message.guild.id, await ib.fingerprints(buf));
+        if (b) {
+          state.banned++;
+          ib.hit(b.id);
+          await automod.handleViolation(settings, message, 'запрещённая картинка', 'images');
+          return { key: 'banned', reason: 'запрещённая картинка', score: 1, id: b.id };
+        }
+      }
+      if (!cfg || (isPreview && !cfg.links)) continue; // the AI looks at link previews only with «links» on
       let scores;
-      try { scores = await scoresOf(p.url, message.guild.id); } catch (err) {
+      try { scores = await scoresOf(buf, message.guild.id); } catch (err) {
         if (err?.response || /ECONN|ETIMEDOUT|ENOTFOUND|EBADANSWER|ELOCAL/.test(err?.code || '')) noteError(explain(err));
         continue; // a picture that could not be checked is let through
       }
@@ -342,10 +365,10 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
   }
 }
 
-/** An edit: Discord added the previews of links — only those are checked (and only with «links» on). */
+/** An edit: Discord added the previews of links — only those are checked (by the AI only with «links» on). */
 async function onUpdate(oldMessage, message, settings) {
   const cfg = activeFor(settings);
-  if (!cfg || !cfg.links) return null;
+  if (!cfg?.links && !(await bansFor(settings, message?.guild?.id))) return null;
   const before = new Set((oldMessage?.embeds || []).flatMap((e) => [e.image?.proxyURL, e.thumbnail?.proxyURL]).filter(Boolean));
   const fresh = picturesOf(message, { attachments: false, embeds: true }).filter((p) => !before.has(p.url));
   if (!fresh.length) return null;
@@ -353,6 +376,6 @@ async function onUpdate(oldMessage, message, settings) {
 }
 
 module.exports = {
-  scan, onUpdate, verdict, picturesOf, status, activeFor, engine, localScores, CATEGORIES, THRESHOLDS, ENGINE_CATEGORIES,
+  scan, onUpdate, verdict, picturesOf, download, status, activeFor, engine, localScores, CATEGORIES, THRESHOLDS, ENGINE_CATEGORIES,
   _test: { cache, hourly, state, shrink, views, takeQuota, stopWorker, setLocalClassifier: (fn) => { const old = localClassifier; localClassifier = fn; return old; } }
 };

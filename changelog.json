@@ -1,5 +1,36 @@
 [
  {
+  "bot": "3.34.0",
+  "panel": "3.60.0",
+  "date": "2026-12-05",
+  "botChanges": [
+   "Пункт «Ban picture» в меню сообщения: удаляет его и запоминает картинку",
+   "Копии запрещённой картинки удаляются сами: пережатые, уменьшенные, с подписью, на полях",
+   "Картинки сравниваются по отпечатку (pHash) — без нейросети и интернета",
+   "Запрещённые картинки ищутся и в превью ссылок; наказание — правила «Картинки (ИИ)»",
+   "До 500 запрещённых картинок на сервер; команда — с правом «Управлять сообщениями»",
+   "Исправлено: розыгрыш или напоминание иногда срабатывали на 15 секунд позже"
+  ],
+  "panelChanges": [
+   "«Автомодерация» → «Запрещённые картинки»: список с превью и кнопкой «Разрешить»",
+   "Политика данных бота: что хранится о запрещённых картинках"
+  ],
+  "en": {
+   "botChanges": [
+    "«Ban picture» in a message's menu: removes it and remembers the picture",
+    "Copies of a banned picture are removed: recompressed, resized, captioned, on bars",
+    "Pictures are compared by a fingerprint (pHash) — no neural network, no internet",
+    "Banned pictures are also found in link previews; the «Pictures (AI)» punishment applies",
+    "Up to 500 banned pictures per server; the command needs «Manage Messages»",
+    "Fixed: a giveaway or a reminder sometimes went off 15 seconds late"
+   ],
+   "panelChanges": [
+    "«Automod» → «Banned pictures»: the list with previews and an «Allow» button",
+    "Bot privacy policy: what is kept about banned pictures"
+   ]
+  }
+ },
+ {
   "bot": "3.33.0",
   "panel": "3.59.0",
   "date": "2026-12-05",
