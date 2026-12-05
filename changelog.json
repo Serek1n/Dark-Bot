@@ -1,6 +1,21 @@
 [
  {
   "bot": "3.30.0",
+  "panel": "3.57.2",
+  "date": "2026-12-05",
+  "botChanges": [],
+  "panelChanges": [
+   "www.darkbot.space ведёт на darkbot.space: в поиске больше нет «Welcome to nginx!»"
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "www.darkbot.space leads to darkbot.space: no more «Welcome to nginx!» in search"
+   ]
+  }
+ },
+ {
+  "bot": "3.30.0",
   "panel": "3.57.1",
   "date": "2026-12-05",
   "botChanges": [],

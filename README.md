@@ -163,12 +163,15 @@ ALERT_POLL_INTERVAL_MINUTES=5
 
 ```bash
 sudo mkdir -p /var/www/letsencrypt
-sudo certbot certonly --webroot -w /var/www/letsencrypt -d ВАШ_ДОМЕН --deploy-hook "systemctl reload nginx"
+sudo certbot certonly --webroot -w /var/www/letsencrypt -d ВАШ_ДОМЕН -d www.ВАШ_ДОМЕН --expand --deploy-hook "systemctl reload nginx"
 sudo cp deploy/nginx/darkbot-space.conf /etc/nginx/conf.d/
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
 Сертификат продлевается сам (`certbot renew --dry-run` — проверка).
+
+У домена должны быть две A-записи — `ВАШ_ДОМЕН` и `www.ВАШ_ДОМЕН` — на IP сервера: адрес с `www` уводит на основной,
+чтобы поисковики и закладки знали один адрес сайта.
 
 <details>
 <summary>Защита от наплыва запросов (DDoS)</summary>
