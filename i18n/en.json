@@ -4677,7 +4677,7 @@
  "Мои данные": "My data",
  "Хорошо: больше не пришлю необязательных сообщений — повышения уровня, достижения, напоминания. Сообщения о ваших наказаниях и апелляциях продолжат приходить.": "Done: no more optional messages — level-ups, achievements, reminders. Messages about your punishments and appeals will still come.",
  "Снова буду присылать такие сообщения.": "I will send such messages again.",
- "20 ноября 2026 г.": "November 20, 2026",
+ "5 декабря 2026 г.": "December 5, 2026",
  "Уровни, опыт и монеты на серверах": "Levels, XP and coins on servers",
  "Полученные достижения": "Achievements earned",
  "Роли для возврата при перезаходе": "Roles to give back on rejoin",
@@ -7066,5 +7066,6 @@
  "Dark Bot — бот для Discord: уровни, модерация, роли по реакциям, музыка и оповещения. Всё настраивается в одной панели.": "Dark Bot — a Discord bot: levels, moderation, reaction roles, music and alerts. Everything is set up in one panel.",
  "Убрать из избранного": "Remove from favourites",
  "Перетащите, чтобы поменять порядок": "Drag to change the order",
- "Убрать пункт": "Remove the item"
+ "Убрать пункт": "Remove the item",
+ "Исходный код бота и панели открыт по лицензии GNU AGPL-3.0: его можно изучать, менять и запускать на условиях этой лицензии. Эти условия не ограничивают права, которые даёт лицензия. Название «Dark», логотип и тексты документов под неё не подпадают. ⟦0⟧Исходный код": "The source code of the bot and the panel is open under the GNU AGPL-3.0 licence: you may study, change and run it on the terms of that licence. These terms do not limit the rights the licence grants. The name «Dark», the logo and the texts of the documents are not covered by it. ⟦0⟧Source code"
 }

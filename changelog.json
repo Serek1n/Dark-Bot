@@ -1,6 +1,23 @@
 [
  {
   "bot": "3.30.0",
+  "panel": "3.57.1",
+  "date": "2026-12-05",
+  "botChanges": [],
+  "panelChanges": [
+   "Условия бота, п. 8: исходный код открыт по AGPL-3.0, со ссылкой на него",
+   "Добавлен файл лицензии шрифта DejaVu, в README — список сторонних лицензий"
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "Bot terms, cl. 8: the source code is open under AGPL-3.0, with a link to it",
+    "Added the DejaVu font licence file; the README lists third-party licences"
+   ]
+  }
+ },
+ {
+  "bot": "3.30.0",
   "panel": "3.57.0",
   "date": "2026-12-05",
   "botChanges": [],

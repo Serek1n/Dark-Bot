@@ -337,7 +337,14 @@ Copyright © 2026 Dark Bot contributors.
 
 Название «Dark Bot», логотип и домен darkbot.space лицензией не передаются.
 
-Зависимости: `play-dl` и `ffmpeg-static` распространяются под GPL-3.0, остальные — под MIT, ISC, Apache-2.0, BSD.
+Сторонние части, у которых своя лицензия (все совместимы с AGPL-3.0):
+
+- зависимости npm: `play-dl`, `play-audio` и `ffmpeg-static` — GPL-3.0, остальные — MIT, ISC, Apache-2.0, BSD,
+  BlueOak, Python-2.0 (только инструменты разработки);
+- шрифт Manrope — SIL Open Font License 1.1 (`web/public/fonts/LICENSE-manrope.txt`, `bot/assets/fonts/Manrope-OFL.txt`);
+- шрифт DejaVu Sans — лицензия Bitstream Vera / Arev, изменения DejaVu — общественное достояние
+  (`bot/assets/fonts/DejaVu-LICENSE.txt`);
+- yt-dlp ставится отдельно и запускается как отдельная программа (Unlicense).
 
 ## Множители опыта (каналы и роли)
 Раздел «Множители» в панели: бонусы для каналов или категорий и для ролей. Как складываются несколько ролей и роль с каналом, выбирается там же. ×0 у роли или канала значит «ничего не начислять» и всегда побеждает.

@@ -9,7 +9,7 @@ const router = express.Router();
 
 // Date the texts were last edited. Bump it whenever the documents change.
 const UPDATED = '2 декабря 2026 г.';
-const BOT_UPDATED = '20 ноября 2026 г.';
+const BOT_UPDATED = '5 декабря 2026 г.';
 
 function contact() {
   return process.env.CONTACT_INFO || 'владельцу бота в Discord (контакты указаны в описании приложения)';
