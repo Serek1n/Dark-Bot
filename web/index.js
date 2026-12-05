@@ -146,6 +146,18 @@ app.get('/', async (req, res) => {
   const [plat, tariffs] = await Promise.all([cm.platform().catch(() => null), rub.packages().catch(() => ({}))]);
   res.render('login', { offer: plat ? { C: cm, plat, tariffs: Object.values(tariffs).filter((t) => t.on), R: rub, contact: process.env.CONTACT_INFO || '' } : null });
 });
+// For search engines: what may be crawled, the public pages, and the logo of the site (Google's «site name» card)
+const PUBLIC_PAGES = ['/', '/communities', '/communities/promote', '/terms', '/privacy', '/terms/bot', '/privacy/bot', '/support'];
+const siteBase = (req) => (process.env.WEB_BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
+app.get('/robots.txt', (req, res) => {
+  res.type('text/plain').set('Cache-Control', 'public, max-age=86400')
+    .send(['User-agent: *', 'Disallow: /dashboard', 'Disallow: /auth', 'Disallow: /api', 'Disallow: /wallet', 'Disallow: /me', 'Disallow: /platform', 'Disallow: /appeals', 'Allow: /', '', `Sitemap: ${siteBase(req)}/sitemap.xml`, ''].join('\n'));
+});
+app.get('/sitemap.xml', (req, res) => {
+  const base = siteBase(req);
+  res.type('application/xml').set('Cache-Control', 'public, max-age=86400')
+    .send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${PUBLIC_PAGES.map((p) => `  <url><loc>${base}${p}</loc></url>`).join('\n')}\n</urlset>\n`);
+});
 app.use('/', legalRoutes); // public pages: /terms and /privacy (required by Discord for the app profile)
 // Rate limits: sign-in attempts per address, and any change made in the panel per user.
 const loginLimit = rateLimit({ windowMs: 10 * 60_000, max: 30, key: (req) => req.ip, message: 'Слишком много попыток входа. Подождите несколько минут.' });

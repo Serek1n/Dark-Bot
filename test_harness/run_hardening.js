@@ -36,6 +36,15 @@ stub('discordApi.js', { getBotGuildIds: async () => new Set(), getBotGuilds: asy
     const terms = await (await fetch(base + '/terms')).text();
     assert(/<title>[^<]+ — Dark Bot<\/title>/.test(terms) && !terms.includes('ld+json'), 'other pages: the suffix only');
   });
+  await test('robots.txt, sitemap.xml and the icons that search engines show', async () => {
+    const r = await fetch(base + '/robots.txt'); const t = await r.text();
+    assert(r.status === 200 && /text\/plain/.test(r.headers.get('content-type')) && t.includes('Disallow: /dashboard') && t.includes('Sitemap: https://panel.example.com/sitemap.xml'), t);
+    const s = await (await fetch(base + '/sitemap.xml')).text();
+    assert(s.includes('<loc>https://panel.example.com/</loc>') && s.includes('<loc>https://panel.example.com/terms</loc>') && !s.includes('dashboard'), s);
+    for (const f of ['/favicon.ico', '/icon-192.png', '/icon-512.png']) assert((await fetch(base + f)).status === 200, f);
+    const head = (await (await fetch(base + '/')).text()).split('</head>')[0];
+    assert(head.includes('href="/icon-192.png"') && head.includes('rel="apple-touch-icon"'), 'icon links');
+  });
   await test('private pages are never cached; the public ones are not forced to be', async () => {
     const d = await fetch(base + '/dashboard', { redirect: 'manual' });
     assert((d.headers.get('cache-control') || '').includes('no-store'), 'dashboard: ' + d.headers.get('cache-control'));

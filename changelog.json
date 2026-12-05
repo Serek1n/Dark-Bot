@@ -1,6 +1,25 @@
 [
  {
   "bot": "3.30.0",
+  "panel": "3.56.1",
+  "date": "2026-12-05",
+  "botChanges": [],
+  "panelChanges": [
+   "Для поисковиков: robots.txt и карта сайта — Google быстрее увидит название «Dark Bot»",
+   "Иконка сайта в PNG и favicon.ico: в выдаче Google и на телефоне — значок Dark",
+   "Закрыты от поиска личные страницы: панель, кошелёк, вход, «Мои данные»"
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "For search engines: robots.txt and a sitemap, so Google sees the name «Dark Bot» sooner",
+    "Site icon as PNG and favicon.ico: the Dark logo in Google results and on phones",
+    "Private pages are hidden from search: panel, wallet, sign-in, «My data»"
+   ]
+  }
+ },
+ {
+  "bot": "3.30.0",
   "panel": "3.56.0",
   "date": "2026-12-04",
   "botChanges": [],
