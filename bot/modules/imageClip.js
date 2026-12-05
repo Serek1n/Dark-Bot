@@ -1,14 +1,15 @@
-// «Картинки (ИИ)» → «Нацистская символика»: CLIP (ViT-B/32, OpenAI's picture-and-text model, the int8 ONNX build of
-// Xenova/clip-vit-base-patch32) compares a picture with descriptions — «a swastika», «a nazi flag», «Adolf Hitler»… —
-// and with ordinary ones («a video game screenshot», «a meme with text»…); the share of the nazi ones is the score.
+// «Картинки (ИИ)» → «Нацистская символика», «Жестокость и кровь», «Самоповреждение»: CLIP (ViT-B/32, a picture-and-text
+// model, MIT; the int8 ONNX build of Xenova/clip-vit-base-patch32) compares a picture with descriptions — «a swastika»,
+// «a bloody wound», «cuts on a wrist»… — and with ordinary ones («a video game screenshot», «ketchup on food»…); the share
+// of each kind's descriptions is its score. One look at a picture gives all three.
 // Not for politics: CLIP takes any screenshot with Cyrillic text for «a photo of Zelensky» (tried: 0.5–0.75 on chat
 // screenshots), so politics is caught in text only (bot/utils/politics.js).
 // The descriptions were turned into numbers once (bot/assets/clip-labels.json), so only the picture half runs here.
 //
 // Free and offline once the model is on disk: the file (~89 MB) is downloaded on first use from Hugging Face
-// (IMAGE_MOD_CLIP_URL for a mirror) into data/models and checked by its SHA-256. Off unless a server turns the category
-// on; IMAGE_MOD_CLIP=off forbids it for the whole bot. ~0.2 s a look, ~600 MB of memory while in use (its thread stops
-// after 30 minutes without pictures). It does not get memes or hints — only symbols it can see.
+// (IMAGE_MOD_CLIP_URL for a mirror) into data/models and checked by its SHA-256. Off unless a server turns one of its
+// categories on; IMAGE_MOD_CLIP=off forbids it for the whole bot. ~0.2 s a look, ~600 MB of memory while in use (its thread stops
+// after 30 minutes without pictures). It does not get memes or hints — only what it can see.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -87,15 +88,20 @@ function labelsOf() {
   return labels;
 }
 
-/** The share of one kind of descriptions («nazi», «politics») for an image embedding (softmax over all, CLIP's scale 100). Pure. */
-function shareOf(embedding, kind = 'nazi') {
+/** The share of each kind of descriptions for an image embedding (softmax over all, CLIP's scale 100): { nazi, gore, … }. Pure. */
+function sharesOf(embedding) {
   const ls = labelsOf();
   const logits = ls.map(({ v }) => { let s = 0; for (let i = 0; i < v.length; i++) s += v[i] * embedding[i]; return 100 * s; });
   const m = Math.max(...logits);
   const ex = logits.map((l) => Math.exp(l - m));
   const z = ex.reduce((a, b) => a + b, 0);
-  return ex.reduce((sum, e, i) => sum + (ls[i].kind === kind ? e / z : 0), 0);
+  const out = {};
+  ex.forEach((e, i) => { out[ls[i].kind] = (out[ls[i].kind] || 0) + e / z; });
+  return out;
 }
+const shareOf = (embedding, kind = 'nazi') => sharesOf(embedding)[kind] || 0;
+// the description kinds (bot/assets/clip-labels.json) → the categories of «Картинки (ИИ)»
+const KINDS = { extremism: 'nazi', violence: 'gore', selfHarm: 'selfharm' };
 
 /** CLIP's input for a region: resized so its short side is 224, the middle square, normalised. */
 function inputOf(img, [sx, sy, sw, sh]) {
@@ -113,7 +119,7 @@ function inputOf(img, [sx, sy, sw, sh]) {
 let embed = (pixels) => thread.run({ pixels: pixels.buffer }, [pixels.buffer]);
 
 /**
- * The scores of a picture (0…1), the highest of its views: { extremism }. null: the model is not on disk yet (its download
+ * The scores of a picture (0…1), the highest of its views: { extremism, violence, selfHarm }. null: the model is not on disk yet (its download
  * starts in the background — the picture is let through rather than waiting for 89 MB), CLIP is off or not installed.
  */
 async function score(buf) {
@@ -129,12 +135,15 @@ async function score(buf) {
     const w = Math.round(W * 0.6); const h = Math.round(H * 0.6);
     for (const [x, y] of [[0, 0], [W - w, 0], [0, H - h], [W - w, H - h]]) regions.push([x, y, w, h]);
   }
-  const best = { extremism: 0 };
-  for (const r of regions) best.extremism = Math.max(best.extremism, shareOf(await embed(inputOf(img, r)), 'nazi'));
+  const best = Object.fromEntries(Object.keys(KINDS).map((k) => [k, 0]));
+  for (const r of regions) {
+    const sh = sharesOf(await embed(inputOf(img, r)));
+    for (const [cat, kind] of Object.entries(KINDS)) best[cat] = Math.max(best[cat], sh[kind] || 0);
+  }
   return best;
 }
 
 module.exports = {
-  score, status, ensureModel, shareOf, MODEL,
+  score, status, ensureModel, shareOf, sharesOf, KINDS, MODEL,
   _test: { inputOf, stop: () => thread.stop(), setEmbed: (fn) => { const old = embed; embed = fn; return old; }, state }
 };

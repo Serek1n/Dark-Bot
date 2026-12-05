@@ -141,19 +141,15 @@
         <div class="card" id="images">
           <h2>Картинки (ИИ)<span class="sub">Нейросеть смотрит картинки в сообщениях</span></h2>
           <% const ago = (t) => { if (!t) return ''; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'только что' : m < 60 ? m + ' мин назад' : Math.round(m / 60) + ' ч назад'; }; %>
-          <% const imgLocal = imgStatus.engine === 'local'; const imgCan = (k) => (imgStatus.categories || []).includes(k); %>
-          <% if (!imgStatus.configured && imgLocal) { %>
-            <div class="callout callout-warn">Встроенная нейросеть не установлена: владельцу бота нужно выполнить <code>npm install</code> на сервере бота. Настройки ниже сохранятся и заработают после установки.</div>
-          <% } else if (!imgStatus.configured) { %>
-            <div class="callout callout-warn">Проверка картинок пока недоступна: владелец бота не указал ключ <code>OPENAI_API_KEY</code> в настройках сервера бота. Настройки ниже сохранятся и заработают, когда ключ появится.</div>
+          <% if (!imgStatus.configured) { %>
+            <div class="callout callout-warn">Нейросеть не установлена: владельцу бота нужно выполнить <code>npm install</code> на сервере бота. Настройки ниже сохранятся и заработают после установки.</div>
           <% } else if (imgStatus.lastError) { %>
             <div class="callout callout-warn">Последняя проверка не удалась: <%= imgStatus.lastError %> (<%= ago(imgStatus.lastErrorAt) %>). Картинки, которые не удалось проверить, бот пропускает.</div>
           <% } else { %>
             <p class="set-help">Работает: проверено картинок — <%= imgStatus.checked %>, удалено — <%= imgStatus.flagged %><%= imgStatus.lastOk ? ', последняя проверка ' + ago(imgStatus.lastOk) : '' %>.</p>
           <% } %>
-          <% if (imgLocal) { %>
-            <p class="set-help">Работает встроенная нейросеть: бесплатно и без ключей, картинки не покидают сервер бота. Она распознаёт только 18+. Чтобы проверять ещё жестокость и самоповреждение, владелец бота может указать ключ <code>OPENAI_API_KEY</code>.</p>
-          <% } %>
+          <% const cs = imgStatus.clip; %>
+          <p class="set-help">Нейросети работают на сервере бота: бесплатно, без ключей, картинки никуда не отправляются. 18+ и откровенные картинки проверяет NSFWJS, символику, кровь и самоповреждение — CLIP.<% if (!cs || !cs.allowed) { %> Проверку CLIP владелец бота отключил.<% } else if (!cs.installed) { %> CLIP не установлен: владельцу бота нужно выполнить <code>npm install</code>.<% } else if (cs.ready) { %> Модель CLIP готова.<% } else if (cs.downloading) { %> Модель CLIP скачивается…<% } else if (cs.lastError) { %> CLIP: <%= cs.lastError %>.<% } else { %> Модель CLIP (~90 МБ) скачается, когда вы включите одну из этих трёх проверок.<% } %></p>
           <div class="rules">
             <label class="rule">
               <span class="rule-text"><b>Проверять картинки</b><span>Вложения в сообщениях проверяет нейросеть. Плохая картинка удаляется вместе с сообщением через несколько секунд, автору — наказание, как за другие правила.</span></span>
@@ -168,15 +164,15 @@
               <input type="checkbox" name="img_suggestive" <%= imgCfg.suggestive ? 'checked' : '' %> />
             </label>
             <label class="rule">
-              <span class="rule-text"><b>Нацистская символика</b><span>Свастика, нацистский флаг, руны SS, Гитлер — отдельная нейросеть CLIP, бесплатно и на сервере бота. Узнаёт только сами символы: мемы и намёки не понимает. Пока работает, занимает около 600 МБ памяти сервера бота; при первом включении скачивает модель (~90 МБ).<% const cs = imgStatus.clip; %><% if (!cs || !cs.allowed) { %> Владелец бота отключил эту проверку.<% } else if (!cs.installed) { %> Не установлена: владельцу бота нужно выполнить <code>npm install</code>.<% } else if (cs.ready) { %> Модель готова.<% } else if (cs.downloading) { %> Модель скачивается…<% } else if (cs.lastError) { %> Ошибка: <%= cs.lastError %>.<% } %></span></span>
+              <span class="rule-text"><b>Нацистская символика</b><span>Свастика, нацистский флаг, руны SS, Гитлер. Узнаёт только сами символы: мемы и намёки не понимает.</span></span>
               <input type="checkbox" name="img_extremism" <%= imgCfg.extremism ? 'checked' : '' %> />
             </label>
             <label class="rule">
-              <span class="rule-text"><b>Жестокость и кровь</b><span>Раны, увечья, расчленение.<% if (!imgCan('violence')) { %> Только с ключом OpenAI.<% } %></span></span>
+              <span class="rule-text"><b>Жестокость и кровь</b><span>Раны, увечья, трупы, лужи крови. Кровь в играх и фильмах ужасов тоже может попасть.</span></span>
               <input type="checkbox" name="img_violence" <%= imgCfg.violence ? 'checked' : '' %> />
             </label>
             <label class="rule">
-              <span class="rule-text"><b>Самоповреждение</b><span>Порезы и другие сцены, где человек вредит себе.<% if (!imgCan('selfHarm')) { %> Только с ключом OpenAI.<% } %></span></span>
+              <span class="rule-text"><b>Самоповреждение</b><span>Порезы и шрамы на руках, лезвия у кожи.</span></span>
               <input type="checkbox" name="img_selfHarm" <%= imgCfg.selfHarm ? 'checked' : '' %> />
             </label>
             <div class="rule">
@@ -198,7 +194,8 @@
           </div>
           <ul class="am-notes">
             <li>Отдельное наказание и каналы, где картинки не проверяются, задаются в блоке «Особое наказание» → «Картинки (ИИ)».</li>
-            <li><% if (imgLocal) { %>Картинка проверяется прямо на сервере бота и никуда не отправляется.<% } else { %>Нейросеть получает только уменьшенную картинку — без текста сообщения, автора и названия сервера.<% } %> Одна и та же картинка проверяется один раз.</li>
+            <li>Картинка проверяется прямо на сервере бота и никуда не отправляется. Одна и та же картинка проверяется один раз.</li>
+            <li>Пока проверки CLIP включены хоть на одном сервере, она занимает около 600 МБ памяти сервера бота; через 30 минут без картинок память освобождается.</li>
             <li>У GIF проверяется первый кадр. Модераторов, исключённые каналы и роли бот не проверяет.</li>
             <li>Мемы и отсылки нейросеть не понимает — такие картинки запрещайте вручную: <a href="#banned">Запрещённые картинки</a>.</li>
           </ul>
