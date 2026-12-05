@@ -1,0 +1,211 @@
+// «Автомодерация» → «Картинки (ИИ)» (bot/modules/imageMod.js): what is sent to the model, the verdict by sensitivity and
+// category, the exceptions, the cache, the limits and the errors — with the OpenAI API and Discord's CDN replaced.
+process.env.DATABASE_PATH = './data/test_image_mod.sqlite';
+const fs = require('fs'); const path = require('path'); const assert = require('assert');
+fs.mkdirSync('./data', { recursive: true });
+['', '-shm', '-wal'].forEach((x) => fs.rmSync(process.env.DATABASE_PATH + x, { force: true }));
+const G = '777000000000000031';
+const stub = (rel, exports) => { const f = require.resolve(path.join('..', 'web', rel)); require.cache[f] = { id: f, filename: f, loaded: true, exports }; };
+stub('middleware/ensureAuth.js', { ensureAuth: (q, s, n) => n() });
+stub('middleware/ensureGuildAccess.js', { ensureGuildAccess: (q, s, n) => { q.user = q.user || { id: '100000000000000009', username: 'admin' }; q.access = q.access || { full: true, scopes: new Set(), reason: 'owner' }; n(); } });
+stub('discordApi.js', {
+  getBotGuildIds: async () => new Set([G]), getBotGuilds: async () => new Map(), getUsers: async () => ({}),
+  getGuildChannels: async () => [{ id: '800000000000000031', name: 'общий', type: 0 }], getGuildRoles: async () => [],
+  getGuild: async (id) => ({ id, name: 'T', icon: null }), botApi: { get: async () => ({ data: [] }) }
+});
+const results = []; let failed = 0;
+async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); } catch (e) { failed++; results.push(`❌ ${name}\n   ${String(e.stack || e).split('\n').slice(0, 3).join(' | ')}`); } }
+
+(async () => {
+  const db = require('../db'); await db.init();
+  const axios = require('axios');
+  const { createCanvas } = require('@napi-rs/canvas');
+  const png = (color, w = 900, h = 600) => { const c = createCanvas(w, h); const x = c.getContext('2d'); x.fillStyle = color; x.fillRect(0, 0, w, h); return c.toBuffer('image/png'); };
+  const PICS = { red: png('#ff0000'), blue: png('#0000ff', 300, 300), green: png('#00ff00', 40, 40) };
+  // what the «model» answers for each picture (by its main colour), and what was sent to it
+  const SCORES = { red: { sexual: 0.92, 'violence/graphic': 0.02 }, blue: { sexual: 0.05, 'violence/graphic': 0.7 }, green: { sexual: 0.4, 'self-harm': 0.1 } };
+  const sent = []; const downloaded = []; let apiError = null;
+  const colourOf = async (jpeg) => {
+    const { loadImage } = require('@napi-rs/canvas'); const img = await loadImage(jpeg); const c = createCanvas(img.width, img.height); c.getContext('2d').drawImage(img, 0, 0);
+    const [r, g, b] = c.getContext('2d').getImageData(Math.floor(img.width / 2), Math.floor(img.height / 2), 1, 1).data;
+    return { colour: r > 200 && g < 80 ? 'red' : b > 200 && r < 80 ? 'blue' : 'green', w: img.width, h: img.height };
+  };
+  axios.get = async (url) => { downloaded.push(url); const name = /\/(\w+)\.png/.exec(url)[1]; if (!PICS[name]) throw Object.assign(new Error('404'), { response: { status: 404 } }); return { data: PICS[name] }; };
+  axios.post = async (url, body, opts) => {
+    if (apiError) throw apiError;
+    const data = body.input[0].image_url.url; assert(data.startsWith('data:image/jpeg;base64,'), 'a JPEG data URL');
+    const info = await colourOf(Buffer.from(data.split(',')[1], 'base64'));
+    sent.push({ url, model: body.model, auth: opts.headers.Authorization, keys: Object.keys(body), ...info });
+    return { data: { results: [{ flagged: true, category_scores: SCORES[info.colour] }] } };
+  };
+  process.env.OPENAI_API_KEY = 'sk-test';
+  const imageMod = require('../bot/modules/imageMod');
+  const automod = require('../bot/modules/automod');
+  const mc = require('../bot/utils/moduleConfig');
+
+  // a message with pictures; what happened to it is recorded
+  let n = 0;
+  const message = (pics, extra = {}) => {
+    const log = { deleted: false, notices: [] };
+    const attachments = new Map(pics.map((p, i) => [String(i), { name: `${p}.png`, contentType: 'image/png', size: 1000, url: `https://cdn.discordapp.com/attachments/1/2/${p}.png`, proxyURL: `https://media.discordapp.net/attachments/1/2/${p}.png` }]));
+    const m = {
+      id: String(++n), content: '', guildId: G, channelId: 'C1', attachments, embeds: [], author: { id: 'U' + n, bot: false },
+      member: { permissions: { has: () => false }, roles: { cache: new Map() } },
+      guild: { id: G, members: { fetch: async () => null }, channels: { cache: new Map() } }, client: { user: { id: 'BOT' } },
+      channel: { nsfw: false, send: async (t) => { log.notices.push(t); return { delete: async () => {} }; } },
+      delete: async () => { log.deleted = true; }, ...extra
+    };
+    return { m, log };
+  };
+  const settingsWith = (cfg, extra = {}) => { const s = { automodEnabled: true, automodAction: 'delete', automodMuteMinutes: 10, automodRules: '{}', ...extra }; mc.write(s, 'images', { enabled: true, ...cfg }); return s; };
+
+  await test('the verdict: each category by the sensitivity; 18+ allowed in an age-restricted channel; switched-off categories ignored', async () => {
+    const cfg = mc.read({}, 'images');
+    assert.strictEqual(cfg.enabled, false, 'off by default'); assert.strictEqual(cfg.level, 'normal');
+    const on = { ...cfg, enabled: true };
+    assert.strictEqual(imageMod.verdict(on, { sexual: 0.92 }).key, 'sexual');
+    assert.strictEqual(imageMod.verdict(on, { sexual: 0.5 }), null, 'normal: 0.6');
+    assert.strictEqual(imageMod.verdict({ ...on, level: 'strict' }, { sexual: 0.5 }).key, 'sexual', 'strict: 0.35');
+    assert.strictEqual(imageMod.verdict({ ...on, level: 'soft' }, { sexual: 0.8 }), null, 'soft: 0.85');
+    assert.strictEqual(imageMod.verdict(on, { sexual: 0.95 }, { nsfwChannel: true }), null, '18+ channel');
+    assert.strictEqual(imageMod.verdict({ ...on, allowNsfwChannels: false }, { sexual: 0.95 }, { nsfwChannel: true }).key, 'sexual');
+    assert.strictEqual(imageMod.verdict(on, { 'violence/graphic': 0.9 }, { nsfwChannel: true }).key, 'violence', 'gore is checked everywhere');
+    assert.strictEqual(imageMod.verdict(on, { 'self-harm/intent': 0.7 }).key, 'selfHarm');
+    assert.strictEqual(imageMod.verdict({ ...on, sexual: false }, { sexual: 0.99 }), null);
+    assert.strictEqual(imageMod.verdict(on, { sexual: 0.7, 'violence/graphic': 0.9 }).key, 'violence', 'the worst one');
+  });
+
+  await test('a bad picture: made small, sent to the moderation API, the message removed through automod with the reason', async () => {
+    const { m, log } = message(['red']);
+    const v = await imageMod.scan(m, settingsWith({}));
+    assert.strictEqual(v?.key, 'sexual', JSON.stringify(v));
+    assert(log.deleted, 'deleted'); assert(/картинка 18\+ \(ИИ, 92%\)/.test(log.notices[0]), log.notices[0]);
+    const s = sent.at(-1);
+    assert(s.url === 'https://api.openai.com/v1/moderations' && s.model === 'omni-moderation-latest' && s.auth === 'Bearer sk-test', JSON.stringify(s));
+    assert.deepStrictEqual(s.keys, ['model', 'input'], 'only the picture is sent — no text, author or server');
+    assert(s.w === 512 && s.h === 341, `made small: ${s.w}×${s.h}`);
+    assert(downloaded.at(-1).startsWith('https://media.discordapp.net/'), 'from Discord\'s CDN');
+    const cases = await db.ModLog.findAll({ where: { guildId: G, action: 'automod' } });
+    assert(cases.some((c) => /картинка 18\+/.test(c.reason)), 'a case in the log');
+  });
+
+  await test('a fine picture stays; the same picture is checked once (cache by its bytes)', async () => {
+    const before = sent.length;
+    const { m, log } = message(['green']);
+    assert.strictEqual(await imageMod.scan(m, settingsWith({})), null); assert(!log.deleted);
+    const { m: m2 } = message(['green']);
+    await imageMod.scan(m2, settingsWith({}));
+    assert.strictEqual(sent.length, before + 1, 'the second time from the cache');
+    assert(sent.at(-1).w === 40, 'a small picture is not made bigger');
+  });
+
+  await test('exceptions: moderators, ignored channels and roles, the rule\'s own channels; off, no automod or no key — nothing is sent', async () => {
+    const before = sent.length;
+    const cases = [
+      [message(['blue'], { member: { permissions: { has: (p) => p === 'ManageMessages' }, roles: { cache: new Map() } } }).m, settingsWith({})],
+      [message(['blue'], { channelId: 'SKIP' }).m, settingsWith({}, { automodIgnoredChannels: '["SKIP"]' })],
+      [message(['blue']).m, settingsWith({}, { automodRules: JSON.stringify({ images: { ch: ['C1'] } }) })],
+      [message(['blue']).m, settingsWith({ enabled: false })],
+      [message(['blue']).m, settingsWith({}, { automodEnabled: false })],
+      [message(['blue'], { author: { id: 'B', bot: true } }).m, settingsWith({})]
+    ];
+    for (const [m, s] of cases) assert.strictEqual(await imageMod.scan(m, s), null);
+    const key = process.env.OPENAI_API_KEY; delete process.env.OPENAI_API_KEY;
+    try { assert.strictEqual(await imageMod.scan(message(['blue']).m, settingsWith({})), null); assert.strictEqual(imageMod.status().configured, false); } finally { process.env.OPENAI_API_KEY = key; }
+    assert.strictEqual(sent.length, before, 'nothing was sent');
+    assert.strictEqual(downloaded.filter((u) => /blue/.test(u)).length, 0, 'nothing was even downloaded');
+  });
+
+  await test('the rule\'s own punishment applies (a mute for pictures while the common one is delete)', async () => {
+    const mod = require('../bot/modules/moderation'); const real = mod.muteMember; const muted = [];
+    mod.muteMember = async (g, mem, ms) => { muted.push(ms); };
+    try {
+      const { m } = message(['blue']); m.member.id = m.author.id;
+      const v = await imageMod.scan(m, settingsWith({}, { automodRules: JSON.stringify({ images: { action: 'mute', mute: 60 } }) }));
+      assert.strictEqual(v.key, 'violence'); assert.deepStrictEqual(muted, [60 * 60000]);
+    } finally { mod.muteMember = real; }
+  });
+
+  await test('only pictures from Discord\'s CDN, at most 4 a message; link previews only with «links»', async () => {
+    const att = (name, url, type = 'image/png') => [name, { name, contentType: type, size: 10, url, proxyURL: url }];
+    const m = { attachments: new Map([att('a.png', 'https://evil.example/a.png'), att('b.txt', 'https://cdn.discordapp.com/b.txt', 'text/plain'), att('c.png', 'http://cdn.discordapp.com/c.png'), ...['1', '2', '3', '4', '5'].map((i) => att(`${i}.png`, `https://cdn.discordapp.com/${i}.png`))]), embeds: [{ image: { proxyURL: 'https://images-ext-1.discordapp.net/x.png' }, thumbnail: { proxyURL: 'https://other.host/y.png' } }] };
+    assert.deepStrictEqual(imageMod.picturesOf(m).map((p) => p.url), ['1', '2', '3', '4'].map((i) => `https://cdn.discordapp.com/${i}.png`));
+    assert.deepStrictEqual(imageMod.picturesOf(m, { attachments: false, embeds: true }).map((p) => p.url), ['https://images-ext-1.discordapp.net/x.png']);
+    assert.strictEqual(imageMod.picturesOf({ attachments: new Map([att('big.png', 'https://cdn.discordapp.com/big.png')].map(([k, v]) => [k, { ...v, size: 50 * 1024 * 1024 }])), embeds: [] }).length, 0, 'over 10 MB');
+  });
+
+  await test('errors: the picture is let through, the panel shows why (a key that does not fit, a country OpenAI does not serve)', async () => {
+    imageMod._test.cache.clear();
+    apiError = Object.assign(new Error('x'), { response: { status: 403, data: { error: { code: 'unsupported_country_region_territory', message: 'Country, region, or territory not supported' } } } });
+    const { m, log } = message(['red']);
+    assert.strictEqual(await imageMod.scan(m, settingsWith({})), null); assert(!log.deleted, 'let through');
+    assert(/OPENAI_BASE_URL/.test(imageMod.status().lastError), imageMod.status().lastError);
+    apiError = Object.assign(new Error('x'), { response: { status: 401, data: {} } });
+    await imageMod.scan(message(['red']).m, settingsWith({}));
+    assert(/не подходит \(401\)/.test(imageMod.status().lastError));
+    apiError = null;
+    await imageMod.scan(message(['red']).m, settingsWith({}));
+    assert.strictEqual(imageMod.status().lastError, null, 'a working call clears it');
+    process.env.OPENAI_BASE_URL = 'https://gw.example/v1/';
+    imageMod._test.cache.clear(); await imageMod.scan(message(['red']).m, settingsWith({}));
+    assert.strictEqual(sent.at(-1).url, 'https://gw.example/v1/moderations', 'a gateway'); delete process.env.OPENAI_BASE_URL;
+  });
+
+  await test('limits: pictures an hour per server; a full queue lets pictures through', async () => {
+    process.env.IMAGE_MOD_PER_HOUR = '2'; imageMod._test.hourly.clear();
+    try {
+      assert(imageMod._test.takeQuota('Q') && imageMod._test.takeQuota('Q') && !imageMod._test.takeQuota('Q'));
+      assert(imageMod._test.takeQuota('Q2'), 'per server');
+      assert(imageMod._test.takeQuota('Q', Date.now() + 3600_001), 'a new hour');
+    } finally { delete process.env.IMAGE_MOD_PER_HOUR; imageMod._test.hourly.clear(); }
+    process.env.IMAGE_MOD_PARALLEL = '1'; process.env.IMAGE_MOD_QUEUE = '1'; imageMod._test.cache.clear();
+    let release; const gate = new Promise((r) => { release = r; }); const realPost = axios.post; let calls = 0;
+    axios.post = async (...a) => { calls++; await gate; return realPost(...a); };
+    try {
+      const dropped = imageMod.status().dropped;
+      const runs = ['red', 'blue', 'green'].map((c) => imageMod.scan(message([c]).m, settingsWith({})));
+      await new Promise((r) => setTimeout(r, 200));
+      assert.strictEqual(calls, 1, 'one at a time');
+      release(); await Promise.all(runs);
+      assert.strictEqual(imageMod.status().dropped, dropped + 1, 'the third did not fit the queue');
+    } finally { axios.post = realPost; delete process.env.IMAGE_MOD_PARALLEL; delete process.env.IMAGE_MOD_QUEUE; }
+  });
+
+  await test('link previews: an edit that adds a preview is checked only with «links» on', async () => {
+    imageMod._test.cache.clear();
+    const mk = () => { const { m, log } = message([]); m.embeds = [{ image: { proxyURL: 'https://images-ext-1.discordapp.net/p/red.png' } }]; return { m, log }; };
+    const a = mk(); assert.strictEqual(await imageMod.onUpdate({ embeds: [] }, a.m, settingsWith({})), null); assert(!a.log.deleted, 'off by default');
+    const b = mk(); assert.strictEqual((await imageMod.onUpdate({ embeds: [] }, b.m, settingsWith({ links: true }))).key, 'sexual'); assert(b.log.deleted);
+    const c = mk(); assert.strictEqual(await imageMod.onUpdate({ embeds: c.m.embeds }, c.m, settingsWith({ links: true })), null, 'no new preview');
+  });
+
+  await test('the panel: the «Картинки (ИИ)» block shows the state, saves the settings; the rule has its own punishment', async () => {
+    const express = require('express'); const app = express();
+    app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views'));
+    app.use(express.urlencoded({ extended: true }));
+    app.use(require('../web/middleware/fetchProtocol').fetchProtocol);
+    app.use((q, s, nx) => { q.user = { id: '100000000000000009', username: 'admin' }; q.access = { full: true, scopes: new Set(), reason: 'owner' }; s.locals.user = q.user; s.locals.guilds = []; s.locals.access = { full: true, scopes: [] }; nx(); });
+    app.use('/dashboard', require('../web/routes/dashboard'));
+    app.use((err, req, res, next) => res.status(500).send(String(err.stack)));
+    const srv = app.listen(0); const base = `http://127.0.0.1:${srv.address().port}/dashboard/${G}`;
+    try {
+      const page = await fetch(`${base}/automod`); const html = await page.text();
+      assert.strictEqual(page.status, 200, html.slice(0, 300));
+      assert(/id="images"/.test(html) && /Проверять картинки/.test(html) && /name="img_level"/.test(html), 'the block');
+      assert(/rule_images_action/.test(html), 'the rule in «Особое наказание»');
+      assert(/Последняя проверка|Работает: проверено/.test(html), 'the state');
+      const body = new URLSearchParams({ img_enabled: 'on', img_sexual: 'on', img_level: 'strict', img_links: 'on', automodAction: 'delete' });
+      const r = await fetch(`${base}/automod`, { method: 'POST', body, redirect: 'manual' });
+      assert.strictEqual(r.status, 302);
+      const s = await db.GuildSettings.findOne({ where: { guildId: G } });
+      const cfg = mc.read(s, 'images');
+      assert.deepStrictEqual({ e: cfg.enabled, sx: cfg.sexual, v: cfg.violence, sh: cfg.selfHarm, l: cfg.level, n: cfg.allowNsfwChannels, k: cfg.links }, { e: true, sx: true, v: false, sh: false, l: 'strict', n: false, k: true });
+    } finally { srv.close(); }
+  });
+
+  results.forEach((r) => console.log(r));
+  console.log(`\n${results.length - failed}/${results.length} passed`);
+  await db.sequelize.close().catch(() => {});
+  ['', '-shm', '-wal'].forEach((x) => fs.rmSync(process.env.DATABASE_PATH + x, { force: true }));
+  process.exit(failed ? 1 : 0);
+})();

@@ -156,7 +156,10 @@ const FILTERS = [
   { key: 'caps', title: 'КАПС', reason: 'слишком много заглавных букв', test: (s, c) => checkCaps(s, c) },
   { key: 'emoji', title: 'Много эмодзи', reason: 'слишком много эмодзи', test: (s, c) => checkEmoji(s, c) },
   { key: 'duplicates', title: 'Повтор одного и того же', reason: 'повторяющиеся сообщения', test: (s, c, m) => checkDuplicates(s, m.guildId, m.author.id, c) },
-  { key: 'spam', title: 'Слишком частые сообщения', reason: 'спам (слишком много сообщений подряд)', test: (s, c, m) => checkSpam(s, m.guildId, m.author.id) }
+  { key: 'spam', title: 'Слишком частые сообщения', reason: 'спам (слишком много сообщений подряд)', test: (s, c, m) => checkSpam(s, m.guildId, m.author.id) },
+  // pictures are looked at by an AI model after the text rules, without holding the message up (bot/modules/imageMod.js);
+  // here only so that the rule has its own punishment and exceptions like the others
+  { key: 'images', title: 'Картинки (ИИ)', reason: 'недопустимая картинка', test: () => false }
 ];
 const ACTIONS = ['delete', 'warn', 'mute'];
 
@@ -303,4 +306,4 @@ async function handleViolation(settings, message, reason, ruleKey = null) {
   timer.unref?.();
 }
 
-module.exports = { evaluate, evaluateMessage, handleViolation, logModAction, punishmentFor, nameVerdict, checkMemberName, FILTERS, ACTIONS };
+module.exports = { evaluate, evaluateMessage, handleViolation, logModAction, punishmentFor, nameVerdict, checkMemberName, isExempt, skipsRule, rulesOf, FILTERS, ACTIONS };

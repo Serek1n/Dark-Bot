@@ -33,6 +33,8 @@ module.exports = {
     } catch (err) {
       logger.error('Automod error:', err);
     }
+    // Pictures: an AI model looks at them in the background (a few seconds), the message is removed if one is bad
+    if (message.attachments?.size || message.embeds?.length) require('../modules/imageMod').scan(message, settings).catch(() => {});
 
     // Leveling
     try {

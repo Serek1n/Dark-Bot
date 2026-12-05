@@ -4,6 +4,8 @@ const { getGuildChannels, getGuildRoles, getGuild } = require('../../discordApi'
 const { clampInt, parseWords, snowflake, saved, getSettings } = require('../../utils/common');
 
 const { FILTERS, ACTIONS } = require('../../../bot/modules/automod');
+const mc = require('../../../bot/utils/moduleConfig');
+const imageMod = require('../../../bot/modules/imageMod');
 
 const router = express.Router();
 
@@ -17,6 +19,7 @@ router.get('/:guildId/automod', ensureGuildAccess, async (req, res) => {
     ignoredChannels: parseWords(settings.automodIgnoredChannels),
     ignoredRoles: parseWords(settings.automodIgnoredRoles),
     filters: FILTERS, ruleCfg: (() => { try { const v = JSON.parse(settings.automodRules || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; } })(),
+    imgCfg: mc.read(settings, 'images'), imgStatus: imageMod.status(),
     active: 'automod'
   });
 });
@@ -57,6 +60,13 @@ router.post('/:guildId/automod', ensureGuildAccess, async (req, res) => {
   settings.automodNicknames = req.body.automodNicknames === 'on';
   settings.automodDehoist = req.body.automodDehoist === 'on';
   settings.automodNickReplacement = String(req.body.automodNickReplacement || '').trim().slice(0, 32) || 'Ник скрыт';
+  // Pictures (AI)
+  const img = req.body;
+  mc.write(settings, 'images', {
+    enabled: img.img_enabled === 'on', sexual: img.img_sexual === 'on', violence: img.img_violence === 'on', selfHarm: img.img_selfHarm === 'on',
+    level: ['soft', 'normal', 'strict'].includes(img.img_level) ? img.img_level : 'normal',
+    allowNsfwChannels: img.img_allowNsfw === 'on', links: img.img_links === 'on'
+  });
   // Exceptions
   settings.automodIgnoredChannels = JSON.stringify(ids(req.body.ignoredChannels));
   settings.automodIgnoredRoles = JSON.stringify(ids(req.body.ignoredRoles));

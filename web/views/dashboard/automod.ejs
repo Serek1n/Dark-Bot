@@ -11,7 +11,7 @@
         <p class="page-intro">Бот проверяет каждое сообщение. Если оно нарушает включённое правило, оно удаляется, а автору при желании выдаётся предупреждение или мут.</p>
       </div>
       <nav class="jump" aria-label="Разделы страницы">
-        <a href="#skip">Исключения</a><a href="#words">Фильтр слов</a><a href="#links">Фильтр ссылок</a><a href="#spam">Спам и флуд</a><a href="#action">Наказание</a><a href="#per-rule">Особые наказания</a><a href="#names">Ники</a>
+        <a href="#skip">Исключения</a><a href="#words">Фильтр слов</a><a href="#links">Фильтр ссылок</a><a href="#spam">Спам и флуд</a><a href="#images">Картинки (ИИ)</a><a href="#action">Наказание</a><a href="#per-rule">Особые наказания</a><a href="#names">Ники</a>
       </nav>
 
       <% const cats = {}; channels.filter(c => c.type === 4).forEach(c => { cats[c.id] = c; });
@@ -128,6 +128,57 @@
               <span class="rule-ctl"><input type="number" name="automodCapsPercent" value="<%= settings.automodCapsPercent || 0 %>" min="0" max="100" aria-label="Процент заглавных" /><span class="unit">% при</span><input type="number" name="automodCapsMinLength" value="<%= settings.automodCapsMinLength || 10 %>" min="5" max="200" aria-label="Минимум букв" /><span class="unit">букв и больше</span></span>
             </div>
           </div>
+        </div>
+
+        <div class="card" id="images">
+          <h2>Картинки (ИИ)<span class="sub">Нейросеть смотрит картинки в сообщениях</span></h2>
+          <% const ago = (t) => { if (!t) return ''; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'только что' : m < 60 ? m + ' мин назад' : Math.round(m / 60) + ' ч назад'; }; %>
+          <% if (!imgStatus.configured) { %>
+            <div class="callout callout-warn">Проверка картинок пока недоступна: владелец бота не указал ключ <code>OPENAI_API_KEY</code> в настройках сервера бота. Настройки ниже сохранятся и заработают, когда ключ появится.</div>
+          <% } else if (imgStatus.lastError) { %>
+            <div class="callout callout-warn">Последняя проверка не удалась: <%= imgStatus.lastError %> (<%= ago(imgStatus.lastErrorAt) %>). Картинки, которые не удалось проверить, бот пропускает.</div>
+          <% } else { %>
+            <p class="set-help">Работает: проверено картинок — <%= imgStatus.checked %>, удалено — <%= imgStatus.flagged %><%= imgStatus.lastOk ? ', последняя проверка ' + ago(imgStatus.lastOk) : '' %>.</p>
+          <% } %>
+          <div class="rules">
+            <label class="rule">
+              <span class="rule-text"><b>Проверять картинки</b><span>Вложения в сообщениях проверяет модель модерации OpenAI. Плохая картинка удаляется вместе с сообщением через несколько секунд, автору — наказание, как за другие правила.</span></span>
+              <input type="checkbox" name="img_enabled" <%= imgCfg.enabled ? 'checked' : '' %> />
+            </label>
+            <label class="rule">
+              <span class="rule-text"><b>18+</b><span>Обнажённое тело и сексуальные сцены.</span></span>
+              <input type="checkbox" name="img_sexual" <%= imgCfg.sexual ? 'checked' : '' %> />
+            </label>
+            <label class="rule">
+              <span class="rule-text"><b>Жестокость и кровь</b><span>Раны, увечья, расчленение.</span></span>
+              <input type="checkbox" name="img_violence" <%= imgCfg.violence ? 'checked' : '' %> />
+            </label>
+            <label class="rule">
+              <span class="rule-text"><b>Самоповреждение</b><span>Порезы и другие сцены, где человек вредит себе.</span></span>
+              <input type="checkbox" name="img_selfHarm" <%= imgCfg.selfHarm ? 'checked' : '' %> />
+            </label>
+            <div class="rule">
+              <span class="rule-text"><b>Чувствительность</b><span>Строгая удаляет больше, но чаще ошибается на безобидных картинках. Мягкая — только явные случаи.</span></span>
+              <span class="rule-ctl"><select name="img_level" aria-label="Чувствительность">
+                <option value="soft" <%= imgCfg.level === 'soft' ? 'selected' : '' %>>Мягкая</option>
+                <option value="normal" <%= imgCfg.level === 'normal' ? 'selected' : '' %>>Обычная</option>
+                <option value="strict" <%= imgCfg.level === 'strict' ? 'selected' : '' %>>Строгая</option>
+              </select></span>
+            </div>
+            <label class="rule">
+              <span class="rule-text"><b>Разрешать 18+ в каналах с возрастным ограничением</b><span>В каналах, отмеченных в Discord как 18+, такие картинки не удаляются. Жестокость и самоповреждение проверяются везде.</span></span>
+              <input type="checkbox" name="img_allowNsfw" <%= imgCfg.allowNsfwChannels ? 'checked' : '' %> />
+            </label>
+            <label class="rule">
+              <span class="rule-text"><b>Проверять и превью ссылок</b><span>Картинки, которые Discord показывает под ссылками и GIF. Таких картинок много, поэтому включайте, если они правда нужны.</span></span>
+              <input type="checkbox" name="img_links" <%= imgCfg.links ? 'checked' : '' %> />
+            </label>
+          </div>
+          <ul class="am-notes">
+            <li>Отдельное наказание и каналы, где картинки не проверяются, задаются в блоке «Особое наказание» → «Картинки (ИИ)».</li>
+            <li>Нейросеть получает только уменьшенную картинку — без текста сообщения, автора и названия сервера. Одна и та же картинка проверяется один раз.</li>
+            <li>У GIF проверяется первый кадр. Модераторов, исключённые каналы и роли бот не проверяет.</li>
+          </ul>
         </div>
 
         <div class="card" id="action">

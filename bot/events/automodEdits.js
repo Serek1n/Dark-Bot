@@ -13,9 +13,13 @@ module.exports = [
         if (!message?.guild) return;
         if (message.partial) message = await message.fetch().catch(() => null);
         if (!message || !message.author || message.author.bot || message.webhookId) return;
-        if (oldMessage && !oldMessage.partial && oldMessage.content === message.content) return; // an embed appeared, a pin: the text is the same
+        const sameText = oldMessage && !oldMessage.partial && oldMessage.content === message.content;
         const settings = await getOrCreateSettings(message.guild.id);
         if (!settings.automodEnabled) return;
+        if (sameText) { // an embed appeared, a pin: the text is the same — only the previews of links may be new
+          if (message.embeds?.length) await require('../modules/imageMod').onUpdate(oldMessage, message, settings);
+          return;
+        }
         if (!message.member) await message.guild.members.fetch(message.author.id).catch(() => null);
         const violation = await evaluate(settings, message, { edited: true });
         if (violation) await handleViolation(settings, message, violation.reason, violation.key);

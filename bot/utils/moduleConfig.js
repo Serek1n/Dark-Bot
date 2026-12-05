@@ -122,6 +122,19 @@ const SPECS = {
       weeklyMult: { type: 'int', min: 1, max: 20, def: 5 }
     }
   },
+  // «Автомодерация» → «Картинки (ИИ)»: pictures in messages checked by an AI moderation model (bot/modules/imageMod.js)
+  images: {
+    column: 'imageModConfig',
+    fields: {
+      enabled: { type: 'bool', def: false },
+      sexual: { type: 'bool', def: true }, // 18+
+      violence: { type: 'bool', def: true }, // blood, injuries, gore
+      selfHarm: { type: 'bool', def: true },
+      level: { type: 'enum', values: ['soft', 'normal', 'strict'], def: 'normal' },
+      allowNsfwChannels: { type: 'bool', def: true }, // 18+ is allowed in channels marked age-restricted
+      links: { type: 'bool', def: false } // also the pictures of link previews (Discord shows them a moment later)
+    }
+  },
   // «Наказания» → roles of punishments, warning points, the ladder of automatic punishments, reason presets
   mod: {
     column: 'modConfig',

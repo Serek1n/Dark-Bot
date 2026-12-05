@@ -160,6 +160,8 @@ module.exports = (sequelize) => {
       // stage 7: DJ role and vote skip (musicConfig), quests (questConfig), the profile the setup wizard applied
       musicConfig: { type: DataTypes.TEXT, defaultValue: '{}' },
       questConfig: { type: DataTypes.TEXT, defaultValue: '{}' },
+      // AI check of pictures in messages (bot/modules/imageMod.js)
+      imageModConfig: { type: DataTypes.TEXT, defaultValue: '{}' },
       setupProfile: { type: DataTypes.STRING(20), allowNull: true },
       setupAt: { type: DataTypes.DATE, allowNull: true },
       ticketMessage: { type: DataTypes.STRING, defaultValue: 'Опишите вашу проблему, и скоро вам ответит команда сервера.' },

@@ -1,5 +1,40 @@
 [
  {
+  "bot": "3.31.0",
+  "panel": "3.58.0",
+  "date": "2026-12-05",
+  "botChanges": [
+   "Автомодерация картинок нейросетью: 18+, жестокость и кровь, самоповреждение",
+   "Плохая картинка удаляется вместе с сообщением, автору — наказание, как за другие правила",
+   "Модель модерации OpenAI (бесплатная), ключ OPENAI_API_KEY; отправляется только картинка",
+   "Картинка уменьшается до 512 px; одна и та же проверяется один раз, итог помнится сутки",
+   "Лимиты: 2 проверки сразу, очередь 50, 300 картинок в час на сервер — бот не тормозит",
+   "Если OpenAI недоступен, картинки пропускаются, а причина видна в панели"
+  ],
+  "panelChanges": [
+   "«Автомодерация» → «Картинки (ИИ)»: категории, чувствительность, состояние проверки",
+   "18+ можно разрешить в каналах с возрастным ограничением; превью ссылок — по желанию",
+   "Для картинок — своё наказание и свои каналы-исключения в «Особом наказании»",
+   "Политика данных бота: что получает OpenAI при проверке картинок"
+  ],
+  "en": {
+   "botChanges": [
+    "AI picture moderation: 18+, violence and blood, self-harm",
+    "A bad picture is removed with its message, the author is punished as for other rules",
+    "OpenAI's moderation model (free), needs OPENAI_API_KEY; only the picture is sent",
+    "A picture is reduced to 512 px; the same one is checked once, the result kept a day",
+    "Limits: 2 checks at once, a queue of 50, 300 pictures an hour per server — no slowdown",
+    "If OpenAI is unreachable, pictures are let through and the reason shows in the panel"
+   ],
+   "panelChanges": [
+    "«Automod» → «Pictures (AI)»: categories, sensitivity, the state of the check",
+    "18+ can be allowed in age-restricted channels; link previews optional",
+    "Pictures get their own punishment and excluded channels in «Special punishment»",
+    "Bot privacy policy: what OpenAI receives when pictures are checked"
+   ]
+  }
+ },
+ {
   "bot": "3.30.0",
   "panel": "3.57.2",
   "date": "2026-12-05",
