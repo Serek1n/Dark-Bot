@@ -132,6 +132,7 @@ const SPECS = {
       extremism: { type: 'bool', def: false }, // nazi symbols (CLIP, imageClip.js): ~600 MB of memory while in use
       violence: { type: 'bool', def: true }, // blood, injuries, gore (CLIP)
       selfHarm: { type: 'bool', def: true }, // cuts, scars (CLIP)
+      text: { type: 'bool', def: false }, // the text on pictures goes through the text rules (OCR, imageText.js)
       level: { type: 'enum', values: ['soft', 'normal', 'strict'], def: 'normal' },
       allowNsfwChannels: { type: 'bool', def: true }, // 18+ is allowed in channels marked age-restricted
       links: { type: 'bool', def: false } // also the pictures of link previews (Discord shows them a moment later)

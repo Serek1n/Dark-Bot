@@ -1,5 +1,38 @@
 [
  {
+  "bot": "3.39.0",
+  "panel": "3.65.0",
+  "date": "2026-12-06",
+  "botChanges": [
+   "Политические картинки: бот читает текст на мемах и скриншотах (Tesseract, на сервере бота)",
+   "Текст с картинки проверяется правилами сервера: политика, нацистские коды, мат, слова",
+   "Для мемов второй проход: белые буквы с обводкой читаются отдельно от фото",
+   "Проверка: 5 из 7 политических мемов и скриншот с «1488» удалены",
+   "Ложных удалений на 80 обычных фото и 23 скриншотах — 0",
+   "В журнале и причине пометка «(текст на картинке)»; текст не сохраняется",
+   "Языки (русский, английский) ставятся с npm install; IMAGE_MOD_OCR=off — запретить"
+  ],
+  "panelChanges": [
+   "«Картинки (ИИ)»: переключатель «Текст на картинках»",
+   "Политика конфиденциальности бота: упомянуто чтение текста на картинках"
+  ],
+  "en": {
+   "botChanges": [
+    "Political pictures: the bot reads text on memes and screenshots (Tesseract, on its server)",
+    "Text from a picture goes through the server's rules: politics, nazi codes, swearing, words",
+    "A second pass for memes: white outlined letters are read apart from the photo",
+    "Tested: 5 of 7 political memes and a screenshot with «1488» removed",
+    "False removals on 80 ordinary photos and 23 screenshots — 0",
+    "The log and reason say «(text on a picture)»; the text is not kept",
+    "Languages (Russian, English) come with npm install; IMAGE_MOD_OCR=off forbids it"
+   ],
+   "panelChanges": [
+    "«Pictures (AI)»: a «Text on pictures» switch",
+    "The bot's privacy policy mentions reading text on pictures"
+   ]
+  }
+ },
+ {
   "bot": "3.38.0",
   "panel": "3.64.0",
   "date": "2026-12-06",

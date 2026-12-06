@@ -225,6 +225,19 @@ async function evaluate(settings, message, { edited = false, previewsOnly = fals
 }
 
 /** The same, only the reason text (or null). */
+/**
+ * The text rules (banned words, profanity, nazi codes, politics) on some other text the member posted — the text read
+ * from their picture (bot/modules/imageText.js). Each rule by its own switch and exceptions. { key, reason } or null.
+ */
+function evaluateText(settings, message, text) {
+  if (!text || !settings.automodEnabled || isExempt(settings, message)) return null;
+  const rules = rulesOf(settings);
+  for (const f of FILTERS) {
+    if (!TEXT_FILTERS.includes(f.key) || skipsRule(rules[f.key], message)) continue;
+    if (f.test(settings, text, message)) return { key: f.key, reason: f.reason };
+  }
+  return null;
+}
 async function evaluateMessage(settings, message) {
   return (await evaluate(settings, message))?.reason || null;
 }
@@ -330,4 +343,4 @@ async function handleViolation(settings, message, reason, ruleKey = null) {
   timer.unref?.();
 }
 
-module.exports = { extraText, evaluate, evaluateMessage, handleViolation, logModAction, punishmentFor, nameVerdict, checkMemberName, isExempt, skipsRule, rulesOf, FILTERS, ACTIONS };
+module.exports = { extraText, evaluate, evaluateText, evaluateMessage, handleViolation, logModAction, punishmentFor, nameVerdict, checkMemberName, isExempt, skipsRule, rulesOf, FILTERS, ACTIONS };

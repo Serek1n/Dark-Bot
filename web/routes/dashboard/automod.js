@@ -69,7 +69,7 @@ router.post('/:guildId/automod', ensureGuildAccess, async (req, res) => {
   mc.write(settings, 'images', {
     enabled: img.img_enabled === 'on', sexual: img.img_sexual === 'on', suggestive: img.img_suggestive === 'on', extremism: img.img_extremism === 'on', violence: img.img_violence === 'on', selfHarm: img.img_selfHarm === 'on',
     level: ['soft', 'normal', 'strict'].includes(img.img_level) ? img.img_level : 'normal',
-    allowNsfwChannels: img.img_allowNsfw === 'on', links: img.img_links === 'on'
+    allowNsfwChannels: img.img_allowNsfw === 'on', links: img.img_links === 'on', text: img.img_text === 'on'
   });
   // the downloaded models (CLIP: symbols, gore, self-harm; the ViT: the second opinion on 18+) are fetched now, not with the first picture
   const imgNow = mc.read(settings, 'images');

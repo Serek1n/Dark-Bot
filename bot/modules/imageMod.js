@@ -55,10 +55,11 @@ function localAvailable() {
 // ---- the state the panel shows: are the models there, did the last check work ----
 const state = { checked: 0, flagged: 0, banned: 0, lastOk: null, lastError: null, lastErrorAt: null, dropped: 0 };
 function status() {
-  let clip = null; let vit = null;
+  let clip = null; let vit = null; let ocr = null;
   try { clip = require('./imageClip').status(); } catch { /* not installed */ }
+  try { ocr = require('./imageText').status(); } catch { /* not installed */ }
   try { vit = require('./imageVit').status(); } catch { /* not installed */ }
-  return { clip, vit, configured: localAvailable(), model: 'NSFWJS MobileNetV2 + ViT NSFW + CLIP ViT-B/32', ...state };
+  return { clip, vit, ocr, configured: localAvailable(), model: 'NSFWJS MobileNetV2 + ViT NSFW + CLIP ViT-B/32', ...state };
 }
 function noteError(msg) {
   const first = state.lastError !== msg || Date.now() - (state.lastErrorAt || 0) > 10 * 60_000; // one log line per error per 10 min
@@ -252,6 +253,25 @@ function clipUsable() {
 const usesClip = (cfg) => Boolean(cfg?.enabled) && CLIP_KEYS.some((k) => cfg[k]);
 const usesVit = (cfg) => Boolean(cfg?.enabled) && NSFW_KEYS.some((k) => cfg[k]);
 
+/** Can the text of pictures be read on this bot (tesseract.js installed, not forbidden)? */
+function ocrUsable() {
+  try { return require('./imageText').usable(); } catch { return false; }
+}
+/** Is any of the text rules the picture's text would go through on? */
+const textRulesOn = (s) => Boolean(s.automodProfanity || s.automodExtremist || s.automodPolitics || (s.automodBannedWords && s.automodBannedWords !== '[]'));
+
+// the text read from a picture, by its bytes, for a day (the read is the slowest part)
+const textCache = new Map();
+async function pictureText(buf) {
+  const hash = crypto.createHash('sha1').update(buf).digest('hex');
+  const c = textCache.get(hash);
+  if (c && Date.now() - c.at < CACHE_MS) return c.text;
+  const text = await require('./imageText').textOf(buf);
+  if (textCache.size >= CACHE_MAX) textCache.delete(textCache.keys().next().value);
+  textCache.set(hash, { at: Date.now(), text });
+  return text;
+}
+
 /** Is the check on for this server (and can it work at all)? */
 function activeFor(settings) {
   if (!settings?.automodEnabled) return null;
@@ -259,7 +279,8 @@ function activeFor(settings) {
   if (!cfg.enabled) return null;
   const main = localAvailable() && NSFW_KEYS.some((k) => cfg[k]);
   const clip = CLIP_KEYS.some((k) => cfg[k]) && clipUsable();
-  return main || clip ? { ...cfg, _main: main, _clip: clip } : null;
+  const text = Boolean(cfg.text) && textRulesOn(settings) && ocrUsable();
+  return main || clip || text ? { ...cfg, _main: main, _clip: clip, _text: text } : null;
 }
 
 /** Does the server ban pictures by hand («Ban picture»)? Needs automod on, as the removal goes through it. */
@@ -301,17 +322,28 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
         }
       }
       if (!cfg || (isPreview && !cfg.links)) continue; // the AI looks at link previews only with «links» on
-      let scores;
-      try { scores = await scoresOf(buf, message.guild.id, { main: cfg._main, clip: cfg._clip }); } catch (err) {
-        noteError(explain(err));
-        continue; // a picture that could not be checked is let through
+      if (cfg._main || cfg._clip) {
+        let scores = null;
+        try { scores = await scoresOf(buf, message.guild.id, { main: cfg._main, clip: cfg._clip }); } catch (err) {
+          noteError(explain(err)); // a picture that could not be checked is let through
+        }
+        const v = scores && verdict(cfg, scores, { nsfwChannel });
+        if (v) {
+          state.flagged++;
+          await automod.handleViolation(settings, message, `${v.reason} (ИИ, ${Math.round(v.score * 100)}%)`, 'images');
+          return v;
+        }
       }
-      if (!scores) continue;
-      const v = verdict(cfg, scores, { nsfwChannel });
-      if (v) {
-        state.flagged++;
-        await automod.handleViolation(settings, message, `${v.reason} (ИИ, ${Math.round(v.score * 100)}%)`, 'images');
-        return v;
+      if (cfg._text) {
+        let text = '';
+        try { text = await pictureText(buf); } catch (err) { noteError(explain(err)); }
+        // the words on the picture go through the text rules, each with its own punishment and exceptions
+        const t = automod.evaluateText(settings, message, text);
+        if (t) {
+          state.flagged++;
+          await automod.handleViolation(settings, message, `${t.reason} (текст на картинке)`, t.key);
+          return { key: t.key, reason: t.reason, score: 1, text: true };
+        }
       }
     }
     return null;
@@ -333,5 +365,5 @@ async function onUpdate(oldMessage, message, settings) {
 
 module.exports = {
   scan, onUpdate, verdict, picturesOf, download, status, activeFor, usesClip, usesVit, localScores, CATEGORIES, THRESHOLDS, CLIP_KEYS,
-  _test: { cache, hourly, state, views, takeQuota, stopWorker, setLocalClassifier: (fn) => { const old = localClassifier; localClassifier = fn; return old; } }
+  _test: { cache, textCache, hourly, state, views, takeQuota, stopWorker, setLocalClassifier: (fn) => { const old = localClassifier; localClassifier = fn; return old; } }
 };

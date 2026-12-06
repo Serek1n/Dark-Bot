@@ -424,6 +424,71 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     }, { ready: false });
   });
 
+  // «Текст на картинках»: the text is read (OCR replaced here, real in the last test) and goes through the text rules
+  const imageText = require('../bot/modules/imageText');
+  let ocrSays = ''; let ocrReads = 0;
+  const realRead = imageText._test.setRead(async () => { ocrReads++; return ocrSays; });
+  PICS.meme = png('#808080', 700, 500);
+  const textOnly = { sexual: false, suggestive: false, extremism: false, violence: false, selfHarm: false, text: true };
+  const fresh = () => { imageMod._test.cache.clear(); imageMod._test.textCache.clear(); imageMod._test.hourly.clear(); ocrReads = 0; };
+
+  await test('text on pictures: a political meme is removed by the «Политика» rule, the reason says it was on the picture', async () => {
+    fresh(); ocrSays = 'КОГДА ПУТИН ОПЯТЬ';
+    const { m, log } = message(['meme']);
+    const v = await imageMod.scan(m, settingsWith(textOnly, { automodPolitics: true }));
+    assert.strictEqual(v?.key, 'politics', JSON.stringify(v)); assert.strictEqual(v.text, true);
+    assert(log.deleted, 'deleted'); assert.strictEqual(sent.length, 0, 'nothing is sent anywhere');
+    const cases = await db.ModLog.findAll({ where: { guildId: G, action: 'automod' } });
+    assert(cases.some((c) => /текст на картинке/.test(c.reason)), 'the reason: ' + cases.map((c) => c.reason).join(' / '));
+    fresh(); ocrSays = 'деревня 1488';
+    const { m: m2 } = message(['meme']);
+    assert.strictEqual((await imageMod.scan(m2, settingsWith(textOnly, { automodExtremist: true })))?.key, 'extremist', 'nazi codes too');
+    fresh(); ocrSays = 'бан';
+    const { m: m3 } = message(['meme']);
+    assert.strictEqual((await imageMod.scan(m3, settingsWith(textOnly, { automodBannedWords: '["бан"]' })))?.key, 'words', 'the server\'s banned words too');
+  });
+
+  await test('text on pictures: harmless text stays; the same picture is read once', async () => {
+    fresh(); ocrSays = 'МОЙ КОТ КОГДА ПРИШЁЛ ТРАМПЛИН';
+    const { m, log } = message(['meme']);
+    assert.strictEqual(await imageMod.scan(m, settingsWith(textOnly, { automodPolitics: true })), null); assert(!log.deleted);
+    imageMod._test.cache.clear();
+    await imageMod.scan(message(['meme']).m, settingsWith(textOnly, { automodPolitics: true }));
+    assert.strictEqual(ocrReads, 1, 'from the cache the second time');
+  });
+
+  await test('text on pictures: not read when the switch or every text rule is off, with IMAGE_MOD_OCR=off; the rule\'s exceptions apply', async () => {
+    fresh(); ocrSays = 'путин';
+    assert.strictEqual(await imageMod.scan(message(['meme']).m, settingsWith(textOnly)), null, 'no text rule is on');
+    assert.strictEqual(await imageMod.scan(message(['meme']).m, settingsWith({ ...textOnly, text: false }, { automodPolitics: true })), null, 'the switch is off');
+    process.env.IMAGE_MOD_OCR = 'off';
+    try {
+      assert.strictEqual(await imageMod.scan(message(['meme']).m, settingsWith(textOnly, { automodPolitics: true })), null, 'forbidden by the owner');
+      assert.strictEqual(imageMod.status().ocr.allowed, false);
+    } finally { delete process.env.IMAGE_MOD_OCR; }
+    assert.strictEqual(ocrReads, 0, 'nothing was read');
+    const s = settingsWith(textOnly, { automodPolitics: true, automodExtremist: true, automodRules: JSON.stringify({ politics: { ch: ['C1'] } }) });
+    assert.strictEqual(await imageMod.scan(message(['meme']).m, s), null, 'politics is allowed in this channel');
+    ocrSays = 'путин 1488'; imageMod._test.textCache.clear(); imageMod._test.cache.clear();
+    assert.strictEqual((await imageMod.scan(message(['meme']).m, s))?.key, 'extremist', 'the other rule still works there');
+  });
+
+  await test('text on pictures: a meme caption gets a second pass with only its white letters; Tesseract reads for real', async () => {
+    const { createCanvas: cc } = require('@napi-rs/canvas');
+    const meme = cc(800, 500); const x = meme.getContext('2d');
+    x.fillStyle = '#3a5a40'; x.fillRect(0, 0, 800, 500); x.font = 'bold 72px sans-serif'; x.fillStyle = '#fff'; x.fillText('ПУТИН', 200, 120);
+    assert.strictEqual((await imageText._test.prepare(meme.toBuffer('image/png'))).length, 2, 'the white mask pass');
+    assert.strictEqual((await imageText._test.prepare(png('#ffffff'))).length, 1, 'a white page is read once');
+    assert.deepStrictEqual(await imageText._test.prepare(Buffer.from('not a picture')), []);
+    const page = cc(900, 300); const y = page.getContext('2d');
+    y.fillStyle = '#fff'; y.fillRect(0, 0, 900, 300); y.font = '48px sans-serif'; y.fillStyle = '#000'; y.fillText('Зеленский и Трамп', 60, 160);
+    imageText._test.setRead(realRead);
+    try {
+      const text = await imageText.textOf(page.toBuffer('image/png'));
+      assert(require('../bot/utils/politics').containsPolitics(text), 'read: ' + text);
+    } finally { imageText._test.stop(); imageText._test.setRead(async () => { ocrReads++; return ocrSays; }); }
+  });
+
   await test('the panel: the «Картинки (ИИ)» block shows the state, saves the settings; the rule has its own punishment', async () => {
     const express = require('express'); const app = express();
     app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views'));
@@ -450,12 +515,13 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
       const foreign = await db.BannedImage.create({ guildId: '999', hashes: '0000000000000000' });
       await fetch(`${base}/automod/banned/${foreign.id}/delete`, { method: 'POST', redirect: 'manual' });
       assert.strictEqual(await db.BannedImage.count({ where: { id: foreign.id } }), 1, 'another server\'s entry stays');
-      const body = new URLSearchParams({ img_enabled: 'on', img_sexual: 'on', img_suggestive: 'on', img_level: 'strict', img_links: 'on', automodAction: 'delete' });
+      const body = new URLSearchParams({ img_enabled: 'on', img_sexual: 'on', img_suggestive: 'on', img_level: 'strict', img_links: 'on', img_text: 'on', automodAction: 'delete' });
       const r = await fetch(`${base}/automod`, { method: 'POST', body, redirect: 'manual' });
       assert.strictEqual(r.status, 302);
       const s = await db.GuildSettings.findOne({ where: { guildId: G } });
       const cfg = mc.read(s, 'images');
       assert.strictEqual(cfg.suggestive, true);
+      assert.strictEqual(cfg.text, true, 'text on pictures saved'); assert(/name="img_text"/.test(html) && /Текст на картинках/.test(html), 'the text switch');
       assert(/name="img_suggestive"/.test(html), 'the «revealing» switch');
       assert.deepStrictEqual({ e: cfg.enabled, sx: cfg.sexual, v: cfg.violence, sh: cfg.selfHarm, l: cfg.level, n: cfg.allowNsfwChannels, k: cfg.links }, { e: true, sx: true, v: false, sh: false, l: 'strict', n: false, k: true });
       // turning gore on starts CLIP's download at once
@@ -468,6 +534,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     } finally { srv.close(); }
   });
 
+  imageText._test.setRead(realRead); imageText._test.stop();
   imageClip._test.setEmbed(realClip); imageVit._test.setLook(realVit); fs.rmSync(clipDir, { recursive: true, force: true });
   results.forEach((r) => console.log(r));
   console.log(`\n${results.length - failed}/${results.length} passed`);

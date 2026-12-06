@@ -1,6 +1,6 @@
 {
   "name": "dark-bot",
-  "version": "3.38.0",
+  "version": "3.39.0",
   "description": "Discord bot: leveling, economy, moderation, reaction roles, temp voice, custom commands, music, YouTube/Twitch alerts + web dashboard",
   "main": "bot/index.js",
   "scripts": {
@@ -17,6 +17,8 @@
     "@napi-rs/canvas": "^1.0.9",
     "@tensorflow/tfjs": "^4.22.0",
     "@tensorflow/tfjs-backend-wasm": "^4.22.0",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/rus": "^1.0.0",
     "axios": "^1.7.7",
     "buffer": "^6.0.3",
     "compression": "^1.8.2",
@@ -36,6 +38,7 @@
     "play-dl": "^1.9.7",
     "sequelize": "^6.37.3",
     "sqlite3": "^6.0.1",
+    "tesseract.js": "^7.0.0",
     "umzug": "^3.8.3"
   },
   "devDependencies": {
