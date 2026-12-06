@@ -7148,5 +7148,7 @@
  "{0} (текст на картинке)": "{0} (text on a picture)",
  "Текст на картинках⟦0⟧⟦1⟧Бот читает надписи на мемах и скриншотах и проверяет их теми же правилами, что и сообщения: политика, нацистские коды, мат, запрещённые слова. Работает, только если эти правила включены выше.": "Text on pictures⟦0⟧⟦1⟧The bot reads captions on memes and screenshots and checks them with the same rules as messages: politics, nazi codes, profanity, banned words. Works only if those rules are on above.",
  "Чтение текста владелец бота отключил.": "The bot owner turned text reading off.",
- "Не установлено: владельцу бота нужно выполнить ⟦0⟧npm install⟦1⟧.": "Not installed: the bot owner needs to run ⟦0⟧npm install⟦1⟧."
+ "Не установлено: владельцу бота нужно выполнить ⟦0⟧npm install⟦1⟧.": "Not installed: the bot owner needs to run ⟦0⟧npm install⟦1⟧.",
+ "Быстрый режим включён.": "Fast mode is on.",
+ "Быстрый режим не установлен, поэтому проверка медленнее: владельцу бота нужно выполнить ⟦0⟧npm install⟦1⟧.": "Fast mode is not installed, so checks are slower: the bot owner needs to run ⟦0⟧npm install⟦1⟧."
 }

@@ -1,5 +1,24 @@
 [
  {
+  "bot": "3.40.1",
+  "panel": "3.66.1",
+  "date": "2026-12-06",
+  "botChanges": [
+   "Состояние быстрого режима нейросетей передаётся в панель"
+  ],
+  "panelChanges": [
+   "«Картинки (ИИ)»: видно, включён ли быстрый режим нейросетей"
+  ],
+  "en": {
+   "botChanges": [
+    "The state of the networks' fast mode is passed to the panel"
+   ],
+   "panelChanges": [
+    "«Pictures (AI)»: shows whether the networks' fast mode is on"
+   ]
+  }
+ },
+ {
   "bot": "3.40.0",
   "panel": "3.66.0",
   "date": "2026-12-06",

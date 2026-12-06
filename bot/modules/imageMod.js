@@ -62,7 +62,9 @@ function status() {
   try { clip = require('./imageClip').status(); } catch { /* not installed */ }
   try { ocr = require('./imageText').status(); } catch { /* not installed */ }
   try { vit = require('./imageVit').status(); } catch { /* not installed */ }
-  return { clip, vit, ocr, configured: localAvailable(), model: 'NSFWJS MobileNetV2 + ViT NSFW + CLIP ViT-B/32', ...state };
+  let native = false;
+  try { native = require('../utils/onnx').nativeInstalled(); } catch { /* not installed */ }
+  return { clip, vit, ocr, native, configured: localAvailable(), model: 'NSFWJS MobileNetV2 + ViT NSFW + CLIP ViT-B/32', ...state };
 }
 function noteError(msg) {
   const first = state.lastError !== msg || Date.now() - (state.lastErrorAt || 0) > 10 * 60_000; // one log line per error per 10 min

@@ -531,6 +531,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
       assert(/rule_images_action/.test(html), 'the rule in «Особое наказание»');
       assert(/Нейросети работают на сервере бота/.test(html) && /никуда не отправляется/.test(html) && /Модель CLIP готова/.test(html), 'the built-in networks are explained');
       assert(!/OpenAI|OPENAI/.test(html), 'no word of OpenAI');
+      assert(/Быстрый режим включён/.test(html), 'the native runtime is shown');
       assert(/name="img_violence"/.test(html) && /name="img_selfHarm"/.test(html), 'gore and self-harm switches');
       assert(/Последняя проверка|Работает: проверено/.test(html), 'the state');
       assert(/name="img_extremism"/.test(html) && /Нацистская символика/.test(html), 'the nazi symbols switch');
