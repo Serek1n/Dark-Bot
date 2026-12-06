@@ -1,5 +1,28 @@
 [
  {
+  "bot": "3.41.0",
+  "panel": "3.67.0",
+  "date": "2026-12-06",
+  "botChanges": [
+   "«Ban picture» удаляет и отзеркаленные копии (55 из 55; с подписью — 52 из 55)",
+   "Старые баны получают отпечатки зеркала из своей миниатюры — ничего банить заново",
+   "В причине удаления ИИ виден угол картинки, где найдено нарушение"
+  ],
+  "panelChanges": [
+   "Описание «Ban picture» упоминает отзеркаленные копии"
+  ],
+  "en": {
+   "botChanges": [
+    "«Ban picture» also removes mirrored copies (55 of 55; with a caption — 52 of 55)",
+    "Old bans get mirrored fingerprints from their preview — nothing to ban again",
+    "An AI removal reason names the corner of the picture where the problem was found"
+   ],
+   "panelChanges": [
+    "The «Ban picture» description mentions mirrored copies"
+   ]
+  }
+ },
+ {
   "bot": "3.40.1",
   "panel": "3.66.1",
   "date": "2026-12-06",

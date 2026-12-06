@@ -246,6 +246,8 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     try {
       const m = message(['shot']); const v = await imageMod.scan(m.m, settingsWith({ suggestive: true }));
       assert.strictEqual(v?.key, 'suggestive'); assert(m.log.deleted);
+      assert.strictEqual(v.at, 4, 'found in the lower right part');
+      assert(/откровенная картинка \(ИИ, 90%, правый нижний угол\)/.test(m.log.notices[0]), 'the moderator sees where: ' + m.log.notices[0]);
     } finally { imageMod._test.setLocalClassifier(old); imageMod._test.cache.clear(); delete PICS.shot; }
   });
 
@@ -317,7 +319,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
   const copyOf = async (canvas, fn) => { const c = createCanvas(canvas.width, canvas.height); fn(c.getContext('2d'), canvas); return c; };
   const imageBans = require('../bot/modules/imageBans');
 
-  await test('banned pictures: copies (recompressed, resized, captioned, on bars) are removed, other pictures stay', async () => {
+  await test('banned pictures: copies (recompressed, resized, captioned, on bars, mirrored) are removed, other pictures stay', async () => {
     const original = meme(42);
     const r = await imageBans.ban(G, original.toBuffer('image/png'), 'MOD');
     assert(r.ok && !r.already);
@@ -328,7 +330,8 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
       half: (await copyOf({ width: W / 2, height: H / 2 }, (x) => x.drawImage(original, 0, 0, W / 2, H / 2))).toBuffer('image/png'),
       caption: (await copyOf(original, (x) => { x.drawImage(original, 0, 0); x.fillStyle = '#fff'; x.fillRect(0, H * 0.85, W, H * 0.15); x.fillStyle = '#000'; x.font = 'bold 50px sans-serif'; x.fillText('КТО ЭТО', 20, H * 0.97); })).toBuffer('image/png'),
       bars: (await copyOf({ width: W, height: H * 1.3 }, (x) => { x.fillStyle = '#fff'; x.fillRect(0, 0, W, H * 1.3); x.drawImage(original, 0, H * 0.15); })).toBuffer('image/png'),
-      crop: (await copyOf({ width: W * 0.9, height: H * 0.9 }, (x) => x.drawImage(original, W * 0.05, H * 0.05, W * 0.9, H * 0.9, 0, 0, W * 0.9, H * 0.9))).toBuffer('image/png')
+      crop: (await copyOf({ width: W * 0.9, height: H * 0.9 }, (x) => x.drawImage(original, W * 0.05, H * 0.05, W * 0.9, H * 0.9, 0, 0, W * 0.9, H * 0.9))).toBuffer('image/png'),
+      mirror: (await copyOf(original, (x) => { x.translate(W, 0); x.scale(-1, 1); x.drawImage(original, 0, 0); })).toBuffer('image/png')
     };
     const before = sent.length;
     for (const [name, buf] of Object.entries(copies)) {
@@ -346,7 +349,12 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     }
     assert.strictEqual(sent.length, before, 'nothing was sent anywhere');
     const row = await db.BannedImage.findOne({ where: { guildId: G } });
-    assert.strictEqual(row.hits, 5); assert(/^data:image\/jpeg;base64,/.test(row.thumb), 'a small preview for the panel');
+    assert.strictEqual(row.hits, 6); assert(/^data:image\/jpeg;base64,/.test(row.thumb), 'a small preview for the panel');
+    // a ban made before mirrored copies were caught: its mirrored fingerprints are made from its preview, once, and saved
+    const old = String(row.hashes).split(':').slice(0, 4).join(':');
+    await row.update({ hashes: old }); imageBans._test.cache.clear();
+    const mm = message(['mirror']); assert.strictEqual((await imageMod.scan(mm.m, settingsWith({ enabled: false })))?.key, 'banned', 'an old ban catches a mirrored copy');
+    await row.reload(); assert(String(row.hashes).split(':').length > 4, 'the new fingerprints were saved');
     // automod off: nothing is removed
     const off = message(['jpeg']); assert.strictEqual(await imageMod.scan(off.m, settingsWith({ enabled: false }, { automodEnabled: false })), null);
   });
@@ -391,7 +399,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     assert.strictEqual(v?.key, 'violence', JSON.stringify(v)); assert(bad.log.deleted); assert(/жестокостью или кровью/.test(bad.log.notices[0]));
     assert(!looks.includes('nsfw'), 'NSFWJS is not asked when only CLIP categories are on');
     const scores = await imageClip.score(PICS.blue);
-    assert.deepStrictEqual(Object.keys(scores).sort(), ['extremism', 'selfHarm', 'violence']);
+    assert.deepStrictEqual(Object.keys(scores).sort(), ['at', 'extremism', 'selfHarm', 'violence']); // at: where each was highest
     assert(scores.violence > 0.5 && scores.extremism < 0.2 && scores.selfHarm < 0.5, JSON.stringify(scores));
     const fine = message(['green']); assert.strictEqual(await imageMod.scan(fine.m, settingsWith({ violence: true, selfHarm: true, extremism: true })), null); assert(!fine.log.deleted);
   });

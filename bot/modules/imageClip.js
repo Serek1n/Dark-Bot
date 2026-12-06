@@ -79,7 +79,7 @@ function inputOf(img, [sx, sy, sw, sh]) {
 let embed = (pixels) => thread.run({ pixels: pixels.buffer }, [pixels.buffer]);
 
 /**
- * The scores of a picture (0…1), the highest of its views: { extremism, violence, selfHarm }. null: the model is not on disk yet (its download
+ * The scores of a picture (0…1), the highest of its views: { extremism, violence, selfHarm, at: { category: region } }. null: the model is not on disk yet (its download
  * starts in the background — the picture is let through rather than waiting for 89 MB), CLIP is off or not installed.
  */
 async function score(buf) {
@@ -96,9 +96,10 @@ async function score(buf) {
     for (const [x, y] of [[0, 0], [W - w, 0], [0, H - h], [W - w, H - h]]) regions.push([x, y, w, h]);
   }
   const best = Object.fromEntries(Object.keys(KINDS).map((k) => [k, 0]));
-  for (const r of regions) {
-    const sh = sharesOf(await embed(inputOf(img, r)));
-    for (const [cat, kind] of Object.entries(KINDS)) best[cat] = Math.max(best[cat], sh[kind] || 0);
+  best.at = {}; // the region of each category's highest score (0 the whole, 1–4 the corners)
+  for (let i = 0; i < regions.length; i++) {
+    const sh = sharesOf(await embed(inputOf(img, regions[i])));
+    for (const [cat, kind] of Object.entries(KINDS)) if ((sh[kind] || 0) > best[cat]) { best[cat] = sh[kind]; best.at[cat] = i; }
   }
   return best;
 }

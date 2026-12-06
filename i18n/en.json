@@ -7073,7 +7073,7 @@
  "картинка 18+": "an 18+ picture",
  "картинка с жестокостью или кровью": "a picture with violence or blood",
  "картинка о самоповреждении": "a picture of self-harm",
- "{0} (ИИ, {1}%)": "{0} (AI, {1}%)",
+ "{0} (ИИ, {1}%{2})": "{0} (AI, {1}%{2})",
  "Картинки (ИИ)⟦0⟧Нейросеть смотрит картинки в сообщениях": "Pictures (AI)⟦0⟧A neural network looks at the pictures in messages",
  "Последняя проверка не удалась: ⟦0⟧ (⟦1⟧). Картинки, которые не удалось проверить, бот пропускает.": "The last check failed: ⟦0⟧ (⟦1⟧). Pictures that could not be checked are let through.",
  "Работает: проверено картинок — ⟦0⟧, удалено — ⟦1⟧⟦2⟧.": "Working: pictures checked — ⟦0⟧, removed — ⟦1⟧⟦2⟧.",
@@ -7111,7 +7111,7 @@
  "запрещённая картинка": "a banned picture",
  "Мемы без надписей и отсылки нейросеть не понимает — такие картинки запрещайте вручную: ⟦0⟧Запрещённые картинки⟦1⟧.": "The network does not get memes without captions or references — ban such pictures by hand: ⟦0⟧Banned pictures⟦1⟧.",
  "Запрещённые картинки⟦0⟧⟦1⟧ из": "Banned pictures⟦0⟧⟦1⟧ of",
- "Правый клик по сообщению → «Приложения» → «Ban picture». Сообщение удаляется, а копии картинки бот дальше удаляет сам — даже пережатые, уменьшенные, с подписью или на полях — с наказанием правила «Картинки (ИИ)». Нейросеть для этого не нужна, но автомодерация должна быть включена. Команда доступна тем, у кого есть право «Управлять сообщениями».": "Right-click a message → «Apps» → «Ban picture». The message is removed, and from then on the bot removes copies of the picture by itself — even recompressed, resized, with a caption or on bars — with the punishment of the «Pictures (AI)» rule. No neural network is needed for this, but automod must be on. The command is available to members with the «Manage Messages» permission.",
+ "Правый клик по сообщению → «Приложения» → «Ban picture». Сообщение удаляется, а копии картинки бот дальше удаляет сам — даже пережатые, уменьшенные, отзеркаленные, с подписью или на полях — с наказанием правила «Картинки (ИИ)». Нейросеть для этого не нужна, но автомодерация должна быть включена. Команда доступна тем, у кого есть право «Управлять сообщениями».": "Right-click a message → «Apps» → «Ban picture». The message is removed, and from then on the bot removes copies of the picture by itself — even recompressed, resized, mirrored, with a caption or on bars — with the punishment of the «Pictures (AI)» rule. No neural network is needed for this, but automod must be on. The command is available to members with the «Manage Messages» permission.",
  "Пока ничего не запрещено.": "Nothing is banned yet.",
  "Запрещённая картинка": "Banned picture",
  "нет превью": "no preview",
@@ -7150,5 +7150,9 @@
  "Чтение текста владелец бота отключил.": "The bot owner turned text reading off.",
  "Не установлено: владельцу бота нужно выполнить ⟦0⟧npm install⟦1⟧.": "Not installed: the bot owner needs to run ⟦0⟧npm install⟦1⟧.",
  "Быстрый режим включён.": "Fast mode is on.",
- "Быстрый режим не установлен, поэтому проверка медленнее: владельцу бота нужно выполнить ⟦0⟧npm install⟦1⟧.": "Fast mode is not installed, so checks are slower: the bot owner needs to run ⟦0⟧npm install⟦1⟧."
+ "Быстрый режим не установлен, поэтому проверка медленнее: владельцу бота нужно выполнить ⟦0⟧npm install⟦1⟧.": "Fast mode is not installed, so checks are slower: the bot owner needs to run ⟦0⟧npm install⟦1⟧.",
+ "левый верхний угол": "top left corner",
+ "правый верхний угол": "top right corner",
+ "левый нижний угол": "bottom left corner",
+ "правый нижний угол": "bottom right corner"
 }

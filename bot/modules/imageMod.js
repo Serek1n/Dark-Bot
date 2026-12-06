@@ -148,6 +148,8 @@ async function download(url) {
   return Buffer.from(res.data);
 }
 
+// where on a picture its views are: the whole, then the four corners (as views() and imageClip.js cut them)
+const PLACES = ['', 'левый верхний угол', 'правый верхний угол', 'левый нижний угол', 'правый нижний угол'];
 const TILE_FROM = 300; // from 300 px a picture (a screenshot, a stream preview) is also looked at in four overlapping parts
 /**
  * What the built-in model looks at: the whole picture and, when it is big, its four corners (60 % of each side), each
@@ -211,6 +213,7 @@ async function localScoresOf(list, buf, { min = FLAG_FROM, keys = NSFW_KEYS } = 
       if (!big[i] || await vit.nsfwOf(big[i]) < vit.AGREE) continue;
     }
     for (const k of Object.keys(out)) out[k] = Math.max(out[k], s[k]);
+    out.at = { sexual: i, suggestive: i }; // which view: the moderator sees where
     break; // a confirmed view: the picture breaks the rule
   }
   return out;
@@ -226,7 +229,7 @@ function verdict(cfg, scores, { nsfwChannel = false } = {}) {
     if ((key === 'sexual' || key === 'suggestive') && nsfwChannel && cfg.allowNsfwChannels) continue;
     if (key === 'suggestive' && worst?.key === 'sexual') continue; // 18+ is the more exact reason
     const score = Math.max(0, ...c.scores.map((n) => Number(scores?.[n]) || 0));
-    if (score >= min && (!worst || score > worst.score)) worst = { key, reason: c.reason, score };
+    if (score >= min && (!worst || score > worst.score)) worst = { key, reason: c.reason, score, at: scores?.at?.[key] || 0 };
   }
   return worst;
 }
@@ -245,9 +248,8 @@ async function scoresOf(buf, guildId, { main = true, clip = false, level = 'norm
   try {
     // the two models work in their own threads at the same time: the wait is the longer one, not the sum
     const [nsfw, x] = await Promise.all([main ? localScoresOf(input, buf, { min, keys }) : {}, clip ? require('./imageClip').score(buf) : {}]);
-    const scores = { ...nsfw };
+    const scores = { ...nsfw, ...(x || {}), at: { ...nsfw.at, ...x?.at } };
     const complete = x !== null; // CLIP's model is still downloading: not remembered
-    if (x) Object.assign(scores, x);
     state.checked++; state.lastOk = Date.now(); state.lastError = null;
     if (complete) remember(key, scores);
     return scores;
@@ -343,7 +345,7 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
         const v = scores && verdict(cfg, scores, { nsfwChannel });
         if (v) {
           state.flagged++;
-          await automod.handleViolation(settings, message, `${v.reason} (ИИ, ${Math.round(v.score * 100)}%)`, 'images');
+          await automod.handleViolation(settings, message, `${v.reason} (ИИ, ${Math.round(v.score * 100)}%${v.at ? `, ${PLACES[v.at]}` : ''})`, 'images');
           return v;
         }
       }
