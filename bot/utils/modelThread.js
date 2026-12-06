@@ -15,7 +15,7 @@ function create({ file, workerData = undefined, idleMs = 30 * 60_000, jobMs = 60
   function get() {
     if (worker) return worker;
     const { Worker } = require('worker_threads');
-    const w = new Worker(path.resolve(file), { workerData, resourceLimits: { maxOldGenerationSizeMb: memoryMb } });
+    const w = new Worker(path.resolve(file), { workerData: typeof workerData === 'function' ? workerData() : workerData, resourceLimits: { maxOldGenerationSizeMb: memoryMb } });
     w.unref();
     w.on('message', ({ id, result, error: msg }) => {
       const p = pending.get(id);

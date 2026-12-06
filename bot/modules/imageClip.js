@@ -12,8 +12,6 @@
 // after 30 minutes without pictures). It does not get memes or hints — only what it can see.
 const fs = require('fs');
 const path = require('path');
-const crypto = require('crypto');
-const logger = require('../utils/logger');
 
 const MODEL = {
   file: 'clip-vit-b32-vision-q8.onnx',
@@ -26,55 +24,17 @@ const STD = [0.26862954, 0.26130258, 0.27577711];
 const SIDE = 224;
 const TILE_FROM = 600; // a bigger picture is also looked at in four parts (a small symbol on a big screenshot)
 
-const modelsDir = () => process.env.IMAGE_MOD_MODELS_DIR || path.join(__dirname, '..', '..', 'data', 'models');
-const modelPath = () => path.join(modelsDir(), MODEL.file);
 const allowed = () => String(process.env.IMAGE_MOD_CLIP || '').trim().toLowerCase() !== 'off';
 const installed = () => { try { require.resolve('onnxruntime-web'); return true; } catch { return false; } };
-
-const state = { download: null, lastError: null }; // download: null | 'running' | 'done'
+const modelFile = require('../utils/modelFile').create({ ...MODEL, name: 'CLIP', mirror: () => process.env.IMAGE_MOD_CLIP_URL });
+const state = modelFile.state;
 function status() {
-  let ready = false;
-  try { ready = fs.statSync(modelPath()).size === MODEL.bytes; } catch { /* not there yet */ }
-  return { allowed: allowed(), installed: installed(), ready, downloading: state.download === 'running', lastError: state.lastError };
+  return { allowed: allowed(), installed: installed(), ...modelFile.status() };
 }
-
-// ---- the model file: downloaded once, checked by its hash ----
-let downloading = null;
-function ensureModel() {
-  if (status().ready) return Promise.resolve(modelPath());
-  if (downloading) return downloading;
-  downloading = (async () => {
-    state.download = 'running';
-    const axios = require('axios');
-    fs.mkdirSync(modelsDir(), { recursive: true });
-    const part = modelPath() + '.part';
-    try {
-      const res = await axios.get(process.env.IMAGE_MOD_CLIP_URL || MODEL.url, { responseType: 'stream', timeout: 60_000, maxContentLength: MODEL.bytes + 1024, maxRedirects: 5 });
-      const hash = crypto.createHash('sha256'); let size = 0;
-      await new Promise((resolve, reject) => {
-        const out = fs.createWriteStream(part);
-        res.data.on('data', (c) => { size += c.length; hash.update(c); if (size > MODEL.bytes) res.data.destroy(new Error('файл модели больше ожидаемого')); });
-        res.data.on('error', reject); out.on('error', reject); out.on('finish', resolve);
-        res.data.pipe(out);
-      });
-      const sum = hash.digest('hex');
-      if (sum !== MODEL.sha256 || size !== MODEL.bytes) throw new Error('файл модели не совпал с ожидаемым (контрольная сумма)');
-      fs.renameSync(part, modelPath());
-      state.download = 'done'; state.lastError = null;
-      logger.info('Image moderation: CLIP model downloaded');
-      return modelPath();
-    } catch (err) {
-      fs.rmSync(part, { force: true });
-      state.download = null;
-      state.lastError = `не удалось скачать модель CLIP: ${err?.response?.status ? `ответ ${err.response.status}` : err.message}`;
-      throw Object.assign(new Error(state.lastError), { code: 'ELOCAL' });
-    } finally { downloading = null; }
-  })();
-  return downloading;
-}
+const ensureModel = () => modelFile.ensure();
 
 const thread = require('../utils/modelThread').create({
-  file: path.join(__dirname, 'imageClipWorker.js'), workerData: { modelPath: modelPath() }, memoryMb: 256,
+  file: path.join(__dirname, 'imageClipWorker.js'), workerData: () => ({ modelPath: modelFile.file() }), memoryMb: 256,
   error: (msg) => Object.assign(new Error(`CLIP: ${msg}`), { code: 'ELOCAL' })
 });
 
