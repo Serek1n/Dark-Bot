@@ -12,7 +12,7 @@ const router = express.Router();
 
 // ---- Automod ----
 router.get('/:guildId/automod', ensureGuildAccess, async (req, res) => {
-  const [guild, settings, channels, roles, banned] = await Promise.all([getGuild(req.params.guildId), getSettings(req.params.guildId), getGuildChannels(req.params.guildId), getGuildRoles(req.params.guildId), imageBans.list(req.params.guildId)]);
+  const [guild, settings, channels, roles, banned, allowed] = await Promise.all([getGuild(req.params.guildId), getSettings(req.params.guildId), getGuildChannels(req.params.guildId), getGuildRoles(req.params.guildId), imageBans.list(req.params.guildId), imageBans.list(req.params.guildId, 'allow')]);
   res.render('dashboard/automod', {
     guild, settings, channels, roles,
     bannedWords: parseWords(settings.automodBannedWords),
@@ -21,7 +21,7 @@ router.get('/:guildId/automod', ensureGuildAccess, async (req, res) => {
     ignoredRoles: parseWords(settings.automodIgnoredRoles),
     filters: FILTERS, ruleCfg: (() => { try { const v = JSON.parse(settings.automodRules || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; } })(),
     imgCfg: mc.read(settings, 'images'), imgStatus: imageMod.status(),
-    banned, bannedMax: imageBans.MAX_PER_GUILD,
+    banned, allowed, bannedMax: imageBans.MAX_PER_GUILD,
     active: 'automod'
   });
 });
@@ -82,10 +82,10 @@ router.post('/:guildId/automod', ensureGuildAccess, async (req, res) => {
   res.redirect(saved(req.params.guildId, 'automod'));
 });
 
-// «Запрещённые картинки»: allow a picture again
+// «Запрещённые картинки» / «Разрешённые картинки»: take a picture off its list (?list=allowed for the second)
 router.post('/:guildId/automod/banned/:id/delete', ensureGuildAccess, async (req, res) => {
   await imageBans.unban(req.params.guildId, Number(req.params.id) || 0);
-  res.redirect(saved(req.params.guildId, 'automod', 'deleted') + '#banned');
+  res.redirect(saved(req.params.guildId, 'automod', 'deleted') + (req.query.list === 'allowed' ? '#allowed' : '#banned'));
 });
 
 module.exports = router;

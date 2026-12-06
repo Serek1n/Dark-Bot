@@ -4,6 +4,8 @@
 // close to the banned one in at least one pair (at most MAX_DISTANCE of the 64 bits differ; different pictures differ in
 // ~28). Tried on screenshots: no different picture came closer than 14.
 // Works with no network and no AI: cheap enough to run on every picture of a server that banned something.
+// «Allow picture» is the other side of the same list (kind 'allow'): the copies of a picture a moderator allowed are never
+// removed by the AI — a mistake of the networks is fixed at once, with no retraining. A ban wins over an allow.
 const db = require('../../db');
 
 const MAX_PER_GUILD = 500;
@@ -124,16 +126,16 @@ async function addMirrors(row) {
 const OLD_COUNTS = new Set([4, 8]); // whole + middles, with and without bars — and no mirrored ones
 
 // ---- per server, the banned fingerprints in memory ----
-const cache = new Map(); // guildId -> { at, list: [{ id, fp: [whole, middle] }] }
-async function listOf(guildId) {
+const cache = new Map(); // guildId -> { at, list: [{ id, kind, fp: [whole, middle, …] }] }
+async function allOf(guildId) {
   const c = cache.get(guildId);
   if (c && Date.now() - c.at < CACHE_MS) return c.list;
-  const rows = await db.BannedImage.findAll({ where: { guildId }, attributes: ['id', 'hashes', 'thumb'] });
+  const rows = await db.BannedImage.findAll({ where: { guildId }, attributes: ['id', 'hashes', 'thumb', 'kind', [db.sequelize.literal('CASE WHEN orb IS NULL THEN 0 ELSE 1 END'), 'hasOrb']], order: [['id', 'ASC']] });
   const list = [];
   for (const r of rows) {
     const fp = String(r.hashes).split(':');
     if (OLD_COUNTS.has(fp.length)) fp.push(...await addMirrors(r));
-    list.push({ id: r.id, fp });
+    list.push({ id: r.id, kind: r.kind || 'ban', fp, hasOrb: Boolean(Number(r.get('hasOrb'))) });
   }
   cache.set(guildId, { at: Date.now(), list });
   if (cache.size > 5000) cache.delete(cache.keys().next().value);
@@ -141,13 +143,15 @@ async function listOf(guildId) {
 }
 const forget = (guildId) => cache.delete(guildId);
 
-/** Does this server ban any picture? (cheap: from memory after the first look) */
-async function any(guildId) { return (await listOf(guildId)).length > 0; }
+const listOf = async (guildId, kind = 'ban') => (await allOf(guildId)).filter((b) => b.kind === kind);
 
-/** The banned picture these fingerprints are a copy of: { id } or null. */
-async function match(guildId, fp) {
+/** Does this server ban (or allow) any picture? (cheap: from memory after the first look) */
+async function any(guildId, kind = 'ban') { return (await listOf(guildId, kind)).length > 0; }
+
+/** The banned (or allowed) picture these fingerprints are a copy of: { id, kind } or null. */
+async function match(guildId, fp, kind = 'ban') {
   if (!fp) return null;
-  for (const b of await listOf(guildId)) if (close(fp, b.fp)) return b;
+  for (const b of await listOf(guildId, kind)) if (close(fp, b.fp)) return b;
   return null;
 }
 
@@ -156,16 +160,50 @@ async function hit(id) { await db.BannedImage.increment('hits', { where: { id } 
 /**
  * Bans a picture on a server. { ok, id, already } or { ok: false, why }.
  */
-async function ban(guildId, buf, addedBy) {
+async function ban(guildId, buf, addedBy, kind = 'ban') {
   const fp = await fingerprints(buf, { all: true });
   if (!fp) return { ok: false, why: 'not-a-picture' };
-  const same = await match(guildId, fp);
-  if (same) return { ok: true, id: same.id, already: true };
-  if ((await listOf(guildId)).length >= MAX_PER_GUILD) return { ok: false, why: 'full' };
-  const row = await db.BannedImage.create({ guildId, hashes: fp.join(':'), thumb: await thumbOf(buf), addedBy: addedBy || null });
+  const same = await match(guildId, fp, kind);
+  if (same) {
+    // banned before keypoints were made: banning it again adds them
+    if (kind === 'ban' && !same.hasOrb) {
+      const orb = await keypoints().featuresOf(buf).catch(() => null);
+      if (orb) { await db.BannedImage.update({ orb }, { where: { id: same.id } }); forget(guildId); }
+    }
+    return { ok: true, id: same.id, already: true };
+  }
+  // the same picture on the other list moves over: a moderator changed their mind
+  const other = await match(guildId, fp, kind === 'ban' ? 'allow' : 'ban');
+  // a banned picture's keypoints catch its cut-out and turned copies (imageKeypoints.js); an allowed one needs none
+  const orb = kind === 'ban' ? await keypoints().featuresOf(buf).catch(() => null) : null;
+  if (other) {
+    await db.BannedImage.update({ kind, hits: 0, addedBy: addedBy || null, orb }, { where: { id: other.id } });
+    forget(guildId);
+    return { ok: true, id: other.id, already: false, moved: true };
+  }
+  if ((await listOf(guildId, kind)).length >= MAX_PER_GUILD) return { ok: false, why: 'full' };
+  const row = await db.BannedImage.create({ guildId, hashes: fp.join(':'), thumb: await thumbOf(buf), addedBy: addedBy || null, kind, orb });
   forget(guildId);
   return { ok: true, id: row.id, already: false };
 }
+const keypoints = () => require('./imageKeypoints');
+/**
+ * The second check of the banned list: the banned picture this one is a copy of by its keypoints — cut out, turned,
+ * put into a screenshot (imageKeypoints.js) — { id, kind } or null. Bans made before have no keypoints and are skipped.
+ */
+async function matchKeypoints(guildId, buf) {
+  const list = (await listOf(guildId, 'ban')).filter((b) => b.hasOrb);
+  if (!list.length || !keypoints().usable()) return null;
+  const load = async (ids) => {
+    const rows = await db.BannedImage.findAll({ where: { guildId, id: ids }, attributes: ['id', 'orb'] });
+    return new Map(rows.map((r) => [r.id, r.orb]));
+  };
+  const id = await keypoints().match(buf, list, load);
+  return id ? list.find((b) => b.id === id) || null : null;
+}
+
+/** «Allow picture»: the AI never removes this picture's copies on the server. Same answers as ban(). */
+const allow = (guildId, buf, addedBy) => ban(guildId, buf, addedBy, 'allow');
 
 async function unban(guildId, id) {
   const n = await db.BannedImage.destroy({ where: { guildId, id } });
@@ -173,8 +211,8 @@ async function unban(guildId, id) {
   return n > 0;
 }
 
-async function list(guildId) {
-  return db.BannedImage.findAll({ where: { guildId }, order: [['createdAt', 'DESC']] });
+async function list(guildId, kind = 'ban') {
+  return db.BannedImage.findAll({ where: { guildId, kind }, order: [['createdAt', 'DESC']] });
 }
 
-module.exports = { fingerprints, distance, close, any, match, hit, ban, unban, list, MAX_PER_GUILD, MAX_DISTANCE, _test: { cache, phash, content, middle, thumbOf, mirrorsOf } };
+module.exports = { fingerprints, distance, close, any, match, matchKeypoints, hit, ban, allow, unban, list, MAX_PER_GUILD, MAX_DISTANCE, _test: { cache, phash, content, middle, thumbOf, mirrorsOf } };

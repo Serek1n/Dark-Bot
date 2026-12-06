@@ -11,7 +11,9 @@ module.exports = (sequelize) => {
       hashes: { type: DataTypes.STRING(255), allowNull: false }, // perceptual hashes joined by «:», 16 hex digits each
       thumb: { type: DataTypes.TEXT, allowNull: true }, // data:image/jpeg;base64,… (at most 96 px)
       addedBy: { type: DataTypes.STRING, allowNull: true },
-      hits: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 } // copies removed since
+      hits: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 }, // copies removed (allowed: let through) since
+      kind: { type: DataTypes.STRING(8), allowNull: false, defaultValue: 'ban' }, // 'ban' («Ban picture») or 'allow' («Allow picture»)
+      orb: { type: DataTypes.TEXT, allowNull: true } // a banned picture's keypoints (bot/modules/imageKeypoints.js), ~50 KB
     },
     { sequelize, modelName: 'BannedImage', tableName: 'banned_images', indexes: [{ fields: ['guildId'] }] }
   );

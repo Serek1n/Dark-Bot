@@ -1,5 +1,36 @@
 [
  {
+  "bot": "3.42.0",
+  "panel": "3.68.0",
+  "date": "2026-12-06",
+  "botChanges": [
+   "Новая команда «Allow picture»: ИИ больше не трогает эту картинку и её копии",
+   "Бан побеждает разрешение; картинка переходит между списками, а не дублируется",
+   "«Ban picture» ловит вырезанный кусок (52 из 55), угол (44 из 55) и поворот (55 из 55)",
+   "…и запрещённую картинку внутри скриншота (49 из 55); хеши ловили 0–6 из 55",
+   "Сверка по ключевым точкам: на 2970 парах разных картинок ни одного ложного удаления",
+   "Ключевые точки есть только у новых банов: старые картинки стоит забанить заново"
+  ],
+  "panelChanges": [
+   "Блок «Разрешённые картинки» со списком и кнопкой «Убрать»",
+   "Описание «Ban picture» упоминает вырезанные, повёрнутые копии и скриншоты"
+  ],
+  "en": {
+   "botChanges": [
+    "New «Allow picture» command: the AI no longer touches that picture and its copies",
+    "A ban wins over an allow; a picture moves between the lists, never doubled",
+    "«Ban picture» catches a cut-out part (52 of 55), a corner (44 of 55), turned (55 of 55)",
+    "…and the banned picture inside a screenshot (49 of 55); hashes caught 0–6 of 55",
+    "Keypoint check: no wrong removal on 2970 pairs of different pictures",
+    "Only new bans have keypoints: ban old pictures again to get it"
+   ],
+   "panelChanges": [
+    "An «Allowed pictures» block with the list and a «Remove» button",
+    "The «Ban picture» help mentions cut-out, turned copies and screenshots"
+   ]
+  }
+ },
+ {
   "bot": "3.41.0",
   "panel": "3.67.0",
   "date": "2026-12-06",

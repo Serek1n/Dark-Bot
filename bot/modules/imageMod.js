@@ -301,6 +301,11 @@ async function bansFor(settings, guildId) {
   try { return await require('./imageBans').any(guildId); } catch { return false; }
 }
 
+/** Does the server allow pictures by hand («Allow picture»)? */
+async function allowsFor(guildId) {
+  try { return await require('./imageBans').any(guildId, 'allow'); } catch { return false; }
+}
+
 /**
  * Checks the pictures of a message: first against the pictures moderators banned, then by the AI. A bad one removes the
  * message through automod (its punishment for «images», the exceptions of automod and of the rule). Never throws.
@@ -323,15 +328,21 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
       const isPreview = Boolean(p.preview);
       let buf;
       try { buf = await download(p.url); } catch { continue; }
-      if (bans) {
+      const allowed = cfg ? await allowsFor(message.guild.id) : false;
+      if (bans || allowed) {
         const ib = require('./imageBans');
-        const b = await ib.match(message.guild.id, await ib.fingerprints(buf));
+        const fp = await ib.fingerprints(buf);
+        // the hashes first (cheap); then the keypoints — a cut-out, turned or screenshotted copy
+        const b = bans ? (await ib.match(message.guild.id, fp)) || (await ib.matchKeypoints(message.guild.id, buf).catch(() => null)) : null;
         if (b) {
           state.banned++;
           ib.hit(b.id);
           await automod.handleViolation(settings, message, 'запрещённая картинка', 'images');
           return { key: 'banned', reason: 'запрещённая картинка', score: 1, id: b.id };
         }
+        // «Allow picture»: a moderator said this picture is fine — the AI does not look at its copies
+        const a = allowed ? await ib.match(message.guild.id, fp, 'allow') : null;
+        if (a) { ib.hit(a.id); continue; }
       }
       if (!cfg || (isPreview && !cfg.links)) continue; // the AI looks at link previews only with «links» on
       // the text is read in its own thread while the models look (it is the slowest part): the wait is the longer of the two

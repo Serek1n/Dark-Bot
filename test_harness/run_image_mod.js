@@ -382,11 +382,116 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     await cmd.execute({ ...yes.i, targetMessage: plain.m }); assert(/нет картинок/.test(JSON.stringify(replies.pop())));
   });
 
+  await test('banned pictures by keypoints: cut-out, turned and screenshotted copies are removed; same-UI screenshots stay', async () => {
+    const keypoints = require('../bot/modules/imageKeypoints');
+    assert(keypoints.usable(), 'OpenCV is installed');
+    // a «photo» with detail: shapes, lines and words — what keypoints are found on
+    const photo = (seed, w = 900, h = 700) => {
+      const c = meme(seed, w, h); const x = c.getContext('2d');
+      let r = seed * 31 + 7; const rnd = () => { r = (r * 16807) % 2147483647; return r / 2147483647; };
+      for (let i = 0; i < 160; i++) { x.fillStyle = `hsl(${Math.floor(rnd() * 360)},70%,${15 + Math.floor(rnd() * 70)}%)`; x.fillRect(rnd() * w, rnd() * h, 6 + rnd() * 40, 6 + rnd() * 40); }
+      x.lineWidth = 3; for (let i = 0; i < 40; i++) { x.strokeStyle = `hsl(${Math.floor(rnd() * 360)},80%,40%)`; x.beginPath(); x.moveTo(rnd() * w, rnd() * h); x.lineTo(rnd() * w, rnd() * h); x.stroke(); }
+      x.font = 'bold 34px sans-serif'; for (let i = 0; i < 12; i++) { x.fillStyle = i % 2 ? '#fff' : '#111'; x.fillText('КАДР ' + Math.floor(rnd() * 9999), rnd() * w * 0.8, 30 + rnd() * h * 0.9); }
+      return c;
+    };
+    // a Discord-like screenshot: the same sidebar and header every time, different content
+    const screenshot = (content) => {
+      const c = createCanvas(1600, 900); const x = c.getContext('2d');
+      x.fillStyle = '#313338'; x.fillRect(0, 0, 1600, 900); x.fillStyle = '#2b2d31'; x.fillRect(0, 0, 300, 900); x.fillRect(300, 0, 1300, 60);
+      x.font = '26px sans-serif'; x.fillStyle = '#b5bac1';
+      ['# общий', '# мемы', '# новости', '# правила', '# музыка', '# флуд', '# скриншоты', '# голос'].forEach((n, i) => x.fillText(n, 30, 120 + i * 60));
+      x.fillStyle = '#f2f3f5'; x.fillText('# мемы', 330, 40); x.fillText('Сервер друзей', 30, 40);
+      x.drawImage(content, 380, 140, 720, 560);
+      return c;
+    };
+    imageBans._test.cache.clear(); imageMod._test.cache.clear();
+    const KG = 'KP_GUILD';
+    const settings = (over) => settingsWith({ enabled: false }, over);
+    const at = (names) => { const m = message(names); m.m.guild.id = KG; m.m.guildId = KG; return m; };
+    const original = photo(901);
+    const r = await imageBans.ban(KG, original.toBuffer('image/png'), 'MOD');
+    const row = await db.BannedImage.findByPk(r.id);
+    assert(row.orb && row.orb.length > 1000, 'the keypoints are saved with the ban');
+    const W = original.width; const H = original.height;
+    const copies = {
+      cut60: (await copyOf({ width: W * 0.6, height: H * 0.6 }, (x) => x.drawImage(original, W * 0.2, H * 0.2, W * 0.6, H * 0.6, 0, 0, W * 0.6, H * 0.6))).toBuffer('image/png'),
+      corner: await (await copyOf({ width: W * 0.55, height: H * 0.55 }, (x) => x.drawImage(original, W * 0.45, H * 0.45, W * 0.55, H * 0.55, 0, 0, W * 0.55, H * 0.55))).encode('jpeg', 70),
+      turned: (await copyOf(original, (x) => { x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.translate(W / 2, H / 2); x.rotate(0.14); x.drawImage(original, -W / 2, -H / 2); })).toBuffer('image/png'),
+      inShot: await screenshot(original).encode('jpeg', 80)
+    };
+    for (const [name, buf] of Object.entries(copies)) {
+      PICS['kp_' + name] = buf;
+      assert.strictEqual(await imageBans.match(KG, await imageBans.fingerprints(buf)), null, name + ': the hashes alone miss it');
+      const m = at(['kp_' + name]);
+      assert.strictEqual((await imageMod.scan(m.m, settings()))?.key, 'banned', name); assert(m.log.deleted, name + ' removed');
+    }
+    await row.reload(); assert.strictEqual(row.hits, Object.keys(copies).length);
+    // other pictures — and other screenshots with the very same sidebar — stay
+    for (let seed = 1; seed <= 8; seed++) {
+      PICS['kp_other' + seed] = photo(seed * 131 + 3).toBuffer('image/png');
+      PICS['kp_shot' + seed] = screenshot(photo(seed * 577 + 11)).toBuffer('image/png');
+      for (const n of ['kp_other' + seed, 'kp_shot' + seed]) { const m = at([n]); assert.strictEqual(await imageMod.scan(m.m, settings()), null, n); assert(!m.log.deleted, n); }
+    }
+    // a screenshot banned: another screenshot of the same server is not its copy
+    // (the keypoints alone: a whole-screenshot ban is a case for them — the frame is the same, the picture in it is not)
+    await imageBans.ban(KG, screenshot(photo(4242)).toBuffer('image/png'), 'MOD');
+    for (let seed = 1; seed <= 8; seed++) assert.strictEqual(await imageBans.matchKeypoints(KG, PICS['kp_shot' + seed]), null, 'same UI, other content ' + seed);
+    // IMAGE_BAN_KEYPOINTS=off: the hashes only
+    process.env.IMAGE_BAN_KEYPOINTS = 'off';
+    try { assert.strictEqual(await imageMod.scan(at(['kp_cut60']).m, settings()), null, 'off'); } finally { delete process.env.IMAGE_BAN_KEYPOINTS; }
+    // a ban made before keypoints: skipped, nothing breaks
+    await row.update({ orb: null }); imageBans._test.cache.clear();
+    assert.strictEqual(await imageMod.scan(at(['kp_cut60']).m, settings()), null, 'an old ban has no keypoints');
+    assert.strictEqual((await imageMod.scan(at(['kp_turned']).m, settings())), null);
+    // banning it again adds them
+    const again = await imageBans.ban(KG, original.toBuffer('image/png'), 'MOD');
+    assert(again.already && again.id === row.id); await row.reload(); assert(row.orb, 'the keypoints are added');
+    assert.strictEqual((await imageMod.scan(at(['kp_cut60']).m, settings()))?.key, 'banned', 'caught again');
+    // the packing for the database survives the trip
+    const f = keypoints._test.unpack(keypoints._test.pack({ rows: 2, qw: 3, qh: 1, des: new Uint8Array(64).fill(7).buffer, pts: [1.5, 2, 3, 4], q: new Uint8Array([1, 2, 3]).buffer }));
+    assert.deepStrictEqual([f.rows, f.des.length, Array.from(f.pts), Array.from(f.q)], [2, 64, [1.5, 2, 3, 4], [1, 2, 3]]);
+    assert.strictEqual(keypoints._test.unpack('{"v":9}'), null);
+  });
+
   // ---- CLIP: nazi symbols, gore, self-harm ----
   const withClipDir = async (fn, { ready }) => {
     fakeModel(ready);
     try { await fn(); } finally { fakeModel(true); }
   };
+
+  await test('«Allow picture»: the AI never removes an allowed picture or its copies; a ban wins; the panel lists both', async () => {
+    const cmd = require('../bot/commands/moderation/allowPicture');
+    assert.strictEqual(cmd.data.toJSON().type, 3); assert.strictEqual(cmd.data.toJSON().name, 'Allow picture');
+    imageMod._test.cache.clear(); imageMod._test.hourly.clear(); imageBans._test.cache.clear();
+    // a «red» picture the AI takes for 18+; a moderator posts it and allows it
+    const pic = createCanvas(900, 600); const x = pic.getContext('2d'); x.fillStyle = '#ff0000'; x.fillRect(0, 0, 900, 600); x.fillStyle = '#ffffff'; x.font = 'bold 80px sans-serif'; x.fillText('ЗАКАТ', 300, 330);
+    PICS.sunset = pic.toBuffer('image/png'); PICS.sunsetCopy = await pic.encode('jpeg', 50);
+    const s = settingsWith({ violence: false, selfHarm: false });
+    const before = message(['sunset']); assert.strictEqual((await imageMod.scan(before.m, s))?.key, 'sexual', 'removed before the allow');
+    const replies = []; const target = message(['sunset']);
+    const i = { guildId: G, user: { id: 'MOD' }, memberPermissions: { has: () => true }, targetMessage: target.m, reply: async (r) => replies.push(r), deferReply: async () => {}, editReply: async (r) => replies.push(r) };
+    await cmd.execute({ ...i, memberPermissions: { has: () => false } }); assert(/Управлять сообщениями/.test(JSON.stringify(replies.pop())), 'moderators only');
+    await cmd.execute(i);
+    assert(/Разрешено картинок: 1/.test(JSON.stringify(replies.pop()))); assert(!target.m.log?.deleted && !target.log.deleted, 'the message stays');
+    imageMod._test.cache.clear(); const looked = looks.length;
+    const copy = message(['sunsetCopy']); assert.strictEqual(await imageMod.scan(copy.m, s), null, 'a copy is let through');
+    assert(!copy.log.deleted); assert.strictEqual(looks.length, looked, 'the AI did not even look');
+    const row = await db.BannedImage.findOne({ where: { guildId: G, kind: 'allow' } }); assert.strictEqual(row.hits, 1);
+    // a moderator changes their mind: «Ban picture» moves it to the banned list
+    const ban = require('../bot/commands/moderation/banPicture');
+    await ban.execute({ ...i, targetMessage: message(['sunset']).m });
+    assert.strictEqual(await db.BannedImage.count({ where: { guildId: G, kind: 'allow' } }), 0, 'moved, not doubled');
+    assert.strictEqual((await imageMod.scan(message(['sunsetCopy']).m, s))?.key, 'banned');
+    await cmd.execute(i); // and back
+    assert.strictEqual(await db.BannedImage.count({ where: { id: row.id, kind: 'allow' } }), 1);
+    // the panel: the allowed list with its own «remove» that keeps the banned list
+    const allowedRows = await imageBans.list(G, 'allow'); const bannedRows = await imageBans.list(G);
+    assert(allowedRows.length === 1 && bannedRows.every((b) => b.kind === 'ban'));
+    const ejs = fs.readFileSync('./web/views/dashboard/automod.ejs', 'utf8');
+    assert(/id="allowed"/.test(ejs) && /\?list=allowed/.test(ejs), 'the panel block');
+    assert.strictEqual(await imageBans.unban(G, row.id), true); imageBans._test.cache.clear();
+    assert.strictEqual((await imageMod.scan(message(['sunsetCopy']).m, s))?.key, 'sexual', 'checked again once removed from the list');
+  });
 
   await test('gore and self-harm: CLIP\'s descriptions; one look gives all three scores; a bloody picture is removed', async () => {
     assert(labels.vectors.gore.length >= 5 && labels.vectors.selfharm.length >= 4);
