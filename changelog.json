@@ -74,39 +74,6 @@
   }
  },
  {
-  "bot": "3.36.0",
-  "panel": "3.62.0",
-  "date": "2026-12-05",
-  "botChanges": [
-   "Автомодерация: правило «Нацистские коды и лозунги» — 1488, 14/88, «зиг хайль», 卐",
-   "Ловит и замаскированное: латиница, пробелы, повторы букв; 1488px и 21488 не считаются",
-   "Правило «Политика»: имена политиков, СВО, ZOV, лозунги и оскорбления сторон",
-   "Похожие слова не задевает: «натоптал», «трамплин», «лавровый», «Распутин»",
-   "Текстовые правила читают название публикации в форуме и превью ссылок (YouTube и др.)",
-   "Превью, появившееся после отправки, тоже проверяется",
-   "Политику на картинках нейросеть не ловит: любой текст кириллицей путает с политиками"
-  ],
-  "panelChanges": [
-   "Автомодерация: переключатели «Нацистские коды и лозунги» и «Политика»",
-   "Политика конфиденциальности бота: о чтении превью ссылок, названий публикаций и картинок"
-  ],
-  "en": {
-   "botChanges": [
-    "Automod: «Nazi codes and slogans» rule — 1488, 14/88, «sieg heil», 卐",
-    "Catches disguises: Latin letters, spaces, repeats; 1488px and 21488 do not count",
-    "«Politics» rule: politicians' names, the «SMO», ZOV, slogans and slurs of either side",
-    "Leaves look-alike words alone: «натоптал», «трамплин», «лавровый», «Распутин»",
-    "Text rules read the forum post title and link previews (YouTube and others)",
-    "A preview that appears after sending is checked as well",
-    "Politics on pictures is not detected: the model takes any Cyrillic text for politicians"
-   ],
-   "panelChanges": [
-    "Automod: «Nazi codes and slogans» and «Politics» switches",
-    "Bot privacy policy: reading link previews, post titles and pictures"
-   ]
-  }
- },
- {
   "bot": "3.35.0",
   "panel": "3.61.0",
   "date": "2026-12-05",
