@@ -227,9 +227,10 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
       assert.strictEqual(v?.key, 'sexual'); assert(bad.log.deleted, 'removed');
       const ok = message(['blue']); assert.strictEqual(await imageMod.scan(ok.m, settingsWith({ violence: false })), null, 'blue is not 18+');
       assert(!ok.log.deleted);
-      assert.strictEqual(jobs.length, 10, 'from 300 px: whole and in four parts');
+      // the fine one: whole and in four parts (from 300 px); the bad one: its whole view is confirmed, the rest is not needed
+      assert.strictEqual(jobs.length, 6, 'red: 1 view (a verdict ends the look), blue: 5');
       assert.strictEqual(sent.length, before, 'nothing was sent anywhere');
-      await imageMod.scan(message(['red']).m, settingsWith({})); assert.strictEqual(jobs.length, 10, 'the cache');
+      await imageMod.scan(message(['red']).m, settingsWith({})); assert.strictEqual(jobs.length, 6, 'the cache');
     } finally { imageMod._test.setLocalClassifier(old); imageMod._test.cache.clear(); }
   });
 
@@ -265,6 +266,31 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
       n = 0; imageMod._test.setLocalClassifier(async () => (n++ === 0 ? { Porn: 0.9 } : { Neutral: 1 })); imageMod._test.cache.clear();
       const whole = message(['blue']); assert.strictEqual((await imageMod.scan(whole.m, settingsWith({ violence: false, selfHarm: false })))?.key, 'sexual', 'the whole picture still counts');
     } finally { imageMod._test.setLocalClassifier(old); delete process.env.IMAGE_MOD_VIT; imageMod._test.cache.clear(); }
+  });
+
+  await test('the second opinion only where it can change the verdict: a score under the server\'s sensitivity is not asked about', async () => {
+    imageMod._test.cache.clear(); imageMod._test.hourly.clear(); looks.length = 0;
+    const old = imageMod._test.setLocalClassifier(async () => ({ Sexy: 0.5, Neutral: 0.5 })); // «revealing» 0.5
+    try {
+      // 18+ only: 0 of «sexual» — nothing to confirm
+      assert.strictEqual(await imageMod.scan(message(['red']).m, settingsWith({ violence: false, selfHarm: false })), null);
+      assert(!looks.includes('vit'), 'the ViT was not asked for 18+ alone');
+      // «revealing» at «normal» (0.6): 0.5 cannot break it; at «strict» (0.35) it can — then the ViT is asked
+      assert.strictEqual(await imageMod.scan(message(['red']).m, settingsWith({ suggestive: true, violence: false, selfHarm: false })), null);
+      assert(!looks.includes('vit'), 'not asked under the sensitivity');
+      const v = await imageMod.scan(message(['red']).m, settingsWith({ suggestive: true, level: 'strict', violence: false, selfHarm: false }));
+      assert.strictEqual(v?.key, 'suggestive', JSON.stringify(v)); assert.strictEqual(looks.filter((x) => x === 'vit').length, 1, 'asked once: confirmed');
+    } finally { imageMod._test.setLocalClassifier(old); imageMod._test.cache.clear(); }
+  });
+
+  await test('the fast runtime: the native ONNX Runtime when installed, WebAssembly with IMAGE_MOD_NATIVE=off', async () => {
+    const p = require.resolve('../bot/utils/onnx');
+    const fresh = () => { delete require.cache[p]; return require('../bot/utils/onnx'); };
+    try {
+      assert.strictEqual(fresh().runtime().native, true, 'onnxruntime-node is an optional dependency and installed here');
+      process.env.IMAGE_MOD_NATIVE = 'off';
+      const web = fresh().runtime(); assert.strictEqual(web.native, false); assert.strictEqual(web.ort.env.wasm.numThreads, 1);
+    } finally { delete process.env.IMAGE_MOD_NATIVE; delete require.cache[p]; }
   });
 
   await test('the built-in network for real: loads in its thread, answers with its five classes', async () => {

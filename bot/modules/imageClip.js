@@ -8,7 +8,7 @@
 //
 // Free and offline once the model is on disk: the file (~89 MB) is downloaded on first use from Hugging Face
 // (IMAGE_MOD_CLIP_URL for a mirror) into data/models and checked by its SHA-256. Off unless a server turns one of its
-// categories on; IMAGE_MOD_CLIP=off forbids it for the whole bot. ~0.2 s a look, ~600 MB of memory while in use (its thread stops
+// categories on; IMAGE_MOD_CLIP=off forbids it for the whole bot. ~0.02 s a look natively, ~0.17 s in WebAssembly (bot/utils/onnx.js), ~600 MB of memory while in use (its thread stops
 // after 30 minutes without pictures). It does not get memes or hints — only what it can see.
 const fs = require('fs');
 const path = require('path');

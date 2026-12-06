@@ -1,7 +1,7 @@
 // «Картинки (ИИ)» → 18+ and «откровенные»: the second opinion. NSFWJS (imageModWorker.js) is quick but takes plenty of
 // ordinary photos for 18+ (measured: ~8 % of 500 COCO photos in one of their views); this ViT model
 // (AdamCodd/vit-base-nsfw-detector, Apache-2.0, int8 ONNX, 384×384; trained to call «sexy» pictures nsfw too) is slow
-// (~1 s a look) but rarely wrong — so it looks only at the views NSFWJS flagged, and a picture counts only when both
+// (~0.25 s a look natively, ~2.4 s in WebAssembly — bot/utils/onnx.js) but rarely wrong — so it looks only at the views NSFWJS flagged, and a picture counts only when both
 // agree. Measured: no COCO photo left flagged; the stream preview with deep cleavage still caught.
 // Downloaded on first use (~89 MB) into data/models, checked by SHA-256 (IMAGE_MOD_VIT_URL for a mirror);
 // IMAGE_MOD_VIT=off forbids it — then NSFWJS decides alone, by the whole picture only.

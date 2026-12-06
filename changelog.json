@@ -1,5 +1,32 @@
 [
  {
+  "bot": "3.40.0",
+  "panel": "3.66.0",
+  "date": "2026-12-06",
+  "botChanges": [
+   "Проверка картинок ИИ ускорена в 2–4 раза, решения те же (сверено на 183 картинках)",
+   "Нейросети ViT и CLIP работают через нативный ONNX Runtime — в ~9 раз быстрее",
+   "Вторая нейросеть спрашивается, только если её ответ может изменить решение",
+   "Текст на картинке читается одновременно с проверкой нейросетями",
+   "Без нативной сборки бот сам берёт прежнюю; IMAGE_MOD_NATIVE, IMAGE_MOD_THREADS"
+  ],
+  "panelChanges": [
+   "Картинки проверяются быстрее: меньше ждать удаления плохого сообщения"
+  ],
+  "en": {
+   "botChanges": [
+    "AI picture checks are 2–4× faster with the same verdicts (compared on 183 pictures)",
+    "The ViT and CLIP networks run on the native ONNX Runtime — about 9× faster",
+    "The second network is asked only when its answer can change the verdict",
+    "The text on a picture is read while the networks look at it",
+    "Without the native build the bot uses the old one; IMAGE_MOD_NATIVE, IMAGE_MOD_THREADS"
+   ],
+   "panelChanges": [
+    "Pictures are checked faster: a bad message is removed sooner"
+   ]
+  }
+ },
+ {
   "bot": "3.39.0",
   "panel": "3.65.0",
   "date": "2026-12-06",

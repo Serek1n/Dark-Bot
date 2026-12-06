@@ -1,9 +1,12 @@
 // «Автомодерация» → «Картинки (ИИ)»: pictures in messages are looked at by AI models that run on the bot's own server —
 // free, no keys, the picture never leaves the server — and a bad one is removed the way the other automod rules remove a
 // message (its punishment, its exceptions). Two models, each in its own thread (bot/utils/modelThread.js):
-// - NSFWJS (MobileNetV2, bundled with the package, imageModWorker.js): 18+ and «revealing». ~0.1 s a look, ~300 MB.
+// - NSFWJS (MobileNetV2, bundled with the package, imageModWorker.js): 18+ and «revealing». ~0.06 s a look, ~300 MB.
+//   What it flags is confirmed by a ViT (imageVit.js) — asked only where the answer can change the verdict.
 // - CLIP (ViT-B/32, imageClip.js, downloaded on first use): nazi symbols, gore and self-harm — it compares the picture
-//   with descriptions of these and of ordinary pictures. ~0.2 s a look, ~600 MB. Started only for those categories.
+//   with descriptions of these and of ordinary pictures. ~0.02 s a look natively (bot/utils/onnx.js), ~600 MB.
+//   Started only for those categories.
+// - Tesseract (imageText.js): the text on a picture, read while the models look.
 // Both stop after 30 minutes without pictures. A big picture is also looked at in four parts (a small thing on a big
 // screenshot). Each category gets a score 0…1; the server's sensitivity decides from which score a picture counts.
 // Pictures come from Discord's own CDN only (attachments, and with «links» the previews Discord made of links).
@@ -189,19 +192,24 @@ function localScores(probs) {
  * (imageVit.js) agrees on the same view: NSFWJS alone takes many ordinary photos for 18+. Without the ViT (not downloaded
  * yet, IMAGE_MOD_VIT=off) only the whole picture counts: the parts are where NSFWJS errs most.
  */
-const FLAG_FROM = Math.min(...Object.values(THRESHOLDS)); // below every sensitivity: not worth a second opinion
-async function localScoresOf(list, buf, vit = require('./imageVit')) {
+// The work depends on the server's question (the idea of query-dependent memory, Memorilla): the slow ViT is asked only
+// about a view whose score could break this server's rule at its sensitivity, and once one view is confirmed the verdict
+// is certain — the rest are not looked at. The verdicts stay the same (measured on 183 pictures).
+const FLAG_FROM = Math.min(...Object.values(THRESHOLDS));
+async function localScoresOf(list, buf, { min = FLAG_FROM, keys = NSFW_KEYS } = {}, vit = require('./imageVit')) {
   const out = { sexual: 0, suggestive: 0 };
   const second = vit.usable();
   let big = null; // the same views at the ViT's size, made only when needed
   for (let i = 0; i < list.length; i++) {
     const s = localScores(await localClassifier(list[i]));
-    if (Math.max(s.sexual, s.suggestive) < FLAG_FROM) continue;
+    const top = Math.max(0, ...keys.map((k) => s[k] || 0));
+    if (top < min) continue; // cannot break this server's rule: not worth a second opinion
     if (!second) { if (i > 0) continue; } else {
       big = big || await views(buf, vit.SIDE);
       if (!big[i] || await vit.nsfwOf(big[i]) < vit.AGREE) continue;
     }
     for (const k of Object.keys(out)) out[k] = Math.max(out[k], s[k]);
+    break; // a confirmed view: the picture breaks the rule
   }
   return out;
 }
@@ -222,9 +230,10 @@ function verdict(cfg, scores, { nsfwChannel = false } = {}) {
 }
 
 /** Scores of one picture: from the cache, or by the models. null: skipped (a limit, not a picture). */
-async function scoresOf(buf, guildId, { main = true, clip = false } = {}) {
+async function scoresOf(buf, guildId, { main = true, clip = false, level = 'normal', keys = NSFW_KEYS } = {}) {
   const hash = crypto.createHash('sha1').update(buf).digest('hex');
-  const key = `${main ? (require('./imageVit').usable() ? 'nv' : 'n') : '-'}:${clip ? 'c' : '-'}:${hash}`;
+  const min = THRESHOLDS[level] || THRESHOLDS.normal;
+  const key = `${main ? `${require('./imageVit').usable() ? 'nv' : 'n'}${min}${keys.join('')}` : '-'}:${clip ? 'c' : '-'}:${hash}`;
   const hit = cached(key);
   if (hit) return hit;
   if (!takeQuota(guildId)) return null;
@@ -232,12 +241,11 @@ async function scoresOf(buf, guildId, { main = true, clip = false } = {}) {
   if (!input || input.length === 0) return null;
   if (!(await slot())) return null; // the queue is full: the picture is let through rather than the bot falling behind
   try {
-    const scores = main ? await localScoresOf(input, buf) : {};
-    let complete = true;
-    if (clip) {
-      const x = await require('./imageClip').score(buf);
-      if (x === null) complete = false; else Object.assign(scores, x); // the model is still downloading: not remembered
-    }
+    // the two models work in their own threads at the same time: the wait is the longer one, not the sum
+    const [nsfw, x] = await Promise.all([main ? localScoresOf(input, buf, { min, keys }) : {}, clip ? require('./imageClip').score(buf) : {}]);
+    const scores = { ...nsfw };
+    const complete = x !== null; // CLIP's model is still downloading: not remembered
+    if (x) Object.assign(scores, x);
     state.checked++; state.lastOk = Date.now(); state.lastError = null;
     if (complete) remember(key, scores);
     return scores;
@@ -322,9 +330,12 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
         }
       }
       if (!cfg || (isPreview && !cfg.links)) continue; // the AI looks at link previews only with «links» on
+      // the text is read in its own thread while the models look (it is the slowest part): the wait is the longer of the two
+      const reading = cfg._text ? pictureText(buf).catch((err) => { noteError(explain(err)); return ''; }) : null;
       if (cfg._main || cfg._clip) {
         let scores = null;
-        try { scores = await scoresOf(buf, message.guild.id, { main: cfg._main, clip: cfg._clip }); } catch (err) {
+        const nsfwOn = NSFW_KEYS.filter((k) => cfg[k] && !(nsfwChannel && cfg.allowNsfwChannels));
+        try { scores = await scoresOf(buf, message.guild.id, { main: cfg._main && nsfwOn.length > 0, clip: cfg._clip, level: cfg.level, keys: nsfwOn }); } catch (err) {
           noteError(explain(err)); // a picture that could not be checked is let through
         }
         const v = scores && verdict(cfg, scores, { nsfwChannel });
@@ -334,9 +345,8 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
           return v;
         }
       }
-      if (cfg._text) {
-        let text = '';
-        try { text = await pictureText(buf); } catch (err) { noteError(explain(err)); }
+      if (reading) {
+        const text = await reading;
         // the words on the picture go through the text rules, each with its own punishment and exceptions
         const t = automod.evaluateText(settings, message, text);
         if (t) {
