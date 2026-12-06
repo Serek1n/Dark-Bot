@@ -37,10 +37,17 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
   const clipModel = async (px) => { looks.push('clip'); const n = 224 * 224; const blue = px[2 * n] > 1.5 && px[0] < 0; return blue ? labels.vectors.gore[1] : labels.vectors.neutral[0]; };
   // a «downloaded» CLIP model (the right size; it is never loaded, the embedding is replaced)
   const clipDir = path.join('data', 'test_clip_models');
-  const fakeModel = (ready) => {
-    const imageClip = require('../bot/modules/imageClip');
+  const fakeModel = (ready, { vit = true } = {}) => {
     fs.rmSync(clipDir, { recursive: true, force: true }); fs.mkdirSync(clipDir, { recursive: true });
-    if (ready) { const fd = fs.openSync(path.join(clipDir, imageClip.MODEL.file), 'w'); fs.ftruncateSync(fd, imageClip.MODEL.bytes); fs.closeSync(fd); }
+    const put = (M) => { const fd = fs.openSync(path.join(clipDir, M.file), 'w'); fs.ftruncateSync(fd, M.bytes); fs.closeSync(fd); };
+    if (ready) put(require('../bot/modules/imageClip').MODEL);
+    if (vit) put(require('../bot/modules/imageVit').MODEL);
+  };
+  // the ViT, the second opinion on 18+: agrees on red
+  const vitModel = async (view) => {
+    looks.push('vit'); assert.strictEqual(view.rgb.length, 384 * 384 * 3);
+    let red = 0; for (let i = 0; i < view.rgb.length; i += 3) if (view.rgb[i] > 200 && view.rgb[i + 1] < 80) red++;
+    return red / (384 * 384) > 0.2 ? 0.9 : 0.05;
   };
   process.env.IMAGE_MOD_MODELS_DIR = clipDir; fakeModel(true);
   const imageMod = require('../bot/modules/imageMod');
@@ -49,6 +56,8 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
   const imageClip = require('../bot/modules/imageClip');
   const realNsfw = imageMod._test.setLocalClassifier(nsfwModel);
   const realClip = imageClip._test.setEmbed(clipModel);
+  const imageVit = require('../bot/modules/imageVit');
+  const realVit = imageVit._test.setLook(vitModel);
 
   // a message with pictures; what happened to it is recorded
   let n = 0;
@@ -136,6 +145,8 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     const m = { attachments: new Map([att('a.png', 'https://evil.example/a.png'), att('b.txt', 'https://cdn.discordapp.com/b.txt', 'text/plain'), att('c.png', 'http://cdn.discordapp.com/c.png'), ...['1', '2', '3', '4', '5'].map((i) => att(`${i}.png`, `https://cdn.discordapp.com/${i}.png`))]), embeds: [{ image: { proxyURL: 'https://images-ext-1.discordapp.net/x.png' }, thumbnail: { proxyURL: 'https://other.host/y.png' } }] };
     assert.deepStrictEqual(imageMod.picturesOf(m).map((p) => p.url), ['1', '2', '3', '4'].map((i) => `https://cdn.discordapp.com/${i}.png`));
     assert.deepStrictEqual(imageMod.picturesOf(m, { attachments: false, embeds: true }).map((p) => p.url), ['https://images-ext-1.discordapp.net/x.png']);
+    const stickers = new Map([['s1', { id: '1', format: 1, url: 'https://media.discordapp.net/stickers/1.png' }], ['s2', { id: '2', format: 3, url: 'https://media.discordapp.net/stickers/2.json' }]]);
+    assert.deepStrictEqual(imageMod.picturesOf({ stickers, attachments: new Map(), embeds: [] }).map((p) => [p.url, Boolean(p.preview)]), [['https://media.discordapp.net/stickers/1.png', false]], 'a server sticker is checked like a file; a Lottie one is not a picture');
     assert.strictEqual(imageMod.picturesOf({ attachments: new Map([att('big.png', 'https://cdn.discordapp.com/big.png')].map(([k, v]) => [k, { ...v, size: 50 * 1024 * 1024 }])), embeds: [] }).length, 0, 'over 10 MB');
   });
 
@@ -235,6 +246,25 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
       const m = message(['shot']); const v = await imageMod.scan(m.m, settingsWith({ suggestive: true }));
       assert.strictEqual(v?.key, 'suggestive'); assert(m.log.deleted);
     } finally { imageMod._test.setLocalClassifier(old); imageMod._test.cache.clear(); delete PICS.shot; }
+  });
+
+  await test('the second opinion: a view NSFWJS flags counts only when the ViT agrees; without the ViT only the whole picture', async () => {
+    imageMod._test.cache.clear(); imageMod._test.hourly.clear();
+    // NSFWJS calls every view 18+, the ViT agrees only on red
+    const old = imageMod._test.setLocalClassifier(async () => ({ Porn: 0.9, Neutral: 0.1 }));
+    try {
+      looks.length = 0;
+      const blue = message(['blue']); assert.strictEqual(await imageMod.scan(blue.m, settingsWith({ violence: false, selfHarm: false })), null, 'an ordinary photo NSFWJS got wrong stays');
+      assert(!blue.log.deleted); assert.strictEqual(looks.filter((x) => x === 'vit').length, 5, 'the ViT looked at each flagged view');
+      const red = message(['red']); assert.strictEqual((await imageMod.scan(red.m, settingsWith({ violence: false })))?.key, 'sexual'); assert(red.log.deleted);
+      // a picture whose bad part is only in a corner, without the ViT: the corners do not count
+      process.env.IMAGE_MOD_VIT = 'off'; imageMod._test.cache.clear(); looks.length = 0;
+      let n = 0; imageMod._test.setLocalClassifier(async () => (n++ === 0 ? { Neutral: 1 } : { Porn: 0.9 }));
+      const corner = message(['blue']); assert.strictEqual(await imageMod.scan(corner.m, settingsWith({ violence: false, selfHarm: false })), null, 'only the whole picture without the ViT');
+      assert(!looks.includes('vit'));
+      n = 0; imageMod._test.setLocalClassifier(async () => (n++ === 0 ? { Porn: 0.9 } : { Neutral: 1 })); imageMod._test.cache.clear();
+      const whole = message(['blue']); assert.strictEqual((await imageMod.scan(whole.m, settingsWith({ violence: false, selfHarm: false })))?.key, 'sexual', 'the whole picture still counts');
+    } finally { imageMod._test.setLocalClassifier(old); delete process.env.IMAGE_MOD_VIT; imageMod._test.cache.clear(); }
   });
 
   await test('the built-in network for real: loads in its thread, answers with its five classes', async () => {
@@ -438,7 +468,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     } finally { srv.close(); }
   });
 
-  imageClip._test.setEmbed(realClip); fs.rmSync(clipDir, { recursive: true, force: true });
+  imageClip._test.setEmbed(realClip); imageVit._test.setLook(realVit); fs.rmSync(clipDir, { recursive: true, force: true });
   results.forEach((r) => console.log(r));
   console.log(`\n${results.length - failed}/${results.length} passed`);
   await db.sequelize.close().catch(() => {});

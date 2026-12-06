@@ -1,5 +1,40 @@
 [
  {
+  "bot": "3.38.0",
+  "panel": "3.64.0",
+  "date": "2026-12-06",
+  "botChanges": [
+   "18+: срабатывания NSFWJS подтверждает вторая нейросеть ViT — обычные фото не удаляются",
+   "Проверка на 500 обычных фото: ложных удалений 18+ было ~8 % (39 фото), стало 0",
+   "Скриншот со стримом и глубоким вырезом по-прежнему удаляется",
+   "Без ViT (не скачана или IMAGE_MOD_VIT=off) 18+ ищется только по картинке целиком",
+   "Модель ViT (~90 МБ) скачивается при включении 18+, сверка по SHA-256",
+   "Проверяются стикеры сервера (кроме анимированных Lottie)",
+   "Неудачное скачивание модели повторяется не чаще раза в 10 минут",
+   "Сквозная проверка на настоящих моделях: кровь 14 из 15, свастика 1 из 1"
+  ],
+  "panelChanges": [
+   "«Картинки (ИИ)»: состояние второй нейросети ViT (скачивается, ошибка)",
+   "При сохранении 18+ модель ViT начинает скачиваться сразу"
+  ],
+  "en": {
+   "botChanges": [
+    "18+: a second network, ViT, confirms what NSFWJS flags — ordinary photos stay",
+    "Tested on 500 ordinary photos: false 18+ removals were ~8 % (39 photos), now 0",
+    "A stream screenshot with deep cleavage is still removed",
+    "Without the ViT (not downloaded or IMAGE_MOD_VIT=off) 18+ uses the whole picture only",
+    "The ViT model (~90 MB) is downloaded when 18+ is on, checked by SHA-256",
+    "Server stickers are checked (except animated Lottie ones)",
+    "A failed model download is retried at most once in 10 minutes",
+    "End-to-end check on the real models: blood 14 of 15, swastika 1 of 1"
+   ],
+   "panelChanges": [
+    "«Pictures (AI)»: the state of the second network, ViT (downloading, error)",
+    "Saving with 18+ on starts the ViT model download at once"
+   ]
+  }
+ },
+ {
   "bot": "3.37.0",
   "panel": "3.63.0",
   "date": "2026-12-05",

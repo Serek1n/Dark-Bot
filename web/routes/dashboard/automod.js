@@ -71,8 +71,10 @@ router.post('/:guildId/automod', ensureGuildAccess, async (req, res) => {
     level: ['soft', 'normal', 'strict'].includes(img.img_level) ? img.img_level : 'normal',
     allowNsfwChannels: img.img_allowNsfw === 'on', links: img.img_links === 'on'
   });
-  // symbols, gore, self-harm: CLIP's model is downloaded now, not with the first picture
-  if (imageMod.usesClip(mc.read(settings, 'images'))) require('../../../bot/modules/imageClip').ensureModel().catch(() => {});
+  // the downloaded models (CLIP: symbols, gore, self-harm; the ViT: the second opinion on 18+) are fetched now, not with the first picture
+  const imgNow = mc.read(settings, 'images');
+  if (imageMod.usesClip(imgNow)) require('../../../bot/modules/imageClip').ensureModel().catch(() => {});
+  if (imageMod.usesVit(imgNow)) require('../../../bot/modules/imageVit').ensureModel().catch(() => {});
   // Exceptions
   settings.automodIgnoredChannels = JSON.stringify(ids(req.body.ignoredChannels));
   settings.automodIgnoredRoles = JSON.stringify(ids(req.body.ignoredRoles));

@@ -55,9 +55,10 @@ function localAvailable() {
 // ---- the state the panel shows: are the models there, did the last check work ----
 const state = { checked: 0, flagged: 0, banned: 0, lastOk: null, lastError: null, lastErrorAt: null, dropped: 0 };
 function status() {
-  let clip = null;
+  let clip = null; let vit = null;
   try { clip = require('./imageClip').status(); } catch { /* not installed */ }
-  return { clip, configured: localAvailable(), model: 'NSFWJS MobileNetV2 + CLIP ViT-B/32', ...state };
+  try { vit = require('./imageVit').status(); } catch { /* not installed */ }
+  return { clip, vit, configured: localAvailable(), model: 'NSFWJS MobileNetV2 + ViT NSFW + CLIP ViT-B/32', ...state };
 }
 function noteError(msg) {
   const first = state.lastError !== msg || Date.now() - (state.lastErrorAt || 0) > 10 * 60_000; // one log line per error per 10 min
@@ -106,11 +107,17 @@ function remember(hash, scores) {
   cache.set(hash, { at: Date.now(), scores });
 }
 
-/** The pictures of a message worth checking: [{ url, size }] (Discord's CDN only). */
+/** The pictures of a message worth checking: [{ url, size }] (Discord's CDN only): stickers, attachments, previews. */
 function picturesOf(message, { attachments = true, embeds = false } = {}) {
   const out = [];
   const okHost = (u) => { try { const x = new URL(u); return x.protocol === 'https:' && DISCORD_HOSTS.has(x.hostname); } catch { return false; } };
   if (attachments) {
+    // a server's own stickers can be anything; Lottie ones are drawings in JSON, not pictures
+    for (const st of message.stickers?.values?.() || []) {
+      if (st.format === 3) continue;
+      const url = st.url || `https://media.discordapp.net/stickers/${st.id}.png`;
+      if (okHost(url)) out.push({ url, size: 0 });
+    }
     for (const a of message.attachments?.values?.() || []) {
       const isImage = /^image\//.test(a.contentType || '') || IMAGE_EXT.test(a.name || '');
       if (!isImage || (a.size && a.size > MAX_BYTES)) continue;
@@ -122,7 +129,7 @@ function picturesOf(message, { attachments = true, embeds = false } = {}) {
     for (const e of message.embeds || []) {
       for (const img of [e.image, e.thumbnail]) {
         const url = img?.proxyURL || img?.proxy_url;
-        if (url && okHost(url)) out.push({ url, size: 0 });
+        if (url && okHost(url)) out.push({ url, size: 0, preview: true });
       }
     }
   }
@@ -176,11 +183,24 @@ function localScores(probs) {
   return { sexual: Math.min(1, p('Porn') + p('Hentai')), suggestive: Math.min(1, p('Porn') + p('Hentai') + p('Sexy')) };
 }
 
-/** The built-in model on every view of a picture: the highest score of each category. */
-async function localScoresOf(list) {
-  const out = {};
-  for (const v of list) {
-    for (const [k, n] of Object.entries(localScores(await localClassifier(v)))) out[k] = Math.max(out[k] || 0, n);
+/**
+ * NSFWJS on every view of a picture, the highest score of each category — but a view it flags counts only when the ViT
+ * (imageVit.js) agrees on the same view: NSFWJS alone takes many ordinary photos for 18+. Without the ViT (not downloaded
+ * yet, IMAGE_MOD_VIT=off) only the whole picture counts: the parts are where NSFWJS errs most.
+ */
+const FLAG_FROM = Math.min(...Object.values(THRESHOLDS)); // below every sensitivity: not worth a second opinion
+async function localScoresOf(list, buf, vit = require('./imageVit')) {
+  const out = { sexual: 0, suggestive: 0 };
+  const second = vit.usable();
+  let big = null; // the same views at the ViT's size, made only when needed
+  for (let i = 0; i < list.length; i++) {
+    const s = localScores(await localClassifier(list[i]));
+    if (Math.max(s.sexual, s.suggestive) < FLAG_FROM) continue;
+    if (!second) { if (i > 0) continue; } else {
+      big = big || await views(buf, vit.SIDE);
+      if (!big[i] || await vit.nsfwOf(big[i]) < vit.AGREE) continue;
+    }
+    for (const k of Object.keys(out)) out[k] = Math.max(out[k], s[k]);
   }
   return out;
 }
@@ -203,7 +223,7 @@ function verdict(cfg, scores, { nsfwChannel = false } = {}) {
 /** Scores of one picture: from the cache, or by the models. null: skipped (a limit, not a picture). */
 async function scoresOf(buf, guildId, { main = true, clip = false } = {}) {
   const hash = crypto.createHash('sha1').update(buf).digest('hex');
-  const key = `${main ? 'n' : '-'}:${clip ? 'c' : '-'}:${hash}`;
+  const key = `${main ? (require('./imageVit').usable() ? 'nv' : 'n') : '-'}:${clip ? 'c' : '-'}:${hash}`;
   const hit = cached(key);
   if (hit) return hit;
   if (!takeQuota(guildId)) return null;
@@ -211,7 +231,7 @@ async function scoresOf(buf, guildId, { main = true, clip = false } = {}) {
   if (!input || input.length === 0) return null;
   if (!(await slot())) return null; // the queue is full: the picture is let through rather than the bot falling behind
   try {
-    const scores = main ? await localScoresOf(input) : {};
+    const scores = main ? await localScoresOf(input, buf) : {};
     let complete = true;
     if (clip) {
       const x = await require('./imageClip').score(buf);
@@ -228,8 +248,9 @@ function clipUsable() {
   try { const s = require('./imageClip').status(); return s.allowed && s.installed; } catch { return false; }
 }
 
-/** Does this config need CLIP (so its model should be downloaded)? */
+/** Does this config need CLIP / the ViT (so their models should be downloaded)? */
 const usesClip = (cfg) => Boolean(cfg?.enabled) && CLIP_KEYS.some((k) => cfg[k]);
+const usesVit = (cfg) => Boolean(cfg?.enabled) && NSFW_KEYS.some((k) => cfg[k]);
 
 /** Is the check on for this server (and can it work at all)? */
 function activeFor(settings) {
@@ -266,7 +287,7 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
     if (!pics.length) return null;
     const nsfwChannel = Boolean(message.channel?.nsfw || message.channel?.parent?.nsfw);
     for (const p of pics) {
-      const isPreview = !/\/attachments\//.test(p.url);
+      const isPreview = Boolean(p.preview);
       let buf;
       try { buf = await download(p.url); } catch { continue; }
       if (bans) {
@@ -311,6 +332,6 @@ async function onUpdate(oldMessage, message, settings) {
 }
 
 module.exports = {
-  scan, onUpdate, verdict, picturesOf, download, status, activeFor, usesClip, localScores, CATEGORIES, THRESHOLDS, CLIP_KEYS,
+  scan, onUpdate, verdict, picturesOf, download, status, activeFor, usesClip, usesVit, localScores, CATEGORIES, THRESHOLDS, CLIP_KEYS,
   _test: { cache, hourly, state, views, takeQuota, stopWorker, setLocalClassifier: (fn) => { const old = localClassifier; localClassifier = fn; return old; } }
 };
