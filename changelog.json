@@ -1,5 +1,24 @@
 [
  {
+  "bot": "3.39.0",
+  "panel": "3.65.0",
+  "date": "2026-12-06",
+  "botChanges": [
+   "Доработка ИИ-функционала"
+  ],
+  "panelChanges": [
+   "Доработка ИИ-функционала"
+  ],
+  "en": {
+   "botChanges": [
+    "AI features improved"
+   ],
+   "panelChanges": [
+    "AI features improved"
+   ]
+  }
+ },
+ {
   "bot": "3.38.0",
   "panel": "3.64.0",
   "date": "2026-12-06",
