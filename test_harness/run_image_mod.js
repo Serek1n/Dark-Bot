@@ -136,6 +136,8 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     const m = { attachments: new Map([att('a.png', 'https://evil.example/a.png'), att('b.txt', 'https://cdn.discordapp.com/b.txt', 'text/plain'), att('c.png', 'http://cdn.discordapp.com/c.png'), ...['1', '2', '3', '4', '5'].map((i) => att(`${i}.png`, `https://cdn.discordapp.com/${i}.png`))]), embeds: [{ image: { proxyURL: 'https://images-ext-1.discordapp.net/x.png' }, thumbnail: { proxyURL: 'https://other.host/y.png' } }] };
     assert.deepStrictEqual(imageMod.picturesOf(m).map((p) => p.url), ['1', '2', '3', '4'].map((i) => `https://cdn.discordapp.com/${i}.png`));
     assert.deepStrictEqual(imageMod.picturesOf(m, { attachments: false, embeds: true }).map((p) => p.url), ['https://images-ext-1.discordapp.net/x.png']);
+    const stickers = new Map([['s1', { id: '1', format: 1, url: 'https://media.discordapp.net/stickers/1.png' }], ['s2', { id: '2', format: 3, url: 'https://media.discordapp.net/stickers/2.json' }]]);
+    assert.deepStrictEqual(imageMod.picturesOf({ stickers, attachments: new Map(), embeds: [] }).map((p) => [p.url, Boolean(p.preview)]), [['https://media.discordapp.net/stickers/1.png', false]], 'a server sticker is checked like a file; a Lottie one is not a picture');
     assert.strictEqual(imageMod.picturesOf({ attachments: new Map([att('big.png', 'https://cdn.discordapp.com/big.png')].map(([k, v]) => [k, { ...v, size: 50 * 1024 * 1024 }])), embeds: [] }).length, 0, 'over 10 MB');
   });
 

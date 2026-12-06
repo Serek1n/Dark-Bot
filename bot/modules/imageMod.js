@@ -106,11 +106,17 @@ function remember(hash, scores) {
   cache.set(hash, { at: Date.now(), scores });
 }
 
-/** The pictures of a message worth checking: [{ url, size }] (Discord's CDN only). */
+/** The pictures of a message worth checking: [{ url, size }] (Discord's CDN only): stickers, attachments, previews. */
 function picturesOf(message, { attachments = true, embeds = false } = {}) {
   const out = [];
   const okHost = (u) => { try { const x = new URL(u); return x.protocol === 'https:' && DISCORD_HOSTS.has(x.hostname); } catch { return false; } };
   if (attachments) {
+    // a server's own stickers can be anything; Lottie ones are drawings in JSON, not pictures
+    for (const st of message.stickers?.values?.() || []) {
+      if (st.format === 3) continue;
+      const url = st.url || `https://media.discordapp.net/stickers/${st.id}.png`;
+      if (okHost(url)) out.push({ url, size: 0 });
+    }
     for (const a of message.attachments?.values?.() || []) {
       const isImage = /^image\//.test(a.contentType || '') || IMAGE_EXT.test(a.name || '');
       if (!isImage || (a.size && a.size > MAX_BYTES)) continue;
@@ -122,7 +128,7 @@ function picturesOf(message, { attachments = true, embeds = false } = {}) {
     for (const e of message.embeds || []) {
       for (const img of [e.image, e.thumbnail]) {
         const url = img?.proxyURL || img?.proxy_url;
-        if (url && okHost(url)) out.push({ url, size: 0 });
+        if (url && okHost(url)) out.push({ url, size: 0, preview: true });
       }
     }
   }
@@ -266,7 +272,7 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
     if (!pics.length) return null;
     const nsfwChannel = Boolean(message.channel?.nsfw || message.channel?.parent?.nsfw);
     for (const p of pics) {
-      const isPreview = !/\/attachments\//.test(p.url);
+      const isPreview = Boolean(p.preview);
       let buf;
       try { buf = await download(p.url); } catch { continue; }
       if (bans) {
