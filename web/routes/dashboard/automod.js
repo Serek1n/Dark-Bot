@@ -7,12 +7,14 @@ const { FILTERS, ACTIONS } = require('../../../bot/modules/automod');
 const mc = require('../../../bot/utils/moduleConfig');
 const imageMod = require('../../../bot/modules/imageMod');
 const imageBans = require('../../../bot/modules/imageBans');
+const imageLearn = require('../../../bot/modules/imageLearn');
 
 const router = express.Router();
 
 // ---- Automod ----
 router.get('/:guildId/automod', ensureGuildAccess, async (req, res) => {
-  const [guild, settings, channels, roles, banned, allowed] = await Promise.all([getGuild(req.params.guildId), getSettings(req.params.guildId), getGuildChannels(req.params.guildId), getGuildRoles(req.params.guildId), imageBans.list(req.params.guildId), imageBans.list(req.params.guildId, 'allow')]);
+  const [guild, settings, channels, roles, banned, allowed, memCounts] = await Promise.all([getGuild(req.params.guildId), getSettings(req.params.guildId), getGuildChannels(req.params.guildId), getGuildRoles(req.params.guildId), imageBans.list(req.params.guildId), imageBans.list(req.params.guildId, 'allow'), imageLearn.counts(req.params.guildId)]);
+  const imgCfg = mc.read(settings, 'images');
   res.render('dashboard/automod', {
     guild, settings, channels, roles,
     bannedWords: parseWords(settings.automodBannedWords),
@@ -20,7 +22,9 @@ router.get('/:guildId/automod', ensureGuildAccess, async (req, res) => {
     ignoredChannels: parseWords(settings.automodIgnoredChannels),
     ignoredRoles: parseWords(settings.automodIgnoredRoles),
     filters: FILTERS, ruleCfg: (() => { try { const v = JSON.parse(settings.automodRules || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; } })(),
-    imgCfg: mc.read(settings, 'images'), imgStatus: imageMod.status(),
+    imgCfg, imgStatus: imageMod.status(),
+    learnTable: await imageLearn.table(req.params.guildId, imgCfg), memCounts, memMax: imageLearn.EXAMPLES_MAX,
+    learnStep: { bad: imageLearn.STEP_BAD, ok: imageLearn.STEP_OK, min: imageLearn.MIN_OFF, max: imageLearn.MAX_OFF },
     banned, allowed, bannedMax: imageBans.MAX_PER_GUILD,
     active: 'automod'
   });
@@ -69,7 +73,8 @@ router.post('/:guildId/automod', ensureGuildAccess, async (req, res) => {
   mc.write(settings, 'images', {
     enabled: img.img_enabled === 'on', sexual: img.img_sexual === 'on', suggestive: img.img_suggestive === 'on', extremism: img.img_extremism === 'on', violence: img.img_violence === 'on', selfHarm: img.img_selfHarm === 'on',
     level: ['soft', 'normal', 'strict'].includes(img.img_level) ? img.img_level : 'normal',
-    allowNsfwChannels: img.img_allowNsfw === 'on', links: img.img_links === 'on', text: img.img_text === 'on'
+    allowNsfwChannels: img.img_allowNsfw === 'on', links: img.img_links === 'on', text: img.img_text === 'on',
+    learn: img.img_learn === 'on', memory: img.img_memory === 'on'
   });
   // the downloaded models (CLIP: symbols, gore, self-harm; the ViT: the second opinion on 18+) are fetched now, not with the first picture
   const imgNow = mc.read(settings, 'images');
@@ -80,6 +85,17 @@ router.post('/:guildId/automod', ensureGuildAccess, async (req, res) => {
   settings.automodIgnoredRoles = JSON.stringify(ids(req.body.ignoredRoles));
   await settings.save();
   res.redirect(saved(req.params.guildId, 'automod'));
+});
+
+// «Обучение на ответах модераторов»: thresholds back to the sensitivity's own (one category or all); the memory cleared
+router.post('/:guildId/automod/learn/reset', ensureGuildAccess, async (req, res) => {
+  const cat = Object.keys(imageMod.CATEGORIES).includes(req.body.category) ? req.body.category : null;
+  await imageLearn.reset(req.params.guildId, cat);
+  res.redirect(saved(req.params.guildId, 'automod', 'deleted') + '#learn');
+});
+router.post('/:guildId/automod/learn/forget', ensureGuildAccess, async (req, res) => {
+  await imageLearn.forget(req.params.guildId);
+  res.redirect(saved(req.params.guildId, 'automod', 'deleted') + '#learn');
 });
 
 // «Запрещённые картинки» / «Разрешённые картинки»: take a picture off its list (?list=allowed for the second)

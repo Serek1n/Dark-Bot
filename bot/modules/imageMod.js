@@ -219,25 +219,35 @@ async function localScoresOf(list, buf, { min = FLAG_FROM, keys = NSFW_KEYS } = 
   return out;
 }
 
-/** Which switched-on category the scores break: { key, reason, score } or null. Pure. */
+/**
+ * From which score a category counts on a server: its sensitivity's step, moved by the moderators' answers
+ * (cfg.calib — imageLearn.js offsets, at most −0.05…+0.1). Pure.
+ */
+function thresholdFor(cfg, key) {
+  const steps = CATEGORIES[key]?.thresholds || THRESHOLDS;
+  const base = steps[cfg?.level] || steps.normal;
+  const off = Number(cfg?.calib?.[key]) || 0;
+  return Math.min(0.99, Math.max(0.05, Math.round((base + off) * 1000) / 1000));
+}
+
+/** Which switched-on category the scores break: { key, reason, score, min } or null. Pure. */
 function verdict(cfg, scores, { nsfwChannel = false } = {}) {
   let worst = null;
   for (const [key, c] of Object.entries(CATEGORIES)) {
     if (!cfg[key]) continue;
-    const steps = c.thresholds || THRESHOLDS;
-    const min = steps[cfg.level] || steps.normal;
+    const min = thresholdFor(cfg, key);
     if ((key === 'sexual' || key === 'suggestive') && nsfwChannel && cfg.allowNsfwChannels) continue;
     if (key === 'suggestive' && worst?.key === 'sexual') continue; // 18+ is the more exact reason
     const score = Math.max(0, ...c.scores.map((n) => Number(scores?.[n]) || 0));
-    if (score >= min && (!worst || score > worst.score)) worst = { key, reason: c.reason, score, at: scores?.at?.[key] || 0 };
+    if (score >= min && (!worst || score > worst.score)) worst = { key, reason: c.reason, score, min, at: scores?.at?.[key] || 0 };
   }
   return worst;
 }
 
 /** Scores of one picture: from the cache, or by the models. null: skipped (a limit, not a picture). */
-async function scoresOf(buf, guildId, { main = true, clip = false, level = 'normal', keys = NSFW_KEYS } = {}) {
+async function scoresOf(buf, guildId, { main = true, clip = false, level = 'normal', keys = NSFW_KEYS, min: given = null } = {}) {
   const hash = crypto.createHash('sha1').update(buf).digest('hex');
-  const min = THRESHOLDS[level] || THRESHOLDS.normal;
+  const min = given ?? (THRESHOLDS[level] || THRESHOLDS.normal); // given: the lowest threshold of the 18+ categories on the server
   const key = `${main ? `${require('./imageVit').usable() ? 'nv' : 'n'}${min}${keys.join('')}` : '-'}:${clip ? 'c' : '-'}:${hash}`;
   const hit = cached(key);
   if (hit) return hit;
@@ -324,6 +334,10 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
     const pics = picturesOf(message, { attachments, embeds: embeds ?? (bans || Boolean(cfg?.links)) });
     if (!pics.length) return null;
     const nsfwChannel = Boolean(message.channel?.nsfw || message.channel?.parent?.nsfw);
+    const learn = require('./imageLearn');
+    if (cfg) cfg.calib = await learn.offsets(message.guild.id).catch(() => ({})); // the moderators' answers move the thresholds
+    // «Память примеров»: pictures the moderators marked, as CLIP's numbers — asked only when there are any and CLIP is ready
+    const memory = cfg?.memory && cfg._clip ? await learn.examples(message.guild.id).catch(() => []) : [];
     for (const p of pics) {
       const isPreview = Boolean(p.preview);
       let buf;
@@ -345,18 +359,32 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
         if (a) { ib.hit(a.id); continue; }
       }
       if (!cfg || (isPreview && !cfg.links)) continue; // the AI looks at link previews only with «links» on
+      const embOf = () => require('./imageClip').embeddingOf(buf).catch(() => null);
+      let emb = memory.length ? await embOf() : null;
+      const like = learn.nearest(memory, emb);
+      if (like?.kind === 'ok') { learn.hitExample(like.id); continue; } // the moderators said such a picture is fine
+      if (like?.kind === 'bad') {
+        state.flagged++;
+        learn.hitExample(like.id);
+        const why = CATEGORIES[like.category]?.reason || 'запрещённая картинка';
+        await automod.handleViolation(settings, message, `${why} (похожа на отмеченную модераторами)`, 'images');
+        return { key: like.category, reason: why, score: like.sim, memory: true, id: like.id };
+      }
       // the text is read in its own thread while the models look (it is the slowest part): the wait is the longer of the two
       const reading = cfg._text ? pictureText(buf).catch((err) => { noteError(explain(err)); return ''; }) : null;
       if (cfg._main || cfg._clip) {
         let scores = null;
         const nsfwOn = NSFW_KEYS.filter((k) => cfg[k] && !(nsfwChannel && cfg.allowNsfwChannels));
-        try { scores = await scoresOf(buf, message.guild.id, { main: cfg._main && nsfwOn.length > 0, clip: cfg._clip, level: cfg.level, keys: nsfwOn }); } catch (err) {
+        const nsfwMin = nsfwOn.length ? Math.min(...nsfwOn.map((k) => thresholdFor(cfg, k))) : undefined;
+        try { scores = await scoresOf(buf, message.guild.id, { main: cfg._main && nsfwOn.length > 0, clip: cfg._clip, level: cfg.level, keys: nsfwOn, min: nsfwMin }); } catch (err) {
           noteError(explain(err)); // a picture that could not be checked is let through
         }
         const v = scores && verdict(cfg, scores, { nsfwChannel });
         if (v) {
           state.flagged++;
           await automod.handleViolation(settings, message, `${v.reason} (ИИ, ${Math.round(v.score * 100)}%${v.at ? `, ${PLACES[v.at]}` : ''})`, 'images');
+          if (cfg.memory && cfg._clip && cfg.learn !== false && !emb) emb = await embOf(); // kept only if a moderator says «Запомнить»
+          await learn.record({ message, settings, cfg, v, threshold: v.min, buf, emb }); // «Верно» / «Ошибка» for the moderators
           return v;
         }
       }
@@ -389,6 +417,6 @@ async function onUpdate(oldMessage, message, settings) {
 }
 
 module.exports = {
-  scan, onUpdate, verdict, picturesOf, download, status, activeFor, usesClip, usesVit, localScores, CATEGORIES, THRESHOLDS, CLIP_KEYS,
+  scan, onUpdate, verdict, thresholdFor, picturesOf, download, status, activeFor, usesClip, usesVit, localScores, CATEGORIES, THRESHOLDS, CLIP_KEYS,
   _test: { cache, textCache, hourly, state, views, takeQuota, stopWorker, setLocalClassifier: (fn) => { const old = localClassifier; localClassifier = fn; return old; } }
 };

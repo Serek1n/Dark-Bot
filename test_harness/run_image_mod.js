@@ -674,6 +674,175 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     } finally { srv.close(); }
   });
 
+
+  // ---- learning from the moderators' answers (bot/modules/imageLearn.js) ----
+  const learn = require('../bot/modules/imageLearn');
+  const posted = [];
+  const modlogMessage = (pics) => {
+    const x = message(pics);
+    x.m.guild.channels.fetch = async (id) => (id === 'MODLOG' ? { isTextBased: () => true, send: async (p) => { if (p.components) posted.push(p); return { id: 'M' }; } } : null);
+    return x;
+  };
+  const press = (id, act, { perms = true, user = 'MOD1' } = {}) => {
+    const out = { replies: [], updates: [] };
+    out.i = {
+      isButton: () => true, customId: `${learn.PREFIX}${id}:${act}`, inGuild: () => true, guildId: G, user: { id: user },
+      memberPermissions: { has: () => perms },
+      reply: async (p) => { out.replies.push(p); }, update: async (p) => { out.updates.push(p); }
+    };
+    return out;
+  };
+  const idsOf = (payload) => payload.components[0].components.map((b) => b.data.custom_id.split(':')[2]);
+  const ensureSettings = async (cfg) => {
+    const [row] = await db.GuildSettings.findOrCreate({ where: { guildId: G } });
+    mc.write(row, 'images', { enabled: true, learn: true, memory: false, ...cfg }); row.modLogChannelId = 'MODLOG'; row.automodEnabled = true; await row.save();
+    return row;
+  };
+
+  await test('learning: offsets move by small bounded steps; the threshold of a category follows them', async () => {
+    assert.strictEqual(learn.nextOffset(0, 'bad'), 0.02); assert.strictEqual(learn.nextOffset(0, 'ok'), -0.01);
+    let o = 0; for (let k = 0; k < 20; k++) o = learn.nextOffset(o, 'bad'); assert.strictEqual(o, 0.1, 'at most +0.1');
+    o = 0; for (let k = 0; k < 20; k++) o = learn.nextOffset(o, 'ok'); assert.strictEqual(o, -0.05, 'at least −0.05');
+    const on = { ...mc.read({}, 'images'), enabled: true };
+    assert.strictEqual(on.learn, true, 'answers on by default'); assert.strictEqual(on.memory, false, 'the memory is opt-in');
+    assert.strictEqual(imageMod.thresholdFor(on, 'sexual'), 0.6);
+    assert.strictEqual(imageMod.thresholdFor({ ...on, calib: { sexual: 0.1 } }, 'sexual'), 0.7);
+    assert.strictEqual(imageMod.thresholdFor({ ...on, calib: { violence: -0.05 } }, 'violence'), 0.65, 'CLIP\'s own steps');
+    assert.strictEqual(imageMod.verdict({ ...on, calib: { sexual: 0.1 } }, { sexual: 0.65 }), null, 'after mistakes 0.65 is let through');
+    assert.strictEqual(imageMod.verdict({ ...on, calib: { sexual: -0.05 } }, { sexual: 0.57 })?.key, 'sexual', 'after confirmations 0.57 counts');
+  });
+
+  await test('learning: a removal posts «Верно / Ошибка / Посмотреть» to the mod-log; only moderators answer, once; the threshold moves', async () => {
+    imageMod._test.cache.clear(); imageMod._test.hourly.clear(); learn._test.hourly.clear(); posted.length = 0;
+    const settings = await ensureSettings({ sexual: false, violence: true, selfHarm: false });
+    const x = modlogMessage(['blue']);
+    const v = await imageMod.scan(x.m, settings);
+    assert.strictEqual(v?.key, 'violence'); assert(x.log.deleted);
+    assert.strictEqual(posted.length, 1, 'one question in the mod-log');
+    assert.deepStrictEqual(idsOf(posted[0]), ['ok', 'bad', 'show']);
+    assert(/ИИ удалил картинку/.test(posted[0].embeds[0].data.title) && /70%/.test(posted[0].embeds[0].data.description), 'the score and the threshold');
+    const ev = await db.ImageModEvent.findOne({ order: [['id', 'DESC']] });
+    assert.strictEqual(ev.category, 'violence'); assert(ev.hashes && ev.hashes.split(':').length >= 4, 'fingerprints for the ban/allow buttons');
+    assert.strictEqual(ev.emb, null, 'no CLIP numbers without «Память примеров»');
+    // not a moderator
+    const no = press(ev.id, 'bad', { perms: false }); await learn.handleLearnButton(no.i);
+    assert(/Управлять сообщениями/.test(no.replies[0].embeds[0].data.description)); assert.strictEqual((await ev.reload()).verdict, null);
+    // «Посмотреть»: the picture from memory, as a spoiler, only to the one who asked
+    const sh = press(ev.id, 'show'); await learn.handleLearnButton(sh.i);
+    assert(sh.replies[0].files?.[0]?.name === 'SPOILER_picture.jpg' && sh.replies[0].flags);
+    // «Ошибка»: the threshold goes up, the message offers to allow the picture
+    const bad = press(ev.id, 'bad'); await learn.handleLearnButton(bad.i);
+    assert.strictEqual((await ev.reload()).verdict, 'bad'); assert.strictEqual(ev.decidedBy, 'MOD1');
+    assert.strictEqual((await learn.offsets(G)).violence, 0.02);
+    assert.deepStrictEqual(idsOf(bad.updates[0]), ['allow', 'show'], 'no memory button while the memory is off');
+    assert(/теперь 72%/.test(bad.updates[0].embeds[0].data.description), 'the new threshold');
+    const again = press(ev.id, 'ok', { user: 'MOD2' }); await learn.handleLearnButton(again.i);
+    assert(/уже ответили/.test(again.replies[0].embeds[0].data.description)); assert.strictEqual((await learn.offsets(G)).violence, 0.02, 'counted once');
+    // «Добавить в разрешённые»: by the stored fingerprints — the next copy is let through
+    const al = press(ev.id, 'allow'); await learn.handleLearnButton(al.i);
+    assert.strictEqual(al.updates.length, 1); assert.deepStrictEqual(al.updates[0].components[0].components[0].data.disabled, true);
+    assert.strictEqual(await db.BannedImage.count({ where: { guildId: G, kind: 'allow', addedBy: 'MOD1' } }), 1);
+    imageBans._test.cache.clear(); imageMod._test.cache.clear();
+    const copy = modlogMessage(['blue']); assert.strictEqual(await imageMod.scan(copy.m, settings), null, 'allowed now'); assert(!copy.log.deleted);
+    const twice = press(ev.id, 'allow'); await learn.handleLearnButton(twice.i); assert(/уже сделано/.test(twice.replies[0].embeds[0].data.description));
+    // the picture is kept only in memory: gone, «Посмотреть» says so
+    learn._test.previews.clear();
+    const gone = press(ev.id, 'show'); await learn.handleLearnButton(gone.i); assert(/6 часов/.test(gone.replies[0].embeds[0].data.description));
+    await db.BannedImage.destroy({ where: { guildId: G } }); imageBans._test.cache.clear();
+  });
+
+  await test('learning: «Верно» lowers the threshold and offers «Добавить в запрет картинок»; the panel shows and resets it', async () => {
+    imageMod._test.cache.clear(); learn._test.hourly.clear(); posted.length = 0; await learn.reset(G);
+    const settings = await ensureSettings({ sexual: false, violence: true, selfHarm: false });
+    await imageMod.scan(modlogMessage(['blue']).m, settings);
+    const ev = await db.ImageModEvent.findOne({ order: [['id', 'DESC']] });
+    const ok = press(ev.id, 'ok'); await learn.handleLearnButton(ok.i);
+    assert.strictEqual((await learn.offsets(G)).violence, -0.01);
+    assert.deepStrictEqual(idsOf(ok.updates[0]), ['ban', 'show']);
+    const ban = press(ev.id, 'ban'); await learn.handleLearnButton(ban.i);
+    assert.strictEqual(await db.BannedImage.count({ where: { guildId: G, kind: 'ban' } }), 1, 'banned by the fingerprints');
+    imageBans._test.cache.clear(); imageMod._test.cache.clear();
+    assert.strictEqual((await imageMod.scan(modlogMessage(['blue']).m, settings))?.key, 'banned');
+    await db.BannedImage.destroy({ where: { guildId: G } }); imageBans._test.cache.clear();
+    const t = await learn.table(G, mc.read(settings, 'images'));
+    const row = t.find((r) => r.key === 'violence'); assert.deepStrictEqual([row.base, row.now, row.ok, row.on], [0.7, 0.69, 1, true]);
+    // the hourly limit of questions
+    learn._test.hourly.clear(); for (let k = 0; k < 30; k++) assert(learn._test.takeSlot('X'));
+    assert.strictEqual(learn._test.takeSlot('X'), false, '30 an hour');
+    // «Учиться на ответах модераторов» off: no question
+    imageMod._test.cache.clear(); posted.length = 0;
+    const off = await ensureSettings({ sexual: false, violence: true, selfHarm: false, learn: false });
+    await imageMod.scan(modlogMessage(['blue']).m, off); assert.strictEqual(posted.length, 0);
+    // old answers are deleted after 14 days
+    await db.ImageModEvent.update({ createdAt: new Date(Date.now() - 15 * 24 * 3600_000) }, { where: { id: ev.id }, silent: true });
+    learn._test.resetPurge(); await learn._test.purge(); assert.strictEqual(await db.ImageModEvent.count({ where: { id: ev.id } }), 0);
+  });
+
+  await test('learning: «Память примеров» (opt-in) — CLIP\'s numbers of a marked picture; a similar one is removed or let through', async () => {
+    imageMod._test.cache.clear(); learn._test.hourly.clear(); posted.length = 0; await learn.reset(G);
+    const settings = await ensureSettings({ sexual: false, violence: true, selfHarm: true, memory: true });
+    await imageMod.scan(modlogMessage(['blue']).m, settings);
+    const ev = await db.ImageModEvent.findOne({ order: [['id', 'DESC']] });
+    assert(ev.emb, 'CLIP\'s numbers kept with the memory on'); assert.strictEqual(learn.fromB64(ev.emb).length, 512);
+    const ok = press(ev.id, 'ok'); await learn.handleLearnButton(ok.i);
+    assert.deepStrictEqual(idsOf(ok.updates[0]), ['ban', 'membad', 'show']);
+    const mem = press(ev.id, 'membad'); await learn.handleLearnButton(mem.i);
+    assert.deepStrictEqual(await learn.counts(G), { bad: 1, ok: 0 });
+    // gore off: the AI would let it through, the memory removes it
+    imageMod._test.cache.clear();
+    const noGore = await ensureSettings({ sexual: false, violence: false, selfHarm: true, memory: true });
+    const x = modlogMessage(['blue']); const v = await imageMod.scan(x.m, noGore);
+    assert(v?.memory && x.log.deleted, JSON.stringify(v)); assert(/похожа на отмеченную модераторами/.test(x.log.notices[0]));
+    assert(learn.nearest(await learn.examples(G), learn.fromB64(ev.emb)).sim > 0.99);
+    assert.strictEqual(learn.nearest(await learn.examples(G), labels.vectors.neutral[0].map((z) => z / Math.hypot(...labels.vectors.neutral[0]))), null, 'a different picture is not «the same»');
+    // marked as fine: let through even with gore on
+    await learn.forget(G); assert.deepStrictEqual(await learn.counts(G), { bad: 0, ok: 0 });
+    assert.strictEqual((await ev.reload()).emb, null, 'forget clears the kept numbers too');
+    imageMod._test.cache.clear(); learn._test.hourly.clear();
+    await imageMod.scan(modlogMessage(['blue']).m, settings);
+    const ev2 = await db.ImageModEvent.findOne({ order: [['id', 'DESC']] });
+    await learn.handleLearnButton(press(ev2.id, 'bad').i);
+    const mk = press(ev2.id, 'memok'); await learn.handleLearnButton(mk.i); assert.deepStrictEqual(await learn.counts(G), { bad: 0, ok: 1 });
+    imageMod._test.cache.clear();
+    const y = modlogMessage(['blue']); assert.strictEqual(await imageMod.scan(y.m, settings), null); assert(!y.log.deleted);
+    // memory off: the button says so
+    await ensureSettings({ sexual: false, violence: true, memory: false });
+    const ev3 = await db.ImageModEvent.create({ guildId: G, category: 'violence', score: 0.9, threshold: 0.7, verdict: 'ok', decidedBy: 'MOD1', emb: ev2.emb });
+    const r = press(ev3.id, 'membad'); await learn.handleLearnButton(r.i); assert(/выключена/.test(r.replies[0].embeds[0].data.description));
+    // the person's data: their removed pictures' records are in the export and erased on request
+    const ud = require('../bot/modules/userData');
+    assert(ud.FIELDS.ImageModEvent && ud.ERASE.ImageModEvent === 'userId' && ud.FIELDS.ImageModExample);
+    await learn.forget(G); await learn.reset(G);
+  });
+
+  await test('learning: the panel shows the thresholds and the memory, saves the switches, resets and forgets', async () => {
+    const express = require('express'); const app = express();
+    app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views'));
+    app.use(express.urlencoded({ extended: true }));
+    app.use(require('../web/middleware/fetchProtocol').fetchProtocol);
+    app.use((q, s, nx) => { q.user = { id: '100000000000000009', username: 'admin' }; q.access = { full: true, scopes: new Set(), reason: 'owner' }; s.locals.user = q.user; s.locals.guilds = []; s.locals.access = { full: true, scopes: [] }; nx(); });
+    app.use('/dashboard', require('../web/routes/dashboard'));
+    app.use((err, req, res, next) => res.status(500).send(String(err.stack)));
+    const srv = app.listen(0); const base = `http://127.0.0.1:${srv.address().port}/dashboard/${G}`;
+    try {
+      await learn.adjust(G, 'violence', 'bad'); await learn.adjust(G, 'violence', 'bad');
+      const html = await (await fetch(`${base}/automod`)).text();
+      assert(/id="learn"/.test(html) && /name="img_learn"/.test(html) && /name="img_memory"/.test(html), 'the block and the switches');
+      assert(/74%/.test(html) && /\+4 п\./.test(html), 'violence 0.7 + 0.04');
+      const r = await fetch(`${base}/automod`, { method: 'POST', body: new URLSearchParams({ img_enabled: 'on', img_violence: 'on', img_memory: 'on', automodAction: 'delete' }), redirect: 'manual' });
+      assert.strictEqual(r.status, 302);
+      const cfg = mc.read(await db.GuildSettings.findOne({ where: { guildId: G } }), 'images');
+      assert.deepStrictEqual([cfg.learn, cfg.memory], [false, true]);
+      await fetch(`${base}/automod/learn/reset`, { method: 'POST', body: new URLSearchParams({ category: 'violence' }), redirect: 'manual' });
+      assert.deepStrictEqual(await learn.offsets(G), {});
+      await db.ImageModExample.create({ guildId: G, kind: 'bad', category: 'violence', emb: learn.toB64(new Array(512).fill(0)) });
+      await db.ImageModExample.create({ guildId: '999', kind: 'bad', category: 'violence', emb: learn.toB64(new Array(512).fill(0)) });
+      await fetch(`${base}/automod/learn/forget`, { method: 'POST', redirect: 'manual' });
+      assert.strictEqual(await db.ImageModExample.count({ where: { guildId: G } }), 0);
+      assert.strictEqual(await db.ImageModExample.count({ where: { guildId: '999' } }), 1, 'another server\'s memory stays');
+    } finally { srv.close(); }
+  });
+
   imageText._test.setRead(realRead); imageText._test.stop();
   imageClip._test.setEmbed(realClip); imageVit._test.setLook(realVit); fs.rmSync(clipDir, { recursive: true, force: true });
   results.forEach((r) => console.log(r));

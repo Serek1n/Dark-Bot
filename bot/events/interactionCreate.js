@@ -102,6 +102,10 @@ module.exports = {
       return;
     }
 
+    if (require('../modules/imageLearn').isLearnButton(interaction)) { // «Верно» / «Ошибка» under a picture the AI removed
+      try { await require('../modules/imageLearn').handleLearnButton(interaction); } catch (err) { logger.error('Image learning button failed:', err); await tellFailed(interaction); }
+      return;
+    }
     if (require('../modules/reports').isReportComponent(interaction)) {
       try { await require('../modules/reports').handleReportComponent(interaction); } catch (err) { logger.error('Report action failed:', err); await tellFailed(interaction); }
       return;

@@ -195,6 +195,14 @@
               <span class="rule-text"><b>Проверять и превью ссылок</b><span>Картинки, которые Discord показывает под ссылками и GIF. Таких картинок много, поэтому включайте, если они правда нужны.</span></span>
               <input type="checkbox" name="img_links" <%= imgCfg.links ? 'checked' : '' %> />
             </label>
+            <label class="rule">
+              <span class="rule-text"><b>Учиться на ответах модераторов</b><span>Под каждой картинкой, удалённой нейросетью, в журнале модерации появятся кнопки «Верно» и «Ошибка». Ответы понемногу подстраивают чувствительность каждой категории на этом сервере. Подробнее — в блоке <a href="#learn">«Обучение»</a>.</span></span>
+              <input type="checkbox" name="img_learn" <%= imgCfg.learn ? 'checked' : '' %> />
+            </label>
+            <label class="rule">
+              <span class="rule-text"><b>Память примеров</b><span>Модератор может отметить удалённую картинку «Запомнить как нарушение» или «Запомнить как нормальную». Тогда очень похожие картинки бот будет удалять или пропускать сам. Хранится не картинка, а 512 чисел, которые CLIP вычислил по ней. Работает, когда включена хотя бы одна проверка CLIP.</span></span>
+              <input type="checkbox" name="img_memory" <%= imgCfg.memory ? 'checked' : '' %> />
+            </label>
           </div>
           <ul class="am-notes">
             <li>Отдельное наказание и каналы, где картинки не проверяются, задаются в блоке «Особое наказание» → «Картинки (ИИ)».</li>
@@ -293,6 +301,26 @@
 
         <button class="btn" type="submit" style="align-self:flex-start;">Сохранить</button>
       </form>
+
+      <div class="card" id="learn">
+        <h2>Обучение<span class="sub">Ответы модераторов на удаления нейросети</span></h2>
+        <p class="set-help">Сами нейросети не переобучаются. «Ошибка» поднимает порог категории на <%= Math.round(learnStep.bad * 100) %> п. (нейросеть удаляет меньше), «Верно» снижает на <%= Math.round(learnStep.ok * 100) %> п. Порог меняется не больше чем на <%= Math.round(learnStep.min * -100) %> п. вниз и на <%= Math.round(learnStep.max * 100) %> п. вверх от порога выбранной чувствительности. Ответы ждут 14 дней. Отвечать могут те, у кого есть право «Управлять сообщениями». Кнопки появляются в канале журнала модерации, а если его нет — в ветке «Выдача наказаний» форума «Логи».</p>
+        <div class="table-wrap"><table class="data-table rt">
+          <thead><tr><th scope="col">Категория</th><th scope="col">Порог чувствительности</th><th scope="col">Сейчас</th><th scope="col">Ответы</th><th scope="col" aria-label="Действия"></th></tr></thead>
+          <tbody><% learnTable.forEach((r) => { const d = Math.round(r.offset * 100); %>
+            <tr><td class="rt-head"><b><%= ({ sexual: '18+', suggestive: 'Откровенные картинки', extremism: 'Нацистская символика', violence: 'Жестокость и кровь', selfHarm: 'Самоповреждение' })[r.key] || r.key %></b><% if (!r.on) { %> <span class="badge">выключена</span><% } %></td>
+              <td data-label="Порог чувствительности"><%= Math.round(r.base * 100) %>%</td>
+              <td data-label="Сейчас"><span><%= Math.round(r.now * 100) %>%<% if (d) { %> <span class="muted">(<%= d > 0 ? '+' : '' %><%= d %> п.)</span><% } %></span></td>
+              <td data-label="Ответы">верно — <%= r.ok %>, ошибка — <%= r.bad %></td>
+              <td><% if (r.ok || r.bad || r.offset) { %><form method="post" action="/dashboard/<%= guild.id %>/automod/learn/reset" data-no-guard data-confirm="Вернуть порог категории к порогу чувствительности и забыть ответы?" data-confirm-ok="Сбросить"><input type="hidden" name="category" value="<%= r.key %>" /><button class="btn btn-secondary btn-sm" type="submit">Сбросить</button></form><% } %></td></tr>
+          <% }) %></tbody>
+        </table></div>
+        <h3>Память примеров</h3>
+        <p class="set-help"><% if (!imgCfg.memory) { %>Выключена. <% } %>Запомнено: нарушений — <%= memCounts.bad %>, нормальных — <%= memCounts.ok %> (всего не больше <%= memMax %>). Картинки не хранятся — только числа, по которым CLIP узнаёт похожие.</p>
+        <% if (memCounts.bad || memCounts.ok) { %>
+          <form method="post" action="/dashboard/<%= guild.id %>/automod/learn/forget" data-no-guard data-confirm="Забыть все запомненные примеры? Похожие картинки снова будет проверять нейросеть." data-confirm-ok="Забыть"><button class="btn btn-secondary btn-sm" type="submit">Забыть все примеры</button></form>
+        <% } %>
+      </div>
 
       <div class="card" id="banned">
         <h2>Запрещённые картинки<span class="sub"><%= banned.length %> из <%= bannedMax %></span></h2>

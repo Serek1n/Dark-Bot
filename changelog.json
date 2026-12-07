@@ -1,5 +1,38 @@
 [
  {
+  "bot": "3.46.0",
+  "panel": "3.72.0",
+  "date": "2026-12-07",
+  "botChanges": [
+   "ИИ-модерация картинок: под каждым удалением кнопки «Верно» и «Ошибка» в журнале",
+   "Ответы модераторов сдвигают порог категории на сервере: −0,05…+0,1, малыми шагами",
+   "После ответа — «Добавить в запрет картинок» или «Добавить в разрешённые»",
+   "«Посмотреть»: удалённая картинка из памяти бота (до 6 ч), видна только модератору",
+   "«Память примеров» (по желанию): похожие на отмеченные картинки удаляются или нет"
+  ],
+  "panelChanges": [
+   "«Картинки (ИИ)»: переключатели «Учиться на ответах» и «Память примеров»",
+   "Блок «Обучение»: порог каждой категории сейчас, ответы и кнопка «Сбросить»",
+   "Память примеров: сколько запомнено и кнопка «Забыть все примеры»",
+   "Политика конфиденциальности: что хранится для обучения и сколько"
+  ],
+  "en": {
+   "botChanges": [
+    "AI picture moderation: «Right» and «Mistake» buttons in the mod log under each removal",
+    "Moderators' answers move the category's threshold on the server: −0.05…+0.1, small steps",
+    "After an answer — «Add to banned pictures» or «Add to allowed»",
+    "«View»: the removed picture from the bot's memory (up to 6 h), only for the moderator",
+    "«Example memory» (opt-in): pictures similar to marked ones are removed or let through"
+   ],
+   "panelChanges": [
+    "«Pictures (AI)»: «Learn from answers» and «Example memory» switches",
+    "«Learning» block: each category's threshold now, the answers and a «Reset» button",
+    "Example memory: how many are remembered and a «Forget all examples» button",
+    "Privacy policy: what is kept for learning and for how long"
+   ]
+  }
+ },
+ {
   "bot": "3.45.0",
   "panel": "3.71.0",
   "date": "2026-12-07",

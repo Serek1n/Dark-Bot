@@ -135,7 +135,9 @@ const SPECS = {
       text: { type: 'bool', def: false }, // the text on pictures goes through the text rules (OCR, imageText.js)
       level: { type: 'enum', values: ['soft', 'normal', 'strict'], def: 'normal' },
       allowNsfwChannels: { type: 'bool', def: true }, // 18+ is allowed in channels marked age-restricted
-      links: { type: 'bool', def: false } // also the pictures of link previews (Discord shows them a moment later)
+      links: { type: 'bool', def: false }, // also the pictures of link previews (Discord shows them a moment later)
+      learn: { type: 'bool', def: true }, // «Верно» / «Ошибка» under each removal; the answers move the thresholds (imageLearn.js)
+      memory: { type: 'bool', def: false } // «Память примеров»: pictures moderators marked, kept as CLIP's numbers
     }
   },
   // «Наказания» → roles of punishments, warning points, the ladder of automatic punishments, reason presets

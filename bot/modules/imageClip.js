@@ -104,7 +104,22 @@ async function score(buf) {
   return best;
 }
 
+/**
+ * CLIP's numbers of the whole picture (512, normalised) — for «Память примеров» (imageLearn.js): two pictures with close
+ * numbers look alike. null when CLIP can't run now (forbidden, not installed, the model not downloaded yet).
+ */
+async function embeddingOf(buf) {
+  if (!allowed() || !installed() || !status().ready) return null;
+  const { loadImage } = require('@napi-rs/canvas');
+  let img;
+  try { img = await loadImage(buf); } catch { return null; }
+  if (!img.width || !img.height) return null;
+  const e = Array.from(await embed(inputOf(img, [0, 0, img.width, img.height])));
+  const n = Math.sqrt(e.reduce((s, x) => s + x * x, 0)) || 1;
+  return e.map((x) => x / n);
+}
+
 module.exports = {
-  score, status, ensureModel, shareOf, sharesOf, KINDS, MODEL,
+  score, embeddingOf, status, ensureModel, shareOf, sharesOf, KINDS, MODEL,
   _test: { inputOf, stop: () => thread.stop(), setEmbed: (fn) => { const old = embed; embed = fn; return old; }, state }
 };

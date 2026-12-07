@@ -84,7 +84,7 @@ function clientFor(cfg) {
 }
 
 /** Posts an embed into the category thread. Never throws: logging must not break the bot. */
-async function sendLog(guildId, key, embed) {
+async function sendLog(guildId, key, embed, { components = null } = {}) {
   const cfg = await getConfig(guildId);
   if (!cfg || cfg.disabled.has(key) || !cfg.threads[key]) return false;
   try {
@@ -93,6 +93,7 @@ async function sendLog(guildId, key, embed) {
       username: 'Dark · Логи',
       ...(avatarUrl ? { avatarURL: avatarUrl } : {}),
       embeds: [embed],
+      ...(components ? { components } : {}), // buttons: the webhook is the bot's own, so Discord sends their presses to it
       allowedMentions: { parse: [] }
     });
     return true;
