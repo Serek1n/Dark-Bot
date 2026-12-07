@@ -1,7 +1,7 @@
 // Support Pack: months for rubles (an order of rubShop, a chargeback takes them back), a month for DARK Coins only after
 // months in rubles, Support Alumni after the end; what it gives in «Обмен рекламой» (the tariffs «Партнёр» and
 // «Витрина», six categories, the market of each category, the floor of the deficit, priority) and that it all works as
-// without it while it is off and is cut down after 90 days; the page /support, the badge in the catalog, the platform.
+// without it while it is off and is cut down after 90 days; the page /support-pack (/support is the help page), the badge in the catalog, the platform.
 process.env.DATABASE_PATH = './data/test_support_pack.sqlite';
 process.env.BOT_OWNER_IDS = '700000000000000001';
 process.env.WEB_BASE_URL = 'https://dark.example';
@@ -140,14 +140,15 @@ fs.mkdirSync('./data', { recursive: true });
     eq(p.tariff, 'standard', 'tariff'); eq(p.modes, null, 'modes'); eq(p.categories.split(',').length, 3, 'three categories');
   });
 
-  await test('the pages: /support for a guest and for a buyer, paying, the badge in the catalog, the panel and the platform', async () => {
+  await test('the pages: /support-pack for a guest and for a buyer, paying, the badge in the catalog, the panel and the platform', async () => {
     const express = require('express'); const app = express();
     app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views'));
     app.use(express.urlencoded({ extended: true }));
     app.use(require('../web/middleware/fetchProtocol').fetchProtocol);
     let who = null;
     app.use((q, r, nx) => { if (who) { q.user = { id: who, username: 'u' }; r.locals.user = q.user; } q.isAuthenticated = () => Boolean(who); q.access = { full: true, scopes: new Set(), reason: 'owner' }; r.locals.guilds = []; r.locals.access = { full: true, scopes: [] }; nx(); });
-    app.use('/support', require('../web/routes/support'));
+    app.use('/support', (q, r) => r.send('help page'));
+    app.use('/support-pack', require('../web/routes/support'));
     app.use('/wallet', require('../web/routes/wallet'));
     app.use('/communities', require('../web/routes/communities'));
     app.use('/platform', require('../web/routes/platform'));
@@ -156,28 +157,28 @@ fs.mkdirSync('./data', { recursive: true });
     const srv = app.listen(0); const base = `http://127.0.0.1:${srv.address().port}`;
     const post = (u, body) => fetch(base + u, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body) });
     try {
-      let html = await (await fetch(`${base}/support`)).text();
+      let html = await (await fetch(`${base}/support-pack`)).text();
       assert(/Support Pack/.test(html) && /не продлевается автоматически/.test(html) && /войдите через Discord/.test(html), 'guest: ' + html.slice(0, 300));
       who = ADM.B;
-      html = await (await fetch(`${base}/support`)).text();
+      html = await (await fetch(`${base}/support-pack`)).text();
       assert(/data-sp="active"/.test(html) && /Действует до/.test(html), 'active');
-      let r = await post('/support/pay', { pkg: 'sp_month' });
+      let r = await post('/support-pack/pay', { pkg: 'sp_month' });
       assert(/need=email/.test(r.headers.get('location')), 'needs an email: ' + r.headers.get('location'));
       r = await post('/wallet/email', { email: 'b@example.com', pick: 'sp_month', back: 'support' });
-      assert(/^\/support\?done=email&pick=sp_month/.test(r.headers.get('location')), r.headers.get('location'));
-      r = await post('/support/pay', { pkg: 'sp_month' });
+      assert(/^\/support-pack\?done=email&pick=sp_month/.test(r.headers.get('location')), r.headers.get('location'));
+      r = await post('/support-pack/pay', { pkg: 'sp_month' });
       assert(/pay=soon/.test(r.headers.get('location')), 'the stub without keys: ' + r.headers.get('location'));
-      r = await post('/support/pay', { pkg: 's' });
+      r = await post('/support-pack/pay', { pkg: 's' });
       assert(/err=/.test(r.headers.get('location')), 'only Support Pack here');
-      r = await post('/support/coins', { key: 'a'.repeat(24) });
+      r = await post('/support-pack/coins', { key: 'a'.repeat(24) });
       assert(/err=/.test(r.headers.get('location')), 'no months in rubles — no coins: ' + r.headers.get('location'));
       who = ADM.H;
-      html = await (await fetch(`${base}/support`)).text();
+      html = await (await fetch(`${base}/support-pack`)).text();
       assert(/data-sp="alumni"/.test(html) && /Support Alumni/.test(html), 'alumni');
       html = await (await fetch(`${base}/communities/${C.H.id}`)).text();
       assert(/cm-sp-badge cm-sp-alumni/.test(html), 'the alumni badge');
       html = await (await fetch(`${base}/communities/${C.B.id}`)).text();
-      assert(/>Support Pack<\/a>/.test(html), 'the Support Pack badge');
+      assert(/href="\/support-pack"[^>]*>Support Pack<\/a>/.test(html), 'the Support Pack badge links to /support-pack');
       html = await (await fetch(`${base}/dashboard/${G.H}/community`)).text();
       assert(/data-sp="alumni"/.test(html) && /value="partner"[^>]* disabled/.test(html) && /до трёх категорий/.test(html), 'the panel without Support Pack');
       who = ADM.B;

@@ -147,7 +147,7 @@ app.get('/', async (req, res) => {
   res.render('login', { offer: plat ? { C: cm, plat, tariffs: Object.values(tariffs).filter((t) => t.on), R: rub, contact: process.env.CONTACT_INFO || '' } : null });
 });
 // For search engines: what may be crawled, the public pages, and the logo of the site (Google's «site name» card)
-const PUBLIC_PAGES = ['/', '/communities', '/communities/promote', '/terms', '/privacy', '/terms/bot', '/privacy/bot', '/support'];
+const PUBLIC_PAGES = ['/', '/communities', '/communities/promote', '/terms', '/privacy', '/terms/bot', '/privacy/bot', '/support', '/support-pack'];
 const siteBase = (req) => (process.env.WEB_BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
 app.get('/robots.txt', (req, res) => {
   res.type('text/plain').set('Cache-Control', 'public, max-age=86400')
@@ -171,7 +171,7 @@ app.use('/dashboard', dashboardRoutes);
 app.use('/communities', require('./routes/communities')); // the public catalog of servers
 app.use('/platform', require('./routes/platform'));
 app.use('/wallet', require('./routes/wallet')); // DARK Coins of the signed-in person, buying for Telegram Stars // DARK Coins and catalog moderation: platform owners only
-app.use('/support', require('./routes/support')); // Support Pack: status, paying in rubles or DARK Coins
+app.use('/support-pack', require('./routes/support')); // Support Pack: status, paying in rubles or DARK Coins
 app.use('/me', require('./routes/me')); // «Мои данные»: the file with them, deleting them, no optional DMs
 app.use('/appeals', require('./routes/appeals')); // appeals: any signed-in person, about his own punishments only
 app.use('/top', require('./routes/publicTop')); // public leaderboards (only where the admins switched them on)

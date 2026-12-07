@@ -12,7 +12,7 @@
       </div>
       <span class="cm-hero-act">
         <a class="btn btn-secondary cm-promote-btn" href="/communities/promote"><%- C.icon('bolt', 16) %><span>Продвинуть сервер</span></a>
-        <% if (locals.user) { %><a class="btn btn-secondary" href="/wallet">Кошелёк DARK Coins</a><a class="btn btn-secondary" href="/support">Support Pack</a><a class="btn btn-secondary" href="/dashboard">Добавить свой сервер</a><% } else { %><a class="btn btn-secondary" href="/auth/login?next=%2Fcommunities">Войти через Discord</a><% } %>
+        <% if (locals.user) { %><a class="btn btn-secondary" href="/wallet">Кошелёк DARK Coins</a><a class="btn btn-secondary" href="/support-pack">Support Pack</a><a class="btn btn-secondary" href="/dashboard">Добавить свой сервер</a><% } else { %><a class="btn btn-secondary" href="/auth/login?next=%2Fcommunities">Войти через Discord</a><% } %>
       </span>
     </header>
     <% const qs = (patch) => { const o = Object.assign({}, f, { page: '' }, patch); return '/communities?' + Object.keys(o).filter((k) => o[k] && !(k === 'sort' && o[k] === 'popular')).map((k) => k + '=' + encodeURIComponent(o[k])).join('&'); };

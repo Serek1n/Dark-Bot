@@ -170,8 +170,8 @@
         <% if (done === 'ads') { %><%- include('../partials/flash', { text: 'План обмена рекламой сохранён. Первая подборка появится в течение 10 минут.', param: 'done' }) %><% } %>
         <p class="cm-sp-line" data-sp="<%= spOn ? 'active' : (OW.alumni ? 'alumni' : 'none') %>">
           <% if (spOn) { %><span class="cm-sp-badge">Support Pack</span> у владельца сервера до <%= spDay(OW.until) %>: продвижение до <%= 100 - pct(ads.floor) %>%, тарифы «Партнёр» и «Витрина», до <%= ads.maxCats %> категорий и тонкая настройка.
-          <% } else if (OW.alumni) { %><span class="cm-sp-badge cm-sp-alumni">Support Alumni</span> Support Pack владельца закончился: план работает как без него. Продлите в течение 90 дней — всё вернётся. <a href="/support">Продлить</a>
-          <% } else { %>С <a href="/support">Support Pack</a> владельца сервера продвижение сильнее — до 90%, появляются тарифы «Партнёр» и «Витрина» и до шести категорий.<% } %>
+          <% } else if (OW.alumni) { %><span class="cm-sp-badge cm-sp-alumni">Support Alumni</span> Support Pack владельца закончился: план работает как без него. Продлите в течение 90 дней — всё вернётся. <a href="/support-pack">Продлить</a>
+          <% } else { %>С <a href="/support-pack">Support Pack</a> владельца сервера продвижение сильнее — до 90%, появляются тарифы «Партнёр» и «Витрина» и до шести категорий.<% } %>
         </p>
         <% if (!on) { %><p class="hint cm-promo-wait">Обмен рекламой работает, когда карточка сервера опубликована в каталоге.</p><% } %>
         <% if (AP) { %>

@@ -126,8 +126,8 @@ async function createPayment(userId, choice) {
     data = await api('POST', '/v2/transaction/process', {
       paymentDetails: { amount: q.amount, currency: 'RUB' },
       description: q.title ? `${q.title}, заказ №${order.id}` : `${q.coins} DARK Coins — пополнение кошелька, заказ №${order.id}`,
-      return: `${siteBase()}/${q.title ? 'support' : 'wallet'}?paid=${order.id}`,
-      failedUrl: `${siteBase()}/${q.title ? 'support' : 'wallet'}?payfail=${order.id}`,
+      return: `${siteBase()}/${q.title ? 'support-pack' : 'wallet'}?paid=${order.id}`,
+      failedUrl: `${siteBase()}/${q.title ? 'support-pack' : 'wallet'}?payfail=${order.id}`,
       payload: `rub:${order.id}`,
       orderId: `rub-${order.id}`,
       // the buyer's own address (the docs' first way): one buyer — one address

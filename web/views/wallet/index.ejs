@@ -7,7 +7,7 @@
     <%- include('../partials/page-tools') %>
     <header class="cm-hero">
       <div><h1>Кошелёк DARK Coins</h1><p class="page-intro">Валюта платформы Dark для продвижения сообществ в каталоге. Не связана с монетами серверов, её нельзя вывести или обменять.</p></div>
-      <span class="cm-hero-act"><a class="btn btn-secondary" href="/support">Support Pack</a><a class="btn btn-secondary" href="/communities">Каталог сообществ</a></span>
+      <span class="cm-hero-act"><a class="btn btn-secondary" href="/support-pack">Support Pack</a><a class="btn btn-secondary" href="/communities">Каталог сообществ</a></span>
     </header>
     <% const fmt = (n) => Number(n || 0).toLocaleString('ru-RU');
        const when = (d) => new Date(d).toLocaleString('ru-RU', { timeZone: process.env.TZ || 'Europe/Moscow', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });

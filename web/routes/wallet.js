@@ -76,7 +76,7 @@ router.post('/email', signedIn, limit, async (req, res) => {
   try {
     await rub().setEmail(req.user.id, req.body.email);
     const pick = String(req.body.pick || '').replace(/[^a-z_]/g, '').slice(0, 10);
-    if (req.body.back === 'support') return res.redirect(`/support?done=email${pick ? `&pick=${pick}` : ''}#buy`);
+    if (req.body.back === 'support') return res.redirect(`/support-pack?done=email${pick ? `&pick=${pick}` : ''}#buy`);
     res.redirect(back(`done=email${pick ? `&pick=${pick}` : ''}#rub`));
   } catch (e) {
     if (!(e instanceof rub().PayError)) throw e;

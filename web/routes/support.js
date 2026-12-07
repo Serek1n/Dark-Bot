@@ -1,4 +1,4 @@
-// /support — Support Pack: what it gives, the person's status (active / Support Alumni), and paying for it: a month or a
+// /support-pack — Support Pack: what it gives, the person's status (active / Support Alumni), and paying for it: a month or a
 // year in rubles (Platega, the same orders as the wallet's) or a month for DARK Coins after months paid in rubles.
 // Nothing renews by itself. Open to everyone; paying needs signing in.
 const express = require('express');
@@ -12,7 +12,7 @@ const coins = () => require('../../bot/modules/darkCoins');
 const ads = () => require('../../bot/modules/communityAds');
 const db = () => require('../../db');
 const limit = rateLimit({ windowMs: 60 * 1000, max: 15, message: 'Слишком много запросов. Подождите минуту.' });
-const back = (q) => `/support${q ? `?${q}` : ''}`;
+const back = (q) => `/support-pack${q ? `?${q}` : ''}`;
 
 router.get('/', async (req, res) => {
   const me = req.isAuthenticated?.() ? req.user.id : null;

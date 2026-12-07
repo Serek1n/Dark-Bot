@@ -1,5 +1,24 @@
 [
  {
+  "bot": "3.44.1",
+  "panel": "3.70.1",
+  "date": "2026-12-07",
+  "botChanges": [
+   "Ссылка оплаты Support Pack возвращает на /support-pack, а не на «Поддержку»"
+  ],
+  "panelChanges": [
+   "Support Pack переехал на /support-pack: /support снова только «Поддержка»"
+  ],
+  "en": {
+   "botChanges": [
+    "The Support Pack payment returns to /support-pack, not to «Support»"
+   ],
+   "panelChanges": [
+    "Support Pack moved to /support-pack: /support is the «Support» page again"
+   ]
+  }
+ },
+ {
   "bot": "3.44.0",
   "panel": "3.70.0",
   "date": "2026-12-07",

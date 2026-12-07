@@ -57,7 +57,7 @@
     <div class="card wl-rub" id="buy">
       <div class="wl-rub-head"><h2>Оформить или продлить</h2><span class="muted">Карта или СБП</span></div>
       <% if (!me) { %>
-        <p>Чтобы оплатить, <a href="/auth/login?next=%2Fsupport">войдите через Discord</a>: подписка привязывается к аккаунту.</p>
+        <p>Чтобы оплатить, <a href="/auth/login?next=%2Fsupport-pack">войдите через Discord</a>: подписка привязывается к аккаунту.</p>
       <% } else { %>
         <div class="wl-email<%= needEmail ? ' need' : '' %>" id="email">
           <% if (buyerEmail && !needEmail) { %>
@@ -78,7 +78,7 @@
       <% } %>
       <div class="wl-tariffs">
         <% Object.entries(P).forEach(([k, p]) => { const price = s[p.key]; const per = Math.round(price / p.months); %>
-          <form method="post" action="/support/pay" class="wl-tariff<%= pick === k ? ' picked' : '' %>">
+          <form method="post" action="/support-pack/pay" class="wl-tariff<%= pick === k ? ' picked' : '' %>">
             <input type="hidden" name="pkg" value="<%= k %>" />
             <span class="wl-tariff-name"><%= p.months === 12 ? 'Год' : 'Месяц' %></span>
             <b class="wl-tariff-coins"><%= fmt(price) %> ₽</b>
@@ -87,7 +87,7 @@
           </form>
         <% }) %>
         <% if (me && s.coinRatio) { const can = status && status.coinsLeft >= 1 && balance >= s.coinMonth; %>
-          <form method="post" action="/support/coins" class="wl-tariff">
+          <form method="post" action="/support-pack/coins" class="wl-tariff">
             <input type="hidden" name="key" value="<%= key %>" />
             <span class="wl-tariff-name">Месяц за DARK Coins</span>
             <b class="wl-tariff-coins"><%= fmt(s.coinMonth) %> <small>DARK Coins</small></b>
@@ -101,7 +101,7 @@
         <h3 class="econ-sub">Мои оплаты</h3>
         <div class="table-scroll"><table>
           <thead><tr><th>№</th><th>Создан</th><th>Срок</th><th>Сумма</th><th>Состояние</th><th></th></tr></thead>
-          <tbody><% orders.forEach((o) => { const live = o.status === 'created' && o.payUrl && Date.now() - new Date(o.createdAt).getTime() < 3600000; %><tr><td>#<%= o.id %></td><td class="nowrap"><%= when(o.createdAt) %></td><td><%= o.packageKey === 'sp_year' ? 'год' : 'месяц' %></td><td class="nowrap"><%= fmt(o.amount) %> ₽</td><td><%= o.status === 'created' && !live ? 'истёк' : (RST[o.status] || o.status) %></td><td><% if (live) { %><a class="btn btn-secondary" href="/support?pay=<%= o.id %>#order">Оплатить</a><% } %></td></tr><% }) %></tbody>
+          <tbody><% orders.forEach((o) => { const live = o.status === 'created' && o.payUrl && Date.now() - new Date(o.createdAt).getTime() < 3600000; %><tr><td>#<%= o.id %></td><td class="nowrap"><%= when(o.createdAt) %></td><td><%= o.packageKey === 'sp_year' ? 'год' : 'месяц' %></td><td class="nowrap"><%= fmt(o.amount) %> ₽</td><td><%= o.status === 'created' && !live ? 'истёк' : (RST[o.status] || o.status) %></td><td><% if (live) { %><a class="btn btn-secondary" href="/support-pack?pay=<%= o.id %>#order">Оплатить</a><% } %></td></tr><% }) %></tbody>
         </table></div>
       <% } %>
     </div>
