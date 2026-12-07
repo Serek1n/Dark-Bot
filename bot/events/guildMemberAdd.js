@@ -23,6 +23,7 @@ module.exports = {
   async execute(member) {
     require('../modules/serverStats').onJoin(member); // «Статистика сервера»: who came today
     require('../modules/darkCoins').onMemberJoined(member.guild.id, member.id).catch(() => {}); // came from the catalog: a DARK Coins reward for the server
+    require('../modules/communityAds').onMemberJoined(member.guild.id, member.id).catch(() => {}); // came from an ad of another server: the advertiser pays
     require('../modules/reports').joinAlert(member).catch(() => {}); // someone with reports joined: a note for the moderators
     await restoreMember(member); // returning member: roles and nickname come back (works even when the welcome message is off)
     await require('../modules/punishments').onRejoin(member); // a mute by role, quarantine or restriction still running is given again

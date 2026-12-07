@@ -19,7 +19,8 @@ router.get('/:guildId/community', ensureGuildAccess, async (req, res) => {
   const pendingServer = await require('../../../db').DarkCoinPending.sum('amount', { where: { wallet: coins().guildWallet(guildId), status: 'pending' } }) || 0;
   const [channels, reviews] = await Promise.all([getGuildChannels(guildId), c ? cm().reviewsOf(c.id, { page: req.query.rpage, all: true }) : null]);
   const users = reviews ? await getUsers(reviews.items.map((r) => r.userId)).catch(() => ({})) : {};
-  res.render('dashboard/community', { guild, settings, c, stats, plat, balance, mine, serverBalance, serverLog, earn, pendingServer, key: coins().newKey(), C: cm(), active: 'community',
+  const ads = await require('../../../bot/modules/communityAds').overview(guildId);
+  res.render('dashboard/community', { guild, settings, c, stats, plat, balance, mine, serverBalance, serverLog, earn, pendingServer, key: coins().newKey(), C: cm(), active: 'community', ads, A: require('../../../bot/modules/communityAds'),
     channels: channels.filter((ch) => ch.type === 0 || ch.type === 5), reviews, users, chart: require('../../utils/statChart'),
     error: req.query.err ? String(req.query.err).slice(0, 200) : null, done: req.query.done || null });
 });
@@ -61,6 +62,14 @@ router.post('/:guildId/community/review/:rid/reply', ensureGuildAccess, async (r
     await cm().replyReview(req.params.guildId, req.params.rid, req.user?.id, req.body.reply);
     res.redirect(page(req.params.guildId, 'done=replied') + '#reviews');
   } catch (e) { fail(res, req.params.guildId, e, [cm().CommunityError]); }
+});
+// «Обмен рекламой»: the server's plan (tariff, channel, categories) and how it buys shows of itself
+router.post('/:guildId/community/ads', ensureGuildAccess, async (req, res) => {
+  const A = require('../../../bot/modules/communityAds');
+  try {
+    await A.savePlan(req.params.guildId, req.user?.id, req.body);
+    res.redirect(page(req.params.guildId, 'done=ads') + '#ads');
+  } catch (e) { if (!(e instanceof A.AdError)) throw e; res.redirect(page(req.params.guildId, `err=${encodeURIComponent(e.message)}`) + '#ads'); }
 });
 router.post('/:guildId/community/buy', ensureGuildAccess, async (req, res) => {
   try {

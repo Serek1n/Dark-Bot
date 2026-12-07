@@ -218,6 +218,7 @@ async function remove(guildId, { force = false } = {}) {
     const reviewIds = (await CommunityReview.findAll({ where: { communityId: row.id }, attributes: ['id'], raw: true, transaction: t })).map((r) => r.id);
     if (reviewIds.length) await CommunityReviewReport.destroy({ where: { reviewId: reviewIds }, transaction: t });
     for (const M of [CommunityVote, CommunityStat, CommunityReport, CommunityReview, CommunityFavorite]) await M.destroy({ where: { communityId: row.id }, transaction: t });
+    await require('./communityAds').forget(row.id, t); // its plan of «Обмен рекламой» (the journal of joins stays: payments are settled by it)
     await row.destroy({ transaction: t });
   });
   await require('./communityMedia').prune(String(guildId), []).catch(() => {});

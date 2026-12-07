@@ -635,3 +635,16 @@ html.lb-lock { overflow: hidden; }
 .wl-email-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .wl-email-row input[type=email] { flex: 1 1 240px; min-width: 0; }
 .wl-email-row .btn { flex: 0 0 auto; width: auto !important; }
+
+/* «Обмен рекламой»: tariffs as cards, the numbers of the plan */
+.cm-tariffs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.cm-tariff { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: var(--r-12); border: 1px solid var(--hairline); background: var(--panel-raised); cursor: pointer; margin: 0; }
+.cm-tariff:has(input:checked) { border-color: var(--ember); background: var(--ember-tint); }
+.cm-tariff input { margin: 0 0 4px; width: auto; align-self: flex-start; }
+.cm-ads-card .econ-sub { margin-top: 20px; }
+.cm-tariff small { color: var(--fog); font-size: var(--fs-13); }
+.cm-ads-nums { padding: 0; margin-bottom: 14px; }
+.cm-ads-parts { list-style: none; padding: 0; margin: 0 0 10px; display: grid; gap: 4px; }
+.cm-ads-parts li { display: flex; justify-content: space-between; gap: 12px; font-size: var(--fs-13); }
+.cm-ads-why { margin-top: 12px; }
+@media (max-width: 720px) { .cm-tariffs { grid-template-columns: 1fr; } }

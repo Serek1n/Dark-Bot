@@ -160,6 +160,70 @@
           </table></div>
         <% } %>
       </div>
+      <div class="card cm-ads-card" id="ads">
+        <h2>Обмен рекламой</h2>
+        <% const AP = ads.plan; const AS = ads.s; const pct = (x) => Math.round(Number(x || 0) * 100);
+           const on = c && c.status === 'published'; const shown = AP && AP.categories ? AP.categories.split(',') : cats; %>
+        <p class="hint" style="margin-top:0">Серверы каталога рекламируют друг друга. Бот показывает в вашем канале другие серверы ваших категорий, а ваш сервер — на чужих. Платят только за тех, кто нажал «Присоединиться» под рекламой и зашёл; если человек ушёл раньше чем через <%= earn.holdHours %> ч, оплата возвращается.</p>
+        <% if (done === 'ads') { %><%- include('../partials/flash', { text: 'План обмена рекламой сохранён. Первая подборка появится в течение 10 минут.', param: 'done' }) %><% } %>
+        <% if (!on) { %><p class="hint cm-promo-wait">Обмен рекламой работает, когда карточка сервера опубликована в каталоге.</p><% } %>
+        <% if (AP) { %>
+          <div class="cm-stats cm-ads-nums">
+            <div><b data-ad-power><%= (100 - pct(AP.deficit)) + '%' %></b><small>сила продвижения</small></div>
+            <div><b><%= AP.quality === null ? '—' : pct(AP.quality) + '%' %></b><small>качество плана</small></div>
+            <div><b><%= pct(AP.value) + '%' %></b><small>стоимость сервера</small></div>
+            <div><b><%= fmt(AP.credit) %></b><small>кредит обмена</small></div>
+          </div>
+          <% if (AP.lastError && AP.tariff !== 'off') { %><p class="hint cm-pending-note"><%= AP.lastError %></p><% } %>
+        <% } %>
+        <form method="post" action="<%= g %>/community/ads" data-no-guard>
+          <label>Тариф</label>
+          <div class="cm-tariffs">
+            <% Object.values(A.TARIFFS).forEach((t) => { %>
+              <label class="cm-tariff"><input type="radio" name="tariff" value="<%= t.key %>" <%= (AP ? AP.tariff : 'off') === t.key ? 'checked' : '' %> /><b><%= t.label %></b><small><%= t.desc %></small></label>
+            <% }) %>
+          </div>
+          <div class="fld fld-inline">
+            <label for="adCh">Канал для подборок</label>
+            <select id="adCh" name="channelId">
+              <option value="">Не выбран</option>
+              <% channels.forEach((ch) => { %><option value="<%= ch.id %>" <%= AP && AP.channelId === ch.id ? 'selected' : '' %>>#<%= ch.name %></option><% }) %>
+            </select>
+          </div>
+          <label>Какие серверы показывать (до трёх категорий)</label>
+          <div class="cm-pick"><% C.CATEGORIES.forEach(([k, l]) => { %><label class="cm-pick-item" style="--ic:<%= C.hue(k) %>"><input type="checkbox" name="categories" value="<%= k %>" <%= shown.includes(k) ? 'checked' : '' %> /><%- C.icon(k, 16) %><span><%= l %></span></label><% }) %></div>
+          <p class="hint">Совпадают с категориями вашего сервера — качество плана выше: людям интереснее то же, что у вас.</p>
+          <h3 class="econ-sub">Показы вашего сервера</h3>
+          <div class="rules"><label class="rule"><span class="rule-text"><b>Бесплатный рынок</b><span>Показывать сервер на других серверах за кредит обмена: <%= fmt(AS.freePrice) %> за каждого, кто зашёл. Кредит зарабатывается подборками в вашем канале.</span></span><input type="checkbox" name="buyFree" <%= !AP || AP.buyFree ? 'checked' : '' %> /></label></div>
+          <div class="fld fld-inline">
+            <label for="adBudget">Платный рынок: бюджет в день</label>
+            <input id="adBudget" type="number" name="buyBudget" min="0" max="1000000" value="<%= AP ? AP.buyBudget : 0 %>" />
+          </div>
+          <p class="hint">DARK Coins кошелька сервера: <%= fmt(AS.paidPrice) %> за каждого, кто зашёл по рекламе. 0 — не покупать. Сегодня потрачено <%= fmt(ads.spentToday || 0) %>.</p>
+          <button class="btn" type="submit"<%- on ? '' : ' disabled' %>>Сохранить план</button>
+        </form>
+        <% if (AP) { const M = ads.money; const ST = ads.stats; %>
+          <h3 class="econ-sub">За 30 дней</h3>
+          <div class="table-scroll"><table>
+            <tbody>
+              <tr><td>Подборок в вашем канале</td><td><%= fmt(ST.hostPosts) %> · показано серверов <%= fmt(ST.hostShows) %></td></tr>
+              <tr><td>Нажали «Присоединиться» у вас</td><td><%= fmt(ST.hostClicks) %><% if (ST.hostRefused) { %> · не засчитано <%= fmt(ST.hostRefused) %><% } %></td></tr>
+              <tr><td>Вы привели на другие серверы</td><td><%= fmt(M.broughtJoins) %> · заработано <%= fmt(M.earnedCoins) %> DARK Coins и <%= fmt(M.earnedCredit) %> кредита</td></tr>
+              <tr><td>Ваш сервер показан на других</td><td><%= fmt(ST.adShows) %> раз · нажали <%= fmt(ST.adClicks) %></td></tr>
+              <tr><td>Пришли к вам по рекламе</td><td><%= fmt(M.gotJoins) %> · потрачено <%= fmt(M.spentCoins) %> DARK Coins и <%= fmt(M.spentCredit) %> кредита</td></tr>
+              <% if (M.waiting) { %><tr><td>Ждут проверки (<%= earn.holdHours %> ч)</td><td><%= fmt(M.waiting) %></td></tr><% } %>
+            </tbody>
+          </table></div>
+          <details class="cm-ads-why">
+            <summary>Из чего складываются проценты</summary>
+            <% const P = ads.parts; const row = (k, label) => P[k] === undefined ? '' : `<li><span>${label}</span><b>${pct(P[k])}%</b></li>`; %>
+            <p class="hint">Качество плана — за последние 14 дней. От него зависит ваша доля оплаты: 50–80% монет и 70–100% кредита.</p>
+            <ul class="cm-ads-parts"><%- row('retention', 'Остаются ли приведённые вами') %><%- row('relevance', 'Категории подборок совпадают с вашими') %><%- row('visibility', 'Нажимают ли на подборки') %><%- row('reciprocity', 'Отдаёте в обмен не меньше, чем берёте') %><%- row('honesty', 'Нет нажатий владельцев и новых аккаунтов') %></ul>
+            <p class="hint">Стоимость сервера — оценки, голоса за 30 дней и остаются ли те, кто пришёл по рекламе. Продвижение работает тем сильнее, чем выше качество плана и стоимость сервера, но не больше чем на <%= 100 - pct(ads.floor) %>% без Support Pack.</p>
+            <ul class="cm-ads-parts"><%- row('marks', 'Оценки') %><%- row('votes', 'Голоса') %><%- row('stay', 'Остаются пришедшие по рекламе') %></ul>
+          </details>
+        <% } %>
+      </div>
       <% if (c) { %>
         <div class="card">
           <h2>Статистика по дням</h2>

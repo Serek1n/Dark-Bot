@@ -324,6 +324,11 @@
             <% Object.entries(C.PROMOS).forEach(([k, p]) => { %>
               <label class="pf-field" for="pr_<%= k %>"><span><%= p.label %></span><span class="pf-input"><input id="pr_<%= k %>" type="number" name="price_<%= k %>" min="1" max="1000000" value="<%= settings.prices[k] %>" /><em><%= p.perDay ? 'монет в день' : 'монет' %></em></span></label>
             <% }) %>
+            <h3 class="pf-sub">Обмен рекламой</h3>
+            <p class="hint pf-note">Серверы рекламируют друг друга; платят за тех, кто зашёл по рекламе и остался. Площадке достаётся 50–80% монет и 70–100% кредита — по качеству её плана, остальное сгорает.</p>
+            <% [['paidPrice', 'Платный рынок: за вошедшего', 'монет', 100000], ['freePrice', 'Бесплатный рынок: за вошедшего', 'кредита', 100000], ['starterCredit', 'Стартовый кредит площадки', 'кредита', 100000], ['hostDailyCap', 'Переходов с одной площадки в день', 'переходов', 10000]].forEach(([k, label, unit, max]) => { %>
+              <label class="pf-field" for="ad_<%= k %>"><span><%= label %></span><span class="pf-input"><input id="ad_<%= k %>" type="number" name="ad_<%= k %>" min="<%= k === 'starterCredit' ? 0 : 1 %>" max="<%= max %>" value="<%= adSettings[k] %>" /><em><%= unit %></em></span></label>
+            <% }) %>
           </div>
           <div class="card pf-sec" id="rubpacks">
             <h2>Тарифы в рублях (Platega)</h2>

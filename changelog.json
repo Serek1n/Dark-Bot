@@ -1,5 +1,42 @@
 [
  {
+  "bot": "3.43.0",
+  "panel": "3.69.0",
+  "date": "2026-12-07",
+  "botChanges": [
+   "«Обмен рекламой»: серверы каталога рекламируют друг друга в своих каналах",
+   "Тарифы «Обмен» (раз в сутки, бесплатно) и «Стандарт» (дважды, платный и бесплатный)",
+   "Бесплатный рынок — кредит обмена, его зарабатывают показами чужих серверов",
+   "Платный рынок — DARK Coins кошелька сервера, не больше бюджета в день",
+   "Платят за вошедших; ушёл в течение 72 ч — оплата возвращается рекламодателю",
+   "Не засчитываются владельцы, новые аккаунты, те, кто уже на сервере",
+   "Качество плана даёт площадке 50–80% монет и 70–100% кредита",
+   "Сила продвижения зависит от качества плана и стоимости сервера"
+  ],
+  "panelChanges": [
+   "Блок «Обмен рекламой»: тариф, канал, категории, бюджет, цифры за 30 дней",
+   "Разбор процентов: из чего складываются качество плана и стоимость сервера",
+   "Платформа: цены обмена, стартовый кредит и предел переходов с площадки"
+  ],
+  "en": {
+   "botChanges": [
+    "«Ad exchange»: catalog servers advertise each other in their channels",
+    "Tariffs «Exchange» (once a day, free) and «Standard» (twice, paid and free)",
+    "The free market runs on exchange credit, earned by showing other servers",
+    "The paid market uses the server wallet's DARK Coins, within a daily budget",
+    "Payment is per join; leaving within 72 h refunds the advertiser",
+    "Owners, new accounts and people already on the server are not counted",
+    "Plan quality gives the host 50–80% of coins and 70–100% of credit",
+    "Promotion strength depends on plan quality and server value"
+   ],
+   "panelChanges": [
+    "«Ad exchange» block: tariff, channel, categories, budget, 30-day numbers",
+    "A breakdown of what plan quality and server value are made of",
+    "Platform: exchange prices, starting credit and a cap on presses per host"
+   ]
+  }
+ },
+ {
   "bot": "3.42.0",
   "panel": "3.68.0",
   "date": "2026-12-06",

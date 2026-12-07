@@ -65,7 +65,7 @@ router.get('/', signedIn, ownerOnly, async (req, res) => {
   const [rubPackages, rubStats, payRows, payTotal] = await Promise.all([rubShop.packages(), rubShop.stats(),
     db().RubOrder.findAll({ where: payWhere, order: [['id', 'DESC']], limit: 50, offset: pay.page * 50 }), db().RubOrder.count({ where: payWhere })]);
   Object.assign(users, await getUsers([...new Set(payRows.map((o) => o.userId))].filter((id) => !users[id])).catch(() => ({})));
-  res.render('platform/index', { rubPackages, rubStats, payRows, payTotal, pay, rubOn: rubShop.enabled(), RUB: rubShop, callbackUrl: `${(process.env.WEB_BASE_URL || '').replace(/\/+$/, '')}/pay/platega/callback`, ping: req.query.ping ? { ok: req.query.ping === 'ok', text: String(req.query.pt || '').slice(0, 300) } : null, title: 'Платформа DARK', tab, state, decide, badId: Boolean(raw) && !userId, settings, pending, reports, listed, byId, badReviews, reviewReasons, top, log, users, userId, balance: userId ? await coins().balanceOf(userId) : null,
+  res.render('platform/index', { rubPackages, rubStats, payRows, payTotal, pay, rubOn: rubShop.enabled(), RUB: rubShop, callbackUrl: `${(process.env.WEB_BASE_URL || '').replace(/\/+$/, '')}/pay/platega/callback`, ping: req.query.ping ? { ok: req.query.ping === 'ok', text: String(req.query.pt || '').slice(0, 300) } : null, title: 'Платформа DARK', tab, state, decide, adSettings: await require('../../bot/modules/communityAds').settings(), badId: Boolean(raw) && !userId, settings, pending, reports, listed, byId, badReviews, reviewReasons, top, log, users, userId, balance: userId ? await coins().balanceOf(userId) : null,
     key: coins().newKey(), C: cm(), earn, EARN: coins().EARN_DEFAULTS, packages, held, orders, emitted, frozen, tg: shop().enabled(), tgStatus: await shop().status(true), done: req.query.done || null, error: req.query.err ? String(req.query.err).slice(0, 200) : null });
 });
 
@@ -134,6 +134,8 @@ router.post('/config', signedIn, ownerOnly, act(async (req) => {
   const prices = {};
   for (const k of Object.keys(cm().PROMOS)) prices[k] = req.body[`price_${k}`];
   await cm().setPlatform(req.user.id, { prices, premoderation: req.body.premoderation === 'on' });
+  const ads = require('../../bot/modules/communityAds');
+  try { await ads.setSettings(req.user.id, Object.fromEntries(Object.keys(ads.DEFAULTS).map((k) => [k, req.body[`ad_${k}`]]))); } catch (e) { if (e instanceof ads.AdError) throw new (coins().CoinError)(e.message); throw e; }
   if (shop().enabled()) await shop().setPackages(req.user.id, packagesOf(req.body)); // the Stars packages: only while they are on
   const rubShop = require('../../bot/modules/rubShop');
   const rv = {};

@@ -1,6 +1,6 @@
 // «Allow picture»: pictures a moderator allowed (the AI never removes their copies) live next to the banned ones.
 async function up({ sequelize }) {
-// And a banned picture's ORB keypoints (bot/modules/imageKeypoints.js): its cut-out and turned copies are caught too.
+  // And a banned picture's ORB keypoints (bot/modules/imageKeypoints.js): its cut-out and turned copies are caught too.
   const [cols] = await sequelize.query('PRAGMA table_info(banned_images);');
   if (!cols.length) return;
   const add = async (name, sql) => {

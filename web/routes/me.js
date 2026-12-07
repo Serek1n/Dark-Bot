@@ -18,7 +18,7 @@ const NAMES = {
   StarboardEntry: 'Ваши сообщения на доске звёзд', Ticket: 'Тикеты', Warning: 'Предупреждения', ModLog: 'Журнал модерации', Report: 'Жалобы (ваши и на вас)',
   Appeal: 'Апелляции', AppealNote: 'Заметки к апелляциям', Community: 'Сообщества в каталоге (как владелец)', CommunityReview: 'Отзывы в каталоге',
   CommunityReviewReport: 'Ваши жалобы на отзывы', CommunityVote: 'Голоса в каталоге', CommunityFavorite: 'Избранное в каталоге', CommunityReport: 'Ваши жалобы на сообщества',
-  CommunityJoin: 'Переходы на серверы из каталога', CommunityPromotion: 'Купленное продвижение', DarkWallet: 'Кошелёк DARK Coins', DarkCoinTx: 'Операции DARK Coins',
+  CommunityJoin: 'Переходы на серверы из каталога', PromoJoin: 'Переходы по рекламе серверов', PromoPlan: 'Планы обмена рекламой, которые вы меняли', CommunityPromotion: 'Купленное продвижение', DarkWallet: 'Кошелёк DARK Coins', DarkCoinTx: 'Операции DARK Coins',
   DarkCoinPending: 'Ожидающие награды DARK Coins', DarkDaily: 'Ежедневный бонус DARK Coins', DarkCoinOrder: 'Заказы DARK Coins в Telegram',
   CustomCommand: 'Свои команды, созданные вами', Achievement: 'Достижения, созданные вами', SavedMessage: 'Сохранённые сообщения', ScheduledMessage: 'Отложенные сообщения',
   InteractiveMessage: 'Интерактивные сообщения', UserPref: 'Ваши настройки'
