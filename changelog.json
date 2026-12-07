@@ -1,5 +1,36 @@
 [
  {
+  "bot": "3.45.0",
+  "panel": "3.71.0",
+  "date": "2026-12-07",
+  "botChanges": [
+   "Песочница: сценарии запускают настоящие функции бота на копии базы",
+   "В песочнице Discord и Platega подменены — ничего не отправляется и не списывается",
+   "Сценарии: оплата Platega, Support Pack за монеты и его окончание, подборка рекламы",
+   "Сценарий перехода по рекламе: нажатие, вход, проверка через 72 ч — оплата или возврат"
+  ],
+  "panelChanges": [
+   "Платформа: вкладка «Скрытые функции» — что скрыто и в каком состоянии",
+   "«Смотреть как»: гость, без Support Pack, с ним или Support Alumni — только просмотр",
+   "Полоса «Смотреть как» сверху каждой страницы с кнопкой «Выключить»",
+   "Пошаговый отчёт песочницы и сообщения, которые бот отправил бы в канал"
+  ],
+  "en": {
+   "botChanges": [
+    "Sandbox: scenarios run the bot's real functions on a copy of the database",
+    "In the sandbox Discord and Platega are replaced — nothing is sent or charged",
+    "Scenarios: Platega payment, Support Pack for coins and its end, the ad showcase",
+    "Ad referral scenario: the press, the join, the 72 h check — payment or refund"
+   ],
+   "panelChanges": [
+    "Platform: a «Hidden features» tab — what is hidden and its state",
+    "«View as»: guest, without Support Pack, with it or Support Alumni — viewing only",
+    "A «View as» strip on top of every page with a «Turn off» button",
+    "A step-by-step sandbox report and the messages the bot would send to the channel"
+   ]
+  }
+ },
+ {
   "bot": "3.44.2",
   "panel": "3.70.2",
   "date": "2026-12-07",

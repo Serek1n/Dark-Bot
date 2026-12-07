@@ -137,6 +137,8 @@ app.use((req, res, next) => {
   res.locals.sysLine = buildLine(res.locals.sys);
   next();
 });
+app.get('/platform/view-as', require('./middleware/viewAs').setViewAs); // «Смотреть как» on/off (owners only)
+app.use(require('./middleware/viewAs').viewAs); // … and the pages shown that way (GET only)
 app.use(require('./middleware/platformQueue')); // «Платформа DARK» with the moderation queue for its owners
 
 // The home page: Dark and its features, and below the first screen what is paid and for how much (the promotion kinds,

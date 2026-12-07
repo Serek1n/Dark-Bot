@@ -6,6 +6,11 @@
 // priority in other servers' showcases. When it ends the person is «Support Alumni» for good; his plans work as without it
 // and are whole again if he returns within 90 days (after that they are cut down: communityAds.lapse).
 const { Op } = require('sequelize');
+const { AsyncLocalStorage } = require('async_hooks');
+// «Смотреть как» of the platform's owners (web/middleware/viewAs.js): inside one GET request every owner is shown as
+// 'none' | 'active' | 'alumni'. Only reading goes through it; nothing is written with it.
+const viewAs = new AsyncLocalStorage();
+const forced = () => viewAs.getStore()?.sp || null;
 
 class SupportError extends Error {}
 const db = () => require('../../db');
@@ -41,16 +46,25 @@ const activeRow = (row, now = new Date()) => Boolean(row && new Date(row.until) 
 
 /** { active, alumni, until, since, rubMonths, coinMonths, coinsLeft } — coinsLeft: months that may be paid with coins now. */
 async function status(userId, now = new Date()) {
+  const f = forced();
+  if (f) return fakeStatus(f, now);
   const row = userId ? await db().SupportPack.findOne({ where: { userId: String(userId) } }) : null;
   const s = await settings();
   if (!row) return { active: false, alumni: false, until: null, since: null, rubMonths: 0, coinMonths: 0, coinsLeft: s.coinRatio ? 0 : Infinity };
   const coinsLeft = s.coinRatio ? Math.max(0, Math.floor(row.rubMonths / s.coinRatio) - row.coinMonths) : Infinity;
   return { active: activeRow(row, now), alumni: !activeRow(row, now), until: row.until, since: row.startedAt, rubMonths: row.rubMonths, coinMonths: row.coinMonths, grantMonths: row.grantMonths, coinsLeft };
 }
-async function isActive(userId, now = new Date()) { return activeRow(await db().SupportPack.findOne({ where: { userId: String(userId) } }), now); }
+function fakeStatus(f, now) {
+  const at = (days) => new Date(now.getTime() + days * 86400000);
+  if (f === 'active') return { active: true, alumni: false, until: at(20), since: at(-40), rubMonths: 2, coinMonths: 0, grantMonths: 0, coinsLeft: 1, simulated: true };
+  if (f === 'alumni') return { active: false, alumni: true, until: at(-10), since: at(-70), rubMonths: 2, coinMonths: 0, grantMonths: 0, coinsLeft: 1, simulated: true };
+  return { active: false, alumni: false, until: null, since: null, rubMonths: 0, coinMonths: 0, grantMonths: 0, coinsLeft: 0, simulated: true };
+}
+async function isActive(userId, now = new Date()) { if (forced()) return forced() === 'active'; return activeRow(await db().SupportPack.findOne({ where: { userId: String(userId) } }), now); }
 /** Map userId → 'active' | 'alumni' for many people at once (one query). */
 async function tiersOf(userIds, now = new Date()) {
   const ids = [...new Set(userIds.filter(Boolean).map(String))];
+  if (forced()) return new Map(forced() === 'none' ? [] : ids.map((id) => [id, forced()]));
   const rows = ids.length ? await db().SupportPack.findAll({ where: { userId: { [Op.in]: ids } }, raw: true }) : [];
   return new Map(rows.map((r) => [r.userId, activeRow(r, now) ? 'active' : 'alumni']));
 }
@@ -107,4 +121,4 @@ async function quote(pkg) {
 const isPackage = (key) => Boolean(PACKAGES[key]);
 const monthsOf = (key) => PACKAGES[key]?.months || 0;
 
-module.exports = { SupportError, DEFAULTS, PACKAGES, RETURN_DAYS, MONTH, settings, setSettings, status, isActive, tiersOf, extend, buyWithCoins, grant, quote, isPackage, monthsOf };
+module.exports = { viewAs, SupportError, DEFAULTS, PACKAGES, RETURN_DAYS, MONTH, settings, setSettings, status, isActive, tiersOf, extend, buyWithCoins, grant, quote, isPackage, monthsOf };

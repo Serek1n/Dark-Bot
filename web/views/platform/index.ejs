@@ -17,7 +17,7 @@
        const inbox = queueN + held.length;
        const limit = Number(earn.emissionPerDay) || 0;
        const pct = limit ? Math.min(100, Math.round((Number(emitted) || 0) / limit * 100)) : 0;
-       const TABS = [['queue', 'Очередь', inbox], ['catalog', 'Каталог', listed.length], ['coins', 'DARK Coins', null], ['payments', 'Платежи', rubStats.open || null], ['settings', 'Настройки', null]];
+       const TABS = [['queue', 'Очередь', inbox], ['catalog', 'Каталог', listed.length], ['coins', 'DARK Coins', null], ['payments', 'Платежи', rubStats.open || null], ['settings', 'Настройки', null], ['lab', 'Скрытые функции', null]];
        const cur = TABS.some((t) => t[0] === tab) ? tab : 'queue';
        const tabUrl = (t) => '/platform?tab=' + t + (userId && t === 'coins' ? '&user=' + encodeURIComponent(userId) : ''); %>
     <% if (error) { %><%- include('../partials/flash', { head: 'Не получилось:', text: error, error: true, param: 'err' }) %><% } %>
@@ -388,6 +388,7 @@
         <div class="pf-savebar"><span class="muted"><span class="pf-clean-note">Цены, пакеты и правила сохраняются вместе</span><span class="pf-dirty-note">Есть несохранённые изменения</span></span><button class="btn" type="submit">Сохранить настройки</button></div>
       </form>
     </section>
+    <% if (cur === 'lab' && lab) { %><section class="pf-panel" id="lab"><%- include('lab', { lab, rubPackages, fmt, hold: earn.holdHours }) %></section><% } %>
       <%- include('../partials/site-footer') %>
   </main>
 </body>

@@ -1,0 +1,93 @@
+<%# «Скрытые функции» of /platform (tab lab): the hidden features and their state, «Смотреть как», the sandbox. Locals: lab
+    (L — platformLab, features, report, recent, viewAs, servers), rubPackages, fmt. %>
+<% const L = lab.L; const S = L.SCENARIOS; const R = lab.report;
+   const srv = (name, label, opt) => `<label for="lab_${name}">${label}</label><select id="lab_${name}" name="${name}">${opt ? '<option value="">—</option>' : ''}${lab.servers.map((c) => `<option value="${c.guildId}">${String(c.name).replace(/[<>&"]/g, '')}</option>`).join('')}</select>`; %>
+<div class="card pf-sec">
+  <h2>Скрытые функции</h2>
+  <p class="hint pf-note">То, что обычный человек не видит или что включается ключами и настройками. «Смотреть как» показывает страницы глазами другого человека, песочница запускает настоящие функции бота на копии базы.</p>
+  <div class="lab-features">
+    <% lab.features.forEach((f) => { %>
+      <div class="lab-feature" data-feature="<%= f.key %>">
+        <div class="lab-feature-head"><b><%= f.name %></b><span class="lab-state <%= f.on ? 'on' : 'off' %>"><%= f.on ? 'включено' : 'выключено' %></span></div>
+        <span class="muted"><%= f.who %></span>
+        <span><%= f.state %></span>
+        <span class="lab-links">
+          <% if (f.link) { %><a href="<%= f.link %>">Открыть</a><% } %>
+          <% (f.view || []).forEach((v) => { %><a href="/platform/view-as?as=<%= v %>&amp;back=<%= encodeURIComponent(f.link && !f.link.startsWith('/platform') ? f.link : '/support-pack') %>">Смотреть: <%= L.VIEWS[v] %></a><% }) %>
+          <% (f.lab || []).forEach((k) => { %><a href="#lab-<%= k %>">Песочница: <%= S[k].title %></a><% }) %>
+        </span>
+      </div>
+    <% }) %>
+  </div>
+</div>
+
+<div class="card pf-sec" id="view-as">
+  <h2>Смотреть как</h2>
+  <p class="hint pf-note">Только для просмотра и только для вас: страницы открываются так, как их видит гость или владелец сервера без Support Pack, с ним или Support Alumni (у всех серверов сразу). Сохранение и оплата работают с настоящими данными. Сверху страницы — полоса с кнопкой «Выключить».</p>
+  <form method="get" action="/platform/view-as" class="lab-viewas">
+    <label for="lab_as" class="lab-l1">Режим</label><label for="lab_back" class="lab-l2">Страница</label>
+    <select id="lab_as" name="as" class="lab-s1"><% Object.entries(L.VIEWS).forEach(([k, l]) => { %><option value="<%= k %>" <%= lab.viewAs === k ? 'selected' : '' %>><%= l %></option><% }) %></select>
+    <select id="lab_back" name="back" class="lab-s2">
+      <option value="/support-pack">Support Pack</option><option value="/">Главная</option><option value="/communities/promote">Продвижение</option><option value="/communities">Каталог</option><option value="/wallet">Кошелёк</option>
+      <% lab.servers.slice(0, 100).forEach((c) => { %><option value="/communities/<%= c.id %>">Карточка: <%= c.name %></option><% }) %>
+      <% lab.servers.slice(0, 100).forEach((c) => { %><option value="/dashboard/<%= c.guildId %>/community#ads">Панель, обмен рекламой: <%= c.name %></option><% }) %>
+    </select>
+    <button class="btn lab-go" type="submit">Открыть</button>
+  </form>
+  <% if (lab.viewAs) { %><p class="lab-now">Сейчас включено: <b><%= L.VIEWS[lab.viewAs] %></b> · <a href="/platform/view-as?as=off&amp;back=%2Fplatform%3Ftab%3Dlab">выключить</a></p><% } %>
+  <p class="hint">Панель сервера откроется, только если у вас есть доступ к этому серверу.</p>
+</div>
+
+<div class="card pf-sec" id="sandbox">
+  <h2>Песочница</h2>
+  <p class="hint pf-note">Сценарий выполняет настоящие функции бота на копии базы, сделанной в момент запуска. Discord и Platega подменены: сообщения не отправляются, деньги не списываются, копия удаляется после запуска. Время в сценарии сдвигается само (вход через 10 минут, проверка через <%= hold %> ч, 90 дней). До <%= L.RUN_MS / 1000 %> с на запуск.</p>
+  <div class="lab-scenarios">
+    <% Object.entries(S).forEach(([k, s]) => { %>
+      <form method="post" action="/platform/lab/run" class="lab-scenario" id="lab-<%= k %>">
+        <input type="hidden" name="scenario" value="<%= k %>" />
+        <b><%= s.title %></b>
+        <span class="muted"><%= s.desc %></span>
+        <% if (s.params.includes('userId')) { %><label for="lab_<%= k %>_u">ID пользователя</label><input id="lab_<%= k %>_u" type="text" name="userId" inputmode="numeric" placeholder="<%= k === 'ads_join' ? 'пусто — тестовый аккаунт 2020 года' : 'пусто — вы' %>" /><% } %>
+        <% if (s.params.includes('pkg')) { %><label for="lab_<%= k %>_p">Тариф</label><select id="lab_<%= k %>_p" name="pkg"><option value="sp_month">Support Pack · месяц</option><option value="sp_year">Support Pack · год</option><% Object.values(rubPackages).forEach((p) => { %><option value="<%= p.key %>"><%= p.title %> · <%= fmt(p.coins) %> DARK Coins · <%= fmt(p.rub) %> ₽</option><% }) %></select><% } %>
+        <% if (s.params.includes('outcome')) { %><label for="lab_<%= k %>_o">Ответ Platega</label><select id="lab_<%= k %>_o" name="outcome"><option value="paid">Оплачено</option><option value="canceled">Отменено</option><option value="mismatch">Пришла другая сумма</option><option value="chargeback">Оплачено, потом возврат через банк</option></select><% } %>
+        <% if (s.params.includes('topUp')) { %><label class="checkbox-row"><span>Пополнить кошелёк на цену месяца (в копии)</span><input type="checkbox" name="topUp" /></label><% } %>
+        <% if (s.params.includes('hostGuildId')) { %><%- srv('hostGuildId', 'Площадка (где показывают)') %><% } %>
+        <% if (s.params.includes('targetGuildId')) { %><%- srv('targetGuildId', 'Рекламодатель (кого показывают)') %><% } %>
+        <% if (s.params.includes('market')) { %><label for="lab_<%= k %>_m">Рынок</label><select id="lab_<%= k %>_m" name="market"><option value="paid">Платный (DARK Coins)</option><option value="free">Обмен (кредит)</option></select><% } %>
+        <% if (s.params.includes('stays')) { %><label for="lab_<%= k %>_s">Человек после входа</label><select id="lab_<%= k %>_s" name="stays"><option value="yes">Остался</option><option value="no">Ушёл</option></select><% } %>
+        <button class="btn" type="submit"<%= (s.params.includes('hostGuildId') && !lab.servers.length) ? ' disabled' : '' %>>Запустить</button>
+      </form>
+    <% }) %>
+  </div>
+</div>
+
+<% if (R) { %>
+  <div class="card pf-sec lab-report" id="report" data-ok="<%= R.ok ? '1' : '0' %>">
+    <h2>Отчёт: <%= R.title %></h2>
+    <p class="muted">Копия базы, <%= (R.ms / 1000).toFixed(1).replace('.', ',') %> с. Настоящие данные не изменились.</p>
+    <% if (R.error) { %><p class="lab-err"><b>Ошибка:</b> <%= R.error %></p><% } %>
+    <ol class="lab-steps">
+      <% (R.steps || []).forEach((st) => { %>
+        <li class="<%= st.ok ? '' : 'bad' %>"><b><%= st.title %></b>
+          <dl><% Object.entries(st.data || {}).forEach(([k, v]) => { %><dt><%= k %></dt><dd><%= v %></dd><% }) %></dl>
+        </li>
+      <% }) %>
+    </ol>
+    <% if ((R.sent || []).length) { %>
+      <h3 class="pf-sub">Сообщения, которые бот отправил бы</h3>
+      <% R.sent.forEach((m) => { %>
+        <div class="lab-msg">
+          <% if (m.content) { %><p><%= m.content %></p><% } %>
+          <% m.embeds.forEach((e) => { %><div class="lab-embed"><b><%= e.title %></b><span><%= e.description %></span><small><%= e.footer %></small></div><% }) %>
+          <% if (m.buttons.length) { %><div class="lab-buttons"><% m.buttons.forEach((b) => { %><span><%= b %></span><% }) %></div><% } %>
+        </div>
+      <% }) %>
+    <% } %>
+  </div>
+<% } %>
+<% if (lab.recent.length > (R ? 1 : 0)) { %>
+  <div class="card pf-sec">
+    <h2>Прошлые запуски</h2>
+    <ul class="lab-recent"><% lab.recent.forEach((r) => { %><li><a href="/platform?tab=lab&amp;run=<%= r.id %>#report"><%= r.title %></a> <span class="muted">· <%= new Date(r.at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) %> · <%= r.ok ? 'готово' : 'ошибка' %></span></li><% }) %></ul>
+  </div>
+<% } %>

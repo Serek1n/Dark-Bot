@@ -16,7 +16,7 @@ function ownerOnly(req, res, next) {
 }
 const go = (q) => `/platform${q ? `?${q}` : ''}`;
 // the page is split into tabs (?tab=…); after an action the owner lands back on the tab it was made from
-const TABS = ['queue', 'catalog', 'coins', 'payments', 'settings'];
+const TABS = ['queue', 'catalog', 'coins', 'payments', 'settings', 'lab'];
 const tabOf = (v, def) => (TABS.includes(String(v)) ? String(v) : def);
 // an action of the owner that may fail with a readable reason: back to the page with it
 const act = (fn, done, tab = 'queue') => async (req, res) => {
@@ -65,7 +65,11 @@ router.get('/', signedIn, ownerOnly, async (req, res) => {
   const [rubPackages, rubStats, payRows, payTotal] = await Promise.all([rubShop.packages(), rubShop.stats(),
     db().RubOrder.findAll({ where: payWhere, order: [['id', 'DESC']], limit: 50, offset: pay.page * 50 }), db().RubOrder.count({ where: payWhere })]);
   Object.assign(users, await getUsers([...new Set(payRows.map((o) => o.userId))].filter((id) => !users[id])).catch(() => ({})));
-  res.render('platform/index', { rubPackages, rubStats, payRows, payTotal, pay, rubOn: rubShop.enabled(), RUB: rubShop, callbackUrl: `${(process.env.WEB_BASE_URL || '').replace(/\/+$/, '')}/pay/platega/callback`, ping: req.query.ping ? { ok: req.query.ping === 'ok', text: String(req.query.pt || '').slice(0, 300) } : null, title: 'Платформа DARK', tab, state, decide, adSettings: await require('../../bot/modules/communityAds').settings(), spSettings: await require('../../bot/modules/supportPack').settings(), spStatus: userId && !userId.startsWith('g') ? await require('../../bot/modules/supportPack').status(userId) : null, badId: Boolean(raw) && !userId, settings, pending, reports, listed, byId, badReviews, reviewReasons, top, log, users, userId, balance: userId ? await coins().balanceOf(userId) : null,
+  // «Скрытые функции»: what is hidden and its state, «Смотреть как», the sandbox and its reports
+  const L = require('../../bot/modules/platformLab');
+  const lab = tab === 'lab' ? { L, features: await L.features(), report: L.report(req.query.run), recent: L.recent(), viewAs: req.session?.viewAs || null,
+    servers: await Community.findAll({ where: { status: 'published' }, attributes: ['id', 'guildId', 'name', 'ownerId'], order: [['name', 'ASC']], limit: 300, raw: true }) } : null;
+  res.render('platform/index', { lab, rubPackages, rubStats, payRows, payTotal, pay, rubOn: rubShop.enabled(), RUB: rubShop, callbackUrl: `${(process.env.WEB_BASE_URL || '').replace(/\/+$/, '')}/pay/platega/callback`, ping: req.query.ping ? { ok: req.query.ping === 'ok', text: String(req.query.pt || '').slice(0, 300) } : null, title: 'Платформа DARK', tab, state, decide, adSettings: await require('../../bot/modules/communityAds').settings(), spSettings: await require('../../bot/modules/supportPack').settings(), spStatus: userId && !userId.startsWith('g') ? await require('../../bot/modules/supportPack').status(userId) : null, badId: Boolean(raw) && !userId, settings, pending, reports, listed, byId, badReviews, reviewReasons, top, log, users, userId, balance: userId ? await coins().balanceOf(userId) : null,
     key: coins().newKey(), C: cm(), earn, EARN: coins().EARN_DEFAULTS, packages, held, orders, emitted, frozen, tg: shop().enabled(), tgStatus: await shop().status(true), done: req.query.done || null, error: req.query.err ? String(req.query.err).slice(0, 200) : null });
 });
 
@@ -120,6 +124,18 @@ router.post('/freeze', signedIn, ownerOnly, async (req, res) => {
     res.redirect(go(`tab=coins&user=${encodeURIComponent(userId)}&err=${encodeURIComponent(e.message)}`));
   }
 });
+// The sandbox: a scenario of real functions on a copy of the database (nothing real changes)
+router.post('/lab/run', signedIn, ownerOnly, async (req, res) => {
+  const L = require('../../bot/modules/platformLab');
+  try {
+    const r = await L.run(req.user.id, String(req.body.scenario || ''), req.body);
+    res.redirect(go(`tab=lab&run=${r.id}#report`));
+  } catch (e) {
+    if (!(e instanceof L.LabError)) throw e;
+    res.redirect(go(`tab=lab&err=${encodeURIComponent(e.message)}`));
+  }
+});
+
 // Support Pack months as a gift of the platform (systematic recognition, a prize)
 router.post('/support', signedIn, ownerOnly, async (req, res) => {
   const userId = String(req.body.userId || '');
