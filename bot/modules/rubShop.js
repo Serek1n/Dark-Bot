@@ -85,6 +85,8 @@ async function setPackages(actorId, values) {
 
 /** What a tariff costs: { packageKey, coins, amount } or a PayError. Only the platform's tariffs are sold (no sum of one's own). */
 async function quote({ pkg }) {
+  const sp = await require('./supportPack').quote(pkg); // Support Pack by the month or the year
+  if (sp) return sp;
   const p = (await packages())[pkg];
   if (!p || !p.on) throw new PayError('Такого тарифа нет.');
   return { packageKey: p.key, coins: p.coins, amount: p.rub };
@@ -123,9 +125,9 @@ async function createPayment(userId, choice) {
   try {
     data = await api('POST', '/v2/transaction/process', {
       paymentDetails: { amount: q.amount, currency: 'RUB' },
-      description: `${q.coins} DARK Coins — пополнение кошелька, заказ №${order.id}`,
-      return: `${siteBase()}/wallet?paid=${order.id}`,
-      failedUrl: `${siteBase()}/wallet?payfail=${order.id}`,
+      description: q.title ? `${q.title}, заказ №${order.id}` : `${q.coins} DARK Coins — пополнение кошелька, заказ №${order.id}`,
+      return: `${siteBase()}/${q.title ? 'support' : 'wallet'}?paid=${order.id}`,
+      failedUrl: `${siteBase()}/${q.title ? 'support' : 'wallet'}?payfail=${order.id}`,
       payload: `rub:${order.id}`,
       orderId: `rub-${order.id}`,
       // the buyer's own address (the docs' first way): one buyer — one address
@@ -151,6 +153,8 @@ async function credit(order, transactionId) {
   return inTransaction(async (t) => {
     const [changed] = await RubOrder.update({ status: 'paid', paidAt: new Date() }, { where: { id: order.id, status: 'created' }, transaction: t });
     if (!changed) return { credited: false, duplicate: true };
+    const sp = require('./supportPack');
+    if (sp.isPackage(order.packageKey)) { await sp.extend(order.userId, sp.monthsOf(order.packageKey), 'rub', t); return { credited: true }; }
     // a purchase is credited even to a frozen wallet: the person paid; spending stays blocked while it is frozen
     await coins().move(order.userId, order.coins, { kind: 'purchase', opKey: `platega:${String(transactionId).slice(0, 80)}`, note: `Покупка за ${order.amount} ₽ · заказ №${order.id}`, allowFrozen: true }, t);
     return { credited: true };
@@ -172,7 +176,9 @@ async function applyStatus(order, { status, amount, currency, transactionId }) {
     return 'canceled';
   }
   if (status === 'CHARGEBACKED') {
-    await db().RubOrder.update({ status: 'chargeback' }, { where: { id: order.id } });
+    const [changed] = await db().RubOrder.update({ status: 'chargeback' }, { where: { id: order.id, status: { [Op.ne]: 'chargeback' } } });
+    const sp = require('./supportPack');
+    if (changed && order.status === 'paid' && sp.isPackage(order.packageKey)) await sp.extend(order.userId, -sp.monthsOf(order.packageKey), 'rub').catch(() => {}); // the months paid back are taken back
     logger.warn(`Platega chargeback for order #${order.id} (user ${order.userId}, ${order.coins} coins): check the wallet`);
     return 'chargeback';
   }

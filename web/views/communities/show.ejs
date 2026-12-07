@@ -31,6 +31,7 @@
         <% if (c.icon) { %><img class="cm-icon big" src="<%= c.icon %>" alt="" width="96" height="96" /><% } else { %><span class="cm-icon big cm-letter"><%= c.name.charAt(0).toUpperCase() %></span><% } %>
         <div class="cm-show-title">
           <h1><%= c.name %></h1>
+          <% if (locals.spTier) { %><a class="cm-sp-badge<%= spTier === 'alumni' ? ' cm-sp-alumni' : '' %>" href="/support" title="<%= spTier === 'alumni' ? 'У владельца сервера была подписка Support Pack' : 'Владелец сервера поддерживает платформу подпиской Support Pack' %>"><%= spTier === 'alumni' ? 'Support Alumni' : 'Support Pack' %></a><% } %>
           <p class="page-intro"><%= c.shortDesc %></p>
         </div>
         <div class="cm-show-act">

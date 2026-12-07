@@ -57,7 +57,8 @@ router.get('/:id(\\d+)', async (req, res) => {
   const users = await require('../discordApi').getUsers([...new Set(reviews.items.map((r) => r.userId).concat(reviews.mine ? [reviews.mine.userId] : []))]).catch(() => ({}));
   const MSG = { voted: 'voted', reported: 'reported', reviewed: 'reviewed', unreviewed: 'unreviewed', rreported: 'rreported', faved: 'faved', unfaved: 'unfaved' };
   const msg = Object.keys(MSG).find((k) => req.query[k]) || null;
-  res.render('communities/show', { title: c.name, c, C: cm(), preview, platformOwner: Boolean(res.locals.platformQueue), reviews, extra, similar, users, fav: favs.has(c.id), msg, error: req.query.err ? String(req.query.err).slice(0, 200) : null, base: (process.env.WEB_BASE_URL || '').replace(/\/+$/, '') });
+  const spTier = (await require('../../bot/modules/supportPack').tiersOf([c.ownerId])).get(String(c.ownerId)) || null; // the owner's badge
+  res.render('communities/show', { title: c.name, c, spTier, C: cm(), preview, platformOwner: Boolean(res.locals.platformQueue), reviews, extra, similar, users, fav: favs.has(c.id), msg, error: req.query.err ? String(req.query.err).slice(0, 200) : null, base: (process.env.WEB_BASE_URL || '').replace(/\/+$/, '') });
 });
 
 // «Присоединиться»: counted, then to the server's invite

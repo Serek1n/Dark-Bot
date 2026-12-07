@@ -9,7 +9,7 @@
     <% const fmt = (n) => Number(n || 0).toLocaleString('ru-RU'); const name = (id) => (id ? (users[id] || { name: id }).name : '—');
        const when = (d) => new Date(d).toLocaleString('ru-RU', { timeZone: process.env.TZ || 'Europe/Moscow', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
        const KIND = { grant: 'Начисление', revoke: 'Списание', promo: 'Продвижение', daily: 'Ежедневный бонус', vote: 'Голос', join: 'Вход из каталога', quest: 'Задание', top: 'Топ недели', purchase: 'Покупка', refund: 'Возврат' };
-       const DONE = { 'paycheck-paid': 'Platega подтвердила оплату — монеты зачислены.', paycheck: 'Статус заказа сверен с Platega.', review: 'Решение по отзыву применено.', coins: 'Операция проведена.', dup: 'Эта операция уже была проведена — повтор ничего не изменил.', settings: 'Настройки сохранены.', pending: 'Решение по начислению принято.', frozen: 'Состояние кошелька изменено.', moderated: 'Решение сохранено.', report: 'Жалоба закрыта.' };
+       const DONE = { 'paycheck-paid': 'Platega подтвердила оплату — монеты зачислены.', paycheck: 'Статус заказа сверен с Platega.', review: 'Решение по отзыву применено.', coins: 'Операция проведена.', dup: 'Эта операция уже была проведена — повтор ничего не изменил.', settings: 'Настройки сохранены.', pending: 'Решение по начислению принято.', frozen: 'Состояние кошелька изменено.', sp: 'Support Pack продлён.', moderated: 'Решение сохранено.', report: 'Жалоба закрыта.' };
        const STATE = { published: 'Опубликовано', pending: 'Ждёт проверки', hidden: 'Скрыто', blocked: 'Заблокировано' };
        const openReviews = badReviews.filter((r) => r.status !== 'hidden');
        const hiddenReviews = badReviews.filter((r) => r.status === 'hidden');
@@ -188,6 +188,13 @@
               <span class="muted"><%= frozen ? 'Кошелёк заморожен: награды отменяются, тратить нельзя.' : 'Заморозка: награды отменяются, тратить нельзя.' %></span>
               <button class="btn <%= frozen ? 'btn-secondary' : 'btn-danger' %>" type="submit"><%= frozen ? 'Разморозить' : 'Заморозить' %></button>
             </form>
+            <% if (spStatus) { const spDay = (d) => new Date(d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }); %>
+              <form method="post" action="/platform/support" class="pf-freeze pf-sp">
+                <input type="hidden" name="userId" value="<%= userId %>" />
+                <span class="muted">Support Pack: <%= spStatus.active ? 'действует до ' + spDay(spStatus.until) : (spStatus.alumni ? 'Support Alumni, закончился ' + spDay(spStatus.until) : 'нет') %>.</span>
+                <span class="pf-find-row"><input type="number" name="months" min="1" max="24" value="1" aria-label="Месяцев" /><button class="btn btn-secondary" type="submit">Подарить месяцы</button></span>
+              </form>
+            <% } %>
           <% } else { %>
             <p class="hint pf-note">Найдите кошелёк по ID, чтобы увидеть баланс, начислить, списать или заморозить.</p>
           <% } %>
@@ -328,6 +335,13 @@
             <p class="hint pf-note">Серверы рекламируют друг друга; платят за тех, кто зашёл по рекламе и остался. Площадке достаётся 50–80% монет и 70–100% кредита — по качеству её плана, остальное сгорает.</p>
             <% [['paidPrice', 'Платный рынок: за вошедшего', 'монет', 100000], ['freePrice', 'Бесплатный рынок: за вошедшего', 'кредита', 100000], ['starterCredit', 'Стартовый кредит площадки', 'кредита', 100000], ['hostDailyCap', 'Переходов с одной площадки в день', 'переходов', 10000]].forEach(([k, label, unit, max]) => { %>
               <label class="pf-field" for="ad_<%= k %>"><span><%= label %></span><span class="pf-input"><input id="ad_<%= k %>" type="number" name="ad_<%= k %>" min="<%= k === 'starterCredit' ? 0 : 1 %>" max="<%= max %>" value="<%= adSettings[k] %>" /><em><%= unit %></em></span></label>
+            <% }) %>
+          </div>
+          <div class="card pf-sec" id="sppack">
+            <h2>Support Pack</h2>
+            <p class="hint pf-note">Подписка владельца сервера: продвижение до 90%, тарифы «Партнёр» и «Витрина», до шести категорий. Не продлевается сама. Месяц за DARK Coins — один на каждые N месяцев, оплаченных рублями (0 — без ограничения).</p>
+            <% [['rubMonth', 'Месяц', '₽', 10000, 1], ['rubYear', 'Год', '₽', 10000, 1], ['coinMonth', 'Месяц за DARK Coins', 'монет', 1000000, 1], ['coinRatio', 'Месяцев в рублях на месяц за монеты', 'мес.', 12, 0]].forEach(([k, label, unit, max, min]) => { %>
+              <label class="pf-field" for="sp_<%= k %>"><span><%= label %></span><span class="pf-input"><input id="sp_<%= k %>" type="number" name="sp_<%= k %>" min="<%= min %>" max="<%= max %>" value="<%= spSettings[k] %>" /><em><%= unit %></em></span></label>
             <% }) %>
           </div>
           <div class="card pf-sec" id="rubpacks">

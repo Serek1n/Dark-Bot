@@ -1,5 +1,46 @@
 [
  {
+  "bot": "3.44.0",
+  "panel": "3.70.0",
+  "date": "2026-12-07",
+  "botChanges": [
+   "Support Pack: подписка владельца сервера на месяц или год, оплата в рублях",
+   "Месяц за DARK Coins — один на каждые два месяца, оплаченных рублями",
+   "Сама не продлевается; при возврате платежа оплаченные месяцы снимаются",
+   "После окончания — статус Support Alumni навсегда",
+   "С Support Pack сила продвижения до 90% вместо 65%",
+   "Тарифы «Партнёр» (3 сервера каждые 8 ч) и «Витрина» (5 серверов каждые 6 ч)",
+   "До шести категорий; для каждой — свой рынок: платный, обмен или оба",
+   "Небольшой приоритет в подборках для серверов владельцев с Support Pack",
+   "Без подписки план работает как «Стандарт»; через 90 дней урезается навсегда"
+  ],
+  "panelChanges": [
+   "Страница /support: что даёт, статус, оплата рублями и DARK Coins",
+   "Обмен рекламой: статус Support Pack, тарифы SP и тонкая настройка рынков",
+   "Значок Support Pack / Support Alumni владельца на карточке сервера",
+   "Платформа: цены Support Pack и подарок месяцев пользователю"
+  ],
+  "en": {
+   "botChanges": [
+    "Support Pack: a server owner's subscription for a month or a year, paid in rubles",
+    "One month for DARK Coins per two months paid in rubles",
+    "Never renews by itself; a chargeback takes the paid months back",
+    "After it ends — the Support Alumni status forever",
+    "With Support Pack promotion power goes up to 90% instead of 65%",
+    "Tariffs «Partner» (3 servers every 8 h) and «Showcase» (5 servers every 6 h)",
+    "Up to six categories, each with its own market: paid, exchange or both",
+    "A little priority in showcases for servers whose owner has Support Pack",
+    "Without it the plan works as «Standard»; after 90 days it is cut down for good"
+   ],
+   "panelChanges": [
+    "The /support page: what it gives, the status, paying in rubles and DARK Coins",
+    "Ad exchange: Support Pack status, SP tariffs and fine tuning of markets",
+    "The owner's Support Pack / Support Alumni badge on the server card",
+    "Platform: Support Pack prices and giving months to a user"
+   ]
+  }
+ },
+ {
   "bot": "3.43.0",
   "panel": "3.69.0",
   "date": "2026-12-07",

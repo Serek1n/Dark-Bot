@@ -163,9 +163,16 @@
       <div class="card cm-ads-card" id="ads">
         <h2>Обмен рекламой</h2>
         <% const AP = ads.plan; const AS = ads.s; const pct = (x) => Math.round(Number(x || 0) * 100);
-           const on = c && c.status === 'published'; const shown = AP && AP.categories ? AP.categories.split(',') : cats; %>
+           const on = c && c.status === 'published'; const shown = AP && AP.categories ? AP.categories.split(',') : cats;
+           const OW = ads.owner || {}; const spOn = Boolean(OW.active);
+           const spDay = (d) => new Date(d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }); %>
         <p class="hint" style="margin-top:0">Серверы каталога рекламируют друг друга. Бот показывает в вашем канале другие серверы ваших категорий, а ваш сервер — на чужих. Платят только за тех, кто нажал «Присоединиться» под рекламой и зашёл; если человек ушёл раньше чем через <%= earn.holdHours %> ч, оплата возвращается.</p>
         <% if (done === 'ads') { %><%- include('../partials/flash', { text: 'План обмена рекламой сохранён. Первая подборка появится в течение 10 минут.', param: 'done' }) %><% } %>
+        <p class="cm-sp-line" data-sp="<%= spOn ? 'active' : (OW.alumni ? 'alumni' : 'none') %>">
+          <% if (spOn) { %><span class="cm-sp-badge">Support Pack</span> у владельца сервера до <%= spDay(OW.until) %>: продвижение до <%= 100 - pct(ads.floor) %>%, тарифы «Партнёр» и «Витрина», до <%= ads.maxCats %> категорий и тонкая настройка.
+          <% } else if (OW.alumni) { %><span class="cm-sp-badge cm-sp-alumni">Support Alumni</span> Support Pack владельца закончился: план работает как без него. Продлите в течение 90 дней — всё вернётся. <a href="/support">Продлить</a>
+          <% } else { %>С <a href="/support">Support Pack</a> владельца сервера продвижение сильнее — до 90%, появляются тарифы «Партнёр» и «Витрина» и до шести категорий.<% } %>
+        </p>
         <% if (!on) { %><p class="hint cm-promo-wait">Обмен рекламой работает, когда карточка сервера опубликована в каталоге.</p><% } %>
         <% if (AP) { %>
           <div class="cm-stats cm-ads-nums">
@@ -174,13 +181,15 @@
             <div><b><%= pct(AP.value) + '%' %></b><small>стоимость сервера</small></div>
             <div><b><%= fmt(AP.credit) %></b><small>кредит обмена</small></div>
           </div>
+          <% if (AP.tariff !== ads.working.key && AP.tariff !== 'off') { %><p class="hint cm-pending-note">Тариф «<%= A.TARIFFS[AP.tariff].label %>» работает как «<%= ads.working.label %>», пока у владельца нет Support Pack.</p><% } %>
           <% if (AP.lastError && AP.tariff !== 'off') { %><p class="hint cm-pending-note"><%= AP.lastError %></p><% } %>
         <% } %>
         <form method="post" action="<%= g %>/community/ads" data-no-guard>
           <label>Тариф</label>
           <div class="cm-tariffs">
             <% Object.values(A.TARIFFS).forEach((t) => { %>
-              <label class="cm-tariff"><input type="radio" name="tariff" value="<%= t.key %>" <%= (AP ? AP.tariff : 'off') === t.key ? 'checked' : '' %> /><b><%= t.label %></b><small><%= t.desc %></small></label>
+              <% const cur = (AP ? AP.tariff : 'off') === t.key; const locked = t.sp && !spOn && !cur; %>
+              <label class="cm-tariff<%= t.sp ? ' cm-tariff-sp' : '' %>"<%- locked ? ' aria-disabled="true"' : '' %>><input type="radio" name="tariff" value="<%= t.key %>" <%= cur ? 'checked' : '' %><%= locked ? ' disabled' : '' %> /><b><%= t.label %><% if (t.sp) { %> <span class="cm-sp-badge">SP</span><% } %></b><small><%= t.desc %></small></label>
             <% }) %>
           </div>
           <div class="fld fld-inline">
@@ -190,9 +199,21 @@
               <% channels.forEach((ch) => { %><option value="<%= ch.id %>" <%= AP && AP.channelId === ch.id ? 'selected' : '' %>>#<%= ch.name %></option><% }) %>
             </select>
           </div>
-          <label>Какие серверы показывать (до трёх категорий)</label>
+          <label>Какие серверы показывать (до <%= ads.maxCats === 6 ? 'шести' : 'трёх' %> категорий)</label>
           <div class="cm-pick"><% C.CATEGORIES.forEach(([k, l]) => { %><label class="cm-pick-item" style="--ic:<%= C.hue(k) %>"><input type="checkbox" name="categories" value="<%= k %>" <%= shown.includes(k) ? 'checked' : '' %> /><%- C.icon(k, 16) %><span><%= l %></span></label><% }) %></div>
           <p class="hint">Совпадают с категориями вашего сервера — качество плана выше: людям интереснее то же, что у вас.</p>
+          <% if (spOn) { const MD = ads.modes || {}; const L = { both: 'Оба рынка', free: 'Только обмен', paid: 'Только платные' }; %>
+            <details class="cm-ads-why cm-ads-fine"<%- Object.keys(MD).length ? ' open' : '' %>>
+              <summary>Тонкая настройка рынков</summary>
+              <p class="hint">Для каждой категории — какие серверы показывать: оплаченные DARK Coins, из обмена или оба рынка. Новая категория получает оба рынка; настройте её после сохранения.</p>
+              <% shown.filter((k) => C.CATEGORY[k]).forEach((k) => { %>
+                <div class="fld fld-inline">
+                  <label for="mode_<%= k %>"><%= C.CATEGORY[k].label %></label>
+                  <select id="mode_<%= k %>" name="mode_<%= k %>"><% A.MODES.forEach((m) => { %><option value="<%= m %>" <%= (MD[k] || 'both') === m ? 'selected' : '' %>><%= L[m] %></option><% }) %></select>
+                </div>
+              <% }) %>
+            </details>
+          <% } %>
           <h3 class="econ-sub">Показы вашего сервера</h3>
           <div class="rules"><label class="rule"><span class="rule-text"><b>Бесплатный рынок</b><span>Показывать сервер на других серверах за кредит обмена: <%= fmt(AS.freePrice) %> за каждого, кто зашёл. Кредит зарабатывается подборками в вашем канале.</span></span><input type="checkbox" name="buyFree" <%= !AP || AP.buyFree ? 'checked' : '' %> /></label></div>
           <div class="fld fld-inline">
@@ -219,7 +240,7 @@
             <% const P = ads.parts; const row = (k, label) => P[k] === undefined ? '' : `<li><span>${label}</span><b>${pct(P[k])}%</b></li>`; %>
             <p class="hint">Качество плана — за последние 14 дней. От него зависит ваша доля оплаты: 50–80% монет и 70–100% кредита.</p>
             <ul class="cm-ads-parts"><%- row('retention', 'Остаются ли приведённые вами') %><%- row('relevance', 'Категории подборок совпадают с вашими') %><%- row('visibility', 'Нажимают ли на подборки') %><%- row('reciprocity', 'Отдаёте в обмен не меньше, чем берёте') %><%- row('honesty', 'Нет нажатий владельцев и новых аккаунтов') %></ul>
-            <p class="hint">Стоимость сервера — оценки, голоса за 30 дней и остаются ли те, кто пришёл по рекламе. Продвижение работает тем сильнее, чем выше качество плана и стоимость сервера, но не больше чем на <%= 100 - pct(ads.floor) %>% без Support Pack.</p>
+            <p class="hint">Стоимость сервера — оценки, голоса за 30 дней и остаются ли те, кто пришёл по рекламе. Продвижение работает тем сильнее, чем выше качество плана и стоимость сервера, но не больше чем на <%= 100 - pct(ads.floor) %>%<%= spOn ? '' : ' без Support Pack' %>.</p>
             <ul class="cm-ads-parts"><%- row('marks', 'Оценки') %><%- row('votes', 'Голоса') %><%- row('stay', 'Остаются пришедшие по рекламе') %></ul>
           </details>
         <% } %>

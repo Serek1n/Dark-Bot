@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: 'Support Pack' }) %></head>
+<body>
+  <div class="night-sky"></div>
+  <main class="cm-page">
+    <%- include('../partials/page-tools') %>
+    <% const fmt = (n) => Number(n || 0).toLocaleString('ru-RU');
+       const day = (d) => new Date(d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+       const when = (d) => new Date(d).toLocaleString('ru-RU', { timeZone: process.env.TZ || 'Europe/Moscow', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+       const T = A.TARIFFS; const pct = (x) => Math.round(x * 100); %>
+    <header class="cm-hero">
+      <div><h1>Support Pack</h1><p class="page-intro">Подписка владельца сервера в «Сообществах DARK»: сильнее продвижение в обмене рекламой, больше тарифов и тонкая настройка. Оплачивается помесячно и сама не продлевается.</p></div>
+      <a class="btn btn-secondary" href="/communities">Каталог сообществ</a>
+    </header>
+    <% if (error) { %><%- include('../partials/flash', { head: 'Не получилось:', text: error, error: true, param: 'err' }) %><% } %>
+    <% if (done === 'coins') { %><%- include('../partials/flash', { text: 'Support Pack продлён на месяц за DARK Coins.', param: 'done' }) %><% } %>
+    <% if (done === 'email') { %><%- include('../partials/flash', { text: 'Почта сохранена. Теперь можно оплатить.', param: 'done,pick' }) %><% } %>
+    <% if (needEmail) { %><%- include('../partials/flash', { error: true, head: 'Нужна почта.', text: 'Укажите адрес для связи по покупке — потом снова нажмите «Оплатить».', param: 'need' }) %><% } %>
+    <% if (paySoon) { %><%- include('../partials/flash', { error: true, head: 'Оплата пока недоступна.', text: 'Платёжная система подключается — скоро можно будет оплатить картой или по СБП. Попробуйте позже.', param: 'pay,pick' }) %><% } %>
+    <% if (order) { const o = order; const term = o.packageKey === 'sp_year' ? 'год' : 'месяц'; %>
+      <div class="card wl-order" id="order">
+        <% if (o.status === 'paid') { %>
+          <div><b>Оплачено: заказ №<%= o.id %></b><span class="muted">Support Pack продлён на <%= term %> за <%= fmt(o.amount) %> ₽.</span></div>
+        <% } else if (o.status === 'created' && o.payUrl) { %>
+          <div><b>Заказ №<%= o.id %>: Support Pack на <%= term %> за <%= fmt(o.amount) %> ₽</b><span class="muted">Откроется защищённая платёжная форма: карта или СБП. Срок продлится сразу после оплаты.</span></div>
+          <a class="btn" href="<%= o.payUrl %>" rel="noopener noreferrer">Перейти к оплате <%= fmt(o.amount) %> ₽</a>
+        <% } else { %>
+          <div><b>Заказ №<%= o.id %> не оплачен</b><span class="muted">Оплата отменена или не прошла — деньги не списаны. Можно попробовать снова.</span></div>
+        <% } %>
+      </div>
+    <% } %>
+    <% if (status) { %>
+      <div class="card sp-status" data-sp="<%= status.active ? 'active' : (status.alumni ? 'alumni' : 'none') %>">
+        <% if (status.active) { %>
+          <div><span class="cm-sp-badge">Support Pack</span><b>Действует до <%= day(status.until) %></b></div>
+          <p class="muted">Продление добавляет срок к текущему. Оплачено рублями: <%= fmt(status.rubMonths) %> мес.<% if (status.coinMonths) { %>, DARK Coins: <%= fmt(status.coinMonths) %> мес.<% } %><% if (status.grantMonths) { %>, подарено платформой: <%= fmt(status.grantMonths) %> мес.<% } %></p>
+        <% } else if (status.alumni) { %>
+          <div><span class="cm-sp-badge cm-sp-alumni">Support Alumni</span><b>Support Pack закончился <%= day(status.until) %></b></div>
+          <p class="muted">Статус Support Alumni остаётся навсегда. Планы ваших серверов работают как без подписки; продлите до <%= day(new Date(new Date(status.until).getTime() + 90 * 86400000)) %> — тарифы, категории и тонкая настройка вернутся как были.</p>
+        <% } else { %>
+          <div><b>У вас нет Support Pack</b></div>
+          <p class="muted">Подписка действует на все серверы каталога, владельцем которых вы являетесь.</p>
+        <% } %>
+      </div>
+    <% } %>
+    <div class="card">
+      <h2>Что даёт</h2>
+      <ul class="sp-gives">
+        <li><b>Продвижение до <%= 100 - pct(A.FLOOR_SP) %>%</b><span>Без подписки ваш сервер показывается в обмене рекламой с силой не больше <%= 100 - pct(A.FLOOR) %>%.</span></li>
+        <li><b>Тарифы «<%= T.partner.label %>» и «<%= T.showcase.label %>»</b><span><%= T.partner.slots %> сервера каждые <%= T.partner.everyHours %> ч и <%= T.showcase.slots %> серверов каждые <%= T.showcase.everyHours %> ч в вашем канале — больше заработок кошелька сервера.</span></li>
+        <li><b>До <%= A.MAX_CATS_SP %> категорий и тонкая настройка</b><span>Для каждой категории — свой рынок: только платные показы, только обмен или оба.</span></li>
+        <li><b>Приоритет в подборках</b><span>Ваш сервер чуть чаще попадает в подборки на других серверах.</span></li>
+        <li><b>Значок в каталоге</b><span>Support Pack у владельца — на карточке сервера. После окончания — Support Alumni навсегда.</span></li>
+      </ul>
+    </div>
+    <div class="card wl-rub" id="buy">
+      <div class="wl-rub-head"><h2>Оформить или продлить</h2><span class="muted">Карта или СБП</span></div>
+      <% if (!me) { %>
+        <p>Чтобы оплатить, <a href="/auth/login?next=%2Fsupport">войдите через Discord</a>: подписка привязывается к аккаунту.</p>
+      <% } else { %>
+        <div class="wl-email<%= needEmail ? ' need' : '' %>" id="email">
+          <% if (buyerEmail && !needEmail) { %>
+            <span><span class="muted">Почта для связи по покупкам:</span> <b><%= buyerEmail.email %></b></span>
+            <a class="btn btn-secondary btn-sm" href="/wallet?email=edit#email">Изменить</a>
+          <% } else { %>
+            <form method="post" action="/wallet/email" class="wl-email-form">
+              <label for="spEmail">Перед оплатой укажите почту</label>
+              <span class="wl-email-row">
+                <input id="spEmail" type="email" name="email" required maxlength="254" autocomplete="email" value="<%= buyerEmail ? buyerEmail.email : '' %>" placeholder="name@example.com" />
+                <input type="hidden" name="pick" value="<%= pick %>" /><input type="hidden" name="back" value="support" />
+                <button class="btn" type="submit">Сохранить</button>
+              </span>
+              <small class="muted">Нужна для чека, связи по покупке и возврату. Используем только для этого.</small>
+            </form>
+          <% } %>
+        </div>
+      <% } %>
+      <div class="wl-tariffs">
+        <% Object.entries(P).forEach(([k, p]) => { const price = s[p.key]; const per = Math.round(price / p.months); %>
+          <form method="post" action="/support/pay" class="wl-tariff<%= pick === k ? ' picked' : '' %>">
+            <input type="hidden" name="pkg" value="<%= k %>" />
+            <span class="wl-tariff-name"><%= p.months === 12 ? 'Год' : 'Месяц' %></span>
+            <b class="wl-tariff-coins"><%= fmt(price) %> ₽</b>
+            <span class="wl-tariff-price muted"><% if (p.months === 12) { %>≈ <%= fmt(per) %> ₽ в месяц<% } else { %>30 дней<% } %></span>
+            <button class="btn" type="submit"<%= me ? '' : ' disabled' %>>Оплатить <%= fmt(price) %> ₽</button>
+          </form>
+        <% }) %>
+        <% if (me && s.coinRatio) { const can = status && status.coinsLeft >= 1 && balance >= s.coinMonth; %>
+          <form method="post" action="/support/coins" class="wl-tariff">
+            <input type="hidden" name="key" value="<%= key %>" />
+            <span class="wl-tariff-name">Месяц за DARK Coins</span>
+            <b class="wl-tariff-coins"><%= fmt(s.coinMonth) %> <small>DARK Coins</small></b>
+            <span class="wl-tariff-price muted">Доступно: <%= fmt(status ? status.coinsLeft : 0) %> мес. · на кошельке <%= fmt(balance) %></span>
+            <button class="btn btn-secondary" type="submit"<%= can ? '' : ' disabled' %>>Продлить за монеты</button>
+          </form>
+        <% } %>
+      </div>
+      <p class="hint" style="margin-bottom:0">Цена указана полностью, без скрытых комиссий. Подписка <b>не продлевается автоматически</b>: деньги списываются только когда вы сами нажимаете «Оплатить». <% if (s.coinRatio) { %>За DARK Coins можно продлить один месяц на каждые <%= s.coinRatio %> мес., оплаченных рублями. <% } %><%= rubOn ? '' : 'Оплата в рублях ещё подключается — кнопка покажет, когда она заработает. ' %>Вопросы по оплате: <a href="/terms">условия</a>.</p>
+      <% if (orders.length) { const RST = { created: 'не оплачен', paid: 'оплачен', canceled: 'отменён', chargeback: 'возврат' }; %>
+        <h3 class="econ-sub">Мои оплаты</h3>
+        <div class="table-scroll"><table>
+          <thead><tr><th>№</th><th>Создан</th><th>Срок</th><th>Сумма</th><th>Состояние</th><th></th></tr></thead>
+          <tbody><% orders.forEach((o) => { const live = o.status === 'created' && o.payUrl && Date.now() - new Date(o.createdAt).getTime() < 3600000; %><tr><td>#<%= o.id %></td><td class="nowrap"><%= when(o.createdAt) %></td><td><%= o.packageKey === 'sp_year' ? 'год' : 'месяц' %></td><td class="nowrap"><%= fmt(o.amount) %> ₽</td><td><%= o.status === 'created' && !live ? 'истёк' : (RST[o.status] || o.status) %></td><td><% if (live) { %><a class="btn btn-secondary" href="/support?pay=<%= o.id %>#order">Оплатить</a><% } %></td></tr><% }) %></tbody>
+        </table></div>
+      <% } %>
+    </div>
+    <%- include('../partials/site-footer') %>
+  </main>
+</body>
+</html>

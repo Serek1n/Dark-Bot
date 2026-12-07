@@ -65,7 +65,7 @@ router.get('/', signedIn, ownerOnly, async (req, res) => {
   const [rubPackages, rubStats, payRows, payTotal] = await Promise.all([rubShop.packages(), rubShop.stats(),
     db().RubOrder.findAll({ where: payWhere, order: [['id', 'DESC']], limit: 50, offset: pay.page * 50 }), db().RubOrder.count({ where: payWhere })]);
   Object.assign(users, await getUsers([...new Set(payRows.map((o) => o.userId))].filter((id) => !users[id])).catch(() => ({})));
-  res.render('platform/index', { rubPackages, rubStats, payRows, payTotal, pay, rubOn: rubShop.enabled(), RUB: rubShop, callbackUrl: `${(process.env.WEB_BASE_URL || '').replace(/\/+$/, '')}/pay/platega/callback`, ping: req.query.ping ? { ok: req.query.ping === 'ok', text: String(req.query.pt || '').slice(0, 300) } : null, title: 'Платформа DARK', tab, state, decide, adSettings: await require('../../bot/modules/communityAds').settings(), badId: Boolean(raw) && !userId, settings, pending, reports, listed, byId, badReviews, reviewReasons, top, log, users, userId, balance: userId ? await coins().balanceOf(userId) : null,
+  res.render('platform/index', { rubPackages, rubStats, payRows, payTotal, pay, rubOn: rubShop.enabled(), RUB: rubShop, callbackUrl: `${(process.env.WEB_BASE_URL || '').replace(/\/+$/, '')}/pay/platega/callback`, ping: req.query.ping ? { ok: req.query.ping === 'ok', text: String(req.query.pt || '').slice(0, 300) } : null, title: 'Платформа DARK', tab, state, decide, adSettings: await require('../../bot/modules/communityAds').settings(), spSettings: await require('../../bot/modules/supportPack').settings(), spStatus: userId && !userId.startsWith('g') ? await require('../../bot/modules/supportPack').status(userId) : null, badId: Boolean(raw) && !userId, settings, pending, reports, listed, byId, badReviews, reviewReasons, top, log, users, userId, balance: userId ? await coins().balanceOf(userId) : null,
     key: coins().newKey(), C: cm(), earn, EARN: coins().EARN_DEFAULTS, packages, held, orders, emitted, frozen, tg: shop().enabled(), tgStatus: await shop().status(true), done: req.query.done || null, error: req.query.err ? String(req.query.err).slice(0, 200) : null });
 });
 
@@ -120,6 +120,15 @@ router.post('/freeze', signedIn, ownerOnly, async (req, res) => {
     res.redirect(go(`tab=coins&user=${encodeURIComponent(userId)}&err=${encodeURIComponent(e.message)}`));
   }
 });
+// Support Pack months as a gift of the platform (systematic recognition, a prize)
+router.post('/support', signedIn, ownerOnly, async (req, res) => {
+  const userId = String(req.body.userId || '');
+  const sp = require('../../bot/modules/supportPack');
+  try { await sp.grant(req.user.id, userId, req.body.months); res.redirect(go(`tab=coins&user=${encodeURIComponent(userId)}&done=sp`)); } catch (e) {
+    if (!(e instanceof sp.SupportError)) throw e;
+    res.redirect(go(`tab=coins&user=${encodeURIComponent(userId)}&err=${encodeURIComponent(e.message)}`));
+  }
+});
 const packagesOf = (body) => {
   const v = {};
   for (const k of Object.keys(shop().PACKAGE_DEFAULTS)) v[k] = { coins: body[`coins_${k}`], stars: body[`stars_${k}`], on: body[`on_${k}`] === 'on' };
@@ -136,6 +145,8 @@ router.post('/config', signedIn, ownerOnly, act(async (req) => {
   await cm().setPlatform(req.user.id, { prices, premoderation: req.body.premoderation === 'on' });
   const ads = require('../../bot/modules/communityAds');
   try { await ads.setSettings(req.user.id, Object.fromEntries(Object.keys(ads.DEFAULTS).map((k) => [k, req.body[`ad_${k}`]]))); } catch (e) { if (e instanceof ads.AdError) throw new (coins().CoinError)(e.message); throw e; }
+  const sp = require('../../bot/modules/supportPack');
+  try { await sp.setSettings(req.user.id, Object.fromEntries(Object.keys(sp.DEFAULTS).map((k) => [k, req.body[`sp_${k}`]]))); } catch (e) { if (e instanceof sp.SupportError) throw new (coins().CoinError)(e.message); throw e; }
   if (shop().enabled()) await shop().setPackages(req.user.id, packagesOf(req.body)); // the Stars packages: only while they are on
   const rubShop = require('../../bot/modules/rubShop');
   const rv = {};

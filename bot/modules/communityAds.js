@@ -12,6 +12,11 @@
 //       to the free market at least what it takes, nobody presses its own ads): the host's share of each payment;
 //   D — the promotion deficit: its own ads are shown with weight (1 − D). D falls with Q and with V, the system value of
 //       the server (marks, votes, whether the people its ads bring stay). Without Support Pack D is at least FLOOR.
+//
+// Support Pack of the server's OWNER (bot/modules/supportPack.js) gives: D down to FLOOR_SP, the tariffs «Партнёр» and
+// «Витрина», up to six categories with their own market each (fine tuning), and a little priority (×SP_WEIGHT) in the
+// showcases. While it is off the plan works as without it (an SP tariff as «Стандарт», the first three categories, both
+// markets) and nothing is lost; after RETURN_DAYS without it the plan is cut down to that for good.
 const { Op } = require('sequelize');
 
 class AdError extends Error {}
@@ -20,20 +25,27 @@ const coins = () => require('./darkCoins');
 const cm = () => require('./communities');
 const client = () => require('../../web/botBridge').getClient();
 const logger = () => require('../utils/logger');
+const sp = () => require('./supportPack');
 
 const TARIFFS = {
   off: { key: 'off', label: 'Выключено', slots: 0, everyHours: 0, sellPaid: false, desc: 'Бот не показывает другие серверы. Купить показы своего сервера за DARK Coins можно и так.' },
   exchange: { key: 'exchange', label: 'Обмен', slots: 1, everyHours: 24, sellPaid: false, desc: 'Раз в сутки — один сервер из бесплатного рынка. За каждого, кто перешёл и остался, — кредит обмена на показы вашего сервера.' },
-  standard: { key: 'standard', label: 'Стандарт', slots: 2, everyHours: 12, sellPaid: true, desc: 'Два раза в сутки — два сервера: один оплаченный DARK Coins, один из обмена. Платные показы приносят монеты в кошелёк сервера.' }
+  standard: { key: 'standard', label: 'Стандарт', slots: 2, everyHours: 12, sellPaid: true, desc: 'Два раза в сутки — два сервера: один оплаченный DARK Coins, один из обмена. Платные показы приносят монеты в кошелёк сервера.' },
+  partner: { key: 'partner', label: 'Партнёр', slots: 3, everyHours: 8, sellPaid: true, sp: true, desc: 'Три раза в сутки — три сервера, платные и из обмена вперемешку. Только с Support Pack.' },
+  showcase: { key: 'showcase', label: 'Витрина', slots: 5, everyHours: 6, sellPaid: true, sp: true, desc: 'Четыре раза в сутки — пять серверов: для каналов, где реклама — главное. Только с Support Pack.' }
 };
 const DEFAULTS = { paidPrice: 30, freePrice: 20, starterCredit: 60, hostDailyCap: 50 };
 const LIMITS = { paidPrice: [1, 100000], freePrice: [1, 100000], starterCredit: [0, 100000], hostDailyCap: [1, 10000] };
 const FLOOR = 0.35; // the lowest deficit without Support Pack
+const FLOOR_SP = 0.1; // … and with it
+const SP_WEIGHT = 1.25; // an advertiser whose owner has Support Pack
 const BASE = 0.6;
 const CLICK_TTL = 24 * 3600 * 1000; // a press counts if he joins within a day
 const WINDOW_DAYS = 14;
 const SCORE_EVERY = 6 * 3600 * 1000;
 const MAX_CATS = 3;
+const MAX_CATS_SP = 6;
+const MODES = ['both', 'free', 'paid'];
 
 const today = (d = new Date()) => new Date(d).toISOString().slice(0, 10);
 const dayStart = (d = new Date()) => new Date(`${today(d)}T00:00:00Z`);
@@ -64,7 +76,11 @@ async function setSettings(actorId, values = {}) {
 
 // ---- the plan, saved from the panel ----
 const catsOf = (v) => cm().listOf(v).filter((k) => cm().CATEGORY[k]);
-const shownCats = (plan, c) => { const own = catsOf(plan?.categories); return own.length ? own : catsOf(c?.categories); };
+/** The categories a host shows: its own choice, else its server's; without Support Pack the first three. */
+const shownCats = (plan, c, withSp = true) => { const own = catsOf(plan?.categories); return (own.length ? own : catsOf(c?.categories)).slice(0, withSp ? MAX_CATS_SP : MAX_CATS); };
+function modesOf(plan) { let m = {}; try { m = JSON.parse(plan?.modes || '{}') || {}; } catch { /* none */ } return Object.fromEntries(Object.entries(m).filter(([k, v]) => cm().CATEGORY[k] && MODES.includes(v))); }
+/** The tariff a plan works with now: an SP tariff works as «Стандарт» while its owner has no Support Pack. */
+const tariffOf = (plan, withSp) => { const t = TARIFFS[plan?.tariff] || TARIFFS.off; return t.sp && !withSp ? TARIFFS.standard : t; };
 
 function checkChannel(guildId, channelId) {
   const g = client()?.guilds?.cache?.get(String(guildId));
@@ -85,6 +101,8 @@ async function savePlan(guildId, actorId, body = {}) {
   const c = await Community.findOne({ where: { guildId: String(guildId) } });
   if (!c) throw new AdError('Сначала добавьте сервер в каталог.');
   const tariff = TARIFFS[body.tariff] ? String(body.tariff) : 'off';
+  const withSp = await sp().isActive(c.ownerId);
+  if (TARIFFS[tariff].sp && !withSp) throw new AdError(`Тариф «${TARIFFS[tariff].label}» — только с Support Pack владельца сервера.`);
   const budget = Math.trunc(Number(body.buyBudget || 0));
   if (!(budget >= 0 && budget <= 1_000_000)) throw new AdError('Бюджет в день — от 0 до 1 000 000 DARK Coins.');
   if ((tariff !== 'off' || budget > 0) && c.status !== 'published') throw new AdError('Обмен рекламой работает, когда карточка сервера опубликована в каталоге.');
@@ -94,16 +112,19 @@ async function savePlan(guildId, actorId, body = {}) {
     checkChannel(guildId, channelId);
   }
   const picked = [...new Set([].concat(body.categories || []).map(String).filter((k) => cm().CATEGORY[k]))];
-  if (picked.length > MAX_CATS) throw new AdError('Категорий для показа — не больше трёх.');
+  if (picked.length > (withSp ? MAX_CATS_SP : MAX_CATS)) throw new AdError(withSp ? 'Категорий для показа — не больше шести.' : 'Категорий для показа — не больше трёх (с Support Pack — до шести).');
+  // fine tuning (Support Pack): the market of each category; «both» is not stored
+  const modes = {};
+  if (withSp) for (const k of picked) { const m = String(body[`mode_${k}`] || 'both'); if (m !== 'both' && MODES.includes(m)) modes[k] = m; }
   const s = await settings();
   const [plan] = await PromoPlan.findOrCreate({ where: { communityId: c.id }, defaults: { guildId: c.guildId } });
   const was = plan.tariff;
-  const fields = { tariff, channelId, categories: picked.join(',') || null, buyFree: body.buyFree === 'on' || body.buyFree === true || body.buyFree === '1', buyBudget: budget, updatedBy: actorId ? String(actorId) : null, lastError: null };
+  const fields = { tariff, channelId, categories: picked.join(',') || null, modes: withSp ? (Object.keys(modes).length ? JSON.stringify(modes) : null) : plan.modes, buyFree: body.buyFree === 'on' || body.buyFree === true || body.buyFree === '1', buyBudget: budget, updatedBy: actorId ? String(actorId) : null, lastError: null };
   if (tariff !== 'off' && was === 'off') fields.lastPostAt = null; // the first showcase at the next round (≤ 10 min)
   if (tariff === 'off' && was !== 'off') await removePost(plan);
   if (tariff !== 'off' && !plan.starterGiven) { fields.starterGiven = true; fields.credit = plan.credit + s.starterCredit; } // once: a start for the free market
   await plan.update(fields);
-  await scoreOne(plan, c).catch((err) => logger().warn(`Ads score failed: ${err.message}`));
+  await scoreOne(plan, c, new Date(), withSp).catch((err) => logger().warn(`Ads score failed: ${err.message}`));
   return plan;
 }
 
@@ -128,8 +149,12 @@ async function spentToday(communityId, now = new Date()) {
 
 /** The advertisers of a market that a host may show, with their weights. */
 async function candidates(host, hostPlan, market, ctx, now = new Date()) {
-  const cats = new Set(shownCats(hostPlan, host));
+  const hostSp = ctx.sp.has(String(host.ownerId));
+  const all = shownCats(hostPlan, host, hostSp);
+  const modes = hostSp ? modesOf(hostPlan) : {};
+  const cats = new Set(all.filter((k) => !modes[k] || modes[k] === market)); // fine tuning: a category of one market only
   const out = [];
+  if (!cats.size) return out;
   for (const { plan, c } of ctx.plans) {
     if (c.id === host.id || c.guildId === host.guildId || String(c.ownerId) === String(host.ownerId)) continue;
     const mine = catsOf(c.categories);
@@ -144,7 +169,7 @@ async function candidates(host, hostPlan, market, ctx, now = new Date()) {
       if (await coins().isFrozen(coins().guildWallet(c.guildId))) continue;
     }
     const d = plan.deficit ?? BASE;
-    out.push({ c, plan, w: (1 - d) * (0.5 + common / Math.max(1, cats.size)) });
+    out.push({ c, plan, w: (1 - d) * (0.5 + common / Math.max(1, cats.size)) * (ctx.sp.has(String(c.ownerId)) ? SP_WEIGHT : 1) });
   }
   return out;
 }
@@ -162,7 +187,9 @@ async function context() {
   const ids = plans.map((p) => p.communityId);
   const comms = ids.length ? await Community.findAll({ where: { id: { [Op.in]: ids }, status: 'published' }, raw: true }) : [];
   const byId = new Map(comms.filter((c) => !cm().adultServer(c.guildId)).map((c) => [c.id, c]));
-  return { s: await settings(), plans: plans.filter((p) => byId.has(p.communityId)).map((plan) => ({ plan, c: byId.get(plan.communityId) })) };
+  const tiers = await sp().tiersOf(comms.map((c) => c.ownerId));
+  const withSp = new Set([...tiers].filter(([, v]) => v === 'active').map(([k]) => k));
+  return { s: await settings(), sp: withSp, plans: plans.filter((p) => byId.has(p.communityId)).map((plan) => ({ plan, c: byId.get(plan.communityId) })) };
 }
 
 // ---- the showcase in the host's channel ----
@@ -192,13 +219,13 @@ function showcaseOf(host, ads) {
 
 /** Posts one showcase for a host now. Returns the ads shown ([] when there was nobody to show). */
 async function post(plan, host, ctx, now = new Date()) {
-  const t = TARIFFS[plan.tariff];
+  const t = tariffOf(plan, ctx.sp.has(String(host.ownerId)));
   if (!t || !t.slots) return [];
   const g = client()?.guilds?.cache?.get(host.guildId);
   if (!g) { await plan.update({ lastPostAt: now, lastError: 'Бота нет на сервере.' }); return []; }
   let ch;
   try { ch = checkChannel(host.guildId, plan.channelId); } catch (e) { if (!(e instanceof AdError)) throw e; await plan.update({ lastPostAt: now, lastError: e.message }); return []; }
-  const order = t.sellPaid ? ['paid', 'free'] : Array(t.slots).fill('free');
+  const order = Array.from({ length: t.slots }, (_, i) => (t.sellPaid && i % 2 === 0 ? 'paid' : 'free')); // paid, free, paid…
   const pool = { free: await candidates(host, plan, 'free', ctx, now), paid: t.sellPaid ? await candidates(host, plan, 'paid', ctx, now) : [] };
   const ads = [];
   for (let i = 0; i < t.slots; i++) {
@@ -330,7 +357,8 @@ async function settle(now = new Date()) {
 
 // ---- Q, V, D ----
 /** Scores one plan: Q (as a host), V (the server), D (its deficit). Writes and returns { quality, value, deficit, parts }. */
-async function scoreOne(plan, c, now = new Date()) {
+async function scoreOne(plan, c, now = new Date(), withSp = undefined) {
+  if (withSp === undefined) withSp = await sp().isActive(c.ownerId, now);
   const { PromoJoin, CommunityVote } = db();
   const since = new Date(now.getTime() - WINDOW_DAYS * 86400000);
   const st = await statSums(c.id, WINDOW_DAYS, now);
@@ -340,7 +368,7 @@ async function scoreOne(plan, c, now = new Date()) {
   let quality = null; const parts = {};
   if (plan.tariff !== 'off') {
     const own = new Set(catsOf(c.categories));
-    const shown = shownCats(plan, c);
+    const shown = shownCats(plan, c, withSp);
     parts.retention = stayed(asHost);
     parts.relevance = shown.length ? shown.filter((k) => own.has(k)).length / shown.length : 0.5;
     parts.visibility = st.hostShows >= 20 ? clamp(st.hostClicks / st.hostShows / 0.05, 0, 1) : 0.5;
@@ -356,7 +384,7 @@ async function scoreOne(plan, c, now = new Date()) {
   parts.votes = clamp(Math.log10(1 + votes30) / 2, 0, 1);
   parts.stay = stayed(asAd);
   const value = 0.4 * parts.marks + 0.3 * parts.votes + 0.3 * parts.stay;
-  const deficit = clamp(BASE - 0.15 * (quality || 0) - 0.2 * value, FLOOR, 0.9);
+  const deficit = clamp(BASE - 0.15 * (quality || 0) - 0.2 * value, withSp ? FLOOR_SP : FLOOR, 0.9);
   const res = { quality: quality === null ? null : r2(quality), value: r2(value), deficit: r2(deficit), parts: JSON.stringify(Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, r2(v)]))), scoredAt: now };
   await plan.update(res);
   return res;
@@ -379,7 +407,7 @@ async function postDue(now = new Date()) {
   const ctx = await context();
   let n = 0;
   for (const { plan, c } of ctx.plans) {
-    const t = TARIFFS[plan.tariff];
+    const t = tariffOf(plan, ctx.sp.has(String(c.ownerId)));
     if (!t?.slots || !plan.channelId) continue;
     if (plan.lastPostAt && now - new Date(plan.lastPostAt) < t.everyHours * 3600000) continue;
     if ((await post(plan, c, ctx, now)).length) n++;
@@ -387,7 +415,27 @@ async function postDue(now = new Date()) {
   return n;
 }
 
+/** Plans that use Support Pack while their owner has been without it for RETURN_DAYS: cut down to what is free for good. */
+async function lapse(now = new Date()) {
+  const { PromoPlan, Community, SupportPack } = db();
+  const plans = (await PromoPlan.findAll()).filter((p) => TARIFFS[p.tariff]?.sp || p.modes || catsOf(p.categories).length > MAX_CATS);
+  if (!plans.length) return 0;
+  const comms = await Community.findAll({ where: { id: { [Op.in]: plans.map((p) => p.communityId) } }, attributes: ['id', 'ownerId'], raw: true });
+  const owner = new Map(comms.map((c) => [c.id, String(c.ownerId)]));
+  const rows = await SupportPack.findAll({ where: { userId: { [Op.in]: [...new Set(owner.values())] } }, raw: true });
+  const until = new Map(rows.map((r) => [r.userId, new Date(r.until)]));
+  let n = 0;
+  for (const p of plans) {
+    const u = until.get(owner.get(p.communityId));
+    if (u && now - u < sp().RETURN_DAYS * 86400000) continue; // active, or may still come back
+    await p.update({ tariff: TARIFFS[p.tariff]?.sp ? 'standard' : p.tariff, modes: null, categories: catsOf(p.categories).slice(0, MAX_CATS).join(',') || null });
+    n++;
+  }
+  return n;
+}
+
 async function tick(now = new Date()) {
+  await lapse(now);
   const settled = await settle(now);
   const scored = await scoreAll(now);
   const posted = await postDue(now);
@@ -408,6 +456,7 @@ async function overview(guildId, now = new Date()) {
   const s = await settings();
   if (!c) return { c: null, s };
   const plan = await planOf(c.id);
+  const owner = await sp().status(c.ownerId, now);
   const since = new Date(now.getTime() - 30 * 86400000);
   const st = await statSums(c.id, 30, now);
   const asHost = await PromoJoin.findAll({ where: { hostId: c.id, clickedAt: { [Op.gte]: since } }, raw: true });
@@ -423,7 +472,8 @@ async function overview(guildId, now = new Date()) {
     waiting: asHost.filter((r) => r.status === 'joined').length + asAd.filter((r) => r.status === 'joined').length
   };
   let parts = {}; try { parts = JSON.parse(plan?.parts || '{}'); } catch { /* none */ }
-  return { c, s, plan: plan ? plan.get({ plain: true }) : null, stats: st, money, parts, spentToday: await spentToday(c.id, now), floor: FLOOR };
+  return { c, s, plan: plan ? plan.get({ plain: true }) : null, stats: st, money, parts, spentToday: await spentToday(c.id, now), floor: owner.active ? FLOOR_SP : FLOOR,
+    owner, maxCats: owner.active ? MAX_CATS_SP : MAX_CATS, modes: modesOf(plan), working: plan ? tariffOf(plan, owner.active) : TARIFFS.off };
 }
 
 /** The community left the catalog: its plan and statistics go, its showcase message too. */
@@ -436,7 +486,7 @@ async function forget(communityId, t = null) {
 }
 
 module.exports = {
-  AdError, TARIFFS, DEFAULTS, FLOOR, settings, setSettings, savePlan, planOf, candidates, post, postDue, press, isAdButton, handleAdButton,
-  onMemberJoined, settle, scoreOne, scoreAll, tick, start, overview, forget, shareOf, statSums, spentToday,
+  AdError, TARIFFS, DEFAULTS, FLOOR, FLOOR_SP, MAX_CATS, MAX_CATS_SP, MODES, settings, setSettings, savePlan, planOf, candidates, post, postDue, press, isAdButton, handleAdButton,
+  onMemberJoined, settle, scoreOne, scoreAll, tick, lapse, start, overview, forget, shareOf, statSums, spentToday,
   _test: { setRand: (f) => { rand = f || Math.random; }, context, showcaseOf }
 };

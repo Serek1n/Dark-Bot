@@ -1,0 +1,110 @@
+// Support Pack: a person's paid status on the platform «Сообщества DARK». It is bought by the month — for rubles
+// (Platega, bot/modules/rubShop.js: orders 'sp_month' and 'sp_year') or, after months paid in rubles, for DARK Coins —
+// and never renews by itself: nothing is charged without the person paying again.
+// What it gives (bot/modules/communityAds.js) to the servers in the catalog that the person owns: promotion up to 90 %
+// instead of 65 %, the tariffs «Партнёр» and «Витрина», up to six categories with their own market each, and a little
+// priority in other servers' showcases. When it ends the person is «Support Alumni» for good; his plans work as without it
+// and are whole again if he returns within 90 days (after that they are cut down: communityAds.lapse).
+const { Op } = require('sequelize');
+
+class SupportError extends Error {}
+const db = () => require('../../db');
+const coins = () => require('./darkCoins');
+
+const MONTH = 30 * 86400000;
+const RETURN_DAYS = 90;
+const DEFAULTS = { rubMonth: 199, rubYear: 1990, coinMonth: 1500, coinRatio: 2 };
+const LIMITS = { rubMonth: [1, 10000], rubYear: [1, 10000], coinMonth: [1, 1_000_000], coinRatio: [0, 12] };
+const PACKAGES = { sp_month: { months: 1, key: 'rubMonth', title: 'Support Pack на месяц' }, sp_year: { months: 12, key: 'rubYear', title: 'Support Pack на год' } };
+
+async function settings() {
+  const row = await db().PlatformSetting.findOne({ where: { key: 'support_pack' } });
+  let saved = {}; try { saved = JSON.parse(row?.value || '{}'); } catch { /* defaults */ }
+  const out = {};
+  for (const [k, v] of Object.entries(DEFAULTS)) { const n = Math.trunc(Number(saved[k])); out[k] = Number.isFinite(n) && n >= LIMITS[k][0] && n <= LIMITS[k][1] ? n : v; }
+  return out;
+}
+async function setSettings(actorId, values = {}) {
+  if (!coins().isPlatformOwner(actorId)) throw new SupportError('Это может только владелец платформы.');
+  const cur = await settings();
+  for (const k of Object.keys(DEFAULTS)) {
+    if (values[k] === undefined || values[k] === '') continue;
+    const n = Math.trunc(Number(values[k]));
+    if (!(n >= LIMITS[k][0] && n <= LIMITS[k][1])) throw new SupportError(`Support Pack: число вне пределов (${LIMITS[k][0]}–${LIMITS[k][1]}).`);
+    cur[k] = n;
+  }
+  await db().PlatformSetting.upsert({ key: 'support_pack', value: JSON.stringify(cur) });
+  return cur;
+}
+
+const activeRow = (row, now = new Date()) => Boolean(row && new Date(row.until) > now);
+
+/** { active, alumni, until, since, rubMonths, coinMonths, coinsLeft } — coinsLeft: months that may be paid with coins now. */
+async function status(userId, now = new Date()) {
+  const row = userId ? await db().SupportPack.findOne({ where: { userId: String(userId) } }) : null;
+  const s = await settings();
+  if (!row) return { active: false, alumni: false, until: null, since: null, rubMonths: 0, coinMonths: 0, coinsLeft: s.coinRatio ? 0 : Infinity };
+  const coinsLeft = s.coinRatio ? Math.max(0, Math.floor(row.rubMonths / s.coinRatio) - row.coinMonths) : Infinity;
+  return { active: activeRow(row, now), alumni: !activeRow(row, now), until: row.until, since: row.startedAt, rubMonths: row.rubMonths, coinMonths: row.coinMonths, grantMonths: row.grantMonths, coinsLeft };
+}
+async function isActive(userId, now = new Date()) { return activeRow(await db().SupportPack.findOne({ where: { userId: String(userId) } }), now); }
+/** Map userId → 'active' | 'alumni' for many people at once (one query). */
+async function tiersOf(userIds, now = new Date()) {
+  const ids = [...new Set(userIds.filter(Boolean).map(String))];
+  const rows = ids.length ? await db().SupportPack.findAll({ where: { userId: { [Op.in]: ids } }, raw: true }) : [];
+  return new Map(rows.map((r) => [r.userId, activeRow(r, now) ? 'active' : 'alumni']));
+}
+
+/** Adds months (negative: takes them back, for a chargeback). Starts from now when it had ended. Inside `t` when given. */
+async function extend(userId, months, source, t = null, now = new Date()) {
+  const { SupportPack } = db();
+  const m = Math.trunc(Number(months));
+  if (!Number.isSafeInteger(m) || m === 0) throw new SupportError('Неверный срок.');
+  const field = { rub: 'rubMonths', coins: 'coinMonths', grant: 'grantMonths' }[source];
+  if (!field) throw new SupportError('Неверный источник.');
+  let row = await SupportPack.findOne({ where: { userId: String(userId) }, transaction: t });
+  const was = row ? new Date(row.until) : null;
+  if (!row) {
+    if (m < 0) return null;
+    row = await SupportPack.create({ userId: String(userId), until: new Date(now.getTime() + m * MONTH), startedAt: now, [field]: m, lastSource: source }, { transaction: t });
+  } else {
+    const base = m > 0 && was < now ? now : was;
+    await row.update({ until: new Date(base.getTime() + m * MONTH), [field]: Math.max(0, row[field] + m), lastSource: source, startedAt: m > 0 && was < now ? now : row.startedAt }, { transaction: t });
+  }
+  return row;
+}
+
+/** One month for DARK Coins of the person's own wallet, when his months in rubles allow it. opKey: one form, one month. */
+async function buyWithCoins(userId, opKey) {
+  const s = await settings();
+  const st = await status(userId);
+  if (!(st.coinsLeft >= 1)) throw new SupportError(s.coinRatio ? `За DARK Coins можно продлить один месяц на каждые ${s.coinRatio} мес., оплаченных рублями. Сейчас — нельзя.` : 'Продление за DARK Coins выключено.');
+  const { inTransaction } = db();
+  return inTransaction(async (t) => {
+    const { duplicate } = await coins().charge(String(userId), s.coinMonth, { kind: 'sp', opKey: `sp:${userId}:${opKey}`, note: 'Support Pack на месяц' }, t);
+    if (duplicate) return { duplicate: true };
+    await extend(userId, 1, 'coins', t);
+    return { duplicate: false };
+  });
+}
+
+/** The platform owner gives months (systematic recognition, a prize). */
+async function grant(actorId, userId, months) {
+  if (!coins().isPlatformOwner(actorId)) throw new SupportError('Это может только владелец платформы.');
+  if (!/^\d{15,25}$/.test(String(userId || ''))) throw new SupportError('Неверный ID пользователя.');
+  const m = Math.trunc(Number(months));
+  if (!(m >= 1 && m <= 24)) throw new SupportError('Срок — от 1 до 24 месяцев.');
+  return extend(String(userId), m, 'grant');
+}
+
+/** For rubShop: what an order of Support Pack costs. */
+async function quote(pkg) {
+  const p = PACKAGES[pkg];
+  if (!p) return null;
+  const s = await settings();
+  return { packageKey: pkg, coins: 0, amount: s[p.key], months: p.months, title: p.title };
+}
+const isPackage = (key) => Boolean(PACKAGES[key]);
+const monthsOf = (key) => PACKAGES[key]?.months || 0;
+
+module.exports = { SupportError, DEFAULTS, PACKAGES, RETURN_DAYS, MONTH, settings, setSettings, status, isActive, tiersOf, extend, buyWithCoins, grant, quote, isPackage, monthsOf };

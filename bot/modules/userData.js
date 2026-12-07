@@ -19,7 +19,7 @@ const FIELDS = {
   Report: ['reporterId', 'targetId', 'handledBy'], Appeal: ['userId', 'moderatorId'], AppealNote: ['authorId'],
   Community: ['ownerId'], CommunityReview: ['userId'], CommunityReviewReport: ['userId'], CommunityVote: ['userId'],
   CommunityFavorite: ['userId'], CommunityReport: ['userId'], CommunityJoin: ['userId'], CommunityPromotion: ['buyerId'], PromoJoin: ['userId'], PromoPlan: ['updatedBy'],
-  DarkWallet: ['userId'], DarkCoinTx: ['userId', 'actorId'], DarkCoinPending: ['wallet', 'userId'], DarkDaily: ['userId'], DarkCoinOrder: ['userId'], RubOrder: ['userId'], UserEmail: ['userId'],
+  DarkWallet: ['userId'], DarkCoinTx: ['userId', 'actorId'], DarkCoinPending: ['wallet', 'userId'], DarkDaily: ['userId'], DarkCoinOrder: ['userId'], RubOrder: ['userId'], UserEmail: ['userId'], SupportPack: ['userId'],
   CustomCommand: ['createdBy'], Achievement: ['createdBy'], SavedMessage: ['createdBy'], ScheduledMessage: ['createdBy'], InteractiveMessage: ['createdBy'],
   UserPref: ['userId']
 };
@@ -35,6 +35,7 @@ const KEPT = [
   'записи модерации о вас: предупреждения, наказания, жалобы и апелляции — они нужны серверу для безопасности, удалить их могут администраторы сервера',
   'сделки, подарки и удержания с другими участниками — от них зависят чужие балансы',
   'переходы по рекламе серверов («Обмен рекламой») — по ним рассчитываются оплаты между серверами',
+  'Support Pack: срок и сколько месяцев оплачено — это учёт платежей (и статус Support Alumni)',
   'оплаченные заказы DARK Coins (в рублях — вместе с почтой, указанной при покупке) и журнал операций кошелька — это учёт платежей и возвратов',
   'то, что вы настроили для сервера (свои команды, достижения, сообщения) — это данные сервера',
   'кошелёк DARK Coins, если его заморозила модерация платформы'

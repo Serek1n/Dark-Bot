@@ -647,4 +647,19 @@ html.lb-lock { overflow: hidden; }
 .cm-ads-parts { list-style: none; padding: 0; margin: 0 0 10px; display: grid; gap: 4px; }
 .cm-ads-parts li { display: flex; justify-content: space-between; gap: 12px; font-size: var(--fs-13); }
 .cm-ads-why { margin-top: 12px; }
+.cm-ads-card .cm-tariffs { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.cm-tariff[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+.cm-sp-badge { display: inline-block; padding: 1px 8px; border-radius: var(--r-pill); font-size: var(--fs-12); font-weight: 600; line-height: 1.6; color: var(--ember); background: var(--ember-tint); border: 1px solid var(--ember); vertical-align: 1px; }
+.cm-sp-alumni { color: var(--fog); background: var(--panel-raised); border-color: var(--hairline); }
+.cm-sp-line { font-size: var(--fs-13); color: var(--fog); margin: 0 0 14px; }
+.cm-ads-fine .fld { margin-bottom: 8px; }
 @media (max-width: 720px) { .cm-tariffs { grid-template-columns: 1fr; } }
+
+/* /support: Support Pack */
+.sp-status > div { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sp-status p { margin: 8px 0 0; }
+.sp-status[data-sp="active"] { border-color: var(--ember); }
+.sp-gives { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.sp-gives li { display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: var(--r-12); background: var(--panel-raised); border: 1px solid var(--hairline); }
+.sp-gives span { color: var(--fog); font-size: var(--fs-13); }
+.cm-show-title .cm-sp-badge { margin: 2px 0 4px; text-decoration: none; }

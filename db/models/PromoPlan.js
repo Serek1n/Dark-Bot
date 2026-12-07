@@ -9,9 +9,10 @@ module.exports = (sequelize) => {
     {
       communityId: { type: DataTypes.INTEGER, allowNull: false, unique: true },
       guildId: { type: DataTypes.STRING, allowNull: false },
-      tariff: { type: DataTypes.STRING(16), allowNull: false, defaultValue: 'off' }, // off | exchange | standard
+      tariff: { type: DataTypes.STRING(16), allowNull: false, defaultValue: 'off' }, // off | exchange | standard | partner | showcase (the last two: Support Pack)
       channelId: { type: DataTypes.STRING, allowNull: true },
-      categories: { type: DataTypes.STRING, allowNull: true }, // the categories it shows, comma-separated (≤ 3)
+      categories: { type: DataTypes.STRING, allowNull: true }, // the categories it shows, comma-separated (≤ 3, ≤ 6 with Support Pack)
+      modes: { type: DataTypes.TEXT, allowNull: true }, // Support Pack: the market of each category, JSON { gaming: 'free' | 'paid' | 'both' }
       buyFree: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
       buyBudget: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 }, // DARK Coins a day for paid shows
       credit: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 }, // exchange credit (DARK Coins' worth, not coins)

@@ -7,7 +7,7 @@
     <%- include('../partials/page-tools') %>
     <header class="cm-hero">
       <div><h1>Кошелёк DARK Coins</h1><p class="page-intro">Валюта платформы Dark для продвижения сообществ в каталоге. Не связана с монетами серверов, её нельзя вывести или обменять.</p></div>
-      <a class="btn btn-secondary" href="/communities">Каталог сообществ</a>
+      <span class="cm-hero-act"><a class="btn btn-secondary" href="/support">Support Pack</a><a class="btn btn-secondary" href="/communities">Каталог сообществ</a></span>
     </header>
     <% const fmt = (n) => Number(n || 0).toLocaleString('ru-RU');
        const when = (d) => new Date(d).toLocaleString('ru-RU', { timeZone: process.env.TZ || 'Europe/Moscow', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -77,7 +77,7 @@
         <h3 class="econ-sub">Мои оплаты в рублях</h3>
         <div class="table-scroll"><table>
           <thead><tr><th>№</th><th>Создан</th><th>Тариф</th><th>Сумма</th><th>Состояние</th><th></th></tr></thead>
-          <tbody><% rubOrders.forEach((o) => { const live = o.status === 'created' && o.payUrl && Date.now() - new Date(o.createdAt).getTime() < 3600000; %><tr><td>#<%= o.id %></td><td class="nowrap"><%= when(o.createdAt) %></td><td class="nowrap"><%= o.packageKey === 'custom' ? 'Своя сумма' : (R.TITLE[o.packageKey] || o.packageKey) %> · <%= fmt(o.coins) %></td><td class="nowrap"><%= fmt(o.amount) %> ₽</td><td><%= o.status === 'created' && !live ? 'истёк' : (RST[o.status] || o.status) %></td><td><% if (live) { %><a class="btn btn-secondary" href="/wallet?pay=<%= o.id %>#rub-order">Оплатить</a><% } %></td></tr><% }) %></tbody>
+          <tbody><% rubOrders.forEach((o) => { const live = o.status === 'created' && o.payUrl && Date.now() - new Date(o.createdAt).getTime() < 3600000; %><tr><td>#<%= o.id %></td><td class="nowrap"><%= when(o.createdAt) %></td><td class="nowrap"><% if (/^sp_/.test(o.packageKey)) { %>Support Pack · <%= o.packageKey === 'sp_year' ? 'год' : 'месяц' %><% } else { %><%= o.packageKey === 'custom' ? 'Своя сумма' : (R.TITLE[o.packageKey] || o.packageKey) %> · <%= fmt(o.coins) %><% } %></td><td class="nowrap"><%= fmt(o.amount) %> ₽</td><td><%= o.status === 'created' && !live ? 'истёк' : (RST[o.status] || o.status) %></td><td><% if (live) { %><a class="btn btn-secondary" href="/wallet?pay=<%= o.id %>#rub-order">Оплатить</a><% } %></td></tr><% }) %></tbody>
         </table></div>
       <% } %>
     </div>
