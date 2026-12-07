@@ -143,8 +143,8 @@ app.use(require('./middleware/platformQueue')); // «Платформа DARK» w
 // the DARK Coins tariffs in rubles) — the payment provider asks that it is visible before signing in.
 app.get('/', async (req, res) => {
   const cm = require('../bot/modules/communities'); const rub = require('../bot/modules/rubShop');
-  const [plat, tariffs] = await Promise.all([cm.platform().catch(() => null), rub.packages().catch(() => ({}))]);
-  res.render('login', { offer: plat ? { C: cm, plat, tariffs: Object.values(tariffs).filter((t) => t.on), R: rub, contact: process.env.CONTACT_INFO || '' } : null });
+  const [plat, tariffs, sp] = await Promise.all([cm.platform().catch(() => null), rub.packages().catch(() => ({})), require('../bot/modules/supportPack').settings().catch(() => null)]);
+  res.render('login', { offer: plat ? { C: cm, plat, tariffs: Object.values(tariffs).filter((t) => t.on), sp, R: rub, contact: process.env.CONTACT_INFO || '' } : null });
 });
 // For search engines: what may be crawled, the public pages, and the logo of the site (Google's «site name» card)
 const PUBLIC_PAGES = ['/', '/communities', '/communities/promote', '/terms', '/privacy', '/terms/bot', '/privacy/bot', '/support', '/support-pack'];

@@ -111,6 +111,7 @@ async function api(method, path, body) {
  */
 async function createPayment(userId, choice) {
   const q = await quote(choice || {});
+  if (!(q.amount >= 1 && q.amount <= MAX_RUB)) throw new PayError(`Одна оплата — не больше ${MAX_RUB.toLocaleString('ru-RU')} ₽.`); // the provider's limit
   if (!coins().isWallet(userId) || String(userId).startsWith('g')) throw new PayError('Неверный пользователь.');
   // the buyer's contact goes with the order: needed for a refund or a dispute
   const email = await emailOf(userId);

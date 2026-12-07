@@ -1,6 +1,7 @@
 <%# What is paid on the Dark platform and for how much: the kinds of promotion (prices in DARK Coins), the steps, the
     DARK Coins tariffs in rubles with «Купить». Shown on the home page (before signing in) and on /communities/promote.
-    Locals: C (communities), plat, tariffs, R (rubShop); steps (bool), faq (bool), contact (string). %>
+    Then Support Pack by the month and the year in rubles with «Купить» (to /support-pack).
+    Locals: C (communities), plat, tariffs, sp (Support Pack prices), R (rubShop); steps (bool), faq (bool), contact (string). %>
 <% const fmt = (n) => Number(n || 0).toLocaleString('ru-RU'); const ICON = { bump: 'trend', pin: 'pin', highlight: 'star', featured: 'heart' }; %>
     <section class="pr-section" aria-labelledby="pr-kinds">
       <h2 id="pr-kinds">Что можно купить</h2>
@@ -43,11 +44,28 @@
         </div>
       </section>
     <% } %>
+    <% if (locals.sp) { %>
+      <section class="pr-section" id="support-pack" aria-labelledby="pr-sp">
+        <h2 id="pr-sp">Support Pack</h2>
+        <p class="muted pr-lead">Подписка владельца сервера: продвижение в обмене рекламой до 90%, тарифы «Партнёр» и «Витрина», до шести категорий и значок на карточке сервера. Цена указана полностью; подписка не продлевается автоматически.</p>
+        <div class="cm-tariffs">
+          <% [['sp_month', 'Support Pack · месяц', sp.rubMonth, '30 дней'], ['sp_year', 'Support Pack · год', sp.rubYear, '12 месяцев по 30 дней']].forEach(([k, title, rub, term]) => { %>
+            <div class="cm-tariff">
+              <span class="cm-tariff-name"><%= title %></span>
+              <b class="cm-tariff-coins"><%= term %></b>
+              <span class="cm-tariff-price"><%= fmt(rub) %> ₽</span>
+              <a class="btn" href="/support-pack?pick=<%= k %>#buy">Купить</a>
+            </div>
+          <% }) %>
+        </div>
+      </section>
+    <% } %>
     <% if (locals.faq) { %>
       <section class="pr-section" aria-labelledby="pr-faq">
         <h2 id="pr-faq">Об оплате</h2>
         <div class="pr-faq">
-          <div><b>За что я плачу?</b><p>За DARK Coins — внутреннюю валюту платформы Dark. Ими оплачивают продвижение сервера в каталоге сообществ. Сам бот и панель бесплатны.</p></div>
+          <div><b>За что я плачу?</b><p>За DARK Coins — внутреннюю валюту платформы Dark. Ими оплачивают продвижение сервера в каталоге сообществ. Или за Support Pack — подписку владельца сервера на месяц или год. Сам бот и панель бесплатны.</p></div>
+          <div><b>Support Pack продлевается сам?</b><p>Нет. Деньги списываются только когда вы сами нажимаете «Оплатить»; когда срок закончится, подписка просто перестанет действовать.</p></div>
           <div><b>Как оплатить?</b><p>Войдите через Discord, выберите тариф и нажмите «Купить» — откроется защищённая платёжная форма Platega: банковская карта или СБП.</p></div>
           <div><b>Когда придут монеты?</b><p>Сразу после подтверждения оплаты, на кошелёк вашего аккаунта Discord. Их видно в разделе «Кошелёк DARK Coins».</p></div>
           <div><b>Можно вернуть деньги?</b><p>Покупка окончательная, кроме случаев, когда возврат требует закон. Если монеты не пришли — напишите в <a href="/support">поддержку</a> в течение 24 часов. Подробнее — в <a href="/terms">Пользовательском соглашении</a>.</p></div>

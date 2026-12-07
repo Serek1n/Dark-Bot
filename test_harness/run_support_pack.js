@@ -159,6 +159,9 @@ fs.mkdirSync('./data', { recursive: true });
     try {
       let html = await (await fetch(`${base}/support-pack`)).text();
       assert(/Support Pack/.test(html) && /не продлевается автоматически/.test(html) && /войдите через Discord/.test(html), 'guest: ' + html.slice(0, 300));
+      // the provider's rule: a tariff, its price and a working «Оплатить» even before signing in (it leads to signing in)
+      assert(/<a class="btn" href="\/auth\/login\?next=%2Fsupport-pack%3Fpick%3Dsp_month">Оплатить 249 ₽<\/a>/.test(html), 'a clickable «Оплатить» for a guest');
+      assert(require('../web/routes/auth').safeNext('/support-pack?pick=sp_month') === '/support-pack?pick=sp_month', 'back to the page after signing in');
       who = ADM.B;
       html = await (await fetch(`${base}/support-pack`)).text();
       assert(/data-sp="active"/.test(html) && /Действует до/.test(html), 'active');

@@ -1,5 +1,28 @@
 [
  {
+  "bot": "3.44.2",
+  "panel": "3.70.2",
+  "date": "2026-12-07",
+  "botChanges": [
+   "Оплата не создаётся дороже 10 000 ₽ за раз — лимит платёжной системы"
+  ],
+  "panelChanges": [
+   "Главная и «Продвижение»: Support Pack — месяц и год с ценой и кнопкой «Купить»",
+   "/support-pack: «Оплатить» нажимается и без входа — ведёт ко входу и обратно",
+   "Ответы об оплате: что такое Support Pack и что он сам не продлевается"
+  ],
+  "en": {
+   "botChanges": [
+    "No payment is created above 10,000 ₽ at once — the payment provider's limit"
+   ],
+   "panelChanges": [
+    "Home and «Promotion»: Support Pack — a month and a year with a price and «Buy»",
+    "/support-pack: «Pay» works before signing in — it leads to sign-in and back",
+    "Payment answers: what Support Pack is and that it never renews by itself"
+   ]
+  }
+ },
+ {
   "bot": "3.44.1",
   "panel": "3.70.1",
   "date": "2026-12-07",

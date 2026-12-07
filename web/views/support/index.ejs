@@ -83,7 +83,7 @@
             <span class="wl-tariff-name"><%= p.months === 12 ? 'Год' : 'Месяц' %></span>
             <b class="wl-tariff-coins"><%= fmt(price) %> ₽</b>
             <span class="wl-tariff-price muted"><% if (p.months === 12) { %>≈ <%= fmt(per) %> ₽ в месяц<% } else { %>30 дней<% } %></span>
-            <button class="btn" type="submit"<%= me ? '' : ' disabled' %>>Оплатить <%= fmt(price) %> ₽</button>
+            <% if (me) { %><button class="btn" type="submit">Оплатить <%= fmt(price) %> ₽</button><% } else { %><a class="btn" href="/auth/login?next=<%= encodeURIComponent('/support-pack?pick=' + k) %>">Оплатить <%= fmt(price) %> ₽</a><% } %>
           </form>
         <% }) %>
         <% if (me && s.coinRatio) { const can = status && status.coinsLeft >= 1 && balance >= s.coinMonth; %>

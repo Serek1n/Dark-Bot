@@ -6000,7 +6000,7 @@
  "Подробнее о продвижении": "More about promotion",
  "Об оплате": "About payment",
  "За что я плачу?": "What do I pay for?",
- "За DARK Coins — внутреннюю валюту платформы Dark. Ими оплачивают продвижение сервера в каталоге сообществ. Сам бот и панель бесплатны.": "For DARK Coins — the internal currency of the Dark platform. They pay for promoting a server in the community catalog. The bot and the panel themselves are free.",
+ "За DARK Coins — внутреннюю валюту платформы Dark. Ими оплачивают продвижение сервера в каталоге сообществ. Или за Support Pack — подписку владельца сервера на месяц или год. Сам бот и панель бесплатны.": "For DARK Coins — the internal currency of the Dark platform, used to promote a server in the community catalog. Or for Support Pack — a server owner's subscription for a month or a year. The bot and the panel are free.",
  "Как оплатить?": "How do I pay?",
  "Войдите через Discord, выберите тариф и нажмите «Купить» — откроется защищённая платёжная форма Platega: банковская карта или СБП.": "Sign in with Discord, choose a tariff and press «Buy» — a secure Platega payment form opens: bank card or SBP.",
  "Когда придут монеты?": "When do the coins arrive?",
@@ -7320,5 +7320,13 @@
  "За DARK Coins можно продлить один месяц на каждые ⟦0⟧ мес., оплаченных рублями.": "You can extend one month for DARK Coins per ⟦0⟧ months paid in rubles.",
  "Вопросы по оплате: ⟦0⟧условия⟦1⟧.": "Payment questions: ⟦0⟧terms⟦1⟧.",
  "Мои оплаты": "My payments",
- "Support Pack⟦0⟧⟦1⟧Каталог сообществ": "Support Pack⟦0⟧⟦1⟧Community catalog"
+ "Support Pack⟦0⟧⟦1⟧Каталог сообществ": "Support Pack⟦0⟧⟦1⟧Community catalog",
+ "Одна оплата — не больше {0} ₽.": "One payment is at most {0} ₽.",
+ "Подписка владельца сервера: продвижение в обмене рекламой до 90%, тарифы «Партнёр» и «Витрина», до шести категорий и значок на карточке сервера. Цена указана полностью; подписка не продлевается автоматически.": "A server owner's subscription: promotion in the ad exchange up to 90%, the «Partner» and «Showcase» tariffs, up to six categories and a badge on the server card. The price is complete; the subscription does not renew automatically.",
+ "Support Pack · месяц": "Support Pack · month",
+ "Support Pack · год": "Support Pack · year",
+ "12 месяцев по 30 дней": "12 months of 30 days",
+ "₽⟦0⟧ ⟦1⟧Купить": "₽⟦0⟧ ⟦1⟧Buy",
+ "Support Pack продлевается сам?": "Does Support Pack renew by itself?",
+ "Нет. Деньги списываются только когда вы сами нажимаете «Оплатить»; когда срок закончится, подписка просто перестанет действовать.": "No. Money is taken only when you press «Pay» yourself; when the term ends, the subscription simply stops."
 }
