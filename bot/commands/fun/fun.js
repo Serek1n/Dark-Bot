@@ -38,7 +38,7 @@ async function statsReply(interaction, pvp) {
   const user = interaction.options.getUser?.('user') || interaction.user;
   const st = await pvp.statsOf(interaction.guildId, user.id);
   const TITLES = { rps: 'Камень, ножницы, бумага', coinflip: 'Монетка', dice: 'Кубики', tictactoe: 'Крестики-нолики', blackjack: 'Блэкджек', duel: 'Дуэли' };
-  const e = embeds.baseEmbed().setTitle(`🎮 Мини-игры: ${user.globalName || user.username}`);
+  const e = embeds.baseEmbed().setTitle(`Мини-игры: ${user.globalName || user.username}`);
   if (!st.played) e.setDescription('Пока ни одной игры. Начните: /rps, /coinflip, /tictactoe, /blackjack');
   else {
     e.setDescription(`Игр: **${st.played}** · побед: **${st.wins}** · поражений: **${st.losses}** · ничьих: **${st.draws}**\nВинрейт: **${st.winrate ?? 0}%** · лучшая серия: **${st.bestStreak}**\nДуэли: **${st.pvpWins}** побед, **${st.pvpLosses}** поражений · монеты: **${st.netCoins > 0 ? '+' : ''}${st.netCoins}**`);
@@ -186,7 +186,7 @@ module.exports = {
       const question = interaction.options.getString('question', true);
       const [answer, mood] = pick(answersOf(cfg));
       const color = mood === 'good' ? embeds.COLORS.success : mood === 'bad' ? embeds.COLORS.danger : embeds.COLORS.warning;
-      return send(embeds.baseEmbed(color).setTitle('🎱 Шар предсказаний').addFields({ name: 'Вопрос', value: question.slice(0, 250) }, { name: 'Ответ', value: answer }),
+      return send(embeds.baseEmbed(color).setTitle('Шар предсказаний').addFields({ name: 'Вопрос', value: question.slice(0, 250) }, { name: 'Ответ', value: answer }),
         `🎱 **${question.slice(0, 250)}**\n${answer}`, { game: '8ball', question: question.slice(0, 250), answer, mood });
     }
     // rps against the bot: without a move — the three buttons (bot/modules/funPvp.js)

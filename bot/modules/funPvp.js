@@ -181,7 +181,7 @@ async function leaderboard(guildId, limit = 10) {
 const btn = (action, m, label, style = ButtonStyle.Secondary, { emoji = null, arg = null, disabled = false } = {}) => {
   const b = { type: 2, style, custom_id: [PREFIX, action, m.id, arg].filter((x) => x !== null).join(':'), disabled };
   if (label) b.label = label;
-  if (emoji) b.emoji = { name: emoji };
+  if (emoji) b.emoji = require('./appEmojis').forButton(emoji);
   return b;
 };
 const row = (...components) => ({ type: 1, components });
@@ -190,13 +190,13 @@ const betLine = (m) => (m.bet ? ` на **${m.bet}** ${m.cur}` : '');
 const colorOf = (m) => m.accent ?? embeds.COLORS?.info;
 
 function invitePayload(m) {
-  const e = embeds.baseEmbed(colorOf(m)).setTitle(`⚔️ Вызов: ${TITLES[m.game]}`)
+  const e = embeds.baseEmbed(colorOf(m)).setTitle(`Вызов: ${TITLES[m.game]}`)
     .setDescription(`${who(m.a)} вызывает ${who(m.b)} на дуэль${betLine(m)}.\n-# Принять вызов может только ${who(m.b)} — ${m.cfg.pvpInviteSec} сек.`);
   return { content: `<@${m.b.id}>`, embeds: [e], components: [row(btn('accept', m, 'Принять вызов', ButtonStyle.Success), btn('decline', m, 'Отклонить', ButtonStyle.Danger), btn('cancel', m, 'Отменить'))], allowedMentions: { users: [m.b.id] } };
 }
 function rpsPayload(m) {
   const st = (p) => `${who(p)} — ${m.moves[p.id] ? '✅ готов' : '⏳ выбирает…'}`;
-  const e = embeds.baseEmbed(colorOf(m)).setTitle(`⚔️ ${TITLES.rps}${m.bet ? ` · ставка ${m.bet}` : ''}`)
+  const e = embeds.baseEmbed(colorOf(m)).setTitle(`${TITLES.rps}${m.bet ? ` · ставка ${m.bet}` : ''}`)
     .setDescription(`${st(m.a)}\n${st(m.b)}\n-# Ходы скрыты. Ход можно изменить, пока соперник не походил — ${m.cfg.pvpMoveSec} сек.`);
   return { content: '', embeds: [e], components: [row(...Object.entries(RPS).map(([k, [emoji, label]]) => btn('move', m, label, ButtonStyle.Primary, { emoji, arg: k })))], allowedMentions: { parse: [] } };
 }
@@ -215,9 +215,9 @@ function boardPayload(m, note = null) {
 const cardsText = (cards, hide = false) => (hide ? `${cards[0]} 🂠` : `${cards.join(' ')} (**${handValue(cards)}**)`);
 function blackjackPayload(m, note = null) {
   const done = Boolean(m.result);
-  const e = embeds.baseEmbed(colorOf(m)).setTitle(`🃏 ${TITLES.blackjack}${m.bet ? ` · ставка ${m.bet}` : ''}`)
+  const e = embeds.baseEmbed(colorOf(m)).setTitle(`${TITLES.blackjack}${m.bet ? ` · ставка ${m.bet}` : ''}`)
     .setDescription(`**Дилер:** ${cardsText(m.dealer, !done)}\n**${m.a.name}:** ${cardsText(m.hand)}${note ? `\n\n${note}` : ''}`);
-  const components = done ? [] : [row(btn('hit', m, 'Взять', ButtonStyle.Primary, { emoji: '➕' }), btn('stand', m, 'Хватит', ButtonStyle.Secondary, { emoji: '✋' }))];
+  const components = done ? [] : [row(btn('hit', m, 'Взять', ButtonStyle.Primary), btn('stand', m, 'Хватит', ButtonStyle.Secondary))];
   return { content: '', embeds: [e], components, allowedMentions: { parse: [] } };
 }
 
@@ -231,7 +231,7 @@ function moneyLine(m, money, winner) {
 
 /** The result of a duel: the text, the picture of both players (when «Оформление» asks for it) and «Реванш». */
 async function resultPayload(m, text, card) {
-  const e = embeds.baseEmbed(colorOf(m)).setTitle(`⚔️ ${TITLES[m.game]} — итог`).setDescription(text);
+  const e = embeds.baseEmbed(colorOf(m)).setTitle(`${TITLES[m.game]} — итог`).setDescription(text);
   const files = [];
   if (card && m.look?.targets?.fun?.card) {
     const ap = require('./appearance');

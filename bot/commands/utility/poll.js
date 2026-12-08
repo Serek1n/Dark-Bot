@@ -59,7 +59,7 @@ module.exports = {
     const body = reactions.map((e, i) => `${e} ${labels[i]}`).join('\n');
     const how = anonymous ? 'Голосуйте кнопками ниже — никто не увидит, кто как ответил.' : 'Голосуйте реакциями под сообщением.';
     const color = cfg.color ? parseInt(cfg.color.slice(1), 16) : undefined;
-    const embed = embeds.baseEmbed(color).setTitle(`📊 ${question}`)
+    const embed = embeds.baseEmbed(color).setTitle(`${question}`)
       .setDescription(`${body}\n\n${how}${single ? ' Один ответ.' : ''}${durationMs ? `\n⏳ Итоги будут <t:${Math.floor((Date.now() + durationMs) / 1000)}:R>` : ''}`)
       .setFooter({ text: cfg.footer || `Голосование от ${interaction.member?.displayName || interaction.user.username}` });
     await interaction.reply({ embeds: [embed], allowedMentions: { parse: [] } });

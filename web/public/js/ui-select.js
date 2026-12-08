@@ -70,15 +70,15 @@
 (function () {
   // 8) Number fields get the panel's own up/down arrows instead of the browser's grey ones. Arrow keys and typing work as before;
   //    holding a button keeps stepping. Fields added later (e.g. by the message builder) are picked up too.
-  var arrow = function (d) { return '<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>'; };
+  var arrow = function (d) { return '<svg width="10" height="10" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>'; };
   function stepper(input) {
     if (input.dataset.stepper || input.closest('.num-field')) return;
     input.dataset.stepper = '1';
     var wrap = document.createElement('span'); wrap.className = 'num-field';
     input.parentNode.insertBefore(wrap, input); wrap.appendChild(input);
     var box = document.createElement('span'); box.className = 'num-step';
-    box.innerHTML = '<button type="button" tabindex="-1" data-dir="1" aria-label="Больше">' + arrow('M2 6.5L5 3.5L8 6.5') + '</button>' +
-      '<button type="button" tabindex="-1" data-dir="-1" aria-label="Меньше">' + arrow('M2 3.5L5 6.5L8 3.5') + '</button>';
+    box.innerHTML = '<button type="button" tabindex="-1" data-dir="1" aria-label="Больше">' + arrow('M5 12.5L10 7.5L15 12.5') + '</button>' +
+      '<button type="button" tabindex="-1" data-dir="-1" aria-label="Меньше">' + arrow('M5 7.5L10 12.5L15 7.5') + '</button>';
     wrap.appendChild(box);
     var timer = 0;
     var step = function (dir) {
@@ -219,7 +219,7 @@
       var named = sel.getAttribute('aria-label') || sel.getAttribute('title') || (sel.labels && sel.labels[0] ? sel.labels[0].textContent.replace(/\s+/g, ' ').trim() : '');
       if (named) btn.setAttribute('aria-label', named);
     }
-    btn.innerHTML = '<span class="fs-val"></span><svg class="fs-chev" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8l4 4 4-4"/></svg>';
+    btn.innerHTML = '<span class="fs-val"></span><svg class="fs-chev" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8l4 4 4-4"/></svg>';
     var val = btn.querySelector('.fs-val'); if (sel.id) val.id = sel.id + '-val';
     wrap.appendChild(btn);
     // The list lives at the top level of the page (not inside the card) with fixed coordinates: no card below it,

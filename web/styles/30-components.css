@@ -9,7 +9,6 @@
   .rl { display: none; }
   .nl { opacity: 1; }
   .nl small { display: none; }
-  .content { padding: 24px 18px; max-width: 100%; }
   .fld-pair { grid-template-columns: 1fr; }
 }
 
@@ -36,7 +35,7 @@
 .checkbox-row label { cursor: pointer; flex: 1; color: var(--paper); font-size: var(--fs-14); }
 /* The switch: one component for the whole panel. A checkbox in a setting row (.checkbox-row, .rule), the module switch
    (.mod-sw input) and a free-standing input.switch look and move the same. 40×24 (the smallest target WCAG 2.2 allows);
-   .sm makes it 34×20 for lists and menus. Vice Nights colours it in 98-season.css. */
+   .sm makes it 34×20 for lists and menus. */
 :is(.checkbox-row, .rule) input[type=checkbox], .mod-sw input, input[type=checkbox].switch {
   appearance: none;
   -webkit-appearance: none;
@@ -79,7 +78,7 @@
 .hint { color: var(--fog-dim); font-size: var(--fs-13); margin-top: 6px; line-height: 1.5; }
 form.card > .btn[type=submit] { align-self: flex-start; margin-top: 4px; }
 /* Arrow of a native select: two gradient strokes in the theme's fog colour,
-   so it follows dark, light and vice without a baked-in SVG colour. */
+   so it follows dark and light without a baked-in SVG colour. */
 select {
   appearance: none;
   -webkit-appearance: none;
@@ -358,7 +357,7 @@ select.fs-native { position: absolute; inset: 0; width: 100%; height: 100%; opac
 .lb-row .person .av-letter { width: 34px; height: 34px; }
 
 /* The brand badge (shared/icons.js → badge): a line icon on a tile tinted with the theme's accent. Sizes by the icon:
-   .em-sm 16 px, .em-md 20 px, .em-lg 24 px; tones for status. Vice Nights tints it in 98-season.css. */
+   .em-sm 16 px, .em-md 20 px, .em-lg 24 px; tones for status. */
 .em-badge { display: inline-grid; place-items: center; flex: none; border-radius: var(--r-control); background: var(--ember-tint); color: var(--ember); }
 .em-badge svg { display: block; }
 .em-badge.em-sm { width: 28px; height: 28px; border-radius: var(--r-6); }

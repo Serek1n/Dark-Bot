@@ -40,7 +40,7 @@
     <%# ---------- Очередь ---------- %>
     <section class="pf-panel" id="moderation"<%= cur === 'queue' ? '' : ' hidden' %>>
       <% if (!inbox) { %>
-        <div class="pf-clear"><span class="pf-clear-ico"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5L8.5 14.5L15.5 6"/></svg></span><div><b>Очередь пуста</b><span>Новых заявок, жалоб и начислений нет.<%= settings.premoderation ? '' : ' Предмодерация выключена — новые сообщества публикуются сразу.' %></span></div></div>
+        <div class="pf-clear"><span class="pf-clear-ico"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5L8.5 14.5L15.5 6"/></svg></span><div><b>Очередь пуста</b><span>Новых заявок, жалоб и начислений нет.<%= settings.premoderation ? '' : ' Предмодерация выключена — новые сообщества публикуются сразу.' %></span></div></div>
       <% } else if (!settings.premoderation) { %>
         <p class="hint pf-note">Предмодерация выключена — новые сообщества публикуются сразу.</p>
       <% } %>

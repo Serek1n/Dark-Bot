@@ -748,7 +748,7 @@ async function handleCommunityButton(interaction) {
   try {
     if (kind === 'cmvote') {
       const row = await vote(id, interaction.user.id, null);
-      const again = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`cmremind:${id}`).setLabel('Напомнить через 12 ч').setEmoji('⏰').setStyle(ButtonStyle.Secondary));
+      const again = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`cmremind:${id}`).setLabel('Напомнить через 12 ч').setEmoji(require('./appEmojis').forButton('⏰')).setStyle(ButtonStyle.Secondary));
       return interaction.reply({ embeds: [embeds.success(`Голос за «${row.name}» учтён — спасибо! Теперь голосов: ${fmtNum(Number(row.votes))}.`)], components: [again], flags: MessageFlags.Ephemeral });
     }
     const { at, created } = await remindVote(id, interaction.user.id);

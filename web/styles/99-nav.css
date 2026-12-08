@@ -1,7 +1,7 @@
 /* The groups of modules (sidebar.ejs, group-tabs.ejs, js/ui-nav.js «groups in the top bar»).
    At the top of the page they are a strip above the page header. Scrolled down past it, a compact copy of the strip
    slides into the left side of the top bar and the right side makes room: the search folds to its icon, the language
-   and season buttons step aside. Scrolled up, it slides back out and the top bar is as before. Only transform and
+   buttons step aside. Scrolled up, it slides back out and the top bar is as before. Only transform and
    opacity move; the switch of states itself happens once, not on every frame. */
 
 /* ---------- the strip in the page ---------- */
@@ -18,7 +18,6 @@
 .grp-tab[aria-expanded="true"] { color: var(--paper); background: var(--panel-raised); }
 .grp-tab:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
 .grp-tab.is-system { margin-left: auto; }
-html[data-season="vice"] .grp-tab.is-cur { box-shadow: inset 0 -2px 0 var(--vice-pink, var(--ember)); }
 
 /* ---------- the copy in the top bar ---------- */
 .tb-dock { display: none; }
@@ -38,11 +37,11 @@ html.tb-docked .tb-dock > :nth-child(4) { animation-delay: .06s; }
 html.tb-leaving .tb-dock > * { animation: grp-out .16s ease forwards; }
 @keyframes grp-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes grp-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(14px); } }
-/* the right side makes room: the search folds to its icon, language and season step aside, the server name and the
+/* the right side makes room: the search folds to its icon, the language steps aside, the server name and the
    page name give their place to the groups */
 html.tb-docked .tb-search { width: 38px; min-width: 0; padding: 0; justify-content: center; }
 html.tb-docked .tb-search :is(.tb-search-text, .qj-kbd) { display: none; }
-html.tb-docked .topbar :is(.tb-lang, .tb-season, .tb-groups, .tb-page, .tb-guild-name) { display: none; }
+html.tb-docked .topbar :is(.tb-lang, .tb-groups, .tb-page, .tb-guild-name) { display: none; }
 html.tb-docked .tb-actions { margin-left: 0; animation: grp-fade .2s ease backwards; }
 @keyframes grp-fade { from { opacity: .4; } to { opacity: 1; } }
 /* narrow screens: the docked tabs are a strip that swipes sideways; the menu button and the server stay where they are */

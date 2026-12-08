@@ -120,7 +120,7 @@ async function restoreMember(member) {
     const result = { roles: given, skipped, nickname, mutedUntil, leftAt: snap.leftAt };
     if (given.length || nickname || mutedUntil) {
       await L.log(guild.id, 'members', (base) => base(0x7f8bff)
-        .setTitle('🔁 Участник вернулся')
+        .setTitle('Участник вернулся')
         .setDescription(`<@${member.id}>: данные участника восстановлены`)
         .addFields(
           { name: 'Роли', value: given.length ? given.map((id) => `<@&${id}>`).join(' ').slice(0, 1000) : 'нет', inline: false },

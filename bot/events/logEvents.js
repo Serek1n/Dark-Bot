@@ -78,7 +78,7 @@ on('messageCreate', async (message) => {
   if (message.attachments.size && (await L.isOn(message.guild.id, 'files'))) {
     await L.log(message.guild.id, 'files', (base) =>
       base(COLORS.create)
-        .setTitle('📎 Отправлены файлы')
+        .setTitle('Отправлены файлы')
         .setDescription(fileLines([...message.attachments.values()].slice(0, 10)))
         .addFields(
           { name: 'Автор', value: user(message.author?.id), inline: true },
@@ -105,7 +105,7 @@ on('messageUpdate', async (oldMessage, newMessage) => {
   if (before !== after && before !== null && before !== undefined) {
     await L.log(guildId, 'messages', (base) =>
       base(COLORS.edit)
-        .setTitle('✏️ Сообщение изменено')
+        .setTitle('Сообщение изменено')
         .addFields(
           { name: 'Автор', value: user(authorId), inline: true },
           { name: 'Канал', value: `<#${newMessage.channelId}>`, inline: true },
@@ -118,7 +118,7 @@ on('messageUpdate', async (oldMessage, newMessage) => {
   if (removed.length) {
     await L.log(guildId, 'files', (base) =>
       base(COLORS.delete)
-        .setTitle('🗑️ Файл убран из сообщения')
+        .setTitle('Файл убран из сообщения')
         .setDescription(fileLines(removed))
         .addFields({ name: 'Автор', value: user(authorId), inline: true }, { name: 'Канал', value: `<#${newMessage.channelId}>`, inline: true })
     );
@@ -139,7 +139,7 @@ on('messageDelete', async (message) => {
     // The audit log has an entry only when somebody else deleted the message (one entry covers several deletions).
     const entry = authorId ? await A.find(message.guild, AE.MessageDelete, (e) => e.targetId === authorId && (!e.extra?.channel || e.extra.channel.id === message.channelId), { wait: 800, tries: 1, consume: false }) : null;
     return base(COLORS.delete)
-      .setTitle('🗑️ Сообщение удалено')
+      .setTitle('Сообщение удалено')
       .addFields(
         { name: 'Автор', value: user(authorId), inline: true },
         { name: 'Канал', value: `<#${message.channelId}>`, inline: true },
@@ -151,7 +151,7 @@ on('messageDelete', async (message) => {
   if (files.length) {
     await L.log(guildId, 'files', (base) =>
       base(COLORS.delete)
-        .setTitle('🗑️ Удалены файлы')
+        .setTitle('Удалены файлы')
         .setDescription(fileLines(files))
         .addFields({ name: 'Автор', value: user(authorId), inline: true }, { name: 'Канал', value: `<#${message.channelId}>`, inline: true })
     );
@@ -166,7 +166,7 @@ on('messageDeleteBulk', async (messages, channel) => {
   if (L.skipped(cfg, { channel })) return;
   await L.log(channel.guild.id, 'messages', async (base) => {
     const entry = await A.find(channel.guild, AE.MessageBulkDelete, (e) => e.targetId === channel.id, { wait: 800, tries: 1, consume: false });
-    return base(COLORS.delete).setTitle('🧹 Массовое удаление сообщений').addFields({ name: 'Канал', value: `<#${channel.id}>`, inline: true }, { name: 'Количество', value: String(messages.size), inline: true }, ...A.actorFields(entry, 'Удалил'));
+    return base(COLORS.delete).setTitle('Массовое удаление сообщений').addFields({ name: 'Канал', value: `<#${channel.id}>`, inline: true }, { name: 'Количество', value: String(messages.size), inline: true }, ...A.actorFields(entry, 'Удалил'));
   });
 });
 
@@ -176,7 +176,7 @@ on('guildMemberAdd', async (member) => {
   await L.log(member.guild.id, 'members', async (base) => {
     const entry = isBot ? await A.find(member.guild, AE.BotAdd, (e) => e.targetId === member.id) : null;
     return base(COLORS.create)
-      .setTitle(isBot ? '🤖 Добавлен бот' : '📥 Участник зашёл')
+      .setTitle(isBot ? 'Добавлен бот' : 'Участник зашёл')
       .setThumbnail(member.user.displayAvatarURL?.() || null)
       .setDescription(`${user(member.id)} (${clip(member.user.username, 60)})`)
       .addFields({ name: 'Аккаунт создан', value: ts(member.user.createdAt), inline: true }, { name: 'Участников', value: String(member.guild.memberCount ?? '?'), inline: true }, ...A.actorFields(entry, 'Добавил'));
@@ -192,7 +192,7 @@ on('guildMemberRemove', async (member) => {
   const kick = watching ? await A.find(member.guild, AE.MemberKick, (e) => e.targetId === member.id, { wait: 700, tries: 1 }) : null;
   await L.log(guildId, 'members', (base) => {
     const e = base(kick ? COLORS.delete : COLORS.delete)
-      .setTitle(kick ? '👢 Участника выгнали' : isBot ? '🤖 Бот удалён' : '📤 Участник вышел')
+      .setTitle(kick ? 'Участника выгнали' : isBot ? 'Бот удалён' : 'Участник вышел')
       .setThumbnail(member.user?.displayAvatarURL?.() || null)
       .setDescription(`${user(member.id)} (${clip(member.user?.username || '—', 60)})`);
     if (member.joinedAt) e.addFields({ name: 'Был на сервере с', value: ts(member.joinedAt), inline: true });
@@ -202,7 +202,7 @@ on('guildMemberRemove', async (member) => {
   });
   if (kick && !L.wasReported(guildId, member.id, 'kick')) {
     await L.log(guildId, 'punishments', (base) =>
-      base(COLORS.delete).setTitle('👢 Участник выгнан').setDescription(`${user(member.id)} (${clip(member.user?.username || '—', 60)})`).addFields(...A.actorFields(kick, 'Модератор'))
+      base(COLORS.delete).setTitle('Участник выгнан').setDescription(`${user(member.id)} (${clip(member.user?.username || '—', 60)})`).addFields(...A.actorFields(kick, 'Модератор'))
     );
   }
 });
@@ -216,7 +216,7 @@ on('guildMemberUpdate', async (oldMember, newMember) => {
   if (oldMember.nickname !== newMember.nickname) {
     await L.log(guildId, 'members', async (base) => {
       const entry = await A.find(newMember.guild, AE.MemberUpdate, (e) => e.targetId === newMember.id && A.changed(e, 'nick'));
-      return base(COLORS.edit).setTitle('📝 Изменён никнейм').setDescription(who).addFields({ name: 'Было', value: oldMember.nickname || '*нет*', inline: true }, { name: 'Стало', value: newMember.nickname || '*нет*', inline: true }, ...A.actorFields(entry, 'Изменил'));
+      return base(COLORS.edit).setTitle('Изменён никнейм').setDescription(who).addFields({ name: 'Было', value: oldMember.nickname || '*нет*', inline: true }, { name: 'Стало', value: newMember.nickname || '*нет*', inline: true }, ...A.actorFields(entry, 'Изменил'));
     });
   }
 
@@ -225,7 +225,7 @@ on('guildMemberUpdate', async (oldMember, newMember) => {
   if (added.length || removed.length) {
     await L.log(guildId, 'members', async (base) => {
       const entry = await A.find(newMember.guild, AE.MemberRoleUpdate, (e) => e.targetId === newMember.id);
-      const e = base(COLORS.edit).setTitle('🏷️ Изменены роли').setDescription(who);
+      const e = base(COLORS.edit).setTitle('Изменены роли').setDescription(who);
       if (added.length) e.addFields({ name: 'Выданы', value: added.map((id) => `<@&${id}>`).join(' ') });
       if (removed.length) e.addFields({ name: 'Сняты', value: removed.map((id) => `<@&${id}>`).join(' ') });
       return e.addFields(...A.actorFields(entry, 'Изменил'));
@@ -234,7 +234,7 @@ on('guildMemberUpdate', async (oldMember, newMember) => {
 
   if (oldMember.avatar !== newMember.avatar || oldMember.user.avatar !== newMember.user.avatar) {
     await L.log(guildId, 'members', (base) =>
-      base(COLORS.edit).setTitle('🖼️ Изменён аватар').setDescription(who).setThumbnail(newMember.displayAvatarURL?.({ size: 256 }) || null)
+      base(COLORS.edit).setTitle('Изменён аватар').setDescription(who).setThumbnail(newMember.displayAvatarURL?.({ size: 256 }) || null)
     );
   }
 
@@ -242,7 +242,7 @@ on('guildMemberUpdate', async (oldMember, newMember) => {
     const boosted = Boolean(newMember.premiumSince);
     await L.log(guildId, 'server', (base) =>
       base(boosted ? COLORS.create : COLORS.delete)
-        .setTitle(boosted ? '🚀 Новый буст сервера' : '💔 Буст сервера снят')
+        .setTitle(boosted ? 'Новый буст сервера' : 'Буст сервера снят')
         .setDescription(who)
         .addFields({ name: 'Бустов на сервере', value: String(newMember.guild.premiumSubscriptionCount ?? '?'), inline: true })
     );
@@ -257,7 +257,7 @@ on('guildMemberUpdate', async (oldMember, newMember) => {
       await L.log(guildId, 'punishments', async (base) => {
         const entry = await A.find(newMember.guild, AE.MemberUpdate, (e) => e.targetId === newMember.id && A.changed(e, 'communication_disabled_until'), { tries: 1 });
         return base(muteAfter ? COLORS.delete : COLORS.create)
-          .setTitle(muteAfter ? '🔇 Тайм-аут выдан' : '🔊 Тайм-аут снят')
+          .setTitle(muteAfter ? 'Тайм-аут выдан' : 'Тайм-аут снят')
           .setDescription(who)
           .addFields([...(muteAfter ? [{ name: 'До', value: ts(newMember.communicationDisabledUntil), inline: true }] : []), ...A.actorFields(entry, 'Модератор')]);
       });
@@ -326,7 +326,7 @@ on('channelCreate', async (channel) => {
   }
   await L.log(channel.guild.id, key, async (base) => {
     const entry = await A.find(channel.guild, AE.ChannelCreate, (e) => e.targetId === channel.id);
-    return base(COLORS.create).setTitle(`➕ ${channelKind(channel.type)} создан`).addFields({ name: 'Канал', value: `<#${channel.id}> (${clip(channel.name, 80)})`, inline: true }, ...(channel.parentId ? [{ name: 'Категория', value: `<#${channel.parentId}>`, inline: true }] : []), ...A.actorFields(entry, 'Создал'));
+    return base(COLORS.create).setTitle(`${channelKind(channel.type)} создан`).addFields({ name: 'Канал', value: `<#${channel.id}> (${clip(channel.name, 80)})`, inline: true }, ...(channel.parentId ? [{ name: 'Категория', value: `<#${channel.parentId}>`, inline: true }] : []), ...A.actorFields(entry, 'Создал'));
   });
 });
 
@@ -336,7 +336,7 @@ on('channelDelete', async (channel) => {
   if (key === 'voice' && (await isTempRoom(channel.id))) return tempRooms.delete(channel.id);
   await L.log(channel.guild.id, key, async (base) => {
     const entry = await A.find(channel.guild, AE.ChannelDelete, (e) => e.targetId === channel.id);
-    return base(COLORS.delete).setTitle(`➖ ${channelKind(channel.type)} удалён`).addFields({ name: 'Название', value: clip(channel.name, 100), inline: true }, ...A.actorFields(entry, 'Удалил'));
+    return base(COLORS.delete).setTitle(`${channelKind(channel.type)} удалён`).addFields({ name: 'Название', value: clip(channel.name, 100), inline: true }, ...A.actorFields(entry, 'Удалил'));
   });
 });
 
@@ -358,7 +358,7 @@ on('channelUpdate', async (oldChannel, newChannel) => {
   await L.log(newChannel.guild.id, key, async (base) => {
     const entry = await A.find(newChannel.guild, [AE.ChannelUpdate, AE.ChannelOverwriteCreate, AE.ChannelOverwriteUpdate, AE.ChannelOverwriteDelete], (e) => e.targetId === newChannel.id);
     return base(COLORS.edit)
-      .setTitle(`✏️ ${channelKind(newChannel.type)} изменён`)
+      .setTitle(`${channelKind(newChannel.type)} изменён`)
       .setDescription(`<#${newChannel.id}>`)
       .addFields([...lines.slice(0, 20).map(([name, value]) => ({ name, value: clip(value, 1000) })), ...A.actorFields(entry, 'Изменил')]);
   });
@@ -368,14 +368,14 @@ on('channelUpdate', async (oldChannel, newChannel) => {
 on('roleCreate', async (role) => {
   await L.log(role.guild.id, 'roles', async (base) => {
     const entry = await A.find(role.guild, AE.RoleCreate, (e) => e.targetId === role.id);
-    return base(COLORS.create).setTitle('➕ Роль создана').setDescription(`<@&${role.id}> (${clip(role.name, 80)})`).addFields(...A.actorFields(entry, 'Создал'));
+    return base(COLORS.create).setTitle('Роль создана').setDescription(`<@&${role.id}> (${clip(role.name, 80)})`).addFields(...A.actorFields(entry, 'Создал'));
   });
 });
 
 on('roleDelete', async (role) => {
   await L.log(role.guild.id, 'roles', async (base) => {
     const entry = await A.find(role.guild, AE.RoleDelete, (e) => e.targetId === role.id);
-    return base(COLORS.delete).setTitle('➖ Роль удалена').setDescription(`**${clip(role.name, 100)}**`).addFields({ name: 'Цвет', value: role.hexColor, inline: true }, ...A.actorFields(entry, 'Удалил'));
+    return base(COLORS.delete).setTitle('Роль удалена').setDescription(`**${clip(role.name, 100)}**`).addFields({ name: 'Цвет', value: role.hexColor, inline: true }, ...A.actorFields(entry, 'Удалил'));
   });
 });
 
@@ -392,7 +392,7 @@ on('roleUpdate', async (oldRole, newRole) => {
   if (!lines.length) return; // position changes only
   await L.log(newRole.guild.id, 'roles', async (base) => {
     const entry = await A.find(newRole.guild, AE.RoleUpdate, (e) => e.targetId === newRole.id);
-    return base(COLORS.edit).setTitle('✏️ Роль изменена').setDescription(`<@&${newRole.id}>`).addFields([...lines.map(([name, value]) => ({ name, value: clip(value, 1000) })), ...A.actorFields(entry, 'Изменил')]);
+    return base(COLORS.edit).setTitle('Роль изменена').setDescription(`<@&${newRole.id}>`).addFields([...lines.map(([name, value]) => ({ name, value: clip(value, 1000) })), ...A.actorFields(entry, 'Изменил')]);
   });
 });
 
@@ -413,7 +413,7 @@ on('guildUpdate', async (oldGuild, newGuild) => {
   if (!lines.length) return;
   await L.log(newGuild.id, 'server', async (base) => {
     const entry = await A.find(newGuild, AE.GuildUpdate, () => true);
-    return base(COLORS.edit).setTitle('⚙️ Сервер изменён').addFields([...lines.map(([name, value]) => ({ name, value: clip(value, 1000) })), ...A.actorFields(entry, 'Изменил')]);
+    return base(COLORS.edit).setTitle('Сервер изменён').addFields([...lines.map(([name, value]) => ({ name, value: clip(value, 1000) })), ...A.actorFields(entry, 'Изменил')]);
   });
 });
 
@@ -437,19 +437,19 @@ for (const [event, kind, type] of [['emojiUpdate', 'Эмодзи', AE.EmojiUpdat
     if (oldItem.name === newItem.name) return;
     await L.log(newItem.guild.id, 'server', async (base) => {
       const entry = await A.find(newItem.guild, type, (e) => e.targetId === newItem.id);
-      return base(COLORS.edit).setTitle(`✏️ ${kind} переименован`).setDescription(`${clip(oldItem.name, 80)} → ${clip(newItem.name, 80)}`).addFields(...A.actorFields(entry, 'Изменил'));
+      return base(COLORS.edit).setTitle(`${kind} переименован`).setDescription(`${clip(oldItem.name, 80)} → ${clip(newItem.name, 80)}`).addFields(...A.actorFields(entry, 'Изменил'));
     });
   });
 }
 
 const eventLine = (ev) => [{ name: 'Событие', value: clip(ev.name, 200), inline: true }, ...(ev.scheduledStartTimestamp ? [{ name: 'Начало', value: ts(ev.scheduledStartTimestamp), inline: true }] : [])];
 on('guildScheduledEventCreate', async (ev) => {
-  await L.log(ev.guildId, 'server', (base) => base(COLORS.create).setTitle('📅 Создано событие').addFields([...eventLine(ev), ...(ev.creatorId ? [{ name: 'Создатель', value: user(ev.creatorId), inline: true }] : [])]));
+  await L.log(ev.guildId, 'server', (base) => base(COLORS.create).setTitle('Создано событие').addFields([...eventLine(ev), ...(ev.creatorId ? [{ name: 'Создатель', value: user(ev.creatorId), inline: true }] : [])]));
 });
 on('guildScheduledEventDelete', async (ev) => {
   await L.log(ev.guildId, 'server', async (base) => {
     const entry = await A.find(ev.guild, AE.GuildScheduledEventDelete, (e) => e.targetId === ev.id);
-    return base(COLORS.delete).setTitle('📅 Событие удалено').addFields([...eventLine(ev), ...A.actorFields(entry, 'Удалил')]);
+    return base(COLORS.delete).setTitle('Событие удалено').addFields([...eventLine(ev), ...A.actorFields(entry, 'Удалил')]);
   });
 });
 on('guildScheduledEventUpdate', async (oldEv, ev) => {
@@ -460,7 +460,7 @@ on('guildScheduledEventUpdate', async (oldEv, ev) => {
   if (!oldEv) changes.push({ name: 'Статус', value: status[ev.status] || String(ev.status), inline: true });
   await L.log(ev.guildId, 'server', async (base) => {
     const entry = await A.find(ev.guild, AE.GuildScheduledEventUpdate, (e) => e.targetId === ev.id);
-    return base(COLORS.edit).setTitle('📅 Событие изменено').addFields([...eventLine(ev), ...changes, ...A.actorFields(entry, 'Изменил')]);
+    return base(COLORS.edit).setTitle('Событие изменено').addFields([...eventLine(ev), ...changes, ...A.actorFields(entry, 'Изменил')]);
   });
 });
 

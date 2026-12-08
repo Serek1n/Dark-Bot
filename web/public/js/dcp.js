@@ -249,7 +249,7 @@
   }
 
   // ---------- pieces of a message ----------
-  var ICON_LINK = '<svg class="dcp-ext" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M11 4H16V9M16 4L9 11M14 12V16H4V6H8"/></svg>';
+  var ICON_LINK = '<svg class="dcp-ext" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M11 4H16V9M16 4L9 11M14 12V16H4V6H8"/></svg>';
   var ICON_FILE = '<svg width="30" height="40" viewBox="0 0 30 40" aria-hidden="true"><path d="M2 2h18l8 8v28H2z" fill="currentColor" opacity=".18"/><path d="M20 2v8h8" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
   var CHECK = '<svg width="10" height="10" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -270,7 +270,7 @@
   function selectHtml(s) {
     var chosen = (s.options || []).filter(function (o) { return o.default; });
     var text = chosen.length ? chosen.map(function (o) { return esc(o.label); }).join(', ') : esc(s.placeholder || (s.type === 5 ? 'Выберите участника' : s.type === 6 ? 'Выберите роль' : s.type === 8 ? 'Выберите канал' : 'Выберите вариант'));
-    return '<div class="dcp-select' + (s.disabled ? ' off' : '') + (chosen.length ? '' : ' empty') + '"><span>' + text + '</span><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></div>';
+    return '<div class="dcp-select' + (s.disabled ? ' off' : '') + (chosen.length ? '' : ' empty') + '"><span>' + text + '</span><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></div>';
   }
   function rowHtml(r, ri) {
     var items = r.components || [];
@@ -296,7 +296,7 @@
     }).join('') + '</div>';
   }
   function fileCard(name, size, spoiler) {
-    return '<div class="dcp-file' + (spoiler ? ' spoiler' : '') + '">' + ICON_FILE + '<div><b>' + esc(name || 'file') + '</b><small>' + esc(size || '') + '</small></div><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M10 3v10M5 9l5 5 5-5M4 17h12"/></svg></div>';
+    return '<div class="dcp-file' + (spoiler ? ' spoiler' : '') + '">' + ICON_FILE + '<div><b>' + esc(name || 'file') + '</b><small>' + esc(size || '') + '</small></div><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M10 3v10M5 9l5 5 5-5M4 17h12"/></svg></div>';
   }
 
   // embed fields: inline ones share a row (up to three), anything else starts a new row
@@ -404,7 +404,7 @@
       '<div class="dcp-line-msg"><div class="dcp-ava" data-el="sender">' + (avatar ? '<img src="' + avatar + '" alt="" />' : '<span>' + esc(name.slice(0, 1).toUpperCase()) + '</span>') + '</div>' +
       '<div class="dcp-body"><div class="dcp-head" data-el="sender"><b class="dcp-name"' + (colorOf(a.color) ? ' style="color:' + colorOf(a.color) + '"' : '') + '>' + esc(name) + '</b>' + badge + '<span class="dcp-when">' + esc(time) + '</span></div>' +
       '<div class="dcp-content">' + body + (opts.edited ? '<span class="dcp-edited">(изменено)</span>' : '') + '</div>' +
-      (opts.ephemeral ? '<div class="dcp-eph"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 10s3-6 8-6 8 6 8 6-3 6-8 6-8-6-8-6z"/><circle cx="10" cy="10" r="2.5"/></svg>Это сообщение видите только вы • <u>Скрыть сообщение</u></div>' : '') +
+      (opts.ephemeral ? '<div class="dcp-eph"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M2 10s3-6 8-6 8 6 8 6-3 6-8 6-8-6-8-6z"/><circle cx="10" cy="10" r="2.5"/></svg>Это сообщение видите только вы • <u>Скрыть сообщение</u></div>' : '') +
       '</div></div></div>';
   }
 

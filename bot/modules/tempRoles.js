@@ -57,7 +57,7 @@ async function giveWithCase(guild, member, role, ms, { byId, reason = null, dm =
   const why = String(reason || 'Без причины').slice(0, 900);
   const entry = await require('../utils/modlog').recordAndAnnounce(guild, { userId: member.id, moderatorId: byId, action: 'temprole', reason: `@${role.name}: ${why}`, duration: ms, expiresAt });
   await TempRole.update({ reason: why, caseNumber: entry.caseNumber }, { where: { guildId: guild.id, userId: member.id, roleId: role.id } });
-  if (dm) await guild.client.users.send(member.id, `⏳ Вам выдана роль **${role.name}** до <t:${Math.floor(expiresAt.getTime() / 1000)}:f>: ${why}\n— сервер **${guild.name}**`).catch(() => {});
+  if (dm) await guild.client.users.send(member.id, `${require('./appEmojis').forText('⏳')} Вам выдана роль **${role.name}** до <t:${Math.floor(expiresAt.getTime() / 1000)}:f>: ${why}\n— сервер **${guild.name}**`).catch(() => {});
   return { expiresAt, entry };
 }
 /** Takes a temporary role away before its end (a moderator, the panel, the undo of a removed warning). */
@@ -91,7 +91,7 @@ async function termOf(guildId, userId, roleId) {
 /** A role bought for a while has ended: a short DM, so the buyer knows why it is gone and how to get it back. Never throws. */
 async function tellEnded(member, guild, roleId) {
   const name = guild.roles?.cache?.get(roleId)?.name || 'роль';
-  await require('./userData').sendOptionalDm(member, { content: `⏳ Срок роли **${name}** на сервере **${guild.name}** закончился. Продлить можно командой \`/shop\` на сервере.`, allowedMentions: { parse: [] } });
+  await require('./userData').sendOptionalDm(member, { content: `${require('./appEmojis').forText('⏳')} Срок роли **${name}** на сервере **${guild.name}** закончился. Продлить можно командой \`/shop\` на сервере.`, allowedMentions: { parse: [] } });
 }
 
 const RETRY_MS = 10 * 60 * 1000;

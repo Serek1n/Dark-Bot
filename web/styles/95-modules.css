@@ -117,7 +117,6 @@
 .mod-deps input { width: 16px; height: 16px; accent-color: var(--ember); margin: 0; }
 
 /* ---------- denser panel ---------- */
-.content { padding-top: 24px; }
 .page-header { margin-bottom: 20px; }
 .page-header h1, .content > h1 { font-size: var(--fs-28); }
 .card { padding: 18px 22px; margin-bottom: 14px; }

@@ -47,7 +47,7 @@ const STAND_IN = {
   '▶️': 'play', '⏸️': 'pause', '⏭️': 'skip', '⏮️': 'prev', '⏹️': 'stop', '📜': 'queue', '🔉': 'volume', '🔊': 'volume',
   '🔀': 'shuffle', '🔁': 'loop', '🔂': 'loop_one', '💾': 'save', '➡️': 'next', '⬅️': 'back',
   '🎫': 'ticket', '🔒': 'lock', '⏳': 'hourglass', '🎉': 'giveaway', '🎁': 'gift', '🏆': 'trophy', '📊': 'chart',
-  '✅': 'success', '❌': 'error', '⚠️': 'warn', '🔕': 'bell_off', '🏅': 'achievement', '🛠️': 'setup', '🗳️': 'poll', 'ℹ️': 'info'
+  '✅': 'success', '❌': 'error', '⚠️': 'warn', '🔕': 'bell_off', '🏅': 'achievement', '🛠️': 'setup', '🗳️': 'poll', 'ℹ️': 'info', '🔓': 'unlock', '🙈': 'hidden', '🔼': 'vote_up', '⏰': 'hourglass'
 };
 /** A button's emoji for a plain one: the bot's icon when it is ready, else { name: the plain emoji }. */
 const forButton = (plain) => (STAND_IN[plain] && ready.get(STAND_IN[plain])) || { name: plain };

@@ -5,7 +5,9 @@
 h1 { font-weight: 600; letter-spacing: -0.02em; }
 .sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .app-layout { display: block; min-height: 100vh; }
-.app-layout > .content { max-width: 1040px; margin: 0 auto; padding: 32px 32px 72px; }
+/* The page column: its width and padding live only here (narrow screens below; the layout-* widths in 99-layout.css,
+   the room for the save bar in 40-refinements.css, the top under the section tabs in 99-nav.css). */
+.app-layout > .content { flex: 1; min-width: 0; max-width: 1040px; margin: 0 auto; padding: 32px 32px 72px; }
 
 .topbar { position: sticky; top: var(--viewas-h, 0px); z-index: 40; background: color-mix(in srgb, var(--rail) 92%, transparent); backdrop-filter: saturate(1.4) blur(10px); -webkit-backdrop-filter: saturate(1.4) blur(10px); border-bottom: 1px solid var(--hairline); }
 .tb-row { display: flex; align-items: center; gap: 6px; height: 60px; padding: 0 20px; max-width: 1440px; margin: 0 auto; }

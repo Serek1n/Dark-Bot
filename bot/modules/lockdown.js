@@ -93,7 +93,7 @@ async function lift(guild, { by = null } = {}) {
   if (ref) {
     const ch = guild.channels.cache.get(ref.channelId);
     const msg = ch?.messages ? await ch.messages.fetch(ref.messageId).catch(() => null) : null;
-    if (msg) await msg.edit({ embeds: [embeds.baseEmbed(embeds.COLORS.success).setTitle('✅ Тревожный режим снят').setDescription(`${by ? `Снял <@${by}>.` : 'Снят автоматически.'} Каналов восстановлено: ${restored}.`)], components: [], allowedMentions: { parse: [] } }).catch(() => {});
+    if (msg) await msg.edit({ embeds: [embeds.baseEmbed(embeds.COLORS.success).setTitle('Тревожный режим снят').setDescription(`${by ? `Снял <@${by}>.` : 'Снят автоматически.'} Каналов восстановлено: ${restored}.`)], components: [], allowedMentions: { parse: [] } }).catch(() => {});
   }
   return { ok: true, restored, failed };
 }
@@ -112,7 +112,7 @@ function describe(state, changed) {
     state.endsAt ? `Снимется сам <t:${Math.floor(new Date(state.endsAt).getTime() / 1000)}:R>.` : 'Снимается кнопкой или командой /lockdown off.'].filter(Boolean).join('\n');
 }
 function alarmPayload(state, changed, failed) {
-  const e = embeds.baseEmbed(embeds.COLORS.danger).setTitle(state.auto ? '🚨 Анти-рейд: тревожный режим включён' : '🚨 Тревожный режим включён').setDescription(describe(state, changed));
+  const e = embeds.baseEmbed(embeds.COLORS.danger).setTitle(state.auto ? 'Анти-рейд: тревожный режим включён' : 'Тревожный режим включён').setDescription(describe(state, changed));
   if (failed) e.addFields({ name: 'Не изменено', value: `Каналов: ${failed} — у бота нет прав «Управлять каналами» / «Управлять правами» в них.` });
   return { embeds: [e], components: [{ type: 1, components: [{ type: 2, style: ButtonStyle.Danger, custom_id: LIFT_ID, label: 'Снять lockdown', emoji: { name: '🔓' } }] }], allowedMentions: { parse: [] } };
 }

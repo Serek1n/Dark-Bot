@@ -46,7 +46,7 @@ const bullets = (list) => list.map((x) => `• ${x}`).join('\n').slice(0, 1000);
 /** The message about one release. */
 function releaseEmbed(r, { panelUrl, lang = 'ru' } = {}) {
   r = inLang(r, lang);
-  const e = new EmbedBuilder().setColor(0x9a93ff).setTitle(`🌙 Dark обновлён: бот v${r.bot} · панель v${r.panel}`);
+  const e = new EmbedBuilder().setColor(0x9a93ff).setTitle(`Dark обновлён: бот v${r.bot} · панель v${r.panel}`);
   if (r.botChanges.length) e.addFields({ name: 'Бот', value: bullets(r.botChanges) });
   if (r.panelChanges.length) e.addFields({ name: 'Веб-панель', value: bullets(r.panelChanges) });
   if (!r.botChanges.length && !r.panelChanges.length) e.setDescription('Мелкие исправления.');

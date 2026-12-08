@@ -77,7 +77,7 @@ async function startVote(settings, options, hours) {
   const labels = options.map((o) => describe(o, settings, goals.find((g) => g.id === Number(o.goalId))));
   const endsAt = new Date(Date.now() + hours * 3600000);
   const question = 'На что потратить казну?';
-  const embed = embeds.baseEmbed().setTitle(`📊 ${question}`)
+  const embed = embeds.baseEmbed().setTitle(`${question}`)
     .setDescription(`${labels.map((l, i) => `${NUMBERS[i]} ${l}`).join('\n')}\n\nВ казне сейчас: **${fmt(await ledger.treasuryOf(settings.guildId))}**.\nГолосуйте реакциями — бот сам выполнит то, что победит.\n⏳ Итоги <t:${Math.floor(endsAt.getTime() / 1000)}:R>`);
   const msg = await ch.send({ embeds: [embed], allowedMentions: { parse: [] } }).catch(() => null);
   if (!msg) return { error: 'post' };

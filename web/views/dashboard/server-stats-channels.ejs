@@ -22,7 +22,7 @@
             <div class="ss-list">
               <% counters.forEach((c) => { %>
                 <div class="ss-row">
-                  <span class="ss-ch" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17H17"/><path d="M5.5 14V9M10 14V5M14.5 14V11"/></svg></span>
+                  <span class="ss-ch" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17H17"/><path d="M5.5 14V9M10 14V5M14.5 14V11"/></svg></span>
                   <div class="ss-main">
                     <p class="ss-now">Сейчас: <b><%= c.name || 'канал не найден' %></b><% if (c.next && c.name && c.next !== c.name) { %> → <span class="ss-next"><%= c.next %></span><% } %></p>
                     <input id="t_<%= c.channelId %>" type="text" name="t_<%= c.channelId %>" value="<%= c.template %>" maxlength="100" aria-label="Текст счётчика" />

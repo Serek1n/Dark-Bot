@@ -1,6 +1,5 @@
 /* Panel pages: leaderboard, versions, search, templates, giveaways; depth and hierarchy of cards and titles */
 
-.content { max-width: 1080px; padding-top: 40px; }
 
 /* Page titles */
 .page-header h1, .content > h1 { font-size: var(--fs-34); letter-spacing: -0.012em; line-height: 1.15; }
@@ -94,7 +93,6 @@ th { text-transform: none; letter-spacing: 0; color: var(--fog-dim); font-weight
 tbody tr:hover { background: var(--soft); }
 
 @media (max-width: 760px) {
-  .content { padding: 24px 16px 96px; }
   .page-header h1, .content > h1 { font-size: var(--fs-24); }
   .card { padding: 18px 16px; }
 

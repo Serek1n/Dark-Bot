@@ -157,7 +157,7 @@
     d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true');
     var hid = 'dr-' + (f.id || Math.random().toString(36).slice(2));
     d.setAttribute('aria-labelledby', hid);
-    d.innerHTML = '<div class="drawer-head"><h2></h2><button type="button" class="drawer-close"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 5L15 15M15 5L5 15"/></svg></button></div><div class="drawer-body"></div>';
+    d.innerHTML = '<div class="drawer-head"><h2></h2><button type="button" class="drawer-close"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M5 5L15 15M15 5L5 15"/></svg></button></div><div class="drawer-body"></div>';
     d.querySelector('h2').id = hid;
     d.querySelector('h2').textContent = f.getAttribute('data-drawer');
     d.querySelector('.drawer-close').setAttribute('aria-label', 'Закрыть');

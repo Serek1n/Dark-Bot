@@ -332,7 +332,7 @@ async function notifyModerators(appeal, settings, { title = null, text = null } 
   const channel = guild.channels.cache.get(id) || (await guild.channels.fetch(id).catch(() => null));
   if (!channel?.send) return false;
   const { EmbedBuilder } = require('discord.js');
-  const e = new EmbedBuilder().setColor(0x9a93ff).setTitle(title || `📨 Новая апелляция #${appeal.id}${appeal.source === 'dm' ? ' · из ЛС' : ''}`)
+  const e = new EmbedBuilder().setColor(0x9a93ff).setTitle(title || `Новая апелляция #${appeal.id}${appeal.source === 'dm' ? ' · из ЛС' : ''}`)
     .setDescription(String(text || appeal.text).slice(0, 1000))
     .addFields({ name: 'Кто', value: `<@${appeal.userId}> (${appeal.userId})`, inline: true }, { name: 'Наказание', value: `${KINDS[appeal.kind]}${appeal.caseNumber ? ` · дело #${appeal.caseNumber}` : ''}`, inline: true }, { name: 'Причина наказания', value: appeal.punishReason || '—' });
   if (panelBase()) e.setURL(`${panelBase()}/dashboard/${appeal.guildId}/moderation-appeals/${appeal.id}`);

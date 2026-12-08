@@ -10,6 +10,7 @@ const logger = require('../utils/logger');
 const { withLock } = require('../utils/lock');
 const { isEnabled } = require('../utils/features');
 const { getOrCreateSettings } = require('./leveling');
+const { forText, forButton } = require('./appEmojis');
 
 const P = PermissionFlagsBits;
 const PREFIX = 'vr:';
@@ -264,7 +265,7 @@ async function setAccess(ctx, mode) {
   ctx.rec.access = mode;
   ctx.rec.lockState = JSON.stringify(mode === 'open' ? { connect: [], view: [] } : { connect: [...connect], view: mode === 'hidden' ? [...view] : [] });
   await ctx.rec.save();
-  return `Доступ: ${ACCESS[mode].emoji} **${ACCESS[mode].label}** — ${ACCESS[mode].hint}.`;
+  return `Доступ: ${forText(ACCESS[mode].emoji)} **${ACCESS[mode].label}** — ${ACCESS[mode].hint}.`;
 }
 
 async function trust(ctx, ids) {
@@ -369,7 +370,7 @@ function describe(ctx) {
   const list = (ids) => (ids.length ? ids.slice(0, 15).map((id) => `<@${id}>`).join(' ') : '—');
   return embeds.baseEmbed().setTitle(ch.name).addFields(
     { name: 'Владелец', value: `<@${ctx.rec.ownerId}>`, inline: true },
-    { name: 'Доступ', value: `${a.emoji} ${a.label}`, inline: true },
+    { name: 'Доступ', value: `${forText(a.emoji)} ${a.label}`, inline: true },
     { name: 'Лимит', value: ch.userLimit ? String(ch.userLimit) : 'без лимита', inline: true },
     { name: 'Регион', value: regionName(ch.rtcRegion), inline: true },
     { name: 'Битрейт', value: ch.bitrate ? `${Math.round(ch.bitrate / 1000)} кбит/с` : '—', inline: true },
@@ -415,7 +416,7 @@ async function showMenu(i, kind, ctx) {
   }
   if (kind === 'info') return i.reply({ embeds: [describe(ctx)], ...ephemeral });
   if (kind === 'access') {
-    return i.reply({ content: `Сейчас: ${ACCESS[ctx.rec.access]?.emoji || ''} **${ACCESS[ctx.rec.access]?.label || ACCESS.open.label}**. Выберите доступ:`, components: [rowOf(new StringSelectMenuBuilder().setCustomId(`${PREFIX}s:access:${cid}`).setPlaceholder('Кто может зайти').addOptions(Object.entries(ACCESS).map(([value, a]) => ({ label: a.label, description: a.hint.slice(0, 100), value, emoji: a.emoji }))))], ...ephemeral });
+    return i.reply({ content: `Сейчас: ${forText(ACCESS[ctx.rec.access]?.emoji || '')} **${ACCESS[ctx.rec.access]?.label || ACCESS.open.label}**. Выберите доступ:`, components: [rowOf(new StringSelectMenuBuilder().setCustomId(`${PREFIX}s:access:${cid}`).setPlaceholder('Кто может зайти').addOptions(Object.entries(ACCESS).map(([value, a]) => ({ label: a.label, description: a.hint.slice(0, 100), value, emoji: forButton(a.emoji) }))))], ...ephemeral });
   }
   if (kind === 'region') {
     return i.reply({ content: `Сейчас: **${regionName(ctx.channel.rtcRegion)}**. Выберите регион голосового сервера:`, components: [rowOf(new StringSelectMenuBuilder().setCustomId(`${PREFIX}s:region:${cid}`).setPlaceholder('Регион').addOptions(REGIONS.map(([value, label]) => ({ label, value }))))], ...ephemeral });

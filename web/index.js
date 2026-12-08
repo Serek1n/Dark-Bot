@@ -83,14 +83,11 @@ app.use((req, res, next) => {
   next();
 });
 
-const { currentSeason, seasonMeta } = require('./utils/season');
 app.use((req, res, next) => {
   res.locals.reqPath = req.originalUrl;
-  res.locals.season = currentSeason(); // a temporary seasonal look of the site, see utils/season.js
   next();
 });
 app.use(panelI18n.panelLanguage); // English pages for English viewers
-app.use((req, res, next) => { res.locals.seasonMeta = seasonMeta(res.locals.season, req.lang); next(); });
 app.use(require('./middleware/shield')); // a flood of requests must not take the bot down with the panel (limits, shedding, micro-cache)
 // For an outside monitor (UptimeRobot and the like): 200 while the panel answers, the database opens and the bot is on Discord.
 app.get('/healthz', async (req, res) => {

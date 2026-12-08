@@ -78,7 +78,7 @@ async function trigger(guild, settings, why, now = Date.now()) {
   logger.warn(`Anti-raid on ${guild.id}: ${why}`);
   if (cfg.raidAction === 'alert') {
     if (cfg.raidPauseInvites && typeof guild.disableInvites === 'function') await guild.disableInvites(true).catch(() => {});
-    await notify?.send?.({ embeds: [embeds.baseEmbed(embeds.COLORS.danger).setTitle('🚨 Похоже на рейд').setDescription(`${why}\nТревожный режим не включён (так настроено). Включить: /lockdown on${cfg.raidPauseInvites ? '\nПриглашения на сервер приостановлены.' : ''}`)], allowedMentions: { parse: [] } }).catch(() => {});
+    await notify?.send?.({ embeds: [embeds.baseEmbed(embeds.COLORS.danger).setTitle('Похоже на рейд').setDescription(`${why}\nТревожный режим не включён (так настроено). Включить: /lockdown on${cfg.raidPauseInvites ? '\nПриглашения на сервер приостановлены.' : ''}`)], allowedMentions: { parse: [] } }).catch(() => {});
     return true;
   }
   await require('./lockdown').start(guild, { mode: cfg.raidAction === 'slowmode' ? 'slowmode' : 'lock', slowmodeSec: cfg.raidSlowmodeSec, reason: `Анти-рейд: ${why}`, auto: true,

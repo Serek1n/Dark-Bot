@@ -25,7 +25,7 @@ module.exports = {
     const online = await ss.onlineNow(guild).catch(() => null);
     const busiest = hist.reduce((b, d) => (d.messages > (b?.messages || 0) ? d : b), null);
     const dayName = (k) => { const [y, m, d] = k.split('-'); return fmtDate(Date.UTC(+y, +m - 1, +d), 'dayMonth', 'UTC'); };
-    const embed = embeds.baseEmbed().setTitle(`📊 ${guild.name}: статистика за ${require('../../../shared/plural').count(days, 'day')}`);
+    const embed = embeds.baseEmbed().setTitle(`${guild.name}: статистика за ${require('../../../shared/plural').count(days, 'day')}`);
     if (guild.iconURL) embed.setThumbnail(guild.iconURL({ size: 128 }));
     embed.addFields(
       { name: 'Участники', value: `${f(guild.memberCount)}${delta !== null ? ` (${delta >= 0 ? '+' : '−'}${f(Math.abs(delta))})` : ''}`, inline: true },

@@ -131,7 +131,7 @@ module.exports = {
 
       const embed = embeds
         .baseEmbed(embeds.COLORS.success)
-        .setTitle('✓ Награда получена')
+        .setTitle('Награда получена')
         .setDescription(
           result.streak > 1
             ? `Серия: **${result.streak} дн.** подряд${result.bonus ? ` (бонус +${result.bonus})` : ''}. Возвращайтесь через 24 часа, чтобы не прервать её.`
@@ -170,7 +170,7 @@ module.exports = {
 
       const embed = embeds
         .baseEmbed(embeds.COLORS.success)
-        .setTitle('✓ Перевод выполнен')
+        .setTitle('Перевод выполнен')
         .setDescription(`<@${interaction.user.id}> → <@${target.id}>`)
         .addFields({ name: 'Сумма', value: `${amount} ${currency}`, inline: true }, ...extra);
       return interaction.reply({ embeds: [embed] });

@@ -505,8 +505,8 @@ async function cardMessage(guild, member, userId, fresh, settings = null) {
   else if (ownFrame) text = '';
   else text = [`<@${userId}> открывает достижение **${a.name}**!`, !file ? `*${a.description}*` : null, reward ? `Награда: ${reward}` : null, othersList.length ? `\nА ещё:\n${othersList.join('\n')}` : null].filter(Boolean).join('\n');
   const components = opt.buttons ? [new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId('ach:mine').setLabel(opt.mine).setEmoji('🏆').setStyle(ButtonStyle.Primary),
-    new ButtonBuilder().setCustomId('ach:all').setLabel(opt.all).setEmoji('📜').setStyle(ButtonStyle.Secondary)
+    new ButtonBuilder().setCustomId('ach:mine').setLabel(opt.mine).setEmoji(require('./appEmojis').forButton('🏆')).setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId('ach:all').setLabel(opt.all).setEmoji(require('./appEmojis').forButton('📜')).setStyle(ButtonStyle.Secondary)
   )] : [];
   const color = opt.color === 'theme' ? appearance.embedColor(look) : parseInt((RARITY[a.rarity] || RARITY.common).color.slice(1), 16);
   const mention = `<@${userId}>`;
@@ -601,7 +601,7 @@ function catalogEmbed(view, category = null) {
 function catalogMenu(selected = null) {
   const { ActionRowBuilder, StringSelectMenuBuilder } = require('discord.js');
   return new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId('ach:cat').setPlaceholder('Категория')
-    .addOptions([{ label: 'Все категории', value: 'all', emoji: '📜', default: !selected }, ...CATEGORIES.map(([k, label, emoji]) => ({ label, value: k, emoji, default: selected === k }))]));
+    .addOptions([{ label: 'Все категории', value: 'all', emoji: require('./appEmojis').forButton('📜'), default: !selected }, ...CATEGORIES.map(([k, label, emoji]) => ({ label, value: k, emoji, default: selected === k }))]));
 }
 
 const isAchievementComponent = (i) => typeof i.customId === 'string' && /^ach:(mine|all|cat|of:\d{15,25})$/.test(i.customId);

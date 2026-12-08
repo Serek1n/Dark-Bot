@@ -30,7 +30,7 @@ function card(c) {
     .setFooter({ text: 'Голосовать можно раз в 12 часов' });
   if (c.icon) e.setThumbnail(c.icon);
   if (base) e.setURL(`${base}/communities/${c.id}`);
-  const row = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`cmvote:${c.id}`).setLabel('Проголосовать').setEmoji('🔼').setStyle(ButtonStyle.Primary));
+  const row = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`cmvote:${c.id}`).setLabel('Проголосовать').setEmoji(require('../../modules/appEmojis').forButton('🔼')).setStyle(ButtonStyle.Primary));
   if (base) row.addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Отзывы и страница').setURL(`${base}/communities/${c.id}#reviews`));
   return { embeds: [e], components: [row] };
 }

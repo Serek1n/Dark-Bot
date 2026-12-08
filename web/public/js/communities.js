@@ -20,15 +20,15 @@
   var links = Array.prototype.slice.call(document.querySelectorAll('[data-lightbox] a'));
   if (!links.length) return;
   var box = null; var img; var count; var at = 0; var back = null;
-  var arrow = function (d) { return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>'; };
+  var arrow = function (d) { return '<svg width="22" height="22" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>'; };
   function build() {
     box = document.createElement('div');
     box.className = 'lb'; box.hidden = true;
     box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Скриншоты');
     box.innerHTML = '<div class="lb-top"><span class="lb-count" aria-live="polite"></span><a class="lb-open" target="_blank" rel="noopener noreferrer nofollow">Открыть оригинал</a><button type="button" class="lb-x" aria-label="Закрыть">×</button></div>' +
-      '<button type="button" class="lb-nav prev" aria-label="Предыдущий">' + arrow('M15 5L8 12L15 19') + '</button>' +
+      '<button type="button" class="lb-nav prev" aria-label="Предыдущий">' + arrow('M12.5 4.5L7 10L12.5 15.5') + '</button>' +
       '<figure class="lb-stage"><img alt="" /></figure>' +
-      '<button type="button" class="lb-nav next" aria-label="Следующий">' + arrow('M9 5L16 12L9 19') + '</button>';
+      '<button type="button" class="lb-nav next" aria-label="Следующий">' + arrow('M7.5 4.5L13 10L7.5 15.5') + '</button>';
     document.body.appendChild(box);
     img = box.querySelector('img'); count = box.querySelector('.lb-count');
     box.addEventListener('click', function (e) {

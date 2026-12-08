@@ -99,7 +99,8 @@ function renderPanel(state) {
   if (m.artist) head.push(`от **${esc(m.artist, 100)}**`);
   const facts = [];
   if (view.showRequester && track.requestedBy && /^\d{5,25}$/.test(String(track.requestedBy))) facts.push(`Заказал <@${track.requestedBy}>`);
-  facts.push(`🔊 ${Math.round((state.volume ?? 0.5) * 100)}%`, `${loop.emoji} ${loop.text}`);
+  const { forText } = require('../appEmojis');
+  facts.push(`${forText('🔊')} ${Math.round((state.volume ?? 0.5) * 100)}%`, `${forText(loop.emoji)} ${loop.text}`);
   const sub = `-# ${progressLine(state.position || 0, track)}\n-# ${facts.join(' • ')}`;
 
   const cover = !compact && view.showCover && safeUrl(track.thumbnail);

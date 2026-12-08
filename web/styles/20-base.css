@@ -77,7 +77,6 @@ html[data-theme="light"] .ic-sun, html[data-theme="light"] .t-to-light { display
   min-width: 0;
 }
 
-.content { flex: 1; min-width: 0; padding: 40px 48px 64px; max-width: 980px; }
 .page-header { margin-bottom: 28px; }
 .page-header h1 { margin: 0 0 8px; font-size: var(--fs-28); }
 .page-header .page-intro { color: var(--fog); font-size: var(--fs-15); line-height: 1.6; max-width: 60ch; margin: 0; }

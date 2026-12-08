@@ -19,7 +19,7 @@ const MUTES = [['10m', 10 * 60_000, '10 минут'], ['1h', 3600_000, '1 час
 
 function reportEmbed(r, { targetTag } = {}) {
   const e = embeds.baseEmbed(r.status === 'open' ? 0xfee75c : r.status === 'done' ? 0x5fd39a : 0x8a8f9e)
-    .setTitle(`🚩 Жалоба #${r.id} — ${CATEGORIES[r.category] || CATEGORIES.other}`)
+    .setTitle(`Жалоба #${r.id} — ${CATEGORIES[r.category] || CATEGORIES.other}`)
     .addFields(
       { name: 'На кого', value: `<@${r.targetId}>${targetTag ? ` (${targetTag})` : ''}`, inline: true },
       { name: 'От кого', value: `<@${r.reporterId}>`, inline: true }
@@ -120,7 +120,7 @@ async function joinAlert(member) {
   const week = rows.filter((r) => now - new Date(r.createdAt).getTime() < 7 * 86400_000).length;
   const last = rows.slice(0, 3).map((r) => `#${r.id} · ${CATEGORIES[r.category] || ''} · <t:${Math.floor(new Date(r.createdAt).getTime() / 1000)}:R>${r.decision ? ' · ' + r.decision : ''}`);
   const channel = member.guild.channels.cache.get(settings.reportChannelId);
-  await channel?.send?.({ embeds: [embeds.baseEmbed(0xff9a5c).setTitle('⚠️ Зашёл участник с жалобами').setDescription(`<@${member.id}> (${member.user?.tag || member.id})\nВсего жалоб: **${rows.length}** · за сутки: **${day}** · за 7 дней: **${week}**\n\n${last.join('\n')}`)], allowedMentions: { parse: [] } }).catch(() => {});
+  await channel?.send?.({ embeds: [embeds.baseEmbed(0xff9a5c).setTitle('Зашёл участник с жалобами').setDescription(`<@${member.id}> (${member.user?.tag || member.id})\nВсего жалоб: **${rows.length}** · за сутки: **${day}** · за 7 дней: **${week}**\n\n${last.join('\n')}`)], allowedMentions: { parse: [] } }).catch(() => {});
 }
 
 /** After a decision made outside Discord (the panel): the report's message shows it and loses its buttons. */

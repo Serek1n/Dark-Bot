@@ -73,7 +73,7 @@
   // ---- one drawer for creating and renaming ----
   var back = document.createElement('div'); back.className = 'drawer-back'; back.hidden = true;
   var dr = document.createElement('aside'); dr.className = 'drawer gp-drawer'; dr.hidden = true; dr.setAttribute('role', 'dialog'); dr.setAttribute('aria-modal', 'true'); dr.setAttribute('aria-labelledby', 'gpTitle');
-  dr.innerHTML = '<div class="drawer-head"><h2 id="gpTitle"></h2><button type="button" class="drawer-close" aria-label="Закрыть"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 5L15 15M15 5L5 15"/></svg></button></div>' +
+  dr.innerHTML = '<div class="drawer-head"><h2 id="gpTitle"></h2><button type="button" class="drawer-close" aria-label="Закрыть"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M5 5L15 15M15 5L5 15"/></svg></button></div>' +
     '<div class="drawer-body"><form class="gp-form" novalidate data-no-guard><div class="fld"><label for="gpName">Название</label><input id="gpName" name="name" maxlength="64" required autocomplete="off" /></div>' +
     '<div class="fld"><label for="gpDesc">Описание <span class="muted">— необязательно</span></label><input id="gpDesc" name="description" maxlength="200" autocomplete="off" /></div>' +
     '<div class="gp-preview" data-gp-preview></div><div class="set-actions"><button class="btn" type="submit" data-gp-submit></button><button class="btn btn-secondary" type="button" data-gp-cancel>Отмена</button></div></form></div>';

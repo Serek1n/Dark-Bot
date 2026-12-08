@@ -10,7 +10,7 @@ const ICON = { bad: '🔴', warn: '🟡' };
 
 /** The report as a message: the problems (up to 15), what to do with each, the «fix» button when the bot can fix something. */
 function reportPayload(guild, r, done = null) {
-  const e = embeds.baseEmbed(r.bad ? embeds.COLORS.danger : r.warn ? embeds.COLORS.warning : embeds.COLORS.success).setTitle(`🩺 Здоровье сервера: ${guild.name}`);
+  const e = embeds.baseEmbed(r.bad ? embeds.COLORS.danger : r.warn ? embeds.COLORS.warning : embeds.COLORS.success).setTitle(`Здоровье сервера: ${guild.name}`);
   if (!r.items.length) e.setDescription(`✅ Проблем не найдено. Проверено: ${r.checked}.`);
   else {
     const lines = r.items.slice(0, 15).map((i) => `${ICON[i.level]} **${i.area}.** ${i.text}${i.fix ? ' · *бот исправит сам*' : i.steps ? `\n-# ${i.steps}` : ''}`);

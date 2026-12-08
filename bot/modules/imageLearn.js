@@ -170,7 +170,7 @@ function view(ev, { thresholdNow = null, memory = false } = {}) {
     if (done.has('memok')) lines.push('Запомнено как нормальная: похожие картинки нейросеть пропустит.');
   }
   const embed = embeds.baseEmbed(ev.verdict === 'bad' ? embeds.COLORS.success : ev.verdict === 'ok' ? embeds.COLORS.danger : undefined)
-    .setTitle('🤖 ИИ удалил картинку — проверьте')
+    .setTitle('ИИ удалил картинку — проверьте')
     .setDescription(lines.join('\n'));
   if (!ev.verdict) embed.setFooter({ text: 'Ответ подстроит чувствительность этой категории на сервере. Кнопки — для тех, у кого есть право «Управлять сообщениями».' });
   const b = (act, label, style, disabled = false) => new ButtonBuilder().setCustomId(`${PREFIX}${ev.id}:${act}`).setLabel(label).setStyle(style).setDisabled(disabled);

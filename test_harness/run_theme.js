@@ -131,38 +131,13 @@ const web = path.join(__dirname, '..', 'web');
     assert(attrs['data-theme'] === 'dark', 'works with storage blocked');
     const ready = listeners.find((l) => l[0] === 'DOMContentLoaded'); assert(ready, 'waits for the page');
   });
-  await test('season: Vice Nights runs until the end of 30 November (Moscow), SITE_SEASON overrides, the page gets it', async () => {
-    const { currentSeason } = require('../web/utils/season');
-    assert(currentSeason(Date.parse('2026-11-18T12:00:00Z'), '') === 'vice', 'on in November');
-    assert(currentSeason(Date.parse('2026-11-30T20:59:00Z'), '') === 'vice', 'on at 23:59 Moscow time');
-    assert(currentSeason(Date.parse('2026-11-30T21:00:00Z'), '') === null, 'off at midnight Moscow time');
-    assert(currentSeason(Date.parse('2026-11-18T12:00:00Z'), 'off') === null && currentSeason(Date.parse('2027-01-01T00:00:00Z'), 'vice') === 'vice', 'env override');
-    const head = await ejs.renderFile(path.join(web, 'views/partials/head.ejs'), { season: 'vice' });
-    assert(head.indexOf('name="dark-season" content="vice"') > -1 && head.indexOf('dark-season') < head.indexOf('theme.js'), 'meta before the theme script');
-    assert(!(await ejs.renderFile(path.join(web, 'views/partials/head.ejs'), {})).includes('dark-season'), 'no meta out of season');
-    const src = fs.readFileSync(path.join(web, 'public/js/theme.js'), 'utf8'); const attrs = {};
-    const doc = { documentElement: { setAttribute: (k, v) => { attrs[k] = v; }, getAttribute: (k) => attrs[k], classList: { add() {}, contains: () => false } },
-      querySelector: (q) => (q.includes('dark-season') ? { getAttribute: () => 'vice' } : null), querySelectorAll: () => [], addEventListener() {} };
-    vm.runInNewContext(src, { document: doc, localStorage: { getItem: () => null, setItem() {} }, Array });
-    assert(attrs['data-season'] === 'vice', 'html gets data-season');
-    // the visitor switched it off: it stays off on the next page, and the switch turns it back on
-    const store = { 'dark-season-off': 'vice' }; const a2 = {}; const listeners = []; const btn = { setAttribute() {}, hasAttribute: (k) => k === 'data-season-toggle' };
-    const doc2 = { documentElement: { setAttribute: (k, v) => { a2[k] = v; }, getAttribute: (k) => a2[k], hasAttribute: (k) => k in a2, removeAttribute: (k) => { delete a2[k]; }, classList: { add() {}, contains: () => false } },
-      querySelector: (q) => (q.includes('dark-season') ? { getAttribute: () => 'vice' } : null), querySelectorAll: () => [btn], addEventListener: (ev, fn) => listeners.push([ev, fn]) };
-    vm.runInNewContext(src, { document: doc2, localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } }, Array });
-    assert(!('data-season' in a2), 'stays off after the visitor turned it off');
-    listeners.find((l) => l[0] === 'DOMContentLoaded')[1]();
-    const click = listeners.filter((l) => l[0] === 'click').pop()[1];
-    click({ target: { closest: () => btn } });
-    assert(a2['data-season'] === 'vice' && store['dark-season-off'] === '', 'the switch turns it on and remembers');
-    click({ target: { closest: () => btn } });
-    assert(!('data-season' in a2) && store['dark-season-off'] === 'vice', 'and off again');
-    const sw = await ejs.renderFile(path.join(web, 'views/partials/season-switch.ejs'), { season: 'vice', variant: 'icon' });
-    assert(sw.includes('data-season-toggle') && sw.includes('role="switch"'), 'switch markup');
-    assert(!(await ejs.renderFile(path.join(web, 'views/partials/season-switch.ejs'), {})).includes('button'), 'no switch out of season');
+  await test('the seasonal look (Vice Nights) is gone: no files, no switch, no rules', async () => {
+    for (const f of ['utils/season.js', 'styles/98-season.css', 'views/partials/season-switch.ejs', 'public/season']) assert(!fs.existsSync(path.join(web, f)), f);
     const css = require('../web/styles').stylesheet().text;
-    assert(css.includes('html[data-season="vice"] {') && css.includes('html[data-season="vice"][data-theme="light"] {'), 'both themes styled');
-    for (const f of ['vice-grid-dark.svg', 'vice-grid-light.svg', 'vice-palms-left-dark.svg', 'vice-palms-right-dark.svg', 'vice-palms-left-light.svg', 'vice-palms-right-light.svg']) assert(fs.existsSync(path.join(web, 'public/season', f)), 'scene ' + f);
+    assert(!css.includes('data-season') && !css.includes('--vice-'), 'no season rules');
+    const head = await ejs.renderFile(path.join(web, 'views/partials/head.ejs'), { season: 'vice' });
+    assert(!head.includes('dark-season'), 'no season meta');
+    assert(!fs.readFileSync(path.join(web, 'public/js/theme.js'), 'utf8').includes('season'), 'theme.js has no season');
   });
   await test('head loads the theme script before the page is drawn, and the picker pages have a theme button', async () => {
     const head = fs.readFileSync(path.join(web, 'views/partials/head.ejs'), 'utf8');

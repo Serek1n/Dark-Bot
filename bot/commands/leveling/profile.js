@@ -213,6 +213,6 @@ async function achievementsRow(guild, userId, settings) {
     const [have, list] = await Promise.all([require('../../../db').MemberAchievement.count({ where: { guildId: guild.id, userId } }), ach.catalog(guild.id, settings)]);
     const total = list.filter((a) => a.enabled && !a.hidden).length;
     const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
-    return [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`ach:of:${userId}`).setEmoji('🏆').setLabel(`Достижения: ${have} из ${total}`).setStyle(ButtonStyle.Secondary))];
+    return [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`ach:of:${userId}`).setEmoji(require('../../modules/appEmojis').forButton('🏆')).setLabel(`Достижения: ${have} из ${total}`).setStyle(ButtonStyle.Secondary))];
   } catch { return []; }
 }

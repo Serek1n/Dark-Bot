@@ -10,7 +10,7 @@ function questsEmbed(view, { name, cur }) {
     return `${done ? '✅' : '▫️'} **${quests.titleOf(q)}**\n\`${embeds.progressBar(q.progress, q.target)}\` ${q.progress}/${q.target} · ${quests.rewardText(q, cur)}`;
   };
   const ts = (d) => Math.floor(d.getTime() / 1000);
-  const e = embeds.baseEmbed().setTitle(`🎯 Квесты · ${name}`);
+  const e = embeds.baseEmbed().setTitle(`Квесты · ${name}`);
   const d = view.daily; const w = view.weekly;
   if (d.length) e.addFields({ name: `За день · ${d.filter((q) => q.completedAt).length}/${d.length} · новые <t:${ts(view.resets.day)}:R>`, value: d.map(line).join('\n').slice(0, 1024) });
   if (w.length) e.addFields({ name: `За неделю · ${w.filter((q) => q.completedAt).length}/${w.length} · новые <t:${ts(view.resets.week)}:R>`, value: w.map(line).join('\n').slice(0, 1024) });

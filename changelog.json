@@ -1,5 +1,36 @@
 [
  {
+  "bot": "3.48.0",
+  "panel": "3.74.0",
+  "date": "2026-12-08",
+  "botChanges": [
+   "Заголовки всех сообщений бота — без эмодзи: журнал сервера, жалобы, апелляции, игры",
+   "Кнопки и списки бота — со своими значками бота вместо эмодзи",
+   "Новые значки: открытая и скрытая комната, голосование за сервер"
+  ],
+  "panelChanges": [
+   "Убрано сезонное оформление Vice Nights вместе с его переключателем",
+   "Значок сайта и иконки для телефона — в фирменном фиолетовом",
+   "Системные значки панели — одной толщины линий на единой сетке",
+   "«Роли по реакциям»: полноразмерная заглушка пустого списка",
+   "Форумы в списках выбора — без лишнего «#»"
+  ],
+  "en": {
+   "botChanges": [
+    "Every bot message title is free of emoji: server log, reports, appeals, games",
+    "Bot buttons and lists use the bot's own icons instead of emoji",
+    "New icons: open and hidden room, voting for a server"
+   ],
+   "panelChanges": [
+    "The Vice Nights seasonal look is removed together with its switch",
+    "The site icon and phone icons are in the brand violet",
+    "Panel system icons share one line width on one grid",
+    "«Reaction roles»: a full-size placeholder for an empty list",
+    "Forums in dropdowns go without a stray «#»"
+   ]
+  }
+ },
+ {
   "bot": "3.47.0",
   "panel": "3.73.0",
   "date": "2026-12-08",

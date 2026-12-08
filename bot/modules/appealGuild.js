@@ -125,7 +125,7 @@ async function postRequest(pass, settings, p, client) {
   const channel = guild.channels.cache.get(id) || (await guild.channels.fetch(id).catch(() => null));
   if (!channel?.send) return;
   const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
-  const e = new EmbedBuilder().setColor(0x9a93ff).setTitle(`🚪 Запрос на сервер апелляций #${pass.id}`)
+  const e = new EmbedBuilder().setColor(0x9a93ff).setTitle(`Запрос на сервер апелляций #${pass.id}`)
     .addFields({ name: 'Кто', value: `<@${pass.userId}> (${pass.userId})`, inline: true }, { name: 'Наказание', value: `${ap().KINDS[p.kind] || p.kind}${p.caseNumber ? ` · дело #${p.caseNumber}` : ''}`, inline: true }, { name: 'Причина наказания', value: String(p.reason || '—').slice(0, 300) });
   if (pass.comment) e.setDescription(pass.comment);
   const row = new ActionRowBuilder().addComponents(
@@ -264,7 +264,7 @@ async function linkAppeal(appeal, client = bridge()) {
   const thread = pass.threadId ? client?.channels?.cache?.get(pass.threadId) || (await client?.channels?.fetch?.(pass.threadId).catch(() => null)) : null;
   if (thread?.send) {
     const { EmbedBuilder } = require('discord.js');
-    const e = new EmbedBuilder().setColor(0x9a93ff).setTitle(`📨 Апелляция #${appeal.id}`).setDescription(appeal.text.slice(0, 1500));
+    const e = new EmbedBuilder().setColor(0x9a93ff).setTitle(`Апелляция #${appeal.id}`).setDescription(appeal.text.slice(0, 1500));
     await thread.send({ embeds: [e], components: ap().decisionButtons(appeal), allowedMentions: { parse: [] } }).catch(() => {});
   }
   return pass;
