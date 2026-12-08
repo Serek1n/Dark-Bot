@@ -10,7 +10,7 @@
         <h1>События бота</h1>
         <p class="page-intro">Всё, что бот объявляет на сервере сам: что именно, куда и в каком порядке. Здесь же можно посмотреть пример каждого сообщения и сразу начать событие.</p>
       </div>
-      <% const n = (v) => Math.round(Number(v || 0)).toLocaleString('ru-RU');
+      <% const n = (v) => fmtNum(Math.round(Number(v || 0)));
          const chName = (id) => { const c = channels.find((x) => x.id === id); return c ? '#' + c.name : null; };
          const total = TYPES.length; const onCount = TYPES.filter((t) => cfg.types[t.key].on).length;
          const base = '/dashboard/' + guild.id;
@@ -22,7 +22,7 @@
         <div class="stat-box"><div class="value"><%= TYPES.filter((t) => !sectionOff(t)).length %></div><div class="label">Могут наступить сейчас</div></div>
       </div>
       <% if (!cfg.enabled) { %>
-        <div class="card"><p style="margin:0"><b>Модуль выключен.</b> Бот ничего не объявляет: общие цели, голосования и розыгрыши казны нельзя начать. Включите его переключателем в шапке страницы.</p></div>
+        <div class="card"><p class="m-0"><b>Модуль выключен.</b> Бот ничего не объявляет: общие цели, голосования и розыгрыши казны нельзя начать. Включите его переключателем в шапке страницы.</p></div>
       <% } %>
 
       <form method="post" data-events-form>
@@ -42,18 +42,18 @@
             <% Object.entries(routes).forEach(([id, list]) => { %>
               <div class="ev-route"><b class="<%= id ? '' : 'ev-nochan' %>"><%= id ? (chName(id) || id) : 'Канал не выбран — не отправится' %></b><span><% list.forEach((t, i) => { %><span><%= t %></span><%= i < list.length - 1 ? ', ' : '' %><% }) %></span></div>
             <% }) %>
-            <% if (!Object.keys(routes).length) { %><p class="empty-state">Все события выключены.</p><% } %>
+            <% if (!Object.keys(routes).length) { %><%- include('../partials/empty-state', { text: 'Все события выключены.', compact: true }) %><% } %>
           </div>
         </div>
         <div class="card">
           <h2>Когда включаются новые разделы</h2>
-          <p class="hint" style="margin-top:0">Как бот объявит, что администратор включил разделы экономики. Можно сводку, отдельные сообщения, оба варианта или ничего.</p>
+          <p class="hint mt-0">Как бот объявит, что администратор включил разделы экономики. Можно сводку, отдельные сообщения, оба варианта или ничего.</p>
           <div class="rules">
             <label class="rule"><span class="rule-text"><b>Сводка одним сообщением</b><span>Сразу простыми словами, что именно включено.</span></span><input type="checkbox" name="summary" <%= cfg.summary ? 'checked' : '' %> /></label>
             <label class="rule"><span class="rule-text"><b>Отдельное сообщение на каждый раздел</b><span>Каждый раздел — своё объявление с подробностями.</span></span><input type="checkbox" name="each" <%= cfg.each ? 'checked' : '' %> /></label>
           </div>
           <div class="ev-order" data-ev-order<%= cfg.summary && cfg.each ? '' : ' hidden' %>>
-            <label style="margin-top:12px">Порядок</label>
+            <label class="mt-12">Порядок</label>
             <div class="econ-evmodes">
               <label class="msg-radio"><input type="radio" name="order" value="summary-first" <%= cfg.order !== 'each-first' ? 'checked' : '' %> /><span><b>Сначала сводка</b><small>Потом по сообщению на раздел.</small></span></label>
               <label class="msg-radio"><input type="radio" name="order" value="each-first" <%= cfg.order === 'each-first' ? 'checked' : '' %> /><span><b>Сначала разделы</b><small>Сводка — последним сообщением.</small></span></label>
@@ -64,7 +64,7 @@
 
         <div class="card">
           <h2>Что присылает бот</h2>
-          <p class="hint" style="margin-top:0">У каждого события — когда оно наступает, пример сообщения и свой канал (по умолчанию общий). Обязательные события выключить нельзя: само сообщение — это инструмент, через его кнопки или реакции участники и действуют.</p>
+          <p class="hint mt-0">У каждого события — когда оно наступает, пример сообщения и свой канал (по умолчанию общий). Обязательные события выключить нельзя: само сообщение — это инструмент, через его кнопки или реакции участники и действуют.</p>
           <div class="ev-group-head">
             <b>Экономика</b>
             <span class="ev-links"><a href="<%= base %>/economy">Разделы экономики</a><a href="<%= base %>/economy-treasury">Казна и цели</a><a href="<%= base %>/economy-bank">Сезоны</a></span>
@@ -101,12 +101,12 @@
           <div class="ev-quick-grid">
           <% const canGoal = econ.on.includes('goals'); const canTr = econ.on.includes('treasury'); const canSeason = econ.on.includes('seasons'); %>
           <% if (!canGoal && !canTr && !canSeason) { %>
-            <p class="empty-state">Начать можно общую цель, голосование или розыгрыш казны и конец сезона — включите эти разделы в экономике.</p>
+            <%- include('../partials/empty-state', { text: 'Начать можно общую цель, голосование или розыгрыш казны и конец сезона — включите эти разделы в экономике.', compact: true }) %>
             <a class="card-link" href="<%= base %>/economy">Разделы экономики →</a>
           <% } %>
           <% if (canGoal) { %>
             <form method="post" action="<%= base %>/economy-treasury/goal" class="ev-quick" data-no-guard>
-              <h3 class="econ-sub" style="margin-top:0">Общая цель</h3>
+              <h3 class="econ-sub mt-0">Общая цель</h3>
               <input type="hidden" name="back" value="events" /><input type="hidden" name="boostMult" value="2" /><input type="hidden" name="boostHours" value="24" />
               <div class="fld">
                 <label for="q_goal_title">Название</label>
@@ -127,7 +127,7 @@
             <form method="post" action="<%= base %>/economy-treasury/vote" class="ev-quick" data-no-guard>
               <h3 class="econ-sub">Голосование казны <span class="muted">· в казне <%= n(econ.treasury) %></span></h3>
               <input type="hidden" name="back" value="events" /><input type="hidden" name="v_split" value="on" /><input type="hidden" name="v_give" value="on" /><input type="hidden" name="v_give_winners" value="1" />
-              <p class="hint" style="margin-top:0">Два варианта: раздать поровну активным или разыграть. Бот сам выполнит то, что победит.</p>
+              <p class="hint mt-0">Два варианта: раздать поровну активным или разыграть. Бот сам выполнит то, что победит.</p>
               <div class="fld-pair">
                 <div class="fld fld-inline"><label for="q_v_split">Раздать всего</label><input id="q_v_split" type="number" name="v_split_amount" min="1" value="<%= Math.max(1, Math.floor(econ.treasury / 2)) %>" /></div>
                 <div class="fld fld-inline"><label for="q_v_give">Или приз в розыгрыше</label><input id="q_v_give" type="number" name="v_give_amount" min="1" value="<%= Math.max(1, Math.floor(econ.treasury / 2)) %>" /></div>
@@ -152,7 +152,7 @@
             <form method="post" action="<%= base %>/economy-bank/season-end" class="ev-quick" data-no-guard data-confirm="Завершить сезон сейчас? Монеты всех участников обнулятся, лучшие получат значки. Отменить нельзя." data-confirm-ok="Завершить сезон">
               <h3 class="econ-sub">Конец сезона</h3>
               <input type="hidden" name="back" value="events" />
-              <p class="hint" style="margin-top:0">Сезон <%= settings.seasonNumber || 1 %> закончится сейчас: монеты обнулятся, лучшие получат значки.</p>
+              <p class="hint mt-0">Сезон <%= settings.seasonNumber || 1 %> закончится сейчас: монеты обнулятся, лучшие получат значки.</p>
               <button class="btn btn-danger" type="submit">Завершить сезон сейчас</button>
             </form>
           <% } %>

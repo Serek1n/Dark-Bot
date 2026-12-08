@@ -2,21 +2,20 @@
 <html lang="ru">
 <head><%- include('partials/head', { fullTitle: 'Dark Bot — бот для Discord: уровни, модерация, музыка', seo: { description: 'Dark Bot — бот для Discord: уровни, модерация, роли по реакциям, музыка и оповещения. Всё настраивается в одной панели.' } }) %></head>
 <body>
-  <div class="night-sky"></div>
   <%- include("partials/theme-fab") %>
   <div class="login-page">
-    <% if (locals.season === 'vice') { %><span class="season-pill" title="Сезонное оформление сайта">Vice Nights <span class="sp-until">до 30 ноября</span></span><% } %>
+    <% if (locals.seasonMeta) { %><span class="season-pill" title="Сезонное оформление сайта"><%= seasonMeta.title %> <span class="sp-until"><%= seasonMeta.untilLabel %></span></span><% } %>
     <div class="wordmark moon-glow">
       <svg class="crescent" viewBox="0 0 56 56" xmlns="http://www.w3.org/2000/svg">
         <mask id="moon-mask">
           <rect width="56" height="56" fill="#fff"/>
           <circle cx="35" cy="19" r="17" fill="#000"/>
         </mask>
-        <circle cx="27" cy="28" r="21" fill="#e3a857" mask="url(#moon-mask)"/>
+        <circle cx="27" cy="28" r="21" fill="#9a93ff" mask="url(#moon-mask)"/>
       </svg>
     </div>
     <h1>Dark</h1>
-    <p>Уровни, модерация, роли по реакциям, музыка, оповещения и каталог сообществ — всё в одной панели, без переключения в Discord.</p>
+    <p>Бот для Discord с веб-панелью: уровни, модерация, роли по реакциям, музыка, оповещения и каталог сообществ. Всё настраивается на сайте, без команд в чате.</p>
     <div class="features">
       <input type="radio" name="feature" id="f-levels" class="sr-only feature-radio" />
       <input type="radio" name="feature" id="f-mod" class="sr-only feature-radio" />

@@ -2,19 +2,18 @@
 <html lang="ru">
 <head><%- include('../partials/head', { title: c.name }) %></head>
 <body>
-  <div class="night-sky"></div>
   <main class="cm-page">
     <%- include('../partials/page-tools') %>
     <p class="cm-back"><a href="/communities">← Все сообщества</a></p>
-    <% const fmt = (n) => Number(n || 0).toLocaleString('ru-RU');
+    <% const fmt = (n) => fmtNum(Number(n || 0));
        const MSG = { voted: 'Спасибо, ваш голос учтён! Проголосовать снова можно через 12 часов.', reported: 'Жалоба отправлена модерации платформы.', reviewed: 'Отзыв сохранён — спасибо!', unreviewed: 'Ваш отзыв удалён.', rreported: 'Жалоба на отзыв отправлена модерации платформы.', faved: 'Сообщество добавлено в избранное.', unfaved: 'Сообщество убрано из избранного.' };
        const stars = (n) => '★'.repeat(Math.round(n || 0)) + '☆'.repeat(5 - Math.round(n || 0));
-       const when = (d) => new Date(d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+       const when = (d) => fmtDate(d, 'date');
        const pageUrl = (base || '') + '/communities/' + c.id; %>
     <% if (msg) { %><%- include('../partials/flash', { text: MSG[msg], param: Object.keys(MSG).join(',') }) %><% } %>
     <% if (error) { %><%- include('../partials/flash', { text: error, error: true, param: 'err' }) %><% } %>
     <% if (locals.preview) { const ST = { pending: 'ждёт проверки модерацией платформы', hidden: 'скрыто из каталога', blocked: 'заблокировано модерацией' }; %>
-      <div class="card cm-preview-bar"><p style="margin:0"><b>Предпросмотр:</b> сообщество <%= ST[c.status] || c.status %> — в каталоге его не видно, страницу видите только вы. Голосовать и оставлять отзывы можно после публикации.</p>
+      <div class="card cm-preview-bar"><p class="m-0"><b>Предпросмотр:</b> сообщество <%= ST[c.status] || c.status %> — в каталоге его не видно, страницу видите только вы. Голосовать и оставлять отзывы можно после публикации.</p>
         <% if (locals.platformOwner) { %>
           <form method="post" action="/platform/moderate" class="cm-mod">
             <input type="hidden" name="id" value="<%= c.id %>" />
@@ -146,7 +145,7 @@
       </div>
       <div class="cm-rev-main">
       <% if (!reviews.items.length) { %>
-        <p class="empty-state">Отзывов пока нет — станьте первым.</p>
+        <%- include('../partials/empty-state', { text: 'Отзывов пока нет — станьте первым.', compact: true }) %>
       <% } else { %>
         <div class="cm-reviews">
           <% reviews.items.forEach((r) => { const u = users[r.userId] || { name: 'Участник' }; %>

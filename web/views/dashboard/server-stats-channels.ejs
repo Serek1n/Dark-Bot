@@ -16,7 +16,7 @@
       <div class="card">
         <h2>Счётчики<span class="sub"><%= cfg.counters.length %> из <%= S.MAX_COUNTERS %></span></h2>
         <% if (!counters.length) { %>
-          <p class="empty-state">Счётчиков пока нет. Выберите готовый ниже или напишите свой текст.</p>
+          <%- include('../partials/empty-state', { text: 'Счётчиков пока нет. Выберите готовый ниже или напишите свой текст.', compact: true }) %>
         <% } else { %>
           <form method="post" action="<%= g %>/server-stats/save" id="ss-save">
             <div class="ss-list">
@@ -55,7 +55,7 @@
       <div class="card">
         <h2>Добавить счётчик</h2>
         <% if (!live) { %><p class="hint">Бот сейчас не подключён к серверу — добавить счётчик не получится.</p><% } %>
-        <p class="hint" style="margin-top:0">Готовые — в один клик. Числа ниже — как они выглядят на вашем сервере прямо сейчас.</p>
+        <p class="hint mt-0">Готовые — в один клик. Числа ниже — как они выглядят на вашем сервере прямо сейчас.</p>
         <div class="ss-presets">
           <% S.VARS.filter((x) => x[2]).forEach(([k, d, preset]) => { %>
             <form method="post" action="<%= g %>/server-stats/create">
@@ -82,7 +82,7 @@
               <label for="ssWhere">Куда</label>
               <select id="ssWhere" name="channelId">
                 <option value="">Новый голосовой канал (в него нельзя зайти)</option>
-                <% freeChannels.forEach((c) => { %><option value="<%= c.id %>"><%= c.type === 0 ? '#' : '🔊 ' %><%= c.name %></option><% }) %>
+                <% freeChannels.forEach((c) => { %><option value="<%= c.id %>"><%= c.type === 0 ? '#' : '' %><%= c.name %></option><% }) %>
               </select>
               <p class="hint">Можно выбрать и свой канал — бот будет менять его название. Нужно право «Управлять каналами».</p>
             </div>

@@ -123,7 +123,7 @@
     music.forEach(function (m) {
       var themed = form.querySelector('[data-mp="theme"]') ? on('musicPanel_themeColor') : null;
       if (themed === null) { if (checked('theme')) m.style.setProperty('--dc-ac', c.accent); return; }
-      m.style.setProperty('--dc-ac', themed ? m.getAttribute('data-theme-accent') : '#e3a857');
+      m.style.setProperty('--dc-ac', themed ? m.getAttribute('data-theme-accent') : '#9a93ff');
     });
     // the contrast of the card's text on its background
     var note = $('[data-contrast]');

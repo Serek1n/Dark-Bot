@@ -175,7 +175,7 @@ router.post('/:guildId/moderation-warnings/:id/revoke', ensureGuildAccess, async
   const denied = await appeals().mayDecide(gg, req.user?.id, 'warn') || await require('../../../bot/utils/permissions').panelHierarchyError(gg, req.user?.id, w.userId);
   if (denied) return res.redirect(`/dashboard/${guildId}/moderation-warnings?modfail=${encodeURIComponent(denied)}`);
   const reason = String(req.body.reason || '').trim().slice(0, 200) || 'Снято в панели';
-  if (!(await mod().revokeWarning(w, { by: req.user?.id || 'panel', reason, guild: gg || null }))) return res.redirect(saved(guildId, 'moderation-warnings', 'already'));
+  if (!(await mod().revokeWarning(w, { by: req.user?.id || 'panel', reason, guild: gg || null }))) return res.redirect(saved(guildId, 'moderation-warnings', 'warn_already'));
   const g = getClient()?.guilds?.cache?.get(guildId);
   if (g) await require('../../../bot/utils/modlog').recordAndAnnounce(g, { userId: w.userId, moderatorId: req.user?.id || g.client.user.id, action: 'unwarn', reason: `Снято предупреждение #${w.id}: ${reason}` }).catch(() => {});
   res.redirect(saved(guildId, 'moderation-warnings', 'unwarned'));

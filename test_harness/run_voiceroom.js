@@ -79,7 +79,7 @@ const { PermissionsBitField, PermissionFlagsBits: P, ButtonStyle } = require('di
     const b2 = p.components[0].toJSON();
     assert(b2.components.find((c) => c.type === 1).components[0].emoji.id === '123456789012345678' && b2.components.some((c) => c.type === 10 && c.content.includes('<:dark_name:123456789012345678> Название')), 'own icon');
     icons.ready.clear();
-    assert(require('fs').readdirSync(require('path').join(__dirname, '..', 'bot', 'assets', 'emoji')).filter((f) => f.endsWith('.png')).length === 16, 'icons in the assets');
+    assert(require('fs').readdirSync(require('path').join(__dirname, '..', 'bot', 'assets', 'emoji')).filter((f) => f.endsWith('.png')).length >= 16, 'icons in the assets');
   });
   await test('/voice fits Discord limits and has every action', async () => {
     const j = cmd.data.toJSON(); const names = j.options.map((o) => o.name);

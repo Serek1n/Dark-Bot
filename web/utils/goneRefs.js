@@ -1,4 +1,4 @@
-/** { field: id } of the settings that point to a channel or a role the server no longer has (js/ui.js marks the field). */
+/** { field: id } of the settings that point to a channel or a role the server no longer has (js/ui-select.js marks the field). */
 function goneRefs(settings, channels, roles) {
   const ch = new Set(channels.map((c) => c.id)); const ro = new Set(roles.map((r) => r.id));
   const out = {};

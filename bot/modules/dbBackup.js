@@ -35,6 +35,7 @@ function startDbBackup() {
   timer = setInterval(check, 60 * 60 * 1000);
   timer.unref?.();
   setTimeout(check, 2 * 60 * 1000).unref?.(); // not in the first seconds of a start
+  require('../utils/scheduler').registerStopHook('dbBackup', () => { clearInterval(timer); timer = null; });
 }
 
 module.exports = { startDbBackup, runBackup, lastDailyAt };

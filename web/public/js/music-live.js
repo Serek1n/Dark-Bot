@@ -52,7 +52,7 @@
     if (player) player.hidden = !now;
     if (idle) idle.hidden = Boolean(now);
     if (!now) { setText('where', ''); return; }
-    setText('where', '🔊 ' + (now.channel || '') + (now.playlist ? ' · плейлист «' + now.playlist + '»' : ''));
+    setText('where', (now.channel || '') + (now.playlist ? ' · плейлист «' + now.playlist + '»' : ''));
     setText('title', now.title || '');
     var cover = $('cover');
     if (cover) { if (now.thumbnail) { if (cover.getAttribute('src') !== now.thumbnail) cover.src = now.thumbnail; cover.hidden = false; } else cover.hidden = true; }
@@ -110,7 +110,7 @@
       .catch(function () { busy = false; say('Нет связи с панелью', true); return false; });
   }
 
-  // the forms of the player: sent in the background (a form with data-confirm is asked first by ui.js, then comes here)
+  // the forms of the player: sent in the background (a form with data-confirm is asked first by ui-modal.js, then comes here)
   root.querySelectorAll('[data-ml-form]').forEach(bindForm);
   document.querySelectorAll('#server [data-ml-form]').forEach(bindForm);
   function bindForm(f) {

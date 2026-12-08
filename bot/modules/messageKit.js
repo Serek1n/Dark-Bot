@@ -48,7 +48,7 @@ function cleanEmbed(raw, n) {
   const url = link(raw.url, 'ссылка заголовка'); if (url) e.url = url;
   const description = text(raw.description, LIMITS.description, 'описание'); if (description) e.description = description;
   const color = parseColor(raw.color);
-  if (color === undefined) throw new KitError(`${where}: цвет — напишите его как #e3a857.`);
+  if (color === undefined) throw new KitError(`${where}: цвет — напишите его как #9a93ff.`);
   if (color !== null) e.color = color;
   if (raw.author && typeof raw.author === 'object') {
     const name = text(raw.author.name, LIMITS.author, 'имя автора');
@@ -156,7 +156,7 @@ function cleanV2(list) {
       const kids = Array.isArray(c.components) ? c.components : [];
       if (!kids.length) throw new KitError(`${where(n)}: контейнер пустой — добавьте в него блоки.`);
       const color = parseColor(c.accent_color);
-      if (color === undefined) throw new KitError(`${where(n)}: цвет — напишите его как #e3a857.`);
+      if (color === undefined) throw new KitError(`${where(n)}: цвет — напишите его как #9a93ff.`);
       return { type: 17, ...(color !== null ? { accent_color: color } : {}), ...(c.spoiler ? { spoiler: true } : {}), components: kids.map((k, i) => one(k, `${n}.${i + 1}`, true)) };
     }
     throw new KitError(`${where(n)}: такой блок Discord не поддерживается.`);

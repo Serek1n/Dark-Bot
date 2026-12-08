@@ -175,9 +175,9 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
   });
 
   await test('panel: scripts in English for English pages, the language of the bot is saved with the default texts', async () => {
-    const js = await get('/js/ui.js?v=x-en'); const jsRu = await get('/js/ui.js?v=x');
+    const js = await get('/js/ui-nav.js?v=x-en'); const jsRu = await get('/js/ui-nav.js?v=x');
     assert(js.text.includes('Section or setting: shop, pause, swearing') && jsRu.text.includes('Раздел или настройка: магазин'), 'translated script');
-    const page = await get(`/dashboard/${G}/features`, 'en'); assert(page.text.includes('/js/ui.js?v=x-en'), 'English pages ask for English scripts');
+    const page = await get(`/dashboard/${G}/features`, 'en'); assert(page.text.includes('/js/ui-nav.js?v=x-en'), 'English pages ask for English scripts');
     const loc = await fetch(`${base}/dashboard/${G}/language`, { method: 'POST', body: new URLSearchParams({ language: 'en' }), redirect: 'manual' }).then((x) => x.headers.get('location'));
     assert(loc.includes('saved'));
     const s = await db.GuildSettings.findByPk(G);

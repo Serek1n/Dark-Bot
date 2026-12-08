@@ -9,6 +9,7 @@ const logger = require('../utils/logger');
 const { formatTerm } = require('../utils/duration');
 const tempRoles = require('./tempRoles');
 const { canSelfGive } = require('../utils/safeRole');
+const { fmtNum } = require('../../shared/time');
 
 const PREFIX = 'shop';
 const MAX_ITEMS = 25; // one select menu holds 25 options
@@ -18,7 +19,7 @@ const currencyField = (cur) => (CURRENCIES[cur] || CURRENCIES.coins).field;
 const currencyName = (settings, cur) => settings[(CURRENCIES[cur] || CURRENCIES.coins).nameKey];
 const cut = (t, n) => (String(t).length > n ? `${String(t).slice(0, n - 1)}…` : String(t));
 const unix = (d) => Math.floor(new Date(d).getTime() / 1000);
-const fmt = (n) => Math.trunc(Number(n) || 0).toLocaleString('ru-RU').replace(/\s/g, ' ');
+const fmt = (n) => fmtNum(Math.trunc(Number(n) || 0)).replace(/\s/g, ' ');
 
 /** Enabled items of a server, cheapest first within a currency (what members see). */
 async function listItems(guildId) {

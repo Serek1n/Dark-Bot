@@ -62,7 +62,7 @@ router.post('/:guildId/economy/grant', ensureGuildAccess, async (req, res) => {
     await MemberProfile.update({ [field]: sequelize.literal(`MAX(0, COALESCE(${field}, 0) + ${change})`) }, { where: { guildId, userId }, transaction: t });
     await ledger.record({ guildId, userId, currency: field === 'crystals' ? 'crystals' : 'coins', amount: change, kind: 'admin', otherId: req.user?.id || null, note: 'Панель' }, t);
   });
-  res.redirect(saved(guildId, 'economy', 'granted'));
+  res.redirect(saved(guildId, 'economy', 'bal_granted'));
 });
 
 router.post('/:guildId/economy', ensureGuildAccess, async (req, res) => {
@@ -181,7 +181,7 @@ router.post('/:guildId/economy-deals/codes', ensureGuildAccess, guard('economy-d
 });
 router.post('/:guildId/economy-deals/codes/:id/revoke', ensureGuildAccess, guard('economy-deals'), async (req, res) => {
   const ok = await econ('gifts').revoke(req.params.guildId, clampInt(req.params.id, 1, 2147483647, 0));
-  res.redirect(saved(req.params.guildId, 'economy-deals', ok ? 'revoked' : 'invalid'));
+  res.redirect(saved(req.params.guildId, 'economy-deals', ok ? 'code_revoked' : 'invalid'));
 });
 router.get('/:guildId/economy-deals/codes.csv', ensureGuildAccess, guard('economy-deals'), async (req, res) => {
   const codes = await econ('gifts').list(req.params.guildId, { limit: 5000 });

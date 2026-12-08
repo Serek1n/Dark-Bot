@@ -1,4 +1,6 @@
 const { GuildSettings } = require('../../db');
+require('../../shared/time'); // fmtDate / fmtNum for the templates
+require('../../shared/plural'); // countOf for the templates
 
 function clampInt(value, min, max, fallback) {
   const n = Math.trunc(Number(value));

@@ -13,7 +13,7 @@
       <% if (!botOnline) { %><div class="callout">Бот сейчас не в сети: завершить или перевыбрать розыгрыш можно, когда он запустится.</div><% } %>
       <div class="card">
         <% if (!giveaways.length) { %>
-          <p class="empty-state">Розыгрышей ещё не было. Начните первый в Discord: <code>/giveaway start</code>.</p>
+          <div class="empty-block compact"><p>Розыгрышей ещё не было. Начните первый в Discord: <code>/giveaway start</code>.</p></div>
         <% } else { %>
           <div class="gw-list">
           <% giveaways.forEach(({ g, entries, winners, reward }) => { const end = new Date(g.endsAt); const ch = channels.find(c => c.id === g.channelId); const host = users[g.hostId]; %>
@@ -21,7 +21,7 @@
               <div class="gw-main">
                 <div class="gw-title"><span class="gw-state"><%= g.ended ? 'Завершён' : 'Идёт' %></span><b><%= g.prize %></b><span class="muted"> · №<%= g.id %></span></div>
                 <div class="gw-meta">
-                  <span><%= g.ended ? 'Закончился' : 'Закончится' %> <time datetime="<%= end.toISOString() %>"><%= end.toLocaleString('ru-RU', { timeZone: process.env.TZ || 'Europe/Moscow', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) %></time></span>
+                  <span><%= g.ended ? 'Закончился' : 'Закончится' %> <time datetime="<%= end.toISOString() %>"><%= fmtDate(end, 'short') %></time></span>
                   <span>#<%= ch ? ch.name : 'канал удалён' %></span>
                   <span>Участников: <b><%= entries %></b></span>
                   <span>Победителей: <b><%= g.winnersCount %></b></span>

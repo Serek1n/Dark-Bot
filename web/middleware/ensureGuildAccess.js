@@ -14,7 +14,7 @@ async function withModules(req, res, next) {
       res.locals.mods = forViewer(moduleState(settings), res.locals.access); // a member with delegated rights sees his part
     } catch (_) { res.locals.mods = null; } // the page builds the list from its own settings; it still opens
     // the server's channels and roles for the lists on the page (grouped by category, with icons and role colours; see
-    // js/ui.js). Both are cached by discordApi, so this costs nothing on a page that asks for them anyway.
+    // js/ui-select.js). Both are cached by discordApi, so this costs nothing on a page that asks for them anyway.
     if (req.method === 'GET') {
       try {
         const api = require('../discordApi');

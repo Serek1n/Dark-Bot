@@ -10,9 +10,10 @@ const ledger = require('./ledger');
 const wallet = require('../wallet');
 const events = require('./events');
 const logger = require('../../utils/logger');
+const { fmtNum } = require('../../../shared/time');
 
 const PREFIX = 'egoal';
-const fmt = (n) => Number(n || 0).toLocaleString('ru-RU');
+const fmt = (n) => fmtNum(Number(n || 0));
 const bar = (part, whole) => { const k = whole ? Math.min(10, Math.floor((part / whole) * 10)) : 0; return '█'.repeat(k) + '░'.repeat(10 - k); };
 const unix = (d) => Math.floor(new Date(d).getTime() / 1000);
 

@@ -80,7 +80,7 @@
                 <div class="look-parts" data-look-parts>
                   <label class="msg-radio">
                     <input type="checkbox" name="<%= key %>_card" <%= s.card ? 'checked' : '' %> data-part="card" />
-                    <span><b><%= t.cardLabel %></b><small><%= key === 'voicePanel' ? 'Линейные значки DARK на кнопках вместо обычных эмодзи' : 'Картинка в цветах темы' %></small></span>
+                    <span><b><%= t.cardLabel %></b><small><%= key === 'voicePanel' ? 'Фирменные значки DARK на кнопках вместо обычных эмодзи' : 'Картинка в цветах темы' %></small></span>
                   </label>
                   <label class="msg-radio">
                     <input type="checkbox" name="<%= key %>_text" <%= s.text ? 'checked' : '' %> data-part="text" />
@@ -174,7 +174,7 @@
           </section>
 <% }; %>
 <% const musicMock = (mp, rows) => { %>
-                <div class="dc-msg" style="--dc-ac:<%= mp.themeColor ? accent : '#e3a857' %>" data-dc-music data-theme-accent="<%= accent %>">
+                <div class="dc-msg" style="--dc-ac:<%= mp.themeColor ? accent : '#9a93ff' %>" data-dc-music data-theme-accent="<%= accent %>">
                   <div class="dc-embed dc-v2<%= mp.style === 'v2_compact' ? ' is-compact' : '' %>" data-mp-card>
                     <div class="dc-body">
                       <div class="dc-v2-head">
@@ -250,7 +250,7 @@
               <% hexField('status_success', 'Успех', v2.palette.success === AP.STATUS_DEFAULTS.success ? '' : v2.palette.success, AP.STATUS_DEFAULTS.success, 'Готово, сохранено, выдано'); %>
               <% hexField('status_warning', 'Предупреждение', v2.palette.warning === AP.STATUS_DEFAULTS.warning ? '' : v2.palette.warning, AP.STATUS_DEFAULTS.warning, 'Нужно внимание'); %>
               <% hexField('status_danger', 'Ошибка', v2.palette.danger === AP.STATUS_DEFAULTS.danger ? '' : v2.palette.danger, AP.STATUS_DEFAULTS.danger, 'Не получилось, нет прав'); %>
-              <% hexField('status_info', 'Информация', v2.palette.info, '#e3a857', 'Справка, профиль, списки'); %>
+              <% hexField('status_info', 'Информация', v2.palette.info, '#9a93ff', 'Справка, профиль, списки'); %>
               <% hexField('status_mod', 'Модерация', v2.palette.mod, '#5cb98a', 'Ответы команд /mod'); %>
             </section>
 
@@ -450,7 +450,7 @@
 
           <section class="card look-target set-section" id="look-giveaways">
             <% head(AP.BY_KEY.get('giveaways')); %>
-            <% hexField('giveaways_color', 'Цвет розыгрыша', look.targets.giveaways.color, '#e3a857', 'Пока идёт приём участников; у итога — нейтральный тёмный'); %>
+            <% hexField('giveaways_color', 'Цвет розыгрыша', look.targets.giveaways.color, '#9a93ff', 'Пока идёт приём участников; у итога — нейтральный тёмный'); %>
           </section>
 <% } %>
 <% if (tab === 'appearance-mod') { %>

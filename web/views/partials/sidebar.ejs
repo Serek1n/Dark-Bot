@@ -1,6 +1,6 @@
 <%# Panel navigation, built from the modules (web/modules.js): "Главная", "Модули ▾" — every module by group, with a switch
    for each — and "Обновления". The side menu (the "≡" drawer on narrow screens) lists the four groups and, apart from
-   them, «Настройки панели». Under the top bar a strip of the groups; scrolled down, it moves into the top bar (js/ui.js).
+   them, «Настройки панели». Under the top bar a strip of the groups; scrolled down, it moves into the top bar (js/ui-nav.js).
    The search (Ctrl+K) reads the links with a title in .nd-nav, so every page of every module is listed there. %>
 <% const M = locals.M || global.__darkModules;
    const mods = locals.mods || M.moduleState(locals.settings);
@@ -28,7 +28,7 @@
     </a>
     <% const pageTitle = (curMods[0] && (M.PAGE_LABELS[active] ? curMods[0].title + ' · ' + M.PAGE_LABELS[active] : curMods[0].title)) || M.PAGE_TITLES[active] || ''; %>
     <% if (pageTitle) { %><span class="tb-page" aria-hidden="true"><%= pageTitle %></span><% } %>
-    <nav class="tb-dock" aria-label="Разделы модуля" aria-hidden="true"></nav><%# filled from the page's .mh-tabs (js/ui.js) %>
+    <nav class="tb-dock" aria-label="Разделы модуля" aria-hidden="true"></nav><%# filled from the page's .mh-tabs (js/ui-nav.js) %>
     <nav class="tb-groups" aria-label="Разделы панели">
       <% if (seeHome) { %><a href="/dashboard/<%= gid %>" class="tb-group<%= active === 'overview' ? ' is-on' : '' %>"<%- active === 'overview' ? ' aria-current="page"' : '' %>>Главная</a><% } %>
       <button type="button" class="tb-group tb-mods<%= (inModule && !curMods[0].system) || active === 'features' ? ' is-on' : '' %>" data-mods-open aria-expanded="false" aria-controls="modsMenu">Модули <span class="tb-count" data-mods-count><%= mods.on %></span><svg width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8l4 4 4-4"/></svg></button>
@@ -164,13 +164,13 @@
   <% }) %>
 </div>
 
-<%# «Права доступа»: what this viewer may send (js/ui.js locks the forms that need a right he lacks) %>
+<%# «Права доступа»: what this viewer may send (js/ui-forms.js locks the forms that need a right he lacks) %>
 <% if (acc && !acc.full) { %><script type="application/json" id="panel-access"><%- JSON.stringify({ scopes: acc.scopes, ...M.accessForClient() }).replace(/</g, '\\u003c') %></script><% } %>
 
 <%# the modules for /js/modules.js: names, commands and what depends on what (for the "switch off?" window) %>
 <script type="application/json" id="mods-data"><%- JSON.stringify(mods.list.map((m) => ({ key: m.key, title: m.title, on: m.on, switchable: m.switchable, depends: m.depends, commands: m.commands }))).replace(/</g, '\\u003c') %></script>
 
-<%# the server's channels and roles, for grouping and colouring the lists on the page (js/ui.js) %>
+<%# the server's channels and roles, for grouping and colouring the lists on the page (js/ui-select.js) %>
 <% if (locals.entities) { %><script type="application/json" id="guild-entities"><%- JSON.stringify(entities).replace(/</g, '\\u003c') %></script><% } %>
 
 <%# texts of the errors a page may report, read by /js/panel.js (no inline scripts: the page's policy forbids them) %>

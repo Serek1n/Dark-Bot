@@ -1,9 +1,10 @@
 /* Theme tokens, light theme, scales */
 /* ============================================================
    Dark Dashboard — design tokens
-   A night-watch control panel: cool near-black base, one warm
-   ember accent used sparingly, serif display type for character,
-   monospace for data read-outs.
+   A calm control panel: a cool near-black base (a light theme with the same names), one violet accent #9a93ff
+   (--ember, light: #4338ca) used sparingly, Manrope for all text with tabular figures for numbers, and a real monospace
+   only for code, keys, IDs and prefixes. Amber #e3a857 is the warning colour (--warning), gold is for rewards.
+   Corners: 8 for controls (--r-control), 12 for cards and blocks (--r-container), 16 for windows and drawers (--r-modal).
    ============================================================ */
 
 :root {
@@ -39,9 +40,35 @@
 
   --font-display: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-ui: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-mono: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, Consolas, monospace; /* code, keys, IDs, prefixes */
+  --font-num: var(--font-ui); /* numbers in read-outs: Manrope with tabular figures (body sets tabular-nums) */
 
-  --radius: 8px; /* = --r-8 */
+  /* colours the light theme gives its own values */
+  --bg-input: var(--ink);
+  --warning: #e3a857;
+  --warning-tint: rgba(227, 168, 87, 0.14);
+  --card-sheen: rgba(255, 255, 255, 0.028);
+  --card-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 18px 40px -26px rgba(0, 0, 0, 0.75);
+}
+
+/* The roles of the layers (one dictionary: these are the names for new code; the older ones are the same values),
+   corners, widths and the focus ring. Built from the tokens above, so they follow the theme by themselves. */
+:root {
+  --bg-canvas: var(--ink);
+  --bg-surface: var(--panel);
+  --bg-elevated: var(--panel-raised);
+  --border-subtle: var(--hairline);
+  --accent: var(--ember);
+  --text-primary: var(--paper);
+  --text-secondary: var(--fog);
+  --text-muted: var(--fog-dim);
+  /* corners: three sizes for everything */
+  --r-control: 8px;   /* inputs, selects, buttons, small tags, filter rows */
+  --r-container: 12px; /* cards, number tiles, settings sections, nested blocks */
+  --r-modal: 16px;    /* windows, drawers, menus and popovers of the search */
+  --w-form: 920px;
+  --w-table: 1200px;
+  --focus-ring: 0 0 0 3px var(--ember-tint-strong);
 }
 
 /* Scales and fixed colours: the same in both themes.
@@ -109,6 +136,9 @@
   --soft: rgba(20, 24, 40, 0.03);
   --legal-text: #3a3d47;
   --gold: #946300; --silver: #5b6070; --bronze: #99542a;
+  --bg-input: #ffffff; --warning: #8a5a00; --warning-tint: #fbf0dc;
+  --card-sheen: rgba(255, 255, 255, 0);
+  --card-shadow: 0 1px 2px rgba(20, 24, 40, 0.05), 0 12px 28px -22px rgba(20, 24, 40, 0.25);
   color-scheme: light;
 }
 

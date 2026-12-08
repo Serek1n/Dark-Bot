@@ -92,7 +92,7 @@ const assert = require('assert');
       assert(html.includes('layoutOf(locals.active)'), `${f}: the page names its grid (.layout-form / .layout-wide / .layout-split-custom)`);
       assert.strictEqual((html.match(/<main\b/g) || []).length, 1, `${f}: one main`);
     }
-    const ui = fs.readFileSync(path.join(__dirname, '..', 'web', 'public', 'js', 'ui.js'), 'utf8');
+    const ui = ['ui-select', 'ui-nav', 'ui-modal', 'ui-forms', 'ui-tables'].map((n) => require('fs').readFileSync(require('path').join(__dirname, '..', 'web', 'public', 'js', n + '.js'), 'utf8')).join('\n');
     assert(ui.includes("label:not([for])") && ui.includes('lab.htmlFor = field.id'), 'captions are tied to their fields');
     assert(ui.includes('role="combobox"') && ui.includes('aria-activedescendant') && ui.includes('opener.focus()'), 'search: announced results, focus goes back');
     const css = require('../web/styles').stylesheet().text;

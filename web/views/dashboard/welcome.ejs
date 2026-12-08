@@ -18,7 +18,7 @@
             <div class="set-ctl"><select id="welcomeChannelId" name="welcomeChannelId">
               <option value="">Не приветствовать</option>
               <% channels.filter(c => c.type === 0 || c.type === 5).forEach(c => { %><option value="<%= c.id %>" <%= settings.welcomeChannelId === c.id ? 'selected' : '' %>>#<%= c.name %></option><% }) %>
-              <% if (settings.welcomeChannelId && !channels.some((c) => c.id === settings.welcomeChannelId)) { %><option value="<%= settings.welcomeChannelId %>" selected data-gone>⚠️ Удалённый канал (ID: <%= settings.welcomeChannelId %>)</option><% } %>
+              <% if (settings.welcomeChannelId && !channels.some((c) => c.id === settings.welcomeChannelId)) { %><option value="<%= settings.welcomeChannelId %>" selected data-gone>Удалённый канал (ID: <%= settings.welcomeChannelId %>)</option><% } %>
             </select></div>
           </div>
           <div class="set-row" data-depends="welcomeChannelId">
@@ -41,7 +41,7 @@
             <div class="set-ctl"><select id="leaveChannelId" name="leaveChannelId">
               <option value="">Не прощаться</option>
               <% channels.filter(c => c.type === 0 || c.type === 5).forEach(c => { %><option value="<%= c.id %>" <%= settings.leaveChannelId === c.id ? 'selected' : '' %>>#<%= c.name %></option><% }) %>
-              <% if (settings.leaveChannelId && !channels.some((c) => c.id === settings.leaveChannelId)) { %><option value="<%= settings.leaveChannelId %>" selected data-gone>⚠️ Удалённый канал (ID: <%= settings.leaveChannelId %>)</option><% } %>
+              <% if (settings.leaveChannelId && !channels.some((c) => c.id === settings.leaveChannelId)) { %><option value="<%= settings.leaveChannelId %>" selected data-gone>Удалённый канал (ID: <%= settings.leaveChannelId %>)</option><% } %>
             </select></div>
           </div>
           <div class="set-row stacked" data-depends="leaveChannelId">

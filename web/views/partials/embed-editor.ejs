@@ -6,7 +6,7 @@
 <div class="embed-editor" data-embed-editor="<%= prefix %>" data-pv-grid="embed">
   <label class="checkbox-row">
     <input type="checkbox" name="<%= prefix %>_on" <%= E.on ? 'checked' : '' %> data-embed-toggle />
-    <span>Оформить как эмбед (рамка с заголовком, цветом и картинкой)<% if (locals.hint) { %><small class="hint" style="display:block;margin-top:2px"><%= hint %></small><% } %></span>
+    <span>Оформить как эмбед (рамка с заголовком, цветом и картинкой)<% if (locals.hint) { %><small class="hint d-block mt-2"><%= hint %></small><% } %></span>
   </label>
   <div class="embed-fields" <%= E.on ? '' : 'hidden' %>>
     <div class="fld-pair">
@@ -26,7 +26,7 @@
     </div>
     <div class="fld-pair">
       <div class="fld"><label>Подпись внизу</label><input type="text" name="<%= prefix %>_footer" maxlength="2048" value="<%= E.footer || '' %>" data-ef="footer" /></div>
-      <label class="checkbox-row" style="align-self:end"><input type="checkbox" name="<%= prefix %>_timestamp" <%= E.timestamp ? 'checked' : '' %> data-ef="timestamp" /><span>Дата и время отправки</span></label>
+      <label class="checkbox-row self-end"><input type="checkbox" name="<%= prefix %>_timestamp" <%= E.timestamp ? 'checked' : '' %> data-ef="timestamp" /><span>Дата и время отправки</span></label>
     </div>
     <p class="hint">Заменители работают во всех полях эмбеда.</p>
   </div>

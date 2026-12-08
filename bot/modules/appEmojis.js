@@ -41,4 +41,23 @@ const emoji = (icon, fallback) => ready.get(icon) || fallback;
 /** For a text: <:dark_x:id>, or the fallback. */
 const inline = (icon, fallback) => { const e = ready.get(icon); return e ? `<:${e.name}:${e.id}>` : fallback; };
 
-module.exports = { ensureAppEmojis, emoji, inline, ready, _set: (icon, e) => ready.set(icon, e) };
+// The ordinary emoji each icon stands in for: code keeps writing the plain emoji, and buttons and texts get the bot's own
+// icon once it is uploaded (a server's own emojis from «Оформление» are never touched — they are not in this list).
+const STAND_IN = {
+  '▶️': 'play', '⏸️': 'pause', '⏭️': 'skip', '⏮️': 'prev', '⏹️': 'stop', '📜': 'queue', '🔉': 'volume', '🔊': 'volume',
+  '🔀': 'shuffle', '🔁': 'loop', '🔂': 'loop_one', '💾': 'save', '➡️': 'next', '⬅️': 'back',
+  '🎫': 'ticket', '🔒': 'lock', '⏳': 'hourglass', '🎉': 'giveaway', '🎁': 'gift', '🏆': 'trophy', '📊': 'chart',
+  '✅': 'success', '❌': 'error', '⚠️': 'warn', '🔕': 'bell_off', '🏅': 'achievement', '🛠️': 'setup', '🗳️': 'poll', 'ℹ️': 'info'
+};
+/** A button's emoji for a plain one: the bot's icon when it is ready, else { name: the plain emoji }. */
+const forButton = (plain) => (STAND_IN[plain] && ready.get(STAND_IN[plain])) || { name: plain };
+/** The same for a text. */
+const forText = (plain) => (STAND_IN[plain] ? inline(STAND_IN[plain], plain) : plain);
+/** A text that starts with the mark of `plain` (the plain emoji or its icon) and a space: the rest, else null. */
+function afterMark(text, plain) {
+  const s = String(text || '');
+  for (const m of [plain, forText(plain)]) if (s.startsWith(m + ' ')) return s.slice(m.length + 1);
+  return null;
+}
+
+module.exports = { ensureAppEmojis, emoji, inline, forButton, forText, afterMark, STAND_IN, ready, _set: (icon, e) => ready.set(icon, e) };

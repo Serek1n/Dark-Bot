@@ -2,6 +2,7 @@
 // and whether the bot is connected to Discord right now.
 const { versionInfo, formatUptime } = require('../../bot/utils/version');
 const { getClient } = require('../botBridge');
+const { fmtDate } = require('../../shared/time');
 
 // Read on every page (the side menu shows it): the build date is formatted once — Intl is the slow part; the rest is
 // read fresh, so «the bot is online» is never stale.
@@ -12,7 +13,7 @@ function systemInfo() {
   const ping = client?.ws?.ping;
   if (v.date !== builtFor) {
     builtFor = v.date;
-    builtText = v.date ? v.date.toLocaleString('ru-RU', { timeZone: process.env.TZ || 'Europe/Moscow', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : null;
+    builtText = v.date ? fmtDate(v.date, 'dayTime') : null;
   }
   return {
     ...v,

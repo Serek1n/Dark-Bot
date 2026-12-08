@@ -149,7 +149,7 @@ router.post('/:guildId/shop/terms/:id/revoke', ensureGuildAccess, async (req, re
     if (status !== 404) return res.redirect(saved(guildId, 'shop', 'revokefail')); // 404: the member left or the role is gone
   }
   await row.destroy();
-  res.redirect(saved(guildId, 'shop', 'revoked'));
+  res.redirect(saved(guildId, 'shop', 'role_revoked'));
 });
 
 module.exports = router;

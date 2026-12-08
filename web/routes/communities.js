@@ -7,6 +7,7 @@ const router = express.Router();
 const cm = () => require('../../bot/modules/communities');
 const voteLimit = rateLimit({ windowMs: 60 * 1000, max: 20, message: 'Слишком много запросов. Подождите минуту.' });
 const visitor = (req) => req.user?.id || require('crypto').createHash('sha256').update(String(req.ip)).digest('hex').slice(0, 16);
+require('../../shared/time'); // fmtDate / fmtNum for the templates
 
 router.get('/', async (req, res) => {
   const f = {

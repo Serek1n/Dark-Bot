@@ -10,6 +10,7 @@ const coins = () => require('../../bot/modules/darkCoins');
 const shop = () => require('../../bot/modules/telegramShop');
 const rub = () => require('../../bot/modules/rubShop');
 const db = () => require('../../db');
+require('../../shared/time'); // fmtDate / fmtNum for the templates
 const limit = rateLimit({ windowMs: 60 * 1000, max: 15, message: 'Слишком много запросов. Подождите минуту.' });
 const back = (q) => `/wallet${q ? `?${q}` : ''}`;
 

@@ -122,7 +122,7 @@
               <% channels.filter(c => c.type === 0 || c.type === 5).forEach(c => { %>
                 <option value="<%= c.id %>" <%= settings.levelUpChannelId === c.id ? 'selected' : '' %>>#<%= c.name %></option>
               <% }) %>
-              <% if (settings.levelUpChannelId && !channels.some(c => c.id === settings.levelUpChannelId)) { %><option value="<%= settings.levelUpChannelId %>" selected data-gone>⚠️ Удалённый канал (ID: <%= settings.levelUpChannelId %>)</option><% } %>
+              <% if (settings.levelUpChannelId && !channels.some(c => c.id === settings.levelUpChannelId)) { %><option value="<%= settings.levelUpChannelId %>" selected data-gone>Удалённый канал (ID: <%= settings.levelUpChannelId %>)</option><% } %>
             </select></div>
           </div>
           <div class="set-row">
@@ -179,7 +179,7 @@
             <tbody><% members.forEach((m, i) => { %><tr data-filter-text="<%= (m.name + ' ' + m.userId).toLowerCase() %>">
               <td class="num muted"><%= i + 1 %></td>
               <td><span class="person"><% if (m.avatar) { %><img src="<%= m.avatar %>" alt="" loading="lazy" /><% } else { %><span class="av-letter" aria-hidden="true"><%= String(m.name || '?').charAt(0).toUpperCase() %></span><% } %><span><%= m.name %><small class="muted mono"><%= m.userId %></small></span></span></td>
-              <td class="num"><%= m.level %></td><td class="num"><%= Number(track === 'voice' ? m.voiceXp || 0 : m.xp).toLocaleString('ru-RU') %></td><td class="num"><%= Number(m.messageCount || 0).toLocaleString('ru-RU') %></td><td class="num"><%= Math.round((Number(m.voiceSeconds) || 0) / 360) / 10 %></td>
+              <td class="num"><%= m.level %></td><td class="num"><%= fmtNum(Number(track === 'voice' ? m.voiceXp || 0 : m.xp)) %></td><td class="num"><%= fmtNum(Number(m.messageCount || 0)) %></td><td class="num"><%= Math.round((Number(m.voiceSeconds) || 0) / 360) / 10 %></td>
               <td class="row-act"><a class="btn btn-secondary btn-sm" href="/dashboard/<%= guild.id %>/leveling-data?user=<%= m.userId %>#adjust" data-drawer-open="adjust" data-fill-user="<%= m.userId %>" data-fill-name="<%= m.name %>">Изменить уровень</a></td>
             </tr><% }) %></tbody>
           </table></div>

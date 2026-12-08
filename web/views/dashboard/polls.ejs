@@ -11,7 +11,7 @@
         <p class="page-intro">Участники создают голосования командой <code>/poll</code>: вопрос, варианты через « | », срок. Здесь — кто может их создавать, правила, вид итогов и голосования, которые идут сейчас.</p>
       </div>
       <% const g = '/dashboard/' + guild.id; const roleItems = roles.map((r) => ({ id: r.id, label: r.name }));
-         const when = (d) => new Date(d).toLocaleString('ru-RU', { timeZone: settings.timezone || 'Europe/Moscow', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); %>
+         const when = (d) => fmtDate(d, 'num', settings); %>
       <div class="card">
         <h2>Голосования <span class="muted"><%= live %> идёт</span></h2>
         <div class="chips"><a class="chip <%= status === 'live' ? 'active' : '' %>" href="?status=live">Идут сейчас</a><a class="chip <%= status === 'ended' ? 'active' : '' %>" href="?status=ended">Завершённые</a></div>

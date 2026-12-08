@@ -164,7 +164,7 @@ router.post('/:guildId/achievements/grant', ensureGuildAccess, async (req, res) 
     const member = await guildObj.members.fetch(userId).catch(() => null);
     await ach().notify(guildObj, member, userId, [a], settings, null).catch(() => {});
   }
-  res.redirect(`/dashboard/${guildId}/achievements-members?user=${userId}&${got ? 'granted' : 'already'}=1`);
+  res.redirect(`/dashboard/${guildId}/achievements-members?user=${userId}&${got ? 'ach_granted' : 'ach_already'}=1`);
 });
 
 router.post('/:guildId/achievements/revoke', ensureGuildAccess, async (req, res) => {

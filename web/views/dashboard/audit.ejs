@@ -11,7 +11,7 @@
         <p class="page-intro">Каждое сохранение наказаний, автомодерации, оформления, мини-игр и прав доступа: кто, когда и что именно поменял. «Восстановить» вернёт раздел к виду до этого изменения — само восстановление тоже попадёт в журнал, его можно отменить.</p>
       </div>
       <% const g = '/dashboard/' + guild.id;
-         const when = (d) => new Date(d).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); %>
+         const when = (d) => fmtDate(d, 'numYear'); %>
       <% if (done === 'ok') { %><div class="callout" role="status">Версия восстановлена. Запись о восстановлении — первая в списке.</div><% } %>
       <% if (done === 'fail') { %><div class="callout callout-danger" role="alert">Не получилось восстановить: эта запись не хранит прежнюю версию.</div><% } %>
       <% if (done === 'denied') { %><div class="callout callout-danger" role="alert">Восстанавливать версии могут только владелец сервера и администраторы.</div><% } %>
@@ -22,9 +22,9 @@
       </nav>
 
       <% if (!entries.length) { %>
-        <div class="card empty-state">
+        <div class="card empty-block">
           <h2>Изменений пока нет</h2>
-          <p class="muted">Журнал начнёт заполняться со следующего сохранения<%= section ? ' в разделе «' + SECTIONS[section].title + '»' : '' %>.</p>
+          <p>Журнал начнёт заполняться со следующего сохранения<%= section ? ' в разделе «' + SECTIONS[section].title + '»' : '' %>.</p>
           <a class="btn" href="<%= g %>/<%= ({ mod: 'moderation-settings', automod: 'automod', appearance: 'appearance', fun: 'fun', quests: 'economy-quests', music: 'music', access: 'access' })[section] || 'moderation-settings' %>">Открыть настройки</a>
         </div>
       <% } %>

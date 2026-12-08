@@ -121,7 +121,7 @@
 /* Text boxes grow only downward: dragging the corner sideways pushed the field out of its card and the page scrolled sideways */
 textarea { resize: vertical; max-width: 100%; max-height: 70vh; box-sizing: border-box; }
 
-/* Number fields: the browser's grey arrows are replaced by the panel's own (web/public/js/ui.js → numberSteppers) */
+/* Number fields: the browser's grey arrows are replaced by the panel's own (web/public/js/ui-select.js → stepper) */
 input[type=number] { -moz-appearance: textfield; appearance: textfield; }
 input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .num-field { position: relative; display: block; }
@@ -148,7 +148,7 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .am-now::before { content: '→ '; color: var(--ember); font-weight: 600; }
 .am-idle textarea { opacity: .55; }
 
-/* Multi-select for channels and roles (ui.js multiPick): chosen items, search, a list with ticks */
+/* Multi-select for channels and roles (ui-select.js multiPick): chosen items, search, a list with ticks */
 .ms { position: relative; border: 1px solid var(--field-border); border-radius: var(--r-12); background: var(--soft); }
 .ms.open { border-color: var(--ember); }
 .ms-tokens { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 8px 0; min-height: 38px; cursor: text; }
@@ -177,3 +177,36 @@ input.ms-search:focus { outline: none; box-shadow: none; }
 .rule-cfg .pr-remove { margin-top: 14px; }
 .pr-add { margin-top: 14px; }
 .pr-add select { max-width: 420px; }
+
+/* Builder: Discord components ("Компоненты") */
+.v2-block { border-left: 3px solid var(--hairline); }
+.v2-block .v2-block { background: var(--soft); box-shadow: none; margin-top: 10px; }
+.v2-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.v2-head b { font-size: var(--fs-14); color: var(--paper); }
+.v2-head .me-tools { margin-left: auto; }
+.v2-item { display: grid; grid-template-columns: 1.4fr 1fr auto; gap: 8px; align-items: end; margin-bottom: 8px; }
+.v2-children { margin-top: 6px; }
+.v2-add { display: flex; flex-wrap: wrap; gap: 6px; }
+.v2-add-in { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--hairline); }
+.v2-add-btn { font-size: var(--fs-13); padding: 8px 12px; }
+.v2-add-title { font-size: var(--fs-12); font-weight: 600; color: var(--fog-dim); margin-bottom: 10px; }
+.v2-empty { color: var(--fog-dim); font-size: var(--fs-14); border-style: dashed; }
+.v2-root-add { margin-top: 14px; }
+[data-kind-show][hidden] { display: none !important; }
+@media (max-width: 640px) { .v2-item { grid-template-columns: 1fr auto; } .v2-item > div:first-child { grid-column: 1 / -1; } }
+/* preview of components, Discord's look */
+.dv-container { margin-top: 6px; max-width: 520px; background: var(--dc-surface); border: 1px solid var(--dc-deep); border-left: 4px solid transparent; border-radius: var(--r-8); padding: 14px 16px; }
+.dv-container.spoiler { filter: blur(0); position: relative; }
+.dv-container.spoiler::after { content: 'СПОЙЛЕР'; position: absolute; top: 8px; right: 10px; font-size: var(--fs-11); font-weight: 600; color: var(--dc-muted); letter-spacing: .05em; }
+.dv-text + .dv-text, .dv-container > * + * { margin-top: 8px; }
+.dv-sep { height: 4px; }
+.dv-sep.big { height: 16px; }
+.dv-sep.line { height: 1px; background: var(--dc-hover); margin: 6px 0; }
+.dv-sep.line.big { margin: 14px 0; }
+.dv-gallery { display: grid; gap: 4px; border-radius: var(--r-8); overflow: hidden; margin-top: 6px; max-width: 520px; }
+.dv-gallery.n2 { grid-template-columns: 1fr 1fr; } .dv-gallery.n3 { grid-template-columns: 2fr 1fr; } .dv-gallery.n4 { grid-template-columns: 1fr 1fr; }
+.dv-gallery img { width: 100%; height: 100%; max-height: 300px; object-fit: cover; display: block; background: var(--dc-deep); }
+.dv-gallery.n3 img:first-child { grid-row: span 2; }
+.dv-section { display: flex; gap: 14px; align-items: flex-start; justify-content: space-between; }
+.dv-section .dv-text { flex: 1; min-width: 0; }
+.dv-thumb { width: 84px; height: 84px; border-radius: var(--r-8); object-fit: cover; flex: 0 0 84px; }

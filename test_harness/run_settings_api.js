@@ -107,7 +107,7 @@ const schema = require('../shared/settingsSchema');
     const settings = { dataValues: { welcomeChannelId: '111111111111111111', leaveChannelId: '222222222222222222', autoRoleId: '333333333333333333', prefix: '!', levelUpChannelId: null } };
     const g = goneRefs(settings, [{ id: '111111111111111111' }], [{ id: '444444444444444444' }]);
     assert(JSON.stringify(g) === JSON.stringify({ leaveChannelId: { id: '222222222222222222', kind: 'channel' }, autoRoleId: { id: '333333333333333333', kind: 'role' } }), JSON.stringify(g));
-    const ui = require('fs').readFileSync(require('path').join(__dirname, '..', 'web', 'public', 'js', 'ui.js'), 'utf8');
+    const ui = ['ui-select', 'ui-nav', 'ui-modal', 'ui-forms', 'ui-tables'].map((n) => require('fs').readFileSync(require('path').join(__dirname, '..', 'web', 'public', 'js', n + '.js'), 'utf8')).join('\n');
     assert(ui.indexOf('data.gone') > -1 && ui.indexOf('data.gone') < ui.indexOf("document.querySelectorAll('.content select:not([multiple])')"), 'the «⚠️» option is added before the lists are dressed');
   });
 

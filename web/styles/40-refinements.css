@@ -53,7 +53,7 @@ td form .btn { width: auto; }
 .save-bar .btn { padding: 10px 18px; font-size: var(--fs-14); }
 .save-bar #sbSave { min-width: 190px; }
 body.has-save-bar .content { padding-bottom: 120px; }
-.sb-replaced { display: none !important; }
+.sb-replaced { display: none; }
 @media (max-width: 760px) {
   .save-bar { left: 0; right: 0; bottom: 0; width: auto; transform: translateY(100%); border-radius: var(--r-16) var(--r-16) 0 0; flex-direction: column; align-items: stretch; gap: 12px; padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); }
   .save-bar.show { transform: translateY(0); }
@@ -71,13 +71,13 @@ body.has-save-bar .content { padding-bottom: 120px; }
 .mini-list { display: flex; flex-direction: column; }
 .mini-row { display: flex; align-items: center; gap: 12px; padding: 10px 2px; border-bottom: 1px solid var(--hairline-soft); font-size: var(--fs-14); }
 .mini-row:last-child { border-bottom: none; }
-.mini-row .rk { width: 20px; text-align: center; font-family: var(--font-mono); color: var(--fog); font-size: var(--fs-13); }
+.mini-row .rk { width: 20px; text-align: center; font-family: var(--font-num); color: var(--fog); font-size: var(--fs-13); }
 .mini-row:nth-child(1) .rk { color: var(--gold); }
 .mini-row:nth-child(2) .rk { color: var(--silver); }
 .mini-row:nth-child(3) .rk { color: var(--bronze); }
 .mini-row .person { flex: 1; min-width: 0; }
 .mini-row .badge { flex-shrink: 0; }
-.mini-row .val { font-family: var(--font-mono); font-size: var(--fs-13); color: var(--fog); white-space: nowrap; }
+.mini-row .val { font-family: var(--font-num); font-size: var(--fs-13); color: var(--fog); white-space: nowrap; }
 .mini-row .when { font-size: var(--fs-12); color: var(--fog-dim); white-space: nowrap; }
 .card-link { display: inline-block; margin-top: 12px; font-size: var(--fs-13); color: var(--ember); }
 .card-link:hover { color: var(--ember-hover); }

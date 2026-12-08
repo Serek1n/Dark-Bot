@@ -4,7 +4,7 @@
   <h2>Изменить уровень участника</h2>
   <p class="set-help">Участник окажется в начале нужного уровня, роли за уровни обновятся сразу. Кристаллы за такое изменение не выдаются.</p>
   <% if (locals.adjusted) { %>
-    <div class="hint" role="status" style="color:var(--ember);margin-bottom:6px;">
+    <div class="hint c-accent mb-8" role="status">
       <%= adjusted.name %>: уровень <%= adjusted.from %> → <%= adjusted.to %>.
       <%= adjusted.roles === 'ok' ? 'Роли обновлены.' : adjusted.roles === 'fail' ? 'Роли обновить не удалось: проверьте, что роль бота стоит выше ролей за уровни.' : '' %>
     </div>

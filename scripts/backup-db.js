@@ -5,7 +5,34 @@
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
 const fs = require('fs');
 const path = require('path');
-const sqlite3 = require('sqlite3');
+
+/**
+ * VACUUM INTO `out`: with the native sqlite3 package when it is installed, else with Node's own node:sqlite (Node 22+),
+ * so a copy is made even where the native module did not build. Resolves, or rejects with the error.
+ */
+function vacuumInto(file, out) {
+  let sqlite3 = null;
+  try { sqlite3 = require('sqlite3'); } catch { /* not built here: node:sqlite below */ }
+  if (sqlite3) {
+    return new Promise((resolve, reject) => {
+      const db = new sqlite3.Database(file, sqlite3.OPEN_READONLY, (err) => {
+        if (err) return reject(Object.assign(err, { open: true }));
+        db.configure('busyTimeout', 10000);
+        db.run('VACUUM INTO ?', [out], (e) => { db.close(); return e ? reject(e) : resolve('sqlite3'); });
+      });
+    });
+  }
+  return new Promise((resolve, reject) => {
+    let db;
+    try {
+      const { DatabaseSync } = require('node:sqlite');
+      try { db = new DatabaseSync(file, { readOnly: true }); } catch (err) { return reject(Object.assign(err, { open: true })); }
+      db.exec('PRAGMA busy_timeout = 10000');
+      db.prepare('VACUUM INTO ?').run(out);
+      resolve('node:sqlite');
+    } catch (e) { reject(e); } finally { try { db?.close(); } catch { /* closed */ } }
+  });
+}
 
 const root = path.join(__dirname, '..');
 const dbFile = path.resolve(root, process.env.DATABASE_PATH || './data/dark.sqlite');
@@ -18,12 +45,8 @@ if (!fs.existsSync(dbFile)) { console.log('База ещё не создана �
 fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
 const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
 const out = path.join(dir, `${path.basename(dbFile, '.sqlite')}-${stamp}-${label}.sqlite`);
-const db = new sqlite3.Database(dbFile, sqlite3.OPEN_READONLY, (err) => {
-  if (err) { console.error('Не удалось открыть базу:', err.message); process.exit(1); }
-  db.configure('busyTimeout', 10000);
-  db.run('VACUUM INTO ?', [out], (e) => {
-    db.close();
-    if (e) { console.error('Копия не сделана:', e.message); process.exit(1); }
+vacuumInto(dbFile, out).then(() => {
+  {
     try { fs.chmodSync(out, 0o600); } catch { /* best effort */ }
     // Daily copies and the copies made before an update are counted apart: a week of daily ones must not push out
     // the copy taken right before a version switch (and the other way round).
@@ -43,5 +66,8 @@ const db = new sqlite3.Database(dbFile, sqlite3.OPEN_READONLY, (err) => {
       } catch (copyErr) { console.error('Вторая копия не сделана:', copyErr.message); }
     }
     console.log(`Копия базы: ${path.relative(root, out)}`);
-  });
+  }
+}, (e) => {
+  console.error(e.open ? 'Не удалось открыть базу:' : 'Копия не сделана:', e.message);
+  process.exit(1);
 });

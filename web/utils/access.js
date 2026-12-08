@@ -6,7 +6,7 @@
 // bot (its cache, else Discord) and kept 45 seconds; a change of roles or leaving the server forgets them at once.
 //
 // Every address of the panel needs a scope: RULES below, read by ensureGuildAccess for every request (an address that
-// no rule names is refused to anyone without full access). The same table goes to the page (js/ui.js), which locks the
+// no rule names is refused to anyone without full access). The same table goes to the page (js/ui-forms.js), which locks the
 // forms the viewer may not send.
 const { Op } = require('sequelize'); // a package name: required once, not on every page
 const SNOW = /^\d{15,25}$/;
@@ -99,7 +99,7 @@ const RULES = [
   R(READ, /^\/moderation-case\/\d+$/, 'moderation.read'),
   R(WRITE, /^\/moderation-case\//, 'moderation.act'),
   R(WRITE, /^\/moderation(-punishments|-warnings|\/|$)/, 'moderation.act'),
-  R(ANY, /^\/automod$/, 'settings.core'),
+  R(ANY, /^\/automod(\/|$)/, 'settings.core'), // and its pictures: «Обучение», banned and allowed pictures
   R(READ, /^\/logs$/, 'logs.view'),
   R(WRITE, /^\/logs$/, 'settings.core'),
   // tickets
@@ -135,6 +135,7 @@ const RULES = [
   R(WRITE, /^\/api\/settings\/moderation\./, 'moderation.act'),
   R(WRITE, /^\/api\/settings\/tempVoice\./, 'tempvoice.manage'),
   R(WRITE, /^\/api\/settings\//, 'settings.core'),
+  R(WRITE, /^\/health\/fix$/, 'settings.core'), // «Проверка сервера»: fix what it found
   // everything else of the server's own setup
   R(ANY, /^\/(setup|settings|features|modules|language|config|welcome|welcome-rejoin|reaction-roles|interactive|custom-commands|alerts|events|server-stats|server-stats-channels|community|appearance(-levels|-achievements|-community|-fun|-voice|-mod)?|replacers|music|fun|reminders)(\/|$)/, 'settings.core')
 ];
@@ -146,7 +147,7 @@ function scopeFor(method, sub) {
   for (const [methods, re, scopes] of RULES) if (methods.split('|').includes(m) && re.test(p)) return scopes;
   return null;
 }
-/** The same table for the page (js/ui.js locks what the viewer may not send). */
+/** The same table for the page (js/ui-forms.js locks what the viewer may not send). */
 const rulesForClient = () => RULES.map(([methods, re, scopes]) => [methods, re.source, scopes]);
 
 const parseScopes = (v) => { try { const a = typeof v === 'string' ? JSON.parse(v) : v; return Array.isArray(a) ? a.filter((s) => SCOPE_KEYS.includes(s)) : []; } catch { return []; } };

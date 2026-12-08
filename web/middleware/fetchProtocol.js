@@ -8,7 +8,7 @@
 // The codes in a redirect's address that mean «refused»: the same as the error toasts of web/public/js/panel.js (a test
 // keeps both lists the same). Their texts live there; the client shows the text for `code`.
 const ERROR_CODES = [
-  'achlimit', 'already', 'invalid', 'nobot', 'revokefail', 'badterm', 'running', 'nomessage', 'rolenotallowed', 'noperm', 'isbot',
+  'achlimit', 'ach_already', 'warn_already', 'invalid', 'nobot', 'revokefail', 'badterm', 'running', 'nomessage', 'rolenotallowed', 'noperm', 'isbot',
   'notmember', 'toomany', 'badchannel', 'badlogin', 'tr_treasury', 'tr_nobody', 'tr_small', 'tr_channel', 'tr_post', 'tr_two',
   'tr_closed', 'goal_max', 'goal_channel', 'notplaying', 'offline', 'baduser', 'lognoforum', 'logperm', 'ssperm', 'ssmax', 'ssfail',
   'msgfail', 'msgpast', 'msgnoright', 'whfail', 'logfail', 'error'

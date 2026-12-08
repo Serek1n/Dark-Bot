@@ -2,7 +2,7 @@ const js = require('@eslint/js');
 const globals = require('globals');
 
 module.exports = [
-  { ignores: ['node_modules/**', 'data/**', 'web/public/**'] },
+  { ignores: ['node_modules/**', 'data/**', 'web/public/**/*.min.js', 'web/public/vendor/**'] },
   js.configs.recommended,
   {
     languageOptions: { ecmaVersion: 2023, sourceType: 'commonjs', globals: { ...globals.node } },
@@ -18,5 +18,11 @@ module.exports = [
   },
   // the word filter deliberately matches invisible and combining characters
   { files: ['bot/utils/profanity.js'], rules: { 'no-irregular-whitespace': 'off', 'no-misleading-character-class': 'off' } },
-  { files: ['test_harness/**'], rules: { 'no-unused-vars': 'off', 'no-undef': 'off' } }
+  { files: ['test_harness/**'], rules: { 'no-unused-vars': 'off', 'no-undef': 'off' } },
+  // the panel's own scripts: plain browser scripts (CSP 'self', defer), not modules
+  {
+    files: ['web/public/js/**/*.js'],
+    languageOptions: { ecmaVersion: 2020, sourceType: 'script', globals: { ...globals.browser } },
+    rules: { 'no-dupe-keys': 'error', 'no-undef': 'error' }
+  }
 ];

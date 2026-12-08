@@ -1,12 +1,12 @@
 // /playlist show on Discord Components V2: a container with the playlist's title and owner, six tracks a page (a link,
-// the author, when it was added, the album), a footer with the page, the number of tracks and plays, and ◀ ▶.
+// the author, when it was added, the album), a footer with the page, the number of tracks and plays, and the page arrows.
 // Paging buttons: plpage:prev:{playlistId}:{page} / plpage:next:{playlistId}:{page} (the page shown now).
 const { ButtonStyle } = require('discord.js');
 const { meta } = require('./trackMeta');
 const { T, payloadOf, esc, link } = require('./panelView');
 
 const PER_PAGE = 6;
-const ACCENT = 0xe3a857;
+const ACCENT = 0x9a93ff; // the brand violet (COLORS.primary)
 
 const pagesOf = (count) => Math.max(1, Math.ceil(count / PER_PAGE));
 const clampPage = (page, count) => Math.min(pagesOf(count), Math.max(1, Math.floor(Number(page) || 1)));
@@ -44,8 +44,8 @@ function renderPlaylistPage({ playlist, rows, page = 1, ownerName, ephemeral = f
   parts.push({ type: T.SEPARATOR, divider: true, spacing: 1 });
   parts.push({ type: T.TEXT, content: `-# ${at}/${pages} — у ${esc(ownerName, 60)} ${count} треков (${Number(playlist.plays) || 0} запусков)` });
   parts.push({ type: T.ROW, components: [
-    { type: T.BUTTON, style: ButtonStyle.Secondary, label: '◀', custom_id: `plpage:prev:${playlist.id}:${at}`, disabled: at <= 1 },
-    { type: T.BUTTON, style: ButtonStyle.Secondary, label: '▶', custom_id: `plpage:next:${playlist.id}:${at}`, disabled: at >= pages }
+    { type: T.BUTTON, style: ButtonStyle.Secondary, emoji: require('../appEmojis').forButton('⬅️'), custom_id: `plpage:prev:${playlist.id}:${at}`, disabled: at <= 1 },
+    { type: T.BUTTON, style: ButtonStyle.Secondary, emoji: require('../appEmojis').forButton('➡️'), custom_id: `plpage:next:${playlist.id}:${at}`, disabled: at >= pages }
   ] });
   return payloadOf([{ type: T.CONTAINER, accent_color: ACCENT, spoiler: false, components: parts }], { ephemeral });
 }

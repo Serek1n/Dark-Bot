@@ -69,14 +69,14 @@ const web = path.join(__dirname, '..', 'web');
     assert(/<div class="grp-wrap layout-wide">/.test(html), 'the strip is as wide as the page');
     const sys = await render('settings');
     assert(/is-cur is-system" data-grp-open="system"/.test(sys), 'the settings page is in «Настройки панели»');
-    const ui = fs.readFileSync(path.join(web, 'public/js/ui.js'), 'utf8');
+    const ui = ['ui-select', 'ui-nav', 'ui-modal', 'ui-forms', 'ui-tables'].map((n) => require('fs').readFileSync(require('path').join(__dirname, '..', 'web', 'public', 'js', n + '.js'), 'utf8')).join('\n');
     assert(ui.includes('IntersectionObserver') && ui.includes('var STEP = 12') && ui.includes('requestAnimationFrame') && ui.includes("'tb-docked'") && ui.includes('prefers-reduced-motion'), 'the scroll script');
     const css = require('../web/styles').stylesheet().text;
     assert(/prefers-reduced-motion: reduce\)\s*\{\s*html\.tb-docked \.tb-dock > \*/.test(css.replace(/\n/g, ' ')) || css.includes('html.tb-docked .tb-dock>*,html.tb-leaving'), 'no sliding with reduced motion');
     for (const kf of css.match(/@keyframes grp-[a-z]+\{[^@]*?\}\}/g) || []) assert(!/width|left|height|top|margin/.test(kf), 'the slide moves only transform and opacity: ' + kf);
   });
   await test('the scroll states of the top bar: docked going down past the module\'s tabs, undocked going up; a small jitter changes nothing', async () => {
-    const src = fs.readFileSync(path.join(web, 'public/js/ui.js'), 'utf8');
+    const src = ['ui-select', 'ui-nav', 'ui-modal', 'ui-forms', 'ui-tables'].map((n) => require('fs').readFileSync(require('path').join(__dirname, '..', 'web', 'public', 'js', n + '.js'), 'utf8')).join('\n');
     const start = src.indexOf('// --- The tabs of the current module in the top bar');
     const code = src.slice(start, src.indexOf('\n// --- ', start + 10) > 0 ? src.indexOf('\n// --- ', start + 10) : undefined);
     const classes = new Set(); let ioCb = null; const listeners = {}; let raf = [];

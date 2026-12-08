@@ -173,7 +173,8 @@ async function pollAll(client) {
 function startAlertPoller(client) {
   const minutes = Math.min(59, Math.max(1, Math.floor(Number(process.env.ALERT_POLL_INTERVAL_MINUTES) || 5)));
   const cronExpr = `*/${minutes} * * * *`;
-  cron.schedule(cronExpr, () => pollOnce(client).catch((err) => logger.error('Alert poll failed:', err.message)));
+  const task = cron.schedule(cronExpr, () => pollOnce(client).catch((err) => logger.error('Alert poll failed:', err.message)));
+  require('../../utils/scheduler').registerStopHook('alerts', () => task.stop());
   logger.info(`Alert poller scheduled every ${minutes} min`);
 }
 

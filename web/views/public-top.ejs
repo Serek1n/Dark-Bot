@@ -2,7 +2,6 @@
 <html lang="ru">
 <head><%- include('partials/head', { title: 'Рейтинг ' + guild.name }) %></head>
 <body>
-  <div class="night-sky"></div>
   <main class="public-top">
     <%- include('partials/page-tools') %>
     <header class="pt-head">
@@ -14,7 +13,7 @@
     </header>
     <div class="card">
       <% if (!rows.length) { %>
-        <p class="empty-state">Пока никто не попал в рейтинг.</p>
+        <%- include('partials/empty-state', { text: 'Пока никто не попал в рейтинг.', compact: true }) %>
       <% } else { %>
         <div class="toolbar">
           <input type="text" class="search" id="lbSearch" aria-label="Найти участника по имени" placeholder="Найти участника по имени" autocomplete="off" />
@@ -27,7 +26,7 @@
               <div class="person"><% if (r.user.avatar) { %><% if (r.user.avatar) { %><img src="<%= r.user.avatar %>" alt="" loading="lazy" /><% } else { %><span class="av-letter" aria-hidden="true"><%= String(r.user.name || '?').charAt(0).toUpperCase() %></span><% } %><% } %><span class="nm"><%= r.user.name %></span></div>
               <div class="lb-xp">
                 <div class="bar"><i style="width: <%= Math.min(100, Math.round(r.into / Math.max(1, r.need) * 100)) %>%"></i></div>
-                <div class="num"><%= r.xp.toLocaleString('ru-RU') %> XP</div>
+                <div class="num"><%= fmtNum(r.xp) %> XP</div>
               </div>
               <div class="lb-level"><b><%= r.level %></b><small>уровень</small></div>
             </div>
@@ -35,7 +34,7 @@
         </div>
       <% } %>
     </div>
-    <p class="hint" style="text-align:center;">Обновляется раз в минуту · Dark</p>
+    <p class="hint text-center">Обновляется раз в минуту · Dark</p>
       <%- include('partials/site-footer') %>
   </main>
   <script src="/js/public-top.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script>

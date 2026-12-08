@@ -11,9 +11,9 @@
         <p class="page-intro">Сколько участников, кто пришёл и ушёл, сколько пишут и сидят в голосе — по дням. Бот считает сам с момента включения модуля; день идёт по московскому времени.</p>
       </div>
       <% const g = '/dashboard/' + guild.id;
-         const f = (n) => (n === null || n === undefined ? '—' : Math.round(Number(n)).toLocaleString('ru-RU'));
+         const f = (n) => (n === null || n === undefined ? '—' : fmtNum(Math.round(Number(n))));
          const delta = members !== null && firstMembers ? members - firstMembers : null;
-         const dayName = (d) => { const [y, m, dd] = d.split('-'); return new Date(Date.UTC(+y, +m - 1, +dd)).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'UTC' }); };
+         const dayName = (d) => { const [y, m, dd] = d.split('-'); return fmtDate(Date.UTC(+y, +m - 1, +dd), 'dayMonth', 'UTC'); };
          const counted = hist.filter((d) => d.members || d.messages || d.joins || d.voiceMinutes).length; %>
 
       <nav class="ss-periods" aria-label="Период">
@@ -34,7 +34,7 @@
       </div>
 
       <% if (counted < 2) { %>
-        <div class="card ss-note"><p class="hint" style="margin:0">Статистика только начала собираться: графики заполнятся за несколько дней. Сообщения, приходы, уходы и время в голосе бот записывает раз в минуту.</p></div>
+        <div class="card ss-note"><p class="hint m-0">Статистика только начала собираться: графики заполнятся за несколько дней. Сообщения, приходы, уходы и время в голосе бот записывает раз в минуту.</p></div>
       <% } %>
 
       <div class="card"><%- chart.line({ id: 'ss-m', title: 'Участники', sub: 'на конец дня', days: hist, value: (d) => d.members }) %></div>
@@ -44,7 +44,7 @@
 
       <div class="card">
         <h2>Больше всех пишут<span class="sub">за всё время</span></h2>
-        <% if (!byMessages.length) { %><p class="empty-state">Появятся, когда участники начнут писать (считает модуль «Уровни»).</p><% } else { %>
+        <% if (!byMessages.length) { %><%- include('../partials/empty-state', { text: 'Появятся, когда участники начнут писать (считает модуль «Уровни»).', compact: true }) %><% } else { %>
           <ol class="ss-top"><% byMessages.forEach((r, i) => { const u = users[r.userId] || { name: r.userId }; %>
             <li><span class="ss-rank"><%= i + 1 %></span><% if (u.avatar) { %><img src="<%= u.avatar %>" alt="" width="28" height="28" loading="lazy" /><% } %><span class="ss-name"><%= u.name %></span><span class="ss-val"><%= f(r.messageCount) %></span></li>
           <% }) %></ol>
@@ -52,7 +52,7 @@
       </div>
       <div class="card">
         <h2>Больше всех в голосе<span class="sub">за всё время, часов</span></h2>
-        <% if (!byVoice.length) { %><p class="empty-state">Появятся, когда участники посидят в голосовых каналах.</p><% } else { %>
+        <% if (!byVoice.length) { %><%- include('../partials/empty-state', { text: 'Появятся, когда участники посидят в голосовых каналах.', compact: true }) %><% } else { %>
           <ol class="ss-top"><% byVoice.forEach((r, i) => { const u = users[r.userId] || { name: r.userId }; %>
             <li><span class="ss-rank"><%= i + 1 %></span><% if (u.avatar) { %><img src="<%= u.avatar %>" alt="" width="28" height="28" loading="lazy" /><% } %><span class="ss-name"><%= u.name %></span><span class="ss-val"><%= f(r.voiceSeconds / 3600) %></span></li>
           <% }) %></ol>
@@ -63,7 +63,7 @@
         <h2>О сервере</h2>
         <dl class="ss-facts">
           <% if (live) { %>
-            <div><dt>Создан</dt><dd><%= new Date(live.createdTimestamp).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }) %></dd></div>
+            <div><dt>Создан</dt><dd><%= fmtDate(live.createdTimestamp, 'date') %></dd></div>
             <div><dt>Люди / боты</dt><dd><%= split && split.exact ? f(live.memberCount - split.bots) + ' / ' + f(split.bots) : '—' %></dd></div>
             <div><dt>Бусты</dt><dd><%= f(live.premiumSubscriptionCount || 0) %> · уровень <%= live.premiumTier || 0 %></dd></div>
             <div><dt>Каналы</dt><dd><%= f(live.channels.cache.filter((c) => c.type !== 4).size) %></dd></div>

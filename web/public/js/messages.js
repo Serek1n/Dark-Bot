@@ -12,7 +12,7 @@
   // ---------- state ----------
   var blankEmbed = function () { return { author: { name: '', url: '', icon_url: '' }, title: '', url: '', description: '', color: '', fields: [], image: { url: '' }, thumbnail: { url: '' }, footer: { text: '', icon_url: '' }, timestamp: '' }; };
   var state = { kind: 'classic', blocks: [], content: '', username: '', avatar_url: '', mentions: 'none', embeds: [], buttons: [] };
-  var savedId = 0; var scheduleId = 0; var loadedRef = '';
+  var savedId = 0; var scheduleId = 0;
 
   function normalizeEmbed(e) {
     var b = blankEmbed(); e = e || {};
@@ -154,7 +154,7 @@
         '<div class="me-group"><h3>Содержание</h3><div class="fld-pair">' + input(p + 'title', 'Заголовок', { max: 256 }) + input(p + 'url', 'Ссылка заголовка', { ph: 'https://' }) + '</div>' +
         input(p + 'description', 'Описание', { area: true, rows: 4, max: 4096 }) +
         '<div class="me-color"><label for="f-' + i + '-color">Цвет полосы</label><div class="msg-inline"><input type="color" data-color="' + i + '" value="' + (hexOk(e.color) ? (e.color[0] === '#' ? e.color : '#' + e.color) : '#9a93ff') + '" aria-label="Цвет" />' +
-        '<input type="text" id="f-' + i + '-color" data-k="' + p + 'color" value="' + esc(e.color) + '" placeholder="#e3a857" maxlength="7" class="me-hex" /></div></div></div>' +
+        '<input type="text" id="f-' + i + '-color" data-k="' + p + 'color" value="' + esc(e.color) + '" placeholder="#9a93ff" maxlength="7" class="me-hex" /></div></div></div>' +
         '<div class="me-group"><h3>Поля <span class="muted">' + e.fields.length + ' / 25</span></h3>' + fields +
         '<button type="button" class="btn btn-secondary" data-act="field-add" data-e="' + i + '" ' + (e.fields.length >= 25 ? 'disabled' : '') + '>+ Поле</button></div>' +
         '<div class="me-group"><h3>Картинки</h3><div class="fld-pair">' + input(p + 'image.url', 'Большая картинка', { ph: 'https://' }) + input(p + 'thumbnail.url', 'Миниатюра справа', { ph: 'https://' }) + '</div></div>' +
@@ -402,10 +402,6 @@
     }
     preview(); keepDraft();
   });
-  function copy(text, btn) {
-    var done = function () { var t = btn.textContent; btn.textContent = 'Скопировано'; setTimeout(function () { btn.textContent = t; }, 1500); };
-    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function () {}); else { var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { /* no clipboard */ } ta.remove(); }
-  }
 
   // ---------- send / edit / load ----------
   function send(edit) {

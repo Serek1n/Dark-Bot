@@ -2,12 +2,11 @@
 <html lang="ru">
 <head><%- include('../partials/head', { title: 'Платформа DARK' }) %></head>
 <body>
-  <div class="night-sky"></div>
   <main class="cm-page pf-page">
     <%- include('../partials/page-tools') %>
     <header class="cm-hero"><div><h1>Платформа DARK</h1><p class="page-intro">Только для владельцев платформы: модерация каталога, DARK Coins, платежи и цены.</p></div><a class="btn btn-secondary" href="/communities">Каталог</a></header>
-    <% const fmt = (n) => Number(n || 0).toLocaleString('ru-RU'); const name = (id) => (id ? (users[id] || { name: id }).name : '—');
-       const when = (d) => new Date(d).toLocaleString('ru-RU', { timeZone: process.env.TZ || 'Europe/Moscow', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+    <% const fmt = (n) => fmtNum(Number(n || 0)); const name = (id) => (id ? (users[id] || { name: id }).name : '—');
+       const when = (d) => fmtDate(d, 'numYear');
        const KIND = { grant: 'Начисление', revoke: 'Списание', promo: 'Продвижение', daily: 'Ежедневный бонус', vote: 'Голос', join: 'Вход из каталога', quest: 'Задание', top: 'Топ недели', purchase: 'Покупка', refund: 'Возврат' };
        const DONE = { 'paycheck-paid': 'Platega подтвердила оплату — монеты зачислены.', paycheck: 'Статус заказа сверен с Platega.', review: 'Решение по отзыву применено.', coins: 'Операция проведена.', dup: 'Эта операция уже была проведена — повтор ничего не изменил.', settings: 'Настройки сохранены.', pending: 'Решение по начислению принято.', frozen: 'Состояние кошелька изменено.', sp: 'Support Pack продлён.', moderated: 'Решение сохранено.', report: 'Жалоба закрыта.' };
        const STATE = { published: 'Опубликовано', pending: 'Ждёт проверки', hidden: 'Скрыто', blocked: 'Заблокировано' };
@@ -114,7 +113,7 @@
             <% Object.keys(STATE).forEach((k) => { if (!counts[k]) return; %><a href="/platform?tab=catalog&amp;state=<%= k %>"<%- state === k ? ' class="on" aria-current="true"' : '' %>><%= STATE[k] %> <span><%= counts[k] %></span></a><% }) %>
           </nav>
         <% } %>
-        <% if (!shown.length) { %><p class="empty-state">Каталог пуст.</p><% } else { %>
+        <% if (!shown.length) { %><%- include('../partials/empty-state', { text: 'Каталог пуст.', compact: true }) %><% } else { %>
           <div class="table-scroll"><table class="pf-table">
             <thead><tr><th>Сообщество</th><th>Состояние</th><th class="num">Голоса</th><th class="pf-act-col"><span class="sr-only">Действие</span></th></tr></thead>
             <tbody><% shown.forEach((c) => { const open = decide === c.id; const base = '/platform?tab=catalog' + (state ? '&state=' + state : ''); %><tr id="c-<%= c.id %>"<%- open ? ' class="pf-open"' : '' %>>
@@ -188,7 +187,7 @@
               <span class="muted"><%= frozen ? 'Кошелёк заморожен: награды отменяются, тратить нельзя.' : 'Заморозка: награды отменяются, тратить нельзя.' %></span>
               <button class="btn <%= frozen ? 'btn-secondary' : 'btn-danger' %>" type="submit"><%= frozen ? 'Разморозить' : 'Заморозить' %></button>
             </form>
-            <% if (spStatus) { const spDay = (d) => new Date(d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }); %>
+            <% if (spStatus) { const spDay = (d) => fmtDate(d, 'date'); %>
               <form method="post" action="/platform/support" class="pf-freeze pf-sp">
                 <input type="hidden" name="userId" value="<%= userId %>" />
                 <span class="muted">Support Pack: <%= spStatus.active ? 'действует до ' + spDay(spStatus.until) : (spStatus.alumni ? 'Support Alumni, закончился ' + spDay(spStatus.until) : 'нет') %>.</span>
@@ -201,14 +200,14 @@
         </div>
         <div class="card">
           <h2>Самые большие балансы</h2>
-          <% if (!top.length) { %><p class="empty-state">Пока ни у кого нет DARK Coins.</p><% } else { const max = Math.max(1, ...top.map((w) => Number(w.balance) || 0)); %>
+          <% if (!top.length) { %><%- include('../partials/empty-state', { text: 'Пока ни у кого нет DARK Coins.', compact: true }) %><% } else { const max = Math.max(1, ...top.map((w) => Number(w.balance) || 0)); %>
             <ol class="pf-top"><% top.forEach((w, i) => { %><li><a href="/platform?tab=coins&amp;user=<%= w.userId %>"><span class="pf-top-n"><%= i + 1 %></span><span class="pf-top-who"><%= String(w.userId).startsWith('g') ? 'Сервер ' + String(w.userId).slice(1) : name(w.userId) %></span><b><%= fmt(w.balance) %></b><span class="pf-top-bar" aria-hidden="true"><i style="width:<%= Math.max(2, Math.round((Number(w.balance) || 0) / max * 100)) %>%"></i></span></a></li><% }) %></ol>
           <% } %>
         </div>
       </div>
       <div class="card">
         <h2>Журнал DARK Coins<%= userId ? ' · ' + name(userId) : '' %></h2>
-        <% if (!log.length) { %><p class="empty-state">Операций ещё не было.</p><% } else { %>
+        <% if (!log.length) { %><%- include('../partials/empty-state', { text: 'Операций ещё не было.', compact: true }) %><% } else { %>
           <div class="table-scroll"><table class="pf-table">
             <thead><tr><th>№</th><th>Когда</th><th>Кому</th><th>Что</th><th class="num">Сумма</th><th class="num">Баланс после</th><th>Кто</th><th>Причина</th></tr></thead>
             <tbody><% log.forEach((t) => { %><tr><td class="muted">#<%= t.id %></td><td class="nowrap"><%= when(t.createdAt) %></td><td class="nowrap"><%= name(t.userId) %></td><td class="nowrap"><%= KIND[t.kind] || t.kind %></td><td class="num nowrap <%= t.amount > 0 ? 'pf-in' : 'pf-out' %>"><%= t.amount > 0 ? '+' : '' %><%= fmt(t.amount) %></td><td class="num nowrap"><%= fmt(t.balanceAfter) %></td><td class="nowrap"><%= name(t.actorId) %></td><td class="muted"><%= t.note || '' %></td></tr><% }) %></tbody>
@@ -218,7 +217,7 @@
       <% if (tg || orders.length) { %>
       <div class="card">
         <h2>Покупки за звёзды</h2>
-        <% if (!orders.length) { %><p class="empty-state">Оплаченных заказов ещё не было.</p><% } else { %>
+        <% if (!orders.length) { %><%- include('../partials/empty-state', { text: 'Оплаченных заказов ещё не было.', compact: true }) %><% } else { %>
           <div class="table-scroll"><table class="pf-table">
             <thead><tr><th>№</th><th>Кто</th><th class="num">Монет</th><th class="num">Звёзд</th><th>Оплачен</th></tr></thead>
             <tbody><% orders.forEach((o) => { %><tr><td class="muted">#<%= o.id %></td><td class="nowrap"><%= name(o.userId) %></td><td class="num"><%= fmt(o.coins) %></td><td class="num"><%= fmt(o.stars) %> ★</td><td class="nowrap"><%= o.paidAt ? when(o.paidAt) : '—' %></td></tr><% }) %></tbody>
@@ -272,7 +271,7 @@
           </form>
         </div>
         <% if (!payRows.length) { %>
-          <p class="empty-state"><%= pay.status !== 'all' || pay.user ? 'Таких заказов нет.' : 'Заказов в рублях ещё не было.' %></p>
+          <%- include('../partials/empty-state', { text: pay.status !== 'all' || pay.user ? 'Таких заказов нет.' : 'Заказов в рублях ещё не было.', compact: true }) %>
         <% } else { %>
           <div class="table-scroll"><table class="pf-table">
             <thead><tr><th>№</th><th>Создан</th><th>Покупатель</th><th>Почта</th><th>Тариф</th><th class="num">Монет</th><th class="num">Сумма</th><th>Статус</th><th>Оплачен</th><th>Платёж Platega</th><th></th></tr></thead>
@@ -297,7 +296,7 @@
           <% const pages = Math.max(1, Math.ceil(payTotal / 50)); if (pages > 1) { %>
             <div class="btn-row">
               <% if (pay.page > 0) { %><a class="btn btn-secondary" href="<%= pq({ pp: pay.page - 1 }) %>">← Новее</a><% } %>
-              <span class="muted" style="align-self:center">Страница <%= pay.page + 1 %> из <%= pages %></span>
+              <span class="muted self-center">Страница <%= pay.page + 1 %> из <%= pages %></span>
               <% if (pay.page < pages - 1) { %><a class="btn btn-secondary" href="<%= pq({ pp: pay.page + 1 }) %>">Старше →</a><% } %>
             </div>
           <% } %>

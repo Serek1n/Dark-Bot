@@ -14,6 +14,7 @@ const STRICT = ['off', 'notify', 'kick'];
 const db = () => require('../../db');
 const bridge = () => require('../../web/botBridge').getClient();
 const ap = () => require('./appeals');
+const { forText: mark } = require('./appEmojis');
 const err = (t) => new (ap().AppealError)(t);
 const flag = (v, def) => (v === undefined || v === null ? def : v !== false && v !== 0);
 
@@ -184,7 +185,7 @@ async function markRequest(pass, client, moderatorId) {
   const msg = ch?.messages ? await ch.messages.fetch(pass.modMessageId).catch(() => null) : null;
   if (!msg?.edit) return;
   const { EmbedBuilder } = require('discord.js');
-  const e = EmbedBuilder.from(msg.embeds[0] || {}).addFields({ name: 'Решение', value: `${pass.status === 'issued' ? '✅ Пропущен' : '❌ Отклонён'} — <@${moderatorId}>${pass.decisionReason ? `: ${pass.decisionReason}` : ''}` });
+  const e = EmbedBuilder.from(msg.embeds[0] || {}).addFields({ name: 'Решение', value: `${pass.status === 'issued' ? `${mark('✅')} Пропущен` : `${mark('❌')} Отклонён`} — <@${moderatorId}>${pass.decisionReason ? `: ${pass.decisionReason}` : ''}` });
   await msg.edit({ embeds: [e], components: [], allowedMentions: { parse: [] } }).catch(() => {});
 }
 
@@ -250,7 +251,7 @@ async function stranger(member, mains) {
   const main = member.client?.guilds?.cache?.get(s.guildId);
   const id = s.appealsChannelId || s.modLogChannelId;
   const ch = main && id ? main.channels.cache.get(id) || (await main.channels.fetch(id).catch(() => null)) : null;
-  await ch?.send?.({ content: `⚠️ На сервер апелляций зашёл <@${member.id}> (${member.id}) без пропуска и без действующего наказания.`, allowedMentions: { parse: [] } }).catch(() => {});
+  await ch?.send?.({ content: `${mark('⚠️')} На сервер апелляций зашёл <@${member.id}> (${member.id}) без пропуска и без действующего наказания.`, allowedMentions: { parse: [] } }).catch(() => {});
   return { legit: false, action: 'notified' };
 }
 
@@ -286,7 +287,7 @@ async function closeFor(guildId, userId, { reason = 'Апелляция одоб
       const m = await ag.members.fetch(userId).catch(() => null);
       if (m && c.roleId) await m.roles.remove(c.roleId, reason).catch(() => {});
       const thread = pass.threadId ? ag.channels?.cache?.get(pass.threadId) || (await client.channels?.fetch?.(pass.threadId).catch(() => null)) : null;
-      if (thread) { await thread.send?.({ content: `✅ ${reason}. Разбор закрыт.` }).catch(() => {}); await thread.setLocked?.(true).catch(() => {}); await thread.setArchived?.(true).catch(() => {}); }
+      if (thread) { await thread.send?.({ content: `${mark('✅')} ${reason}. Разбор закрыт.` }).catch(() => {}); await thread.setLocked?.(true).catch(() => {}); await thread.setArchived?.(true).catch(() => {}); }
       const others = await AppealGuildPass.count({ where: { userId: String(userId), appealGuildId: ag.id, status: 'joined', id: { [Op.ne]: pass.id }, guildId: { [Op.ne]: String(guildId) } } });
       if (m && c.kickOnDone && !others) await m.kick(reason).catch(() => {});
     }

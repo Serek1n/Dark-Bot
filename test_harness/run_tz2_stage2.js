@@ -244,7 +244,7 @@ const { makeUser, makeInteraction } = require('./mock');
     const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
     const cv = read('web/public/js/collection-mode.js');
     assert(/__cvGet = function/.test(cv) && /__cvSet = function/.test(cv) && /window\.darkCv = function/.test(cv) && /table\[data-ft\]/.test(cv), 'cv api');
-    assert(/name === '__lists'/.test(read('web/public/js/ui.js')), 'lists in the preset handler');
+    assert(/name === '__lists'/.test(['ui-select', 'ui-nav', 'ui-modal', 'ui-forms', 'ui-tables'].map((n) => require('fs').readFileSync(require('path').join(__dirname, '..', 'web', 'public', 'js', n + '.js'), 'utf8')).join('\n')), 'lists in the preset handler');
     const gp = read('web/public/js/guild-presets.js');
     assert(/\+ Создать пресет/.test(gp) && /Свой/.test(gp) && /Обновить из текущей формы/.test(gp), 'preset bar');
     const html = await (await fetch(base + '/moderation-punishments')).text();

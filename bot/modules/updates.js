@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { EmbedBuilder } = require('discord.js');
 const logger = require('../utils/logger');
+const { fmtDate } = require('../../shared/time');
 
 const FILE = path.join(__dirname, '..', '..', 'changelog.json');
 let cached = null;
@@ -39,7 +40,7 @@ function newerThan(lastId, max = 3) {
   return (i === -1 ? list : list.slice(0, i)).slice(0, max);
 }
 
-const dateRu = (d, lang = 'ru') => { const t = new Date(d); return Number.isNaN(t.getTime()) ? '' : t.toLocaleDateString(lang === 'en' ? 'en-US' : 'ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }); };
+const dateRu = (d, lang = 'ru') => { const t = new Date(d); return Number.isNaN(t.getTime()) ? '' : fmtDate(t, 'date', { lang }); };
 const bullets = (list) => list.map((x) => `• ${x}`).join('\n').slice(0, 1000);
 
 /** The message about one release. */

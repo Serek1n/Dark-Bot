@@ -34,7 +34,7 @@ function resultEmbed(poll, counts, look = mc.defaults('polls')) {
     const bar = look.barFull.repeat(Math.round(share / 10)) + look.barEmpty.repeat(10 - Math.round(share / 10));
     return `${best > 0 && counts[i] === best ? '🏆 ' : ''}${o.emoji} ${o.label}\n\`${bar}\` ${counts[i]} (${share}%)`;
   });
-  const e = embeds.baseEmbed(colorNum(look.resultColor, embeds.COLORS.neutral)).setTitle(`📊 ${poll.question} — итоги`).setDescription(`${lines.join('\n\n')}\n\nВсего голосов: **${total}**`);
+  const e = embeds.baseEmbed(colorNum(look.resultColor, embeds.COLORS.neutral)).setTitle(`${poll.question} — итоги`).setDescription(`${lines.join('\n\n')}\n\nВсего голосов: **${total}**`);
   if (look.footer) e.setFooter({ text: look.footer });
   return e;
 }
@@ -117,7 +117,7 @@ async function finish(client, poll) {
   }
   const embed = resultEmbed(poll, counts, look);
   if (message) {
-    await message.edit({ embeds: [embeds.baseEmbed(colorNum(look.color, embeds.COLORS.neutral)).setTitle(`📊 ${poll.question}`).setDescription('Голосование завершено.')], components: [], allowedMentions: { parse: [] } }).catch(() => {});
+    await message.edit({ embeds: [embeds.baseEmbed(colorNum(look.color, embeds.COLORS.neutral)).setTitle(poll.question).setDescription('Голосование завершено.')], components: [], allowedMentions: { parse: [] } }).catch(() => {});
     await message.reply({ embeds: [embed], allowedMentions: { parse: [] } }).catch(() => channel.send({ embeds: [embed] }).catch(() => {}));
   } else if (channel) {
     await channel.send({ embeds: [embed] }).catch(() => {});

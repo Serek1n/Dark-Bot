@@ -17,6 +17,7 @@ const logger = require('../utils/logger');
 class PayError extends Error {}
 const db = () => require('../../db');
 const coins = () => require('./darkCoins');
+const { fmtNum } = require('../../shared/time');
 let fetchImpl = (...a) => fetch(...a);
 
 const MAX_RUB = 10000; // one operation, set by the provider
@@ -76,7 +77,7 @@ async function setPackages(actorId, values) {
     const v = values[k] || {};
     const c = Math.trunc(Number(v.coins)); const r = Math.trunc(Number(v.rub));
     if (!(c >= 1 && c <= 1_000_000)) throw new PayError('Тариф: от 1 до 1 000 000 монет.');
-    if (!(r >= 1 && r <= MAX_RUB)) throw new PayError(`Цена тарифа — от 1 до ${MAX_RUB.toLocaleString('ru-RU')} ₽: больше одной операции платёжная система не принимает.`);
+    if (!(r >= 1 && r <= MAX_RUB)) throw new PayError(`Цена тарифа — от 1 до ${fmtNum(MAX_RUB)} ₽: больше одной операции платёжная система не принимает.`);
     cur[k] = { key: k, title: TITLE[k], coins: c, rub: r, on: Boolean(v.on) };
   }
   await db().PlatformSetting.upsert({ key: 'rub_packages', value: JSON.stringify(cur) });
@@ -111,7 +112,7 @@ async function api(method, path, body) {
  */
 async function createPayment(userId, choice) {
   const q = await quote(choice || {});
-  if (!(q.amount >= 1 && q.amount <= MAX_RUB)) throw new PayError(`Одна оплата — не больше ${MAX_RUB.toLocaleString('ru-RU')} ₽.`); // the provider's limit
+  if (!(q.amount >= 1 && q.amount <= MAX_RUB)) throw new PayError(`Одна оплата — не больше ${fmtNum(MAX_RUB)} ₽.`); // the provider's limit
   if (!coins().isWallet(userId) || String(userId).startsWith('g')) throw new PayError('Неверный пользователь.');
   // the buyer's contact goes with the order: needed for a refund or a dispute
   const email = await emailOf(userId);

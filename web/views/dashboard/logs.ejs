@@ -37,7 +37,7 @@
             <select name="logForumChannelId" id="logForum" required>
               <option value="">— не выбрано —</option>
               <% forums.forEach(c => { %>
-                <option value="<%= c.id %>" <%= settings.logForumChannelId === c.id ? 'selected' : '' %>>#<%= c.name %></option>
+                <option value="<%= c.id %>" <%= settings.logForumChannelId === c.id ? 'selected' : '' %>><%= c.name %></option>
               <% }) %>
           </select>
           </div>
@@ -73,7 +73,7 @@
           <% }) %>
         </div>
 
-        <h2 style="margin-top:26px;">Что не записывать<span class="sub">Действует на сообщения, файлы и голосовые каналы</span></h2>
+        <h2 class="mt-24">Что не записывать<span class="sub">Действует на сообщения, файлы и голосовые каналы</span></h2>
         <div class="rules">
           <label class="rule">
             <span class="rule-text"><b>Не записывать сообщения ботов и вебхуков</b><span>Правки, удаления и файлы от ботов не попадут в логи. Удобно, если на сервере много музыкальных или игровых ботов.</span></span>
@@ -83,7 +83,7 @@
         <label>Каналы, которые не записываются</label>
         <div class="pick" data-kind="channels">
           <% if (!logChannels.length) { %><span class="pick-empty">Каналов не найдено</span><% } %>
-          <% logChannels.forEach(c => { %><label data-group="<%= catOf(c) %>"><input type="checkbox" name="logIgnoreChannels" value="<%= c.id %>" <%= ignoreChannels.includes(c.id) ? 'checked' : '' %> /><span><%= c.type === 2 || c.type === 13 ? '🔊 ' : '#' %><%= c.name %></span></label><% }) %>
+          <% logChannels.forEach(c => { %><label data-group="<%= catOf(c) %>"><input type="checkbox" name="logIgnoreChannels" value="<%= c.id %>" <%= ignoreChannels.includes(c.id) ? 'checked' : '' %> /><span><%- (locals.M || global.__darkModules).channelIcon(c.type) %> <%= c.name %></span></label><% }) %>
         </div>
         <p class="hint">Например, канал с ботами или флудилка. Ветки внутри выбранного канала тоже не записываются. Не выбрано — записываются все каналы.</p>
         <label>Участники с этими ролями не записываются</label>

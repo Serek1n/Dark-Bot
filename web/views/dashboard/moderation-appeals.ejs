@@ -10,7 +10,7 @@
         <h1>Апелляции</h1>
         <p class="page-intro">Наказанные обжалуют наказание на сайте или прямо в личных сообщениях с ботом — даже если они забанены. Для бесед с командой можно подключить отдельный сервер апелляций. Одобренная апелляция снимает наказание сама; история наказаний остаётся.</p>
       </div>
-      <% const g = '/dashboard/' + guild.id; const when = (d) => new Date(d).toLocaleString('ru-RU', { timeZone: process.env.TZ || 'Europe/Moscow', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      <% const g = '/dashboard/' + guild.id; const when = (d) => fmtDate(d, 'num');
          const name = (id) => (users[id] || { name: id }).name;
          const kinds = AP.kindsOn(settings);
          const chip = { new: 'badge-note', review: 'badge-mute', info: 'badge-warn', approved: 'badge-unban', rejected: 'badge-ban' };
@@ -55,7 +55,7 @@
         </ol>
         <h3 class="econ-sub">Ссылка для участников</h3>
         <% if (panelUrl) { %><p class="ap-link"><code><%= panelUrl %>/appeals</code></p><% } else { %><p class="hint">Адрес сайта не задан (WEB_BASE_URL).</p><% } %>
-        <p class="hint" style="margin-top:0">Если личные сообщения закрыты, это отмечается в деле, а сайт работает всегда. Одному человеку — не больше 5 апелляций в сутки на всех серверах.</p>
+        <p class="hint mt-0">Если личные сообщения закрыты, это отмечается в деле, а сайт работает всегда. Одному человеку — не больше 5 апелляций в сутки на всех серверах.</p>
       </div>
       <% const agKinds = AG.cfgOf(settings).kinds; const MODE = { off: 'Выключен', instant: 'Сразу при наказании', moderator: 'По пропуску модератора' };
          const STRICTL = { off: 'Ничего не делать', notify: 'Сообщить модераторам', kick: 'Выгнать' }; %>
@@ -111,7 +111,7 @@
         <div class="card" id="passes">
           <h2>Пропуска на сервер апелляций<span class="sub">Запросы и выданные приглашения</span></h2>
           <% if (!passes.length) { %>
-            <p class="empty-state">Запросов пока не было. Наказанный просит пропуск кнопкой в личных сообщениях или на сайте.</p>
+            <%- include('../partials/empty-state', { text: 'Запросов пока не было. Наказанный просит пропуск кнопкой в личных сообщениях или на сайте.', compact: true }) %>
           <% } else { %>
             <div class="table-scroll"><table>
               <thead><tr><th>№</th><th>Кто</th><th>Наказание</th><th>Комментарий</th><th>Когда</th><th>Статус</th><th></th></tr></thead>
@@ -143,7 +143,7 @@
           <% Object.entries(ST).forEach(([k, l]) => { %><a class="chip <%= status === k ? 'active' : '' %>" href="<%= g %>/moderation-appeals?status=<%= k %>"><%= l %></a><% }) %>
         </div>
         <% if (!rows.length) { %>
-          <p class="empty-state">Здесь пусто.</p>
+          <%- include('../partials/empty-state', { text: 'Здесь пусто.', compact: true }) %>
         <% } else { %>
           <div class="table-scroll"><table>
             <thead><tr><th>№</th><th>Кто</th><th>Наказание</th><th>Объяснение</th><th>Подана</th><th>Статус</th><th>Решил</th><th></th></tr></thead>

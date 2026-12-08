@@ -26,6 +26,7 @@ const cm = () => require('./communities');
 const client = () => require('../../web/botBridge').getClient();
 const logger = () => require('../utils/logger');
 const sp = () => require('./supportPack');
+const { fmtNum } = require('../../shared/time');
 
 const TARIFFS = {
   off: { key: 'off', label: 'Выключено', slots: 0, everyHours: 0, sellPaid: false, desc: 'Бот не показывает другие серверы. Купить показы своего сервера за DARK Coins можно и так.' },
@@ -207,7 +208,7 @@ function showcaseOf(host, ads) {
     const cats = catsOf(c.categories).map((k) => cm().CATEGORY[k].label).join(' · ');
     const r = cm().rating(c);
     const e = new EmbedBuilder().setColor(0x5865f2).setTitle(String(c.name).slice(0, 100))
-      .setDescription(`${String(c.shortDesc || '').slice(0, 300)}\n\n${cats}${live.memberCount ? ` · ${Number(live.memberCount).toLocaleString('ru-RU')} участников` : ''}${r ? ` · ★ ${String(r).replace('.', ',')}` : ''}`)
+      .setDescription(`${String(c.shortDesc || '').slice(0, 300)}\n\n${cats}${live.memberCount ? ` · ${fmtNum(Number(live.memberCount))} участников` : ''}${r ? ` · ★ ${String(r).replace('.', ',')}` : ''}`)
       .setFooter({ text: market === 'paid' ? 'Реклама · Сообщества DARK' : 'Обмен рекламой · Сообщества DARK' });
     const icon = cm().iconUrl(c); if (icon) e.setThumbnail(icon);
     if (base) e.setURL(`${base}/communities/${c.id}`);
@@ -447,6 +448,7 @@ function start() {
   const run = () => tick().catch((err) => logger().warn(`Ads exchange: ${err.message}`));
   timer = setInterval(run, 10 * 60 * 1000); timer.unref?.();
   setTimeout(run, 60 * 1000).unref?.();
+  require('../utils/scheduler').registerStopHook('communityAds', () => { clearInterval(timer); timer = null; });
 }
 
 // ---- for the panel ----

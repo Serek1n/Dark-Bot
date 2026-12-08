@@ -12,11 +12,11 @@
       </div>
       <% const g = '/dashboard/' + guild.id; const fmt = (sec) => { const s = Math.max(0, Math.round(sec)); const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const r = String(s % 60).padStart(2, '0'); return h ? h + ':' + String(m).padStart(2, '0') + ':' + r : m + ':' + r; };
          const LOOP = { off: 'Повтор выключен', track: 'Повтор трека', queue: 'Повтор очереди', playlist: 'Повтор плейлиста' }; %>
-      <% if (fail) { %><div class="card mod-alert"><p style="margin:0"><b>Не получилось:</b> <%= fail %></p></div><% } %>
+      <% if (fail) { %><div class="card mod-alert"><p class="m-0"><b>Не получилось:</b> <%= fail %></p></div><% } %>
 
       <section class="card mus-now" id="live" data-music-live="<%= g %>" aria-labelledby="musNowH">
-        <h2 id="musNowH">Сейчас играет<span class="sub" data-ml="where"><% if (now) { %>🔊 <%= now.channel %><%= now.playlist ? ' · плейлист «' + now.playlist + '»' : '' %><% } %></span></h2>
-        <p class="empty-state" data-ml="idle"<%= now ? ' hidden' : '' %>>Сейчас ничего не играет. Зайдите в голосовой канал и напишите <code>/play</code> или <code>/playlist play</code> — плеер появится здесь сам.</p>
+        <h2 id="musNowH">Сейчас играет<span class="sub" data-ml="where"><% if (now) { %><%= now.channel %><%= now.playlist ? ' · плейлист «' + now.playlist + '»' : '' %><% } %></span></h2>
+        <div class="empty-block compact" data-ml="idle"<%= now ? ' hidden' : '' %>><p>Сейчас ничего не играет. Зайдите в голосовой канал и напишите <code>/play</code> или <code>/playlist play</code> — плеер появится здесь сам.</p></div>
         <div data-ml="player"<%= now ? '' : ' hidden' %>>
           <% const n = now || { title: '', position: 0, durationSec: 0, paused: false, loop: 'off', volume: 50, next: [], total: 0, more: 0, playlist: null };
              const pct = n.durationSec ? Math.min(100, (n.position / n.durationSec) * 100) : 0; %>
@@ -25,7 +25,7 @@
             <div class="mus-meta">
               <b data-ml="title"><%= n.title %></b>
               <div class="mus-bar" aria-hidden="true"><i data-ml="bar" style="width:<%= pct.toFixed(1) %>%"></i></div>
-              <div class="hint" style="margin:0"><span data-ml="time"><%= fmt(n.position) %> / <%= n.durationSec ? fmt(n.durationSec) : '—' %></span> · <span data-ml="state"><%= n.paused ? 'пауза' : 'играет' %></span><span data-ml="votes"><%= n.votes ? ' · голосов за пропуск: ' + n.votes : '' %></span></div>
+              <div class="hint m-0"><span data-ml="time"><%= fmt(n.position) %> / <%= n.durationSec ? fmt(n.durationSec) : '—' %></span> · <span data-ml="state"><%= n.paused ? 'пауза' : 'играет' %></span><span data-ml="votes"><%= n.votes ? ' · голосов за пропуск: ' + n.votes : '' %></span></div>
             </div>
           </div>
           <div class="btn-row mus-ctl">
@@ -114,7 +114,7 @@
       <div class="card">
         <h2>Мои плейлисты<span class="sub">Они ваши: играют на любом сервере с ботом · <%= mine.length %> из <%= max %></span></h2>
         <% if (!mine.length) { %>
-          <p class="empty-state">Плейлистов пока нет. Создайте или импортируйте справа — или сохраните очередь кнопкой 💾 в плеере.</p>
+          <%- include('../partials/empty-state', { text: 'Плейлистов пока нет. Создайте или импортируйте справа — или сохраните очередь кнопкой 💾 в плеере.', compact: true }) %>
         <% } else { %>
           <div class="mini-list">
             <% mine.forEach((p) => { %>
@@ -125,7 +125,7 @@
       </div>
       <div class="card">
         <h2>Новый плейлист</h2>
-        <form method="post" action="<%= g %>/music/playlists" class="mus-inline" data-no-guard style="margin-top:0">
+        <form method="post" action="<%= g %>/music/playlists" class="mus-inline mt-0" data-no-guard>
           <label for="pl_name">Название</label>
           <div class="mus-row"><input id="pl_name" type="text" name="name" maxlength="60" placeholder="Название" required /><button class="btn" type="submit">Создать</button></div>
         </form>

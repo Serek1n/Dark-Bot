@@ -74,7 +74,7 @@
       var total = items().length;
       pv.innerHTML = total
         ? '<div class="table-wrap"><table class="data-table cv-table rt"><thead>' + head + '</thead><tbody>' + (body || '<tr><td colspan="' + (cols.length + 2) + '" class="muted">Ничего не найдено</td></tr>') + '</tbody></table></div>'
-        : '<p class="empty-state">Пока пусто. Нажмите «+ Добавить».</p>';
+        : '<div class="empty-block compact"><p>Пока пусто. Нажмите «+ Добавить».</p></div>';
     }
     function setMode(m, save) {
       cv.setAttribute('data-cv-mode', m);
@@ -114,12 +114,12 @@
       tools(it); renumber(); touched();
       return it;
     }
-    // a copy gets the page's own controls back: the list button and the number arrows are made again for it (ui.js)
+    // a copy gets the page's own controls back: the list button and the number arrows are made again for it (ui-select.js)
     function plain(it) {
       it.querySelectorAll('.fs').forEach(function (w) { var sel = w.querySelector('select'); if (sel) { delete sel.dataset.fs; sel.classList.remove('fs-native'); sel.removeAttribute('tabindex'); w.parentNode.insertBefore(sel, w); } w.remove(); });
       it.querySelectorAll('.num-field').forEach(function (w) { var inp = w.querySelector('input'); if (inp) { delete inp.dataset.stepper; w.parentNode.insertBefore(inp, w); } w.remove(); });
       it.querySelectorAll('.field-error').forEach(function (n) { n.remove(); });
-      // a search with chips (ui.js multiPick) goes back to its plain list of boxes
+      // a search with chips (ui-select.js multiPick) goes back to its plain list of boxes
       it.querySelectorAll('.ms').forEach(function (w) {
         var box = document.createElement('div'); box.className = 'pick'; box.setAttribute('data-kind', w.getAttribute('data-kind') || 'roles');
         w.querySelectorAll('.ms-item').forEach(function (l) { l.classList.remove('ms-item'); l.hidden = false; l.removeAttribute('aria-selected'); l.removeAttribute('role'); l.removeAttribute('id'); box.appendChild(l); });
@@ -240,7 +240,7 @@
       head.appendChild(cnt); head.appendChild(inp);
       var wrap = t.closest('.table-wrap, .table-scroll') || t; wrap.parentNode.insertBefore(head, wrap);
       search = head.querySelector('input');
-      none = document.createElement('p'); none.className = 'empty-state'; none.hidden = true; none.textContent = 'Ничего не найдено — измените поиск.'; wrap.after(none);
+      none = document.createElement('div'); none.className = 'empty-block compact'; none.hidden = true; none.appendChild(document.createElement('p')).textContent = 'Ничего не найдено — измените поиск.'; wrap.after(none);
     }
     function apply() {
       var q = search ? search.value.trim().toLowerCase() : ''; var shown = 0;

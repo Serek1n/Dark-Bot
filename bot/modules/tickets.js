@@ -56,7 +56,7 @@ function panelPayload(settings) {
       return o;
     })));
   } else {
-    row.addComponents(new ButtonBuilder().setCustomId(OPEN).setStyle(ButtonStyle.Primary).setEmoji('🎫').setLabel((cfg.panelButton || 'Создать обращение').slice(0, 80)));
+    row.addComponents(new ButtonBuilder().setCustomId(OPEN).setStyle(ButtonStyle.Primary).setEmoji(require('./appEmojis').forButton('🎫')).setLabel((cfg.panelButton || 'Создать обращение').slice(0, 80)));
   }
   return { content: own ? (text || undefined) : undefined, embeds: [embed], components: [row], allowedMentions: { parse: [] } };
 }
@@ -202,7 +202,7 @@ async function openTicket(interaction, ctx = null) {
     await channel.send({
       content: `<@${user.id}>${ping.map((r) => ` <@&${r}>`).join('')}`,
       embeds: [welcome],
-      components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(CLOSE).setStyle(ButtonStyle.Danger).setEmoji('🔒').setLabel('Закрыть обращение'))],
+      components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(CLOSE).setStyle(ButtonStyle.Danger).setEmoji(require('./appEmojis').forButton('🔒')).setLabel('Закрыть обращение'))],
       allowedMentions: { users: [user.id], roles: ping }
     }).catch(() => {});
     return reply(embeds.success(`Обращение создано: <#${channel.id}>.`));
@@ -386,6 +386,7 @@ function startTicketJobs(client) {
   clearInterval(timer);
   timer = setInterval(() => autoClose(client).catch((err) => logger.warn(`Ticket auto-close failed: ${err.message}`)), 10 * 60_000);
   timer.unref?.();
+  require('../utils/scheduler').registerStopHook('tickets', () => { clearInterval(timer); timer = null; });
 }
 
 /**

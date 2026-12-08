@@ -1,25 +1,7 @@
 /* Page layout of the panel (2026-11 refactor): one column instead of a grid of tiles, settings as rows, the type scale.
    Last in the cascade on purpose: it replaces the two-column card grid of 95-modules.css. */
 
-/* ---------- names of the layers and roles, for new code (the old names stay: they are the same values) ---------- */
-:root {
-  --bg-canvas: var(--ink);
-  --bg-surface: var(--panel);
-  --bg-elevated: var(--panel-raised);
-  --bg-input: var(--ink);
-  --border-subtle: var(--hairline);
-  --accent: var(--ember);
-  --text-primary: var(--paper);
-  --text-secondary: var(--fog);
-  --text-muted: var(--fog-dim);
-  --warning: #e3a857;
-  --warning-tint: rgba(227, 168, 87, 0.14);
-  --r-control: 8px;
-  --r-container: 12px;
-  --w-form: 920px;
-  --w-table: 1200px;
-}
-[data-theme="light"] { --bg-input: #ffffff; --warning: #8a5a00; --warning-tint: #fbf0dc; }
+/* the names of the layers and roles (--bg-*, --text-*, --r-control / --r-container / --r-modal) live in 00-tokens.css */
 
 /* ---------- the page grids: every page names its own on <main> (web/modules.js layoutOf) ----------
    .layout-form          settings as rows in a reading-width column; the default
@@ -43,13 +25,15 @@
 @media (max-width: 760px) { .app-layout > .content:is(.layout-form, .layout-wide, .layout-split-custom) { padding: 16px 16px 64px; } }
 
 /* ---------- one rhythm: 8 px steps; blocks never touch — one 16 px gap between all of them ---------- */
+/* ---------- one height for controls: 40 px with a mouse, 44 px under a finger (small ones: 32 / 36) ----------
+   Inputs, lists (native and ours), buttons: a field and the button beside it always stand at the same height. */
 :root { --sp-1: 8px; --sp-2: 16px; --sp-3: 24px; --sp-4: 32px; --h-control: 40px; --h-control-sm: 32px; }
+@media (pointer: coarse) { :root { --h-control: 44px; --h-control-sm: 36px; } }
 .app-layout > .content > .page-header { margin-bottom: var(--sp-3); }
 /* the controls of a card are one height */
 .app-layout .content .card :is(input[type=text], input[type=number], input[type=url], input[type=search], input:not([type]), select, .fs-btn),
-.drawer :is(input[type=text], input[type=number], input[type=url], input:not([type]), select, .fs-btn) { min-height: var(--h-control); box-sizing: border-box; }
-.app-layout .content .card .btn:not(.btn-sm), .drawer .btn:not(.btn-sm) { min-height: var(--h-control); }
-.btn.btn-sm { min-height: var(--h-control-sm); }
+:is(.content, .drawer) :is(input[type=text], input[type=number], input[type=url], input[type=email], input[type=password], input[type=search], input:not([type]), select, .fs-btn, .btn:not(.btn-sm)) { min-height: var(--h-control); }
+:is(.content, .drawer) :is(.btn.btn-sm, .ctl-sm, .inline-extend input) { min-height: var(--h-control-sm); }
 
 /* ---------- type scale ---------- */
 .app-layout .page-header h1, .app-layout .content > h1 { font-size: var(--fs-22); font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; }
@@ -92,7 +76,7 @@
 [aria-invalid="true"] { border-color: var(--danger) !important; }
 form.is-saving { opacity: 0.7; transition: opacity .15s ease; }
 
-/* fields that mean nothing until a switch above them is on (data-depends, js/ui.js) */
+/* fields that mean nothing until a switch above them is on (data-depends, js/ui-forms.js) */
 .is-dependent-off { opacity: 0.45; }
 .is-dependent-off :is(input, select, textarea, button) { pointer-events: none; }
 
@@ -107,15 +91,6 @@ form.is-saving { opacity: 0.7; transition: opacity .15s ease; }
   .set-row .field-error { justify-self: start; text-align: left; }
 }
 
-/* ---------- the switch (role="switch"): one look for every on/off setting ---------- */
-input[type=checkbox].switch { appearance: none; -webkit-appearance: none; flex-shrink: 0; width: 40px; height: 24px; margin: 0; border-radius: var(--r-pill); background: var(--panel-raised); border: 1px solid var(--hairline); position: relative; cursor: pointer; transition: background-color .15s ease, border-color .15s ease; }
-input[type=checkbox].switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--fog); transition: transform .15s ease, background-color .15s ease; }
-input[type=checkbox].switch:checked { background: var(--ember-tint-strong); border-color: var(--ember); }
-input[type=checkbox].switch:checked::after { transform: translateX(16px); background: var(--ember); }
-input[type=checkbox].switch:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
-input[type=checkbox].switch:disabled { opacity: .5; cursor: not-allowed; }
-html[data-season="vice"] input[type=checkbox].switch:checked { background: var(--vice-btn); border-color: transparent; }
-html[data-season="vice"] input[type=checkbox].switch:checked::after { background: #fff; }
 
 /* ---------- tables of things: a toolbar above (search on the left, «Добавить» on the right), one-line rows ---------- */
 .table-toolbar { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
@@ -131,10 +106,13 @@ tr[hidden] { display: none; }
 
 /* ---------- the empty list: an icon, one line, what to do ---------- */
 .empty-block { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 32px 16px; text-align: center; color: var(--text-secondary); }
-.empty-block .eb-ico { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-12); background: var(--ember-tint); color: var(--ember); }
 .empty-block p { margin: 0; max-width: 46ch; font-size: var(--fs-14); }
+.empty-block[hidden] { display: none; }
+/* the compact one: an empty list inside a card (partials/empty-state.ejs with compact: true) */
+.empty-block.compact { gap: 8px; padding: 24px 12px; }
+.card.empty-block h2 { margin: 0; }
 
-/* ---------- the slide-over drawer for adding and editing one thing (js/ui.js: [data-drawer]) ---------- */
+/* ---------- the slide-over drawer for adding and editing one thing (js/ui-modal.js: [data-drawer]) ---------- */
 .drawer-back { position: fixed; inset: 0; z-index: 80; background: var(--backdrop); opacity: 0; transition: opacity .18s ease; }
 .drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 81; width: min(480px, 100vw); display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--hairline); box-shadow: -16px 0 40px -24px var(--shadow-pop); transform: translateX(100%); transition: transform .2s cubic-bezier(.2, .8, .2, 1); }
 .drawer.open { transform: none; }
@@ -162,7 +140,7 @@ input[type=search]:focus { outline: none; border-color: var(--ember); box-shadow
 .ks-item.off .ds-dot { background: var(--warning); box-shadow: 0 0 0 4px var(--warning-tint); }
 .preset-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
 
-/* ---------- the preview of a message: a sub-group of its editor (partials/preview-group.ejs, js/ui.js) ----------
+/* ---------- the preview of a message: a sub-group of its editor (partials/preview-group.ejs, js/ui-forms.js) ----------
    Hidden: a 48 px bar over the editor («Предпросмотр в Discord», a short status, «Показать»). Shown on a wide screen
    (≥ 1100 px): the form on the left (1.35fr), the preview on the right (340–440 px), sticky under the top bar and
    scrolling inside. Below 1100 px the preview opens above the fields, at most 46 % of the screen high, so the fields
@@ -175,7 +153,7 @@ input[type=search]:focus { outline: none; border-color: var(--ember); box-shadow
 .pv-title { font-weight: 500; white-space: nowrap; }
 .pv-badge { color: var(--fog); font-size: var(--fs-12); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .pv-badge.bad { color: var(--danger); }
-.pv-act { margin-left: auto; padding: 4px 10px; border-radius: var(--r-pill); background: var(--ember-tint, rgba(227, 168, 87, .14)); color: var(--ember); font-size: var(--fs-13); font-weight: 500; flex: none; }
+.pv-act { margin-left: auto; padding: 4px 10px; border-radius: var(--r-pill); background: var(--ember-tint); color: var(--ember); font-size: var(--fs-13); font-weight: 500; flex: none; }
 .pv-toggle[aria-expanded="true"] { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .pv-body { min-width: 0; max-width: 100%; border: 1px solid var(--hairline); border-top: 0; border-radius: 0 0 var(--r-control) var(--r-control); padding: var(--sp-1); background: var(--panel); overflow-wrap: anywhere; overflow-x: hidden; }
 .pv-body[hidden] { display: none; }
@@ -189,7 +167,7 @@ input[type=search]:focus { outline: none; border-color: var(--ember); box-shadow
 }
 @media (min-width: 1100px) {
   [data-pv-grid].pv-open { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(340px, 440px); column-gap: var(--sp-3); align-items: start; }
-  [data-pv-grid].pv-open > .pv-group { grid-column: 2; grid-row: 1 / -1; order: 0; margin-top: 0; position: sticky; top: calc(var(--topbar-h, 56px) + 16px); align-self: start; display: flex; flex-direction: column; max-height: calc(100vh - var(--topbar-h, 56px) - 32px); }
+  [data-pv-grid].pv-open > .pv-group { grid-column: 2; grid-row: 1 / -1; order: 0; margin-top: 0; position: sticky; top: calc(var(--topbar-h, 56px) + var(--viewas-h, 0px) + 16px); align-self: start; display: flex; flex-direction: column; max-height: calc(100vh - var(--topbar-h, 56px) - 32px); }
   [data-pv-grid].pv-open > .pv-group > .pv-body { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
   [data-pv-grid].pv-open > :not(.pv-group) { grid-column: 1; min-width: 0; }
   /* the embed editor has two parts beside the preview: the switch and the fields — explicit rows, so 1 / -1 spans both */
@@ -202,7 +180,7 @@ input[type=search]:focus { outline: none; border-color: var(--ember); box-shadow
 /* ---------- App shell on wide screens: a fixed side menu (244 px; 64 px folded, only by its button) ---------- */
 .sb-toggle { display: none; }
 @media (min-width: 1024px) {
-  .with-nav > .nav-drawer { display: block; position: fixed; inset: 0 auto 0 0; width: 244px; z-index: 45; }
+  .with-nav > .nav-drawer { display: block; position: fixed; inset: var(--viewas-h, 0px) auto 0 0; width: 244px; z-index: 45; }
   .with-nav > .nav-drawer .nd-backdrop { display: none; }
   .with-nav > .nav-drawer .nd-panel { position: absolute; inset: 0; width: 100%; animation: none; border-right: 1px solid var(--hairline); background: var(--rail); }
   .with-nav > .nav-drawer .nd-head { height: 60px; padding: 0 12px; }
@@ -216,13 +194,13 @@ input[type=search]:focus { outline: none; border-color: var(--ember); box-shadow
   .with-nav > .nav-drawer .nd-nav a svg { width: 18px; height: 18px; padding: 0; background: none; color: var(--fog); }
   .with-nav > .nav-drawer .nd-nav a.active svg { background: none; color: var(--ember); }
   .with-nav > .nav-drawer .nd-nav a b { font-size: var(--fs-14); font-weight: 500; }
-  .with-nav > .nav-drawer .nd-nav a small { display: none !important; }
+  .with-nav > .nav-drawer .nd-nav a small { display: none; }
   .with-nav > .nav-drawer .nd-mod { display: flex; align-items: center; gap: 4px; }
   .with-nav > .nav-drawer .nd-mod > a { flex: 1; min-width: 0; }
   .with-nav > .nav-drawer .nd-mod .mod-sw { transform: scale(.85); }
-  .with-nav > .nav-drawer .nd-sub { padding-left: 36px !important; min-height: 30px !important; }
-  .with-nav > .nav-drawer .nd-sub b { font-size: var(--fs-13) !important; color: var(--fog) !important; }
-  .with-nav > .nav-drawer .nd-sub.active b { color: var(--paper) !important; }
+  .with-nav > .nav-drawer .nd-nav a.nd-sub { padding-left: 36px; min-height: 30px; }
+  .with-nav > .nav-drawer .nd-nav a.nd-sub b { font-size: var(--fs-13); color: var(--fog); }
+  .with-nav > .nav-drawer .nd-nav a.nd-sub.active b { color: var(--paper); }
   .with-nav > .nav-drawer .nd-foot { padding: 8px 12px; }
   .with-nav > .nav-drawer .nd-foot-link { font-size: var(--fs-12); padding: 4px 6px; }
   .with-nav > .nav-drawer .nd-foot > :not(:last-child) { display: none; }
@@ -233,7 +211,7 @@ input[type=search]:focus { outline: none; border-color: var(--ember); box-shadow
   /* folded: icons only */
   html.sb-mini .with-nav > .nav-drawer { width: 64px; }
   html.sb-mini .app-layout.with-nav { padding-left: 64px; }
-  html.sb-mini .with-nav > .nav-drawer :is(.nl, .nd-group-label, .mod-sw, .mod-core, .nd-sub, .nd-foot, .tb-guild-name) { display: none !important; }
+  html.sb-mini .with-nav > .nav-drawer :is(.nl, .nd-group-label, .mod-sw, .mod-core, .nd-sub, .nd-foot, .tb-guild-name) { display: none; }
   html.sb-mini .with-nav > .nav-drawer .nd-search { justify-content: center; font-size: 0; padding: 8px; margin: 12px 8px 4px; }
   html.sb-mini .with-nav > .nav-drawer .sb-toggle { justify-content: center; margin: 4px 8px 0; }
   html.sb-mini .with-nav > .nav-drawer .sb-toggle span { display: none; }
@@ -279,7 +257,7 @@ input[type=search]:focus { outline: none; border-color: var(--ember); box-shadow
 .tb-page { display: none; }
 @media (max-width: 760px) {
   .tb-page { display: block; min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-14); font-weight: 500; color: var(--paper); }
-  .topbar .tb-guild-name { display: none !important; }
+  .topbar .tb-guild-name { display: none; }
 }
 
 /* ---------- blocks never touch: one 16 px gap between all of them, whatever older rules said about margins ---------- */
@@ -328,8 +306,8 @@ input[type=search]:focus { outline: none; border-color: var(--ember); box-shadow
 .callout-warn { border-left-color: var(--warning); }
 .is-locked-form { opacity: .6; }
 .lock-note { margin-top: 8px; color: var(--text-secondary); font-size: var(--fs-13); }
-.inline-extend { display: inline-flex !important; flex-direction: row !important; gap: 4px; align-items: center; margin-right: 4px !important; }
-.inline-extend input { width: 72px; min-height: var(--h-control-sm) !important; padding: 4px 8px; }
+.inline-extend { display: inline-flex; flex-direction: row; gap: 4px; align-items: center; margin-right: 4px; }
+.inline-extend input { width: 72px; padding: 4px 8px; }
 .data-table .row-act { white-space: nowrap; }
 
 /* moderation case page and role checks (stage 5) */
@@ -345,18 +323,18 @@ input[type=search]:focus { outline: none; border-color: var(--ember); box-shadow
 .crumbs { margin: 0 0 4px; font-size: var(--fs-13); }
 @media (max-width: 560px) { .case-facts { grid-template-columns: 1fr; gap: 2px; } .case-facts dd { margin-bottom: 8px; } }
 .case-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.case-actions .inline-extend { display: flex; flex-direction: row !important; gap: 8px; align-items: center; flex-wrap: nowrap; }
+.case-actions .inline-extend { display: flex; flex-direction: row; gap: 8px; align-items: center; flex-wrap: nowrap; }
 .case-actions .inline-extend input { width: 90px; }
 .case-form + .case-form { margin-top: 20px; }
-.role-filter { display: grid !important; gap: 6px; margin: 4px 0 12px; max-width: 420px; }
+.role-filter { display: grid; gap: 6px; margin: 4px 0 12px; max-width: 420px; }
 .role-filter-row { display: flex; gap: 10px; align-items: center; }
 .role-filter-row input { flex: 1 1 auto; min-width: 0; }
-.role-filter-row .btn { flex: 0 0 auto; width: auto !important; }
+.role-filter-row .btn { flex: 0 0 auto; width: auto; }
 .ag-check li.ok { color: var(--text-secondary); }
 .ag-check li.bad { color: var(--ember); }
 .set-row.set-row-stack { grid-template-columns: minmax(0, 1fr); }
 .set-row-stack .ap-kinds { display: flex; flex-wrap: wrap; gap: 8px 18px; }
-.pass-reject input { width: 170px !important; }
+.pass-reject input { width: 170px; }
 .pass-comment { min-width: 150px; }
 .pass-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 
@@ -373,14 +351,8 @@ input[type=search]:focus { outline: none; border-color: var(--ember); box-shadow
 :is(.set-text, .rule) :is(b, strong, .badge, .chip) { overflow-wrap: anywhere; }
 .card :is(select, .fs-btn) { max-width: 100%; text-overflow: ellipsis; }
 .fs-btn > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (pointer: fine) and (min-width: 761px) {
-  .app-layout .content .card :is(input[type=text], input[type=number], input[type=url], input[type=email], input:not([type]), select, .fs-btn) { min-height: 36px; }
-}
-@media (pointer: coarse), (max-width: 760px) {
-  .app-layout .content .card :is(input[type=text], input[type=number], input[type=url], input[type=email], input:not([type]), select, .fs-btn) { min-height: 40px; }
-}
 .table-wrap { position: relative; width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-/* a refused save: a banner at the top of the form, the marked fields (js/ui.js darkFormErrors) */
+/* a refused save: a banner at the top of the form, the marked fields (js/ui-forms.js darkFormErrors) */
 .form-error { margin: 0 0 var(--sp-2); padding: 10px 12px; border: 1px solid var(--danger); border-radius: var(--r-control); background: var(--danger-tint, rgba(239, 91, 91, .1)); color: var(--paper); font-size: var(--fs-14); overflow-wrap: anywhere; }
 .content :is(input, select, textarea).is-invalid, .content [aria-invalid="true"] { border-color: var(--danger) !important; box-shadow: 0 0 0 3px var(--danger-tint, rgba(239, 91, 91, .18)); }
 
@@ -412,7 +384,7 @@ td.cv-tools { display: table-cell; }
 .cv-tools [data-cv-del]:hover { color: var(--danger); }
 .cv-handle { cursor: grab; letter-spacing: -2px; }
 .cv-pick { display: inline-flex; align-items: center; padding: 0 4px; }
-.cv-undo { display: none; color: var(--ember) !important; }
+.cv-undo { display: none; color: var(--ember); }
 .cv-removed { opacity: .45; }
 .cv-removed > :not(.cv-tools) { text-decoration: line-through; }
 .cv-removed :is(.cv-tools, .cv-tools-in) > :not(.cv-undo, .cv-tools-in) { display: none; }
@@ -479,5 +451,5 @@ fieldset.perm-grid { margin: 0; padding: 10px 12px; border: 1px solid var(--hair
   table.rt td.rt-acts form { display: flex; }
   table.rt td.rt-acts::before { display: none; }
   table.rt td.rt-acts .inline-extend { display: flex; gap: 6px; }
-  table.rt td.rt-acts .inline-extend input { width: 88px !important; max-width: none; flex: 0 0 88px; }
+  table.rt td.rt-acts .inline-extend input { width: 88px; max-width: none; flex: 0 0 88px; }
 }

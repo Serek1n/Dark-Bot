@@ -11,7 +11,7 @@
         <p class="page-intro">Открытые обращения и закрытые за последнее время. Переписку закрытого можно прочитать или скачать, открытое — закрыть отсюда (переписка сохранится так же, как при закрытии в Discord).</p>
       </div>
       <% const g = '/dashboard/' + guild.id; const name = (id) => (users[id] || {}).name || id;
-         const when = (d) => d ? new Date(d).toLocaleString('ru-RU', { timeZone: settings.timezone || 'Europe/Moscow', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+         const when = (d) => d ? fmtDate(d, 'num', settings) : '—';
          const ST = { open: 'Открытые', closed: 'Закрытые', all: 'Все' }; %>
       <div class="stat-row">
         <div class="stat-box"><div class="value"><%= counts.open %></div><div class="label">открыто сейчас</div></div>
@@ -37,7 +37,7 @@
                   <td class="person"><%= name(t.userId) %><small class="mono"><%= t.userId %></small></td>
                   <td><%= t.category || '—' %></td>
                   <td class="nowrap"><%= when(t.createdAt) %></td>
-                  <td><% if (t.status === 'open') { %><span class="gw-state">Открыто</span> <small class="muted">активность <%= when(t.lastActivityAt) %></small><% } else { %>Закрыто <%= when(t.closedAt) %><% if (t.closedBy) { %> · <%= name(t.closedBy) %><% } else { %> · бот<% } %><% if (t.closeReason) { %><small class="muted" style="display:block"><%= t.closeReason %></small><% } %><% if (t.rating) { %> <span title="Оценка автора"><%= '★'.repeat(t.rating) %></span><% } %><% } %></td>
+                  <td><% if (t.status === 'open') { %><span class="gw-state">Открыто</span> <small class="muted">активность <%= when(t.lastActivityAt) %></small><% } else { %>Закрыто <%= when(t.closedAt) %><% if (t.closedBy) { %> · <%= name(t.closedBy) %><% } else { %> · бот<% } %><% if (t.closeReason) { %><small class="muted d-block"><%= t.closeReason %></small><% } %><% if (t.rating) { %> <span title="Оценка автора"><%= '★'.repeat(t.rating) %></span><% } %><% } %></td>
                   <td class="row-act">
                     <% if (t.status === 'open') { %>
                       <form method="post" action="<%= g %>/tickets/<%= t.id %>/close" data-no-guard data-confirm="Закрыть обращение #<%= String(t.number).padStart(4, '0') %>? Канал удалится." data-confirm-ok="Закрыть"><button class="btn btn-sm btn-secondary" type="submit"<%= botOnline ? '' : ' disabled' %>>Закрыть</button></form>

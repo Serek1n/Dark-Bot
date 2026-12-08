@@ -11,7 +11,7 @@
         <p class="page-intro">Участник пишет <code>/remind add</code>: через сколько (<code>2h</code>, <code>1d</code>) или во сколько (<code>18:30</code>, <code>25.12 18:30</code> — по часовому поясу сервера из <a href="/dashboard/<%= guild.id %>/settings">Базовых настроек</a>), и бот напоминает в канале или в личных сообщениях.</p>
       </div>
       <% const g = '/dashboard/' + guild.id;
-         const when = (d) => new Date(d).toLocaleString('ru-RU', { timeZone: settings.timezone || 'Europe/Moscow', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+         const when = (d) => fmtDate(d, 'numYear', settings);
          const chName = (id) => { const c = channels.find((x) => x.id === id); return c ? '#' + c.name : 'личные сообщения'; }; %>
       <form method="post" action="<%= g %>/config/reminders" class="card set-section">
         <h2>Правила</h2>

@@ -136,7 +136,7 @@ async function listOf(guildId, userId, { settings = null, now = new Date() } = {
 }
 
 // «1 дуэль», «2 дуэли», «5 дуэлей»
-const plural = (n, one, few, many) => { const a = Math.abs(n) % 100; const b = a % 10; return a > 10 && a < 20 ? many : b === 1 ? one : b >= 2 && b <= 4 ? few : many; };
+const plural = (n, one, few, many) => require('../../shared/plural').plural(n, [one, few, many]);
 const TITLE = {
   messages: (n) => `Написать ${n} ${plural(n, 'сообщение', 'сообщения', 'сообщений')}`,
   voice: (n) => `Провести ${n} мин в голосовых каналах`,

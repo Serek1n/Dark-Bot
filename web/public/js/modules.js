@@ -68,14 +68,7 @@
     document.querySelectorAll('[data-mods-count]').forEach(function (c) { c.textContent = count; });
   }
 
-  function toast(text, bad) {
-    var t = document.createElement('div');
-    t.className = 'toast' + (bad ? ' error' : '');
-    t.setAttribute('role', 'status');
-    t.textContent = text;
-    document.body.appendChild(t);
-    setTimeout(function () { t.remove(); }, 3200);
-  }
+  function toast(text, bad) { if (window.flashToast) window.flashToast(text, bad); }
 
   // What switching it off means, and the modules that need it (only those that are on).
   function askOff(m) {

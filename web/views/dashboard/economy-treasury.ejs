@@ -10,11 +10,11 @@
         <h1>Казна и цели</h1>
         <p class="page-intro">Казна — общие деньги сервера: в неё идёт налог с переводов, покупок и сделок. Общие цели — то, на что сервер копит вместе.</p>
       </div>
-      <% const n = (v) => Math.round(Number(v || 0)).toLocaleString('ru-RU');
+      <% const n = (v) => fmtNum(Math.round(Number(v || 0)));
          const cur = settings.currencyName || 'монет';
          const trOn = on.includes('treasury'); const goalsOn = on.includes('goals');
          const open = goals.filter((g) => g.status === 'open');
-         const fmtDate = (d) => new Date(d).toLocaleString('ru-RU', { timeZone: process.env.TZ || 'Europe/Moscow', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+         const dateOf = (d) => fmtDate(d, 'short');
          const STATUS = { open: 'Идёт сбор', done: 'Собрана', failed: 'Не успели', cancelled: 'Отменена' }; %>
       <div class="stat-row">
         <div class="stat-box"><div class="value"><%= n(treasury) %></div><div class="label"><%= cur %> в казне</div></div>
@@ -22,13 +22,13 @@
         <div class="stat-box"><div class="value"><%= open.length %></div><div class="label">Целей идёт сейчас</div></div>
       </div>
       <% if (!hasChannel) { %>
-        <div class="card"><p style="margin:0"><b>Нужен модуль «События бота» с каналом.</b> Карточки целей, розыгрыши и голосования казны бот публикует как события. <a href="/dashboard/<%= guild.id %>/events">Настроить события →</a></p></div>
+        <div class="card"><p class="m-0"><b>Нужен модуль «События бота» с каналом.</b> Карточки целей, розыгрыши и голосования казны бот публикует как события. <a href="/dashboard/<%= guild.id %>/events">Настроить события →</a></p></div>
       <% } %>
 
       <% if (trOn) { %>
       <form method="post" action="/dashboard/<%= guild.id %>/economy-treasury/vote" class="card" data-no-guard>
         <h2>Голосование: на что потратить</h2>
-        <p class="hint" style="margin-top:0">Отметьте два или три варианта — бот опубликует голосование в канале событий и сам выполнит то, что победит.</p>
+        <p class="hint mt-0">Отметьте два или три варианта — бот опубликует голосование в канале событий и сам выполнит то, что победит.</p>
         <div class="rules">
           <label class="rule"><span class="rule-text"><b>Раздать поровну</b><span>Всем, кто был активен за неделю.</span></span><input type="checkbox" name="v_split" checked /></label>
         </div>
@@ -36,7 +36,7 @@
           <label for="v_split_amount">Сколько раздать всего</label>
           <input id="v_split_amount" type="number" name="v_split_amount" min="1" value="<%= Math.max(1, Math.floor(treasury / 2)) %>" />
         </div>
-        <div class="rules" style="margin-top:14px">
+        <div class="rules mt-16">
           <label class="rule"><span class="rule-text"><b>Розыгрыш</b><span>Длится сутки, призы платит казна.</span></span><input type="checkbox" name="v_give" checked /></label>
         </div>
         <div class="fld-pair">
@@ -44,7 +44,7 @@
           <div class="fld fld-inline"><label for="v_give_winners">Победителей</label><input id="v_give_winners" type="number" name="v_give_winners" min="1" max="20" value="1" /></div>
         </div>
         <% if (goalsOn && open.length) { %>
-          <div class="rules" style="margin-top:14px">
+          <div class="rules mt-16">
             <label class="rule"><span class="rule-text"><b>Вложить в общую цель</b></span><input type="checkbox" name="v_goal" /></label>
           </div>
           <div class="fld-pair">
@@ -61,7 +61,7 @@
       <div class="panel-grid-2">
       <form method="post" action="/dashboard/<%= guild.id %>/economy-treasury/split" class="card" data-no-guard data-confirm="Раздать деньги из казны всем активным участникам?" data-confirm-ok="Раздать">
         <h2>Раздать сейчас</h2>
-        <p class="hint" style="margin-top:0">Без голосования: поровну всем, кто писал или сидел в голосовых за последнюю неделю (сейчас <%= n(activeCount) %>).</p>
+        <p class="hint mt-0">Без голосования: поровну всем, кто писал или сидел в голосовых за последнюю неделю (сейчас <%= n(activeCount) %>).</p>
         <div class="fld fld-inline">
           <label for="split_amount">Сколько всего</label>
           <input id="split_amount" type="number" name="amount" min="1" value="<%= Math.max(1, treasury) %>" />
@@ -121,12 +121,12 @@
         <h2>Цели</h2>
         <div class="table-toolbar"><button type="button" class="btn tt-add" data-drawer-open="goalAdd" hidden>+ Новая цель</button></div>
         <% if (!goals.length) { %>
-          <p class="empty-state">Целей пока не было. Первая появится в канале событий с кнопками «Вложить».</p>
+          <%- include('../partials/empty-state', { text: 'Целей пока не было. Первая появится в канале событий с кнопками «Вложить».', compact: true }) %>
         <% } else { goals.forEach((g) => { const pct = Math.min(100, (g.raised / Math.max(1, g.target)) * 100); const top = contribs.filter((c) => c.goalId === g.id).slice(0, 3); %>
           <div class="econ-goal">
-            <div class="econ-goal-top"><b><%= g.title %></b><span class="muted"><%= STATUS[g.status] || g.status %><%= g.status === 'open' ? ' · до ' + fmtDate(g.endsAt) : '' %></span></div>
+            <div class="econ-goal-top"><b><%= g.title %></b><span class="muted"><%= STATUS[g.status] || g.status %><%= g.status === 'open' ? ' · до ' + dateOf(g.endsAt) : '' %></span></div>
             <div class="econ-gauge" aria-hidden="true"><i style="width:<%= pct.toFixed(1) %>%"></i></div>
-            <div class="hint" style="margin-top:0"><%= n(g.raised) %> из <%= n(g.target) %> <%= cur %><%= top.length ? ' · больше всех: ' + top.map((c) => c.userId ? (users[c.userId] || { name: c.userId }).name : 'казна').join(', ') : '' %></div>
+            <div class="hint mt-0"><%= n(g.raised) %> из <%= n(g.target) %> <%= cur %><%= top.length ? ' · больше всех: ' + top.map((c) => c.userId ? (users[c.userId] || { name: c.userId }).name : 'казна').join(', ') : '' %></div>
             <% if (g.status === 'open') { %>
               <div class="btn-row">
                 <% if (trOn) { %>

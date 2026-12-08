@@ -208,7 +208,7 @@
 .look-range { display: grid; grid-template-columns: 110px minmax(0, 1fr) 56px; gap: 12px; align-items: center; }
 .look-range-name { font-size: var(--fs-14); color: var(--fog); }
 .look-range input[type=range] { width: 100%; margin: 0; accent-color: var(--ember); }
-.look-range output { font-family: var(--font-mono); font-size: var(--fs-13); color: var(--fog); text-align: right; }
+.look-range output { font-family: var(--font-num); font-size: var(--fs-13); color: var(--fog); text-align: right; }
 .look-tight { margin: -6px 0 0; }
 .look-tight-top { margin-top: 0; }
 .look-contrast { margin: 10px 0 0; padding: 8px 12px; border-radius: var(--r-8); background: var(--ember-tint); color: var(--paper); }

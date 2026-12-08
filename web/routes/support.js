@@ -11,6 +11,7 @@ const rub = () => require('../../bot/modules/rubShop');
 const coins = () => require('../../bot/modules/darkCoins');
 const ads = () => require('../../bot/modules/communityAds');
 const db = () => require('../../db');
+require('../../shared/time'); // fmtDate / fmtNum for the templates
 const limit = rateLimit({ windowMs: 60 * 1000, max: 15, message: 'Слишком много запросов. Подождите минуту.' });
 const back = (q) => `/support-pack${q ? `?${q}` : ''}`;
 

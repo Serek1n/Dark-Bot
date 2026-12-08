@@ -21,7 +21,7 @@ router.get('/:guildId/community', ensureGuildAccess, async (req, res) => {
   const users = reviews ? await getUsers(reviews.items.map((r) => r.userId)).catch(() => ({})) : {};
   const ads = await require('../../../bot/modules/communityAds').overview(guildId);
   res.render('dashboard/community', { guild, settings, c, stats, plat, balance, mine, serverBalance, serverLog, earn, pendingServer, key: coins().newKey(), C: cm(), active: 'community', ads, A: require('../../../bot/modules/communityAds'),
-    channels: channels.filter((ch) => ch.type === 0 || ch.type === 5), reviews, users, chart: require('../../utils/statChart'),
+    channels: channels.filter((ch) => ch.type === 0 || ch.type === 5), reviews, users, chart: require('../../utils/statChart').forLang(req.lang),
     error: req.query.err ? String(req.query.err).slice(0, 200) : null, done: req.query.done || null });
 });
 

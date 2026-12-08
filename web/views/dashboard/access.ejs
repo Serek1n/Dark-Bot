@@ -11,7 +11,7 @@
         <p class="page-intro">Кому открыть панель, не давая права «Управлять сервером»: роли или отдельному участнику — только нужные разделы. Права роли и личные права складываются. Владелец сервера и администраторы видят всё всегда.</p>
       </div>
       <% const g = '/dashboard/' + guild.id; const mine = new Set(myScopes);
-         const when = (d) => new Date(d).toLocaleString('ru-RU', { timeZone: settings.timezone || 'Europe/Moscow', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+         const when = (d) => fmtDate(d, 'num', settings);
          const roleColor = (r) => (r && r.color ? '#' + Number(r.color).toString(16).padStart(6, '0') : 'var(--fog)');
          const lockNote = ' — этого права у вас нет, выдать его нельзя';
          const scopesN = (n) => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'право' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'права' : 'прав');
@@ -109,7 +109,7 @@
 
       <div class="card">
         <h2>Журнал панели</h2>
-        <% if (!log.length) { %><p class="empty-state">Записей пока нет.</p><% } else { %>
+        <% if (!log.length) { %><%- include('../partials/empty-state', { text: 'Записей пока нет.', compact: true }) %><% } else { %>
           <div class="table-wrap table-scroll"><table class="data-table">
             <thead><tr><th>Когда</th><th>Кто</th><th>Что</th></tr></thead>
             <tbody><% log.forEach((l) => { %><tr><td class="nowrap"><%= when(l.createdAt) %></td><td><%= l.userId ? ((users[l.userId] || {}).name || l.userId) : '—' %></td><td><b><%= LABELS[l.action] || l.action %>:</b> <%= l.detail %></td></tr><% }) %></tbody>

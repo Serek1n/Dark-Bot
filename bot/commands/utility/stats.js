@@ -3,8 +3,9 @@
 const { SlashCommandBuilder, MessageFlags } = require('discord.js');
 const embeds = require('../../utils/embeds');
 const ss = require('../../modules/serverStats');
+const { fmtDate, fmtNum } = require('../../../shared/time');
 
-const f = (n) => (n === null || n === undefined ? '—' : Math.round(Number(n)).toLocaleString('ru-RU'));
+const f = (n) => (n === null || n === undefined ? '—' : fmtNum(Math.round(Number(n))));
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -23,8 +24,8 @@ module.exports = {
     const delta = first ? guild.memberCount - first : null;
     const online = await ss.onlineNow(guild).catch(() => null);
     const busiest = hist.reduce((b, d) => (d.messages > (b?.messages || 0) ? d : b), null);
-    const dayName = (k) => { const [y, m, d] = k.split('-'); return new Date(Date.UTC(+y, +m - 1, +d)).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'UTC' }); };
-    const embed = embeds.baseEmbed().setTitle(`📊 ${guild.name}: статистика за ${days} дней`);
+    const dayName = (k) => { const [y, m, d] = k.split('-'); return fmtDate(Date.UTC(+y, +m - 1, +d), 'dayMonth', 'UTC'); };
+    const embed = embeds.baseEmbed().setTitle(`📊 ${guild.name}: статистика за ${require('../../../shared/plural').count(days, 'day')}`);
     if (guild.iconURL) embed.setThumbnail(guild.iconURL({ size: 128 }));
     embed.addFields(
       { name: 'Участники', value: `${f(guild.memberCount)}${delta !== null ? ` (${delta >= 0 ? '+' : '−'}${f(Math.abs(delta))})` : ''}`, inline: true },

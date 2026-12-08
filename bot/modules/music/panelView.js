@@ -5,7 +5,7 @@
 const { ButtonStyle, MessageFlags, escapeMarkdown } = require('discord.js');
 const { meta } = require('./trackMeta');
 
-const EMBER = 0xe3a857;
+const EMBER = 0x9a93ff; // the brand violet (COLORS.primary)
 const ENDED = 0x2b2d31;
 const PREFIX = 'music';
 const V2 = MessageFlags.IsComponentsV2; // 32768
@@ -18,7 +18,8 @@ const text = (content) => ({ type: T.TEXT, content: String(content).slice(0, 200
 const line = () => ({ type: T.SEPARATOR, divider: true, spacing: 1 });
 const row = (...components) => ({ type: T.ROW, components });
 function button(action, emoji, label, style = ButtonStyle.Secondary, disabled = false) {
-  const b = { type: T.BUTTON, style, custom_id: `${PREFIX}:${action}`, emoji: { name: emoji }, disabled: Boolean(disabled) };
+  // the bot's own icon (bot/modules/appEmojis.js) once it is uploaded, the plain emoji until then
+  const b = { type: T.BUTTON, style, custom_id: `${PREFIX}:${action}`, emoji: require('../appEmojis').forButton(emoji), disabled: Boolean(disabled) };
   if (label) b.label = label;
   return b;
 }

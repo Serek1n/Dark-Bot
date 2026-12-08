@@ -30,7 +30,7 @@ const fs = require('fs');
 function assetVersion() {
   let newest = 0;
   try { newest = require('./styles').stylesheet().mtimeMs; } catch (_) { /* no parts: ignore */ }
-  for (const f of ['css/fonts.css', 'js/theme.js', 'js/ui.js', 'js/panel.js', 'js/messages.js', 'js/public-top.js', 'js/interactive.js']) {
+  for (const f of ['css/fonts.css', 'js/theme.js', 'js/ui-select.js', 'js/ui-nav.js', 'js/ui-modal.js', 'js/ui-forms.js', 'js/ui-tables.js', 'js/panel.js', 'js/messages.js', 'js/public-top.js', 'js/interactive.js']) {
     try {
       newest = Math.max(newest, fs.statSync(path.join(__dirname, 'public', f)).mtimeMs);
     } catch (_) { /* missing file: ignore */ }
@@ -83,13 +83,14 @@ app.use((req, res, next) => {
   next();
 });
 
-const { currentSeason } = require('./utils/season');
+const { currentSeason, seasonMeta } = require('./utils/season');
 app.use((req, res, next) => {
   res.locals.reqPath = req.originalUrl;
   res.locals.season = currentSeason(); // a temporary seasonal look of the site, see utils/season.js
   next();
 });
 app.use(panelI18n.panelLanguage); // English pages for English viewers
+app.use((req, res, next) => { res.locals.seasonMeta = seasonMeta(res.locals.season, req.lang); next(); });
 app.use(require('./middleware/shield')); // a flood of requests must not take the bot down with the panel (limits, shedding, micro-cache)
 // For an outside monitor (UptimeRobot and the like): 200 while the panel answers, the database opens and the bot is on Discord.
 app.get('/healthz', async (req, res) => {

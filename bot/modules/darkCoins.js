@@ -324,6 +324,7 @@ function startDarkCoinsScheduler() {
   timer = setInterval(tick, 10 * 60 * 1000);
   timer.unref?.();
   setTimeout(tick, 30 * 1000).unref?.();
+  require('../utils/scheduler').registerStopHook('darkCoins', () => { clearInterval(timer); timer = null; });
 }
 
 /** A fresh key for a form (put into a hidden field: sending the same form twice is one operation). */

@@ -20,9 +20,9 @@
           <option value="" disabled selected>— выберите —</option>
           <% channels.forEach(c => { %><option value="<%= c.id %>">#<%= c.name %></option><% }) %>
         </select>
-        <label style="margin-top:12px;">Текст сообщения</label>
+        <label class="mt-12">Текст сообщения</label>
         <textarea name="content" maxlength="2000" rows="3" required placeholder="Выберите роли, которые вам интересны:"></textarea>
-        <div class="fld-pair" style="margin-top:12px;">
+        <div class="fld-pair mt-12">
           <div class="fld fld-inline">
             <label>Как выбирать роль</label>
             <select name="kind" id="imKind"><option value="buttons">Кнопки</option><option value="select">Выпадающий список</option></select>
@@ -33,10 +33,10 @@
           </div>
         </div>
         <div class="fld im-select-only" hidden>
-          <label style="margin-top:12px;">Подсказка в списке</label>
+          <label class="mt-12">Подсказка в списке</label>
           <input type="text" name="placeholder" maxlength="150" placeholder="Выберите роль" />
         </div>
-        <div class="rules" style="margin-top:12px;">
+        <div class="rules mt-12">
           <label class="rule"><span class="rule-text"><b>Только одна роль из этого сообщения</b><span>Выбрал новую — предыдущая снимается (цвета ника, команды, регионы).</span></span><input type="checkbox" name="exclusive" /></label>
         </div>
         </div>
@@ -69,7 +69,7 @@
       <div class="card">
         <h2>Опубликованные</h2>
         <% if (!messages.length) { %>
-          <p class="empty-state">Пока нет ни одного.</p>
+          <%- include('../partials/empty-state', { text: 'Пока нет ни одного.', compact: true }) %>
         <% } else { %>
           <div class="releases">
             <% messages.forEach(m => { const ch = allChannels.find(c => c.id === m.channelId); %>
@@ -79,10 +79,10 @@
                   <span class="rv"><%= m.kind === 'select' ? 'список' : 'кнопки' %> · <%= { toggle: 'переключение', add: 'выдача', remove: 'снятие' }[m.mode] %><%= m.exclusive ? ' · одна роль' : '' %></span>
                   <span class="rdate">
                     <% if (m.messageId) { %><a class="btn btn-secondary" href="https://discord.com/channels/<%= guild.id %>/<%= m.channelId %>/<%= m.messageId %>" target="_blank" rel="noopener">Открыть</a><% } %>
-                    <form method="post" action="/dashboard/<%= guild.id %>/interactive/<%= m.id %>/delete" data-no-guard style="display:inline;" data-confirm="Удалить сообщение и его кнопки?" data-confirm-ok="Удалить"><button class="btn btn-danger" type="submit">Удалить</button></form>
+                    <form class="d-inline" method="post" action="/dashboard/<%= guild.id %>/interactive/<%= m.id %>/delete" data-no-guard data-confirm="Удалить сообщение и его кнопки?" data-confirm-ok="Удалить"><button class="btn btn-danger" type="submit">Удалить</button></form>
                   </span>
                 </div>
-                <p style="margin:8px 0 6px;white-space:pre-wrap;"><%= m.content.length > 200 ? m.content.slice(0, 200) + '…' : m.content %></p>
+                <p class="mt-8 mb-8 pre-wrap"><%= m.content.length > 200 ? m.content.slice(0, 200) + '…' : m.content %></p>
                 <div class="tpl-chips">
                   <% m.items.forEach(it => { const r = roles.find(x => x.id === (it.roleIds || [])[0]); %><span class="tpl-chip"><%= it.emoji %> <%= it.label || '' %> → @<%= r ? r.name : 'роль удалена' %></span><% }) %>
                 </div>

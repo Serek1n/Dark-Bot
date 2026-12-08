@@ -1,0 +1,30 @@
+/* Utilities: one property each, in place of style="" in the templates. The last part of the stylesheet, and each class is
+   repeated in its selector (specificity 0,3,0), so a utility wins over a component's own spacing the way the inline style
+   it replaces did, without !important. Spacing follows the scale of 00-tokens.css. */
+.mt-0.mt-0.mt-0 { margin-top: 0; }
+.mt-2.mt-2.mt-2 { margin-top: 2px; }
+.mt-8.mt-8.mt-8 { margin-top: 8px; }
+.mt-12.mt-12.mt-12 { margin-top: 12px; }
+.mt-16.mt-16.mt-16 { margin-top: 16px; }
+.mt-24.mt-24.mt-24 { margin-top: 24px; }
+.mb-0.mb-0.mb-0 { margin-bottom: 0; }
+.mb-8.mb-8.mb-8 { margin-bottom: 8px; }
+.mb-16.mb-16.mb-16 { margin-bottom: 16px; }
+.m-0.m-0.m-0 { margin: 0; }
+.text-center.text-center.text-center { text-align: center; }
+.text-right.text-right.text-right { text-align: right; }
+.d-inline.d-inline.d-inline { display: inline; }
+.d-block.d-block.d-block { display: block; }
+.self-center.self-center.self-center { align-self: center; }
+.self-start.self-start.self-start { align-self: flex-start; }
+.self-end.self-end.self-end { align-self: end; }
+.c-accent.c-accent.c-accent { color: var(--ember); }
+.c-warning.c-warning.c-warning { color: var(--warning); }
+.w-72.w-72.w-72 { width: 72px; }
+.w-96.w-96.w-96 { width: 96px; }
+.w-120.w-120.w-120 { width: 120px; }
+.minw-160.minw-160.minw-160 { min-width: 160px; }
+.minw-200.minw-200.minw-200 { min-width: 200px; }
+.maxw-96.maxw-96.maxw-96 { max-width: 96px; }
+.pre-wrap.pre-wrap.pre-wrap { white-space: pre-wrap; }
+.z-1.z-1.z-1 { position: relative; z-index: 1; }

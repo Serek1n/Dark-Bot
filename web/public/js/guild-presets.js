@@ -1,6 +1,6 @@
 // --- The server's own presets («+ Создать пресет»). A bar <div data-preset-scope="automod" data-preset-form="<form id>">
 // next to the built-in preset buttons gets the server's presets (a «Свой» badge) and the button that saves the form's
-// current values as a new one. Applying one is the usual data-preset button (ui.js): it fills the form, «Сохранить» saves.
+// current values as a new one. Applying one is the usual data-preset button (ui-forms.js): it fills the form, «Сохранить» saves.
 // Optional: data-preset-fields="a,b" (only these fields), data-preset-lists="ladder" (CollectionView lists to take whole).
 (function () {
   var bars = document.querySelectorAll('[data-preset-scope]');

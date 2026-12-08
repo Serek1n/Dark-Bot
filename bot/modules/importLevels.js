@@ -1,5 +1,6 @@
 const { MemberProfile, sequelize } = require('../../db');
 const { xpForLevel, totalXpForLevel, levelFromXp } = require('./leveling');
+const { fmtNum } = require('../../shared/time');
 
 // Numbers from an uploaded file are clamped: a value like 1e400 must not reach the database or the level loop.
 const MAX_XP_PART = totalXpForLevel(500);
@@ -16,7 +17,7 @@ const num = (v, max) => { const n = Math.round(Number(v)); return Number.isFinit
  */
 async function importLacuna(guildId, users) {
   if (!Array.isArray(users)) throw new Error('Ожидался массив пользователей');
-  if (users.length > MAX_USERS) throw new Error(`В файле больше ${MAX_USERS.toLocaleString('ru-RU')} записей — разделите его на части.`);
+  if (users.length > MAX_USERS) throw new Error(`В файле больше ${fmtNum(MAX_USERS)} записей — разделите его на части.`);
   let imported = 0;
   let skipped = 0;
 

@@ -2,12 +2,11 @@
 <html lang="ru">
 <head><%- include('../partials/head', { title: 'Support Pack' }) %></head>
 <body>
-  <div class="night-sky"></div>
   <main class="cm-page">
     <%- include('../partials/page-tools') %>
-    <% const fmt = (n) => Number(n || 0).toLocaleString('ru-RU');
-       const day = (d) => new Date(d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
-       const when = (d) => new Date(d).toLocaleString('ru-RU', { timeZone: process.env.TZ || 'Europe/Moscow', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    <% const fmt = (n) => fmtNum(Number(n || 0));
+       const day = (d) => fmtDate(d, 'date');
+       const when = (d) => fmtDate(d, 'num');
        const T = A.TARIFFS; const pct = (x) => Math.round(x * 100); %>
     <header class="cm-hero">
       <div><h1>Support Pack</h1><p class="page-intro">Подписка владельца сервера в «Сообществах DARK»: сильнее продвижение в обмене рекламой, больше тарифов и тонкая настройка. Оплачивается помесячно и сама не продлевается.</p></div>
@@ -96,7 +95,7 @@
           </form>
         <% } %>
       </div>
-      <p class="hint" style="margin-bottom:0">Цена указана полностью, без скрытых комиссий. Подписка <b>не продлевается автоматически</b>: деньги списываются только когда вы сами нажимаете «Оплатить». <% if (s.coinRatio) { %>За DARK Coins можно продлить один месяц на каждые <%= s.coinRatio %> мес., оплаченных рублями. <% } %><%= rubOn ? '' : 'Оплата в рублях ещё подключается — кнопка покажет, когда она заработает. ' %>Вопросы по оплате: <a href="/terms">условия</a>.</p>
+      <p class="hint mb-0">Цена указана полностью, без скрытых комиссий. Подписка <b>не продлевается автоматически</b>: деньги списываются только когда вы сами нажимаете «Оплатить». <% if (s.coinRatio) { %>За DARK Coins можно продлить один месяц на каждые <%= s.coinRatio %> мес., оплаченных рублями. <% } %><%= rubOn ? '' : 'Оплата в рублях ещё подключается — кнопка покажет, когда она заработает. ' %>Вопросы по оплате: <a href="/terms">условия</a>.</p>
       <% if (orders.length) { const RST = { created: 'не оплачен', paid: 'оплачен', canceled: 'отменён', chargeback: 'возврат' }; %>
         <h3 class="econ-sub">Мои оплаты</h3>
         <div class="table-scroll"><table>

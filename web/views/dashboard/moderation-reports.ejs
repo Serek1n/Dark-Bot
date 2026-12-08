@@ -10,7 +10,7 @@
         <h1>Жалобы</h1>
         <p class="page-intro">Участники жалуются командой <code>/report</code> или через «Приложения» → «Report message» / «Report member». Жалоба приходит в канал с кнопками для модераторов: предупредить, мут, кик, бан, отклонить. Раздел включается переключателем «Жалобы» вверху.</p>
       </div>
-      <% const g = '/dashboard/' + guild.id; const when = (d) => new Date(d).toLocaleString('ru-RU', { timeZone: process.env.TZ || 'Europe/Moscow', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      <% const g = '/dashboard/' + guild.id; const when = (d) => fmtDate(d, 'num');
          const name = (id) => (users[id] || { name: id }).name;
          const ST = { open: 'Новые', done: 'Рассмотрены', ignored: 'Отклонены', all: 'Все' }; %>
       <form method="post" action="<%= g %>/moderation/reports" class="card set-section" data-api="moderation.reports">
@@ -47,7 +47,7 @@
           <% Object.entries(ST).forEach(([k, l]) => { %><a class="chip <%= status === k ? 'active' : '' %>" href="<%= g %>/moderation-reports?status=<%= k %>"><%= l %></a><% }) %>
         </div>
         <% if (!rows.length) { %>
-          <p class="empty-state">Жалоб нет.</p>
+          <%- include('../partials/empty-state', { text: 'Жалоб нет.', compact: true }) %>
         <% } else { %>
           <div class="table-scroll"><table>
             <thead><tr><th>№</th><th>На кого</th><th>От кого</th><th>Категория</th><th>Причина</th><th>Когда</th><th>Решение</th><th></th></tr></thead>
@@ -58,9 +58,9 @@
                   <td class="nowrap"><%= name(r.targetId) %></td>
                   <td class="nowrap"><%= name(r.reporterId) %></td>
                   <td><%= CATEGORIES[r.category] || r.category %></td>
-                  <td style="min-width:160px"><%= r.reason || '—' %><% if (r.messageUrl) { %><div><a href="<%= r.messageUrl %>" target="_blank" rel="noopener">Сообщение ↗</a></div><% } %></td>
+                  <td class="minw-160"><%= r.reason || '—' %><% if (r.messageUrl) { %><div><a href="<%= r.messageUrl %>" target="_blank" rel="noopener">Сообщение ↗</a></div><% } %></td>
                   <td class="nowrap"><%= when(r.createdAt) %></td>
-                  <td><% if (r.status === 'open') { %><span class="badge badge-warn">новая</span><% } else { %><%= r.decision || (r.status === 'ignored' ? 'Отклонена' : 'Рассмотрена') %><% if (r.handledBy) { %><div class="hint" style="margin:2px 0 0"><%= name(r.handledBy) %></div><% } %><% } %></td>
+                  <td><% if (r.status === 'open') { %><span class="badge badge-warn">новая</span><% } else { %><%= r.decision || (r.status === 'ignored' ? 'Отклонена' : 'Рассмотрена') %><% if (r.handledBy) { %><div class="hint mt-2 mb-0"><%= name(r.handledBy) %></div><% } %><% } %></td>
                   <td><% if (r.status === 'open') { %><form method="post" action="<%= g %>/moderation-reports/<%= r.id %>/ignore" data-no-guard data-confirm="Отклонить жалобу #<%= r.id %> без наказания?" data-confirm-ok="Отклонить"><button class="btn btn-secondary" type="submit">Отклонить</button></form><% } %></td>
                 </tr>
               <% }) %>

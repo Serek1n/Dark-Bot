@@ -10,7 +10,7 @@
   background: var(--ember);
   color: var(--on-ember);
   padding: 10px 20px;
-  border-radius: var(--radius);
+  border-radius: var(--r-control);
   border: none;
   font-family: var(--font-ui);
   font-weight: 600;
@@ -35,7 +35,7 @@
 .guild-card {
   background: var(--panel);
   border: 1px solid var(--hairline);
-  border-radius: var(--radius);
+  border-radius: var(--r-container);
   padding: 16px;
   display: flex;
   align-items: center;
@@ -90,7 +90,7 @@ html[data-theme="light"] .ic-sun, html[data-theme="light"] .t-to-light { display
 .card {
   background: var(--panel);
   border: 1px solid var(--hairline);
-  border-radius: var(--radius);
+  border-radius: var(--r-container);
   padding: 24px 24px;
   margin-bottom: 18px;
   transition: border-color 0.15s ease;
@@ -119,11 +119,11 @@ html[data-theme="light"] .ic-sun, html[data-theme="light"] .t-to-light { display
 .stat-box {
   background: var(--panel);
   border: 1px solid var(--hairline);
-  border-radius: var(--radius);
+  border-radius: var(--r-container);
   padding: 18px 24px;
   flex: 1;
 }
-.stat-box .value { font-family: var(--font-mono); font-size: var(--fs-28); font-weight: 500; color: var(--paper); }
+.stat-box .value { font-family: var(--font-num); font-size: var(--fs-28); font-weight: 500; color: var(--paper); }
 .stat-box .label { color: var(--fog); font-size: var(--fs-13); margin-top: 4px; }
 
 /* ============================================================
@@ -171,7 +171,7 @@ td:has(> code), td.mono { font-family: var(--font-mono); font-size: var(--fs-13)
   padding: 4px 10px;
   border-radius: var(--r-pill);
   font-size: var(--fs-12);
-  font-family: var(--font-mono);
+  font-family: var(--font-num);
   background: var(--panel-raised);
   color: var(--fog);
 }
@@ -187,13 +187,6 @@ td:has(> code), td.mono { font-family: var(--font-mono); font-size: var(--fs-13)
    States
    ============================================================ */
 
-.empty-state {
-  color: var(--fog);
-  padding: 40px 0;
-  text-align: center;
-  font-size: var(--fs-14);
-}
-.empty-state svg { display: block; margin: 0 auto 12px; opacity: 0.35; }
 
 tbody tr { transition: background 0.1s ease; }
 tbody tr:hover { background: var(--hairline-soft); }

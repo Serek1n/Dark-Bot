@@ -5,8 +5,9 @@ const { sequelize, inTransaction, GuildSettings, EconomyBadge, MemberProfile } =
 const embeds = require('../../utils/embeds');
 const config = require('./config');
 const events = require('./events');
+const { fmtNum } = require('../../../shared/time');
 
-const fmt = (n) => Number(n || 0).toLocaleString('ru-RU');
+const fmt = (n) => fmtNum(Number(n || 0));
 function addMonths(d, n) { const x = new Date(d); x.setUTCMonth(x.getUTCMonth() + n); return x; }
 
 /** When the current season ends (null when seasons are off). */

@@ -73,7 +73,7 @@ const { fetchProtocol, readRedirect, ERROR_CODES, wantsJson } = require('../web/
     assert(/x-requested-with': 'fetch'/.test(js), 'header');
     assert(/if \(j\.ok === false \|\| !x\.r\.ok\) return refuse\(f, j\)/.test(save), 'refusal before any navigation');
     assert(/darkFormErrors\(f, text, j\.fieldErrors\)/.test(refuse), 'fields marked');
-    const ui = read('web/public/js/ui.js');
+    const ui = ['ui-select', 'ui-nav', 'ui-modal', 'ui-forms', 'ui-tables'].map((n) => require('fs').readFileSync(require('path').join(__dirname, '..', 'web', 'public', 'js', n + '.js'), 'utf8')).join('\n');
     assert(/window\.darkFormErrors = function/.test(ui) && /classList\.add\('is-invalid'\)/.test(ui) && /setAttribute\('aria-invalid', 'true'\)/.test(ui), 'darkFormErrors');
   });
   await test('client: action forms (data-no-guard) go through the same answer', async () => {
@@ -89,12 +89,12 @@ const { fetchProtocol, readRedirect, ERROR_CODES, wantsJson } = require('../web/
     assert(/grid-template-columns: minmax\(0, 1\.35fr\) minmax\(340px, 440px\)/.test(css), 'desktop columns');
     assert(/max-height: 46vh/.test(css) && /min-height: 48px/.test(css), 'mobile height / bar');
     assert(!/grid-row: 1 \/ span 4/.test(css), 'fragile span 4');
-    assert(!/every embed editor of the page opens and closes together/.test(read('web/public/js/ui.js')), 'editors toggled together');
+    assert(!/every embed editor of the page opens and closes together/.test(['ui-select', 'ui-nav', 'ui-modal', 'ui-forms', 'ui-tables'].map((n) => require('fs').readFileSync(require('path').join(__dirname, '..', 'web', 'public', 'js', n + '.js'), 'utf8')).join('\n')), 'editors toggled together');
   });
   await test('dock: the module\'s tabs, not the groups', async () => {
     const sb = read('web/views/partials/sidebar.ejs');
     assert(/<nav class="tb-dock" aria-label="Разделы модуля" aria-hidden="true"><\/nav>/.test(sb), 'empty dock');
-    const ui = read('web/public/js/ui.js');
+    const ui = ['ui-select', 'ui-nav', 'ui-modal', 'ui-forms', 'ui-tables'].map((n) => require('fs').readFileSync(require('path').join(__dirname, '..', 'web', 'public', 'js', n + '.js'), 'utf8')).join('\n');
     assert(/querySelector\('\.content \.mh-tabs'\)/.test(ui) && /io\.observe\(head\)/.test(ui) && /dk-title/.test(ui), 'observer on .mh-tabs');
   });
   await test('no orphaned grid classes; .panel-grid-2 and .table-wrap exist', async () => {

@@ -7,7 +7,7 @@ const { COLORS } = require('../utils/embeds');
 const mc = require('../utils/moduleConfig');
 
 // commands that only show something to the one who asked: private by default when the server wants it
-const INFO_COMMANDS = new Set(['help', 'info', 'stats', 'profile', 'balance', 'top', 'level', 'calc', 'achievements', 'Profile']);
+const INFO_COMMANDS = new Set(['help', 'info', 'userinfo', 'serverinfo', 'stats', 'profile', 'balance', 'top', 'level', 'calc', 'achievements', 'quests', 'gamestats', 'vote', 'diagnostics', 'Profile']);
 const TTL = 30_000;
 const cache = new Map(); // guildId → { at, brand }
 
@@ -34,8 +34,12 @@ function restyleEmbed(e, b, kind) {
   if (kind === 'mod' && b.colorMod) d.color = hexNum(b.colorMod);
   else if (map[d.color]) d.color = hexNum(map[d.color]);
   if (typeof d.description === 'string') {
-    if (d.description.startsWith('✅ ') && b.emojiSuccess !== '✅') d.description = (b.emojiSuccess ? b.emojiSuccess + ' ' : '') + d.description.slice(2);
-    else if (d.description.startsWith('❌ ') && b.emojiError !== '❌') d.description = (b.emojiError ? b.emojiError + ' ' : '') + d.description.slice(2);
+    // the server's own marks replace the default ones (the plain ✅/❌ or the bot's icons that stand in for them); a server
+    // that kept the defaults keeps the bot's icons
+    const icons = require('./appEmojis');
+    const ok = icons.afterMark(d.description, '✅'); const bad = ok === null ? icons.afterMark(d.description, '❌') : null;
+    if (ok !== null && b.emojiSuccess !== '✅') d.description = (b.emojiSuccess ? b.emojiSuccess + ' ' : '') + ok;
+    else if (bad !== null && b.emojiError !== '❌') d.description = (b.emojiError ? b.emojiError + ' ' : '') + bad;
     d.description = restyleDates(d.description, b.dateStyle);
   }
   if (Array.isArray(d.fields) && b.dateStyle) d.fields.forEach((f) => { f.value = restyleDates(f.value, b.dateStyle); });

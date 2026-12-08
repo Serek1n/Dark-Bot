@@ -11,7 +11,7 @@
         <p class="page-intro">Достижения и прогресс одного участника, выдача и снятие вручную. Ниже — у кого достижений больше всех.</p>
       </div>
       <% const g = '/dashboard/' + guild.id;
-         const when = (d) => new Date(d).toLocaleDateString('ru-RU');
+         const when = (d) => fmtDate(d, 'dateNum');
          const u = userId ? (users[userId] || { name: userId, avatar: '' }) : null; %>
       <div class="card">
         <h2>Найти участника</h2>
@@ -37,7 +37,7 @@
       </div>
       <div class="card">
         <h2>Больше всех достижений</h2>
-        <% if (!top.length) { %><p class="empty-state">Ещё никто ничего не открыл.</p><% } else { %>
+        <% if (!top.length) { %><%- include('../partials/empty-state', { text: 'Ещё никто ничего не открыл.', compact: true }) %><% } else { %>
           <div class="mini-list"><% top.slice(0, 10).forEach((t, i) => { const p = users[t.userId] || { name: t.userId, avatar: '' }; %><a class="mini-row" href="<%= g %>/achievements-members?user=<%= t.userId %>"><span class="rk"><%= i + 1 %></span><span class="person"><% if (p.avatar) { %><img src="<%= p.avatar %>" alt="" loading="lazy" /><% } else { %><span class="av-letter" aria-hidden="true"><%= String(p.name || '?').charAt(0).toUpperCase() %></span><% } %><span><%= p.name %></span></span><span class="val"><%= t.n %></span></a><% }) %></div>
         <% } %>
       </div>
@@ -50,7 +50,7 @@
               <% view.items.sort((x, y) => (y.has - x.has) || (y.p.ratio - x.p.ratio)).forEach((x) => { %>
                 <tr class="<%= x.has ? '' : 'muted-row' %>">
                   <td><span class="ach-inline"><%= x.a.emoji %></span> <b><%= x.a.name %></b><div class="muted"><%= x.a.description %></div></td>
-                  <td class="nowrap"><% if (x.p.manual) { %><span class="muted">вручную</span><% } else { %><div class="ach-meter small" style="--rc:<%= A.RARITY[x.a.rarity].color %>"><i style="width:<%= Math.round((x.has ? 1 : x.p.ratio) * 100) %>%"></i></div><small><%= Number(x.p.have).toLocaleString('ru-RU') %> / <%= Number(x.p.need).toLocaleString('ru-RU') %></small><% } %></td>
+                  <td class="nowrap"><% if (x.p.manual) { %><span class="muted">вручную</span><% } else { %><div class="ach-meter small" style="--rc:<%= A.RARITY[x.a.rarity].color %>"><i style="width:<%= Math.round((x.has ? 1 : x.p.ratio) * 100) %>%"></i></div><small><%= fmtNum(Number(x.p.have)) %> / <%= fmtNum(Number(x.p.need)) %></small><% } %></td>
                   <td class="nowrap"><%= x.has ? when(x.at) : '—' %></td>
                   <td class="nowrap">
                     <% if (x.has) { %>

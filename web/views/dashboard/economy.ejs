@@ -10,7 +10,7 @@
         <h1>Экономика</h1>
         <p class="page-intro">Две валюты с разными источниками. Сколько выдавать за чат и голос, настраивается на странице «Уровни».</p>
       </div>
-      <% const n = (v) => Number(v).toLocaleString('ru-RU'); const cap = (s) => { s = String(s || ''); return s.charAt(0).toLocaleUpperCase('ru-RU') + s.slice(1); };
+      <% const n = (v) => fmtNum(Number(v)); const cap = (s) => { s = String(s || ''); return s.charAt(0).toLocaleUpperCase('ru-RU') + s.slice(1); };
          const ec = locals.econ || { FEATURES: [], PRESETS: [], mode: 'simple', preset: 'calm', flags: {}, on: [], params: {} }; %>
       <div class="stat-row">
         <div class="stat-box"><div class="value"><%= n(stats.coinsTotal) %></div><div class="label"><%= cap(settings.currencyName) %> в обороте</div></div>
@@ -55,9 +55,9 @@
         <div class="card econ-setup">
           <h2>Как устроена экономика</h2>
           <div class="preset-row" data-preset-scope="economy"><span class="muted">Свои пресеты экономики:</span></div>
-          <p class="hint" style="margin-top:0">Начните с простой — её хватает большинству серверов. Набор или детальная настройка добавляют новые возможности; их можно выключить в любой момент, деньги участников останутся.</p>
+          <p class="hint mt-0">Начните с простой — её хватает большинству серверов. Набор или детальная настройка добавляют новые возможности; их можно выключить в любой момент, деньги участников останутся.</p>
           <div class="econ-modes" role="radiogroup" aria-label="Режим экономики">
-            <label class="msg-radio"><input type="radio" name="mode" value="simple" <%= ec.mode === 'simple' ? 'checked' : '' %> /><span><b>Простая</b><small>Монеты, кристаллы, <code>/daily</code>, <code>/pay</code> и магазин. Ничего лишнего.</small></span></label>
+            <label class="msg-radio"><input type="radio" name="mode" value="simple" <%= ec.mode === 'simple' ? 'checked' : '' %> /><span><b>Простая</b><small>Монеты, кристаллы, <code>/daily</code>, <code>/pay</code> и магазин — без банка, сделок и событий.</small></span></label>
             <label class="msg-radio"><input type="radio" name="mode" value="preset" <%= ec.mode === 'preset' ? 'checked' : '' %> /><span><b>Готовый набор</b><small>Выберите набор возможностей и отметьте, какие из них хотите настроить под себя.</small></span></label>
             <label class="msg-radio"><input type="radio" name="mode" value="custom" <%= ec.mode === 'custom' ? 'checked' : '' %> /><span><b>Детально</b><small>Сами включаете нужные разделы и задаёте их числа.</small></span></label>
           </div>
@@ -101,7 +101,7 @@
         <% const bev = locals.events || { enabled: true, plan: '' }; %>
         <div class="card ev-link-card">
           <h2>События бота</h2>
-          <p class="hint" style="margin-top:0">Что даёт: бот сам объявляет на сервере жизнь экономики — карточки общих целей с кнопками «Вложить», их итоги, голосования и розыгрыши казны, конец сезона и новые включённые разделы.</p>
+          <p class="hint mt-0">Что даёт: бот сам объявляет на сервере жизнь экономики — карточки общих целей с кнопками «Вложить», их итоги, голосования и розыгрыши казны, конец сезона и новые включённые разделы.</p>
           <% if (!bev.enabled) { %>
             <p class="ev-state off">Модуль «События бота» выключен — цели, голосования и розыгрыши казны не публикуются.</p>
           <% } %>
@@ -121,7 +121,7 @@
       <div class="card">
         <h2>Самые богатые</h2>
         <% if (!richest.length || !Number(richest[0].balance)) { %>
-          <p class="empty-state">Пока ни у кого нет денег.</p>
+          <%- include('../partials/empty-state', { text: 'Пока ни у кого нет денег.', compact: true }) %>
         <% } else { %>
           <div class="mini-list">
             <% richest.forEach((p, i) => { const u = users[p.userId] || { name: p.userId, avatar: '' }; %>

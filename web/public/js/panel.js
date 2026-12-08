@@ -17,12 +17,12 @@
   var kinds = {
     saved: ['Изменения сохранены', false],
     achlimit: ['Своих достижений не больше 100 — удалите ненужные', true],
-    granted: ['Достижение выдано', false],
-    already: ['У участника уже есть это достижение — второй раз не выдаётся', true],
+    ach_granted: ['Достижение выдано', false],
+    ach_already: ['У участника уже есть это достижение — второй раз не выдаётся', true],
     taken: ['Достижение забрано', false],
     deleted: ['Удалено', false],
     invalid: ['Не удалось сохранить: проверьте заполнение полей', true],
-    revoked: ['Роль снята', false],
+    role_revoked: ['Роль снята', false],
     refunded: ['Покупка возвращена: деньги у покупателя', false],
     gwended: ['Розыгрыш завершён', false],
     gwreroll: ['Победители выбраны заново', false],
@@ -36,11 +36,10 @@
     rolenotallowed: ['Эту роль выдавать нельзя: у бота нет права «Управлять ролями», роль выше роли бота или вашей, управляется интеграцией либо даёт права модерации', true],
     noperm: [needText(params.get('need')), true],
     isbot: ['У ботов нет профиля, уровня и баланса — выберите участника', true],
-    notmember: ['Этого пользователя нет на сервере', true],
     toomany: ['Достигнут предел записей для сервера', true],
     badchannel: ['Выберите канал этого сервера', true],
     badlogin: ['Неверный логин Twitch: латиница, цифры и _, от 3 до 25 символов', true],
-    granted: ['Баланс участника обновлён', false],
+    bal_granted: ['Баланс участника обновлён', false],
     seasonend: ['Сезон завершён: монеты обнулены, значки выданы', false],
     split: ['Деньги из казны разданы', false],
     trgive: ['Розыгрыш из казны запущен', false],
@@ -59,14 +58,14 @@
     goalcancel: ['Цель отменена, вложения вернулись', false],
     dealdone: ['Сделка закрыта', false],
     codes: ['Коды выпущены', false],
-    revoked: ['Код отозван', false],
+    code_revoked: ['Код отозван', false],
     holdback: ['Перевод вернулся отправителю', false],
     lifted: ['Наказание снято', false],
     musicok: ['Готово', false],
     notplaying: ['Сейчас ничего не играет', true],
     imported: ['Плейлист импортирован', false],
     unwarned: ['Предупреждение снято и осталось в истории', false],
-    already: ['Это уже сделано раньше', true],
+    warn_already: ['Предупреждение уже снято раньше', true],
     reportclosed: ['Жалоба отклонена', false],
     offline: ['Бот сейчас не в сети — действие не выполнено', true],
     panelposted: ['Панель тикетов опубликована в канале', false],
@@ -107,32 +106,23 @@
     fixed: [(function (v) { var m = /^(\d+)-(\d+)$/.exec(v || ''); return m ? 'Права проставлены в каналах: ' + m[1] + (m[2] !== '0' ? ', не удалось: ' + m[2] : '') : 'Права проставлены'; })(params.get('fixed')), false],
     logfail: ['Не удалось создать темы. Проверьте права бота в этом форуме', true]
   };
+  // one notice at a time, through the panel's own toast (js/ui-modal.js: an icon, a cross, no overlap)
+  function show(text, bad) { if (window.flashToast) window.flashToast(text, bad); }
+  function textOf(k, p) { return k === 'noperm' ? needText(p.get('need')) : k === 'whfail' ? (reasons[p.get('reason')] || kinds[k][0]) : kinds[k][0]; }
   // the same texts for a form saved in the background: its answer carries the same codes (?saved, ?invalid, ?noperm…).
   // Returns { shown, bad }: whether a code was found and whether it was an error.
   window.darkFlashParams = function (p) {
     for (var k in kinds) {
       if (!p.has(k)) continue;
-      var text = k === 'noperm' ? needText(p.get('need')) : k === 'whfail' ? (reasons[p.get('reason')] || kinds[k][0]) : kinds[k][0];
-      var x = document.createElement('div');
-      x.className = 'toast' + (kinds[k][1] ? ' error' : '');
-      x.setAttribute('role', 'status');
-      x.textContent = text;
-      document.body.appendChild(x);
-      setTimeout(function () { x.remove(); }, text.length > 90 ? 8000 : 3600);
+      show(textOf(k, p), kinds[k][1]);
       return { shown: true, bad: kinds[k][1] };
     }
     return { shown: false, bad: false };
   };
+  // after a reload: the code is shown once and taken out of the address
   for (var key in kinds) {
     if (!params.has(key)) continue;
-    var t = document.createElement('div');
-    t.className = 'toast' + (kinds[key][1] ? ' error' : '');
-    t.setAttribute('role', 'status');
-    t.innerHTML = '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' +
-      (kinds[key][1] ? 'M10 6V11M10 14H10.01' : 'M4.5 10.5L8.2 14L15.5 6') + '"/></svg><span></span>';
-    t.lastChild.textContent = kinds[key][0];
-    document.body.appendChild(t);
-    setTimeout(function () { t.remove(); }, kinds[key][0].length > 90 ? 8000 : 3600);
+    show(textOf(key, params), kinds[key][1]);
     params.delete(key);
     params.delete('need');
     var q = params.toString();
@@ -344,11 +334,11 @@ document.addEventListener('DOMContentLoaded', function () {
           } else if (data) {
             status.textContent = 'Ошибка: ' + data.error;
           } else if (r.status === 413) {
-            status.textContent = 'Файл слишком большой для nginx (увеличьте client_max_body_size, см. README).';
+            status.textContent = 'Файл слишком большой: сервер панели не принял его. Выберите файл поменьше.';
           } else if (r.redirected || r.status === 401 || r.status === 403) {
             status.textContent = 'Сессия истекла или нет прав (HTTP ' + r.status + '). Обновите страницу и войдите заново.';
           } else {
-            status.textContent = 'Сервер ответил HTTP ' + r.status + '. Проверьте pm2 logs dark-web.';
+            status.textContent = 'Не удалось загрузить файл (ошибка ' + r.status + '). Попробуйте ещё раз позже.';
           }
         });
       });

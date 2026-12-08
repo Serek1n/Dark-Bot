@@ -6,13 +6,14 @@ const embeds = require('../../utils/embeds');
 const { parseDuration, formatDuration } = require('../../utils/duration');
 const { isAdmin } = require('../../utils/permissions');
 const { startGiveaway, finishGiveaway } = require('../../modules/giveaways');
+const { fmtNum } = require('../../../shared/time');
 
 const MIN_MS = 10_000;
 const MAX_MS = 60 * 24 * 60 * 60 * 1000;
 const MAX_ACTIVE = 10;
 const MAX_AMOUNT = 10_000_000;
 const ROLE_MAX_MS = 366 * 24 * 60 * 60 * 1000;
-const fmt = (n) => Math.trunc(Number(n) || 0).toLocaleString('ru-RU').replace(/\s/g, ' ');
+const fmt = (n) => fmtNum(Math.trunc(Number(n) || 0)).replace(/\s/g, ' ');
 
 /**
  * The prize the bot pays out by itself, from the command options. Returns { reward } (null = no automatic prize),

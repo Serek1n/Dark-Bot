@@ -10,9 +10,9 @@
         <h1>Действующие наказания</h1>
         <p class="page-intro">Кто сейчас в муте и в бане. Наказание можно снять отсюда — бот снимет его в Discord и запишет в журнал.</p>
       </div>
-      <% const g = '/dashboard/' + guild.id; const when = (d) => new Date(d).toLocaleString('ru-RU', { timeZone: process.env.TZ || 'Europe/Moscow', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      <% const g = '/dashboard/' + guild.id; const when = (d) => fmtDate(d, 'num');
          const person = (id) => { const u = users[id] || { name: id, avatar: '' }; const ea = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); return `<span class="person"><img src="${ea(u.avatar)}" alt="" loading="lazy" /><span>${ea(u.name)}</span></span>`; }; %>
-      <% if (locals.modfail) { %><div class="card mod-alert"><p style="margin:0"><b>Не получилось:</b> <%= modfail %></p></div><% } %>
+      <% if (locals.modfail) { %><div class="card mod-alert"><p class="m-0"><b>Не получилось:</b> <%= modfail %></p></div><% } %>
       <% const KIND = { role_mute: 'Мут ролью', quarantine: 'Карантин', restrict: 'Роль наказания' };
          const prLabel = (id) => ((cfg.punishRoles || []).find((r) => r.roleId === id) || (cfg.restrictRoles || []).find((r) => r.roleId === id) || {}).label;
          const roleLabel = (id) => { const n = roleName(id); return n ? '@' + n : 'удалённая роль'; };
@@ -45,7 +45,7 @@
           </form>
         </div>
         <% if (!rows.length) { %>
-          <p class="empty-state">Сейчас никто не наказан. Наказания выдают командами <code>/mod</code>, <code>/temprole give</code> и автонаказания.</p>
+          <div class="empty-block compact"><p>Сейчас никто не наказан. Наказания выдают командами <code>/mod</code>, <code>/temprole give</code> и автонаказания.</p></div>
         <% } else { %>
           <div class="table-wrap"><table class="data-table rt" data-ft>
             <thead><tr><th scope="col"><button type="button" class="ft-sort" data-ft-sort="0">Участник</button></th><th scope="col"><button type="button" class="ft-sort" data-ft-sort="1">Что</button></th><th scope="col">Причина</th><th scope="col"><button type="button" class="ft-sort" data-ft-sort="3" data-ft-num>До</button></th><th scope="col">Дело</th><th scope="col"><span class="sr-only">Действия</span></th></tr></thead>
@@ -53,7 +53,7 @@
               <% rows.forEach((r) => { %>
                 <tr data-ft-type="<%= r.type %>" data-ft-flags="<%= flagsOf(r) %>" data-ft-text="<%= (nameOf(r.user) + ' ' + r.user + ' ' + r.title + ' ' + (r.reason || '')).toLowerCase() %>">
                   <td class="nowrap rt-head" data-ft-v="<%= nameOf(r.user).toLowerCase() %>"><%- person(r.user) %> <button type="button" class="copy-id" data-copy="<%= r.user %>" title="Скопировать ID участника" aria-label="Скопировать ID участника <%= nameOf(r.user) %>">ID</button></td>
-                  <td data-label="Что" data-ft-v="<%= r.title %>"><b><%= r.title %></b><% if (r.gone) { %> <span class="gone-inline">роль удалена в Discord</span><% } %><% if (r.mod) { %><small class="muted" style="display:block">выдал <%= nameOf(r.mod) %></small><% } %></td>
+                  <td data-label="Что" data-ft-v="<%= r.title %>"><b><%= r.title %></b><% if (r.gone) { %> <span class="gone-inline">роль удалена в Discord</span><% } %><% if (r.mod) { %><small class="muted d-block">выдал <%= nameOf(r.mod) %></small><% } %></td>
                   <td data-label="Причина"><%= r.reason || '—' %></td>
                   <td class="nowrap" data-label="До" data-ft-v="<%= ts(r.until) %>"><%= r.until ? when(r.until) : r.since ? 'навсегда, с ' + when(r.since) : 'до снятия' %></td>
                   <td data-label="Дело"><% if (r.caseNumber) { %><a href="<%= g %>/moderation-case/<%= r.caseNumber %>">#<%= r.caseNumber %></a> <button type="button" class="copy-id" data-copy="<%= r.caseNumber %>" title="Скопировать номер дела" aria-label="Скопировать номер дела <%= r.caseNumber %>">⧉</button><% } else { %><%= r.shop ? 'магазин' : '—' %><% } %></td>
@@ -69,7 +69,7 @@
               <% }) %>
             </tbody>
           </table></div>
-          <p class="empty-state" data-ft-none hidden>Ничего не найдено — измените фильтр или поиск.</p>
+          <div class="empty-block compact" data-ft-none hidden><p>Ничего не найдено — измените фильтр или поиск.</p></div>
         <% } %>
       </div>
     </main>

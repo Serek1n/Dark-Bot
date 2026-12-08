@@ -88,6 +88,6 @@
 <% if (lab.recent.length > (R ? 1 : 0)) { %>
   <div class="card pf-sec">
     <h2>Прошлые запуски</h2>
-    <ul class="lab-recent"><% lab.recent.forEach((r) => { %><li><a href="/platform?tab=lab&amp;run=<%= r.id %>#report"><%= r.title %></a> <span class="muted">· <%= new Date(r.at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) %> · <%= r.ok ? 'готово' : 'ошибка' %></span></li><% }) %></ul>
+    <ul class="lab-recent"><% lab.recent.forEach((r) => { %><li><a href="/platform?tab=lab&amp;run=<%= r.id %>#report"><%= r.title %></a> <span class="muted">· <%= fmtDate(r.at, 'time') %> · <%= r.ok ? 'готово' : 'ошибка' %></span></li><% }) %></ul>
   </div>
 <% } %>

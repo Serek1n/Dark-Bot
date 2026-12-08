@@ -1,5 +1,7 @@
 const express = require('express');
 const passport = require('passport');
+require('../../shared/time'); // fmtDate / fmtNum for the templates
+require('../../shared/plural'); // countOf for the templates
 
 const router = express.Router();
 

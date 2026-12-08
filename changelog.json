@@ -1,5 +1,48 @@
 [
  {
+  "bot": "3.47.0",
+  "panel": "3.73.0",
+  "date": "2026-12-08",
+  "botChanges": [
+   "/help показывает команды только включённых модулей и только доступные участнику",
+   "Даты и время в ответах бота — в часовом поясе сервера и на языке бота",
+   "Статистика сервера делит сутки по часовому поясу сервера",
+   "Свои значки бота в кнопках музыки, обращений и розыгрышей и в статусах ответов",
+   "Цвет сообщений бота — фирменный #9a93ff; эмодзи убраны из заголовков",
+   "При выключении бот останавливает таймеры; бэкап базы работает и без sqlite3"
+  ],
+  "panelChanges": [
+   "Обзор: верные числа жалоб, обращений и выключенных модулей, живой список команд",
+   "Делегированные админы могут сбрасывать обучение ИИ и нажимать «Исправить»",
+   "Один вид переключателей, полей и списков выбора на всех страницах",
+   "Уведомления собираются стопкой внизу справа, не больше трёх сразу",
+   "Пустые разделы — одна заглушка со значком и кнопкой первого действия",
+   "Значки видов каналов вместо эмодзи; удалённые каналы и роли выделены цветом",
+   "Полоса «Смотреть как» больше не закрывает меню и верхнюю панель",
+   "Даты в панели — в часовом поясе сервера; переписаны подсказки и вводные тексты"
+  ],
+  "en": {
+   "botChanges": [
+    "/help lists commands of enabled modules only, and only those the member may use",
+    "Dates and times in the bot's replies follow the server's time zone and the bot's language",
+    "Server stats split days by the server's time zone",
+    "The bot's own icons on music, ticket and giveaway buttons and in reply statuses",
+    "The bot's message colour is the brand #9a93ff; emoji removed from titles",
+    "On shutdown the bot stops its timers; the database backup works without sqlite3"
+   ],
+   "panelChanges": [
+    "Overview: correct counts of reports, tickets and modules off, a live list of commands",
+    "Delegated admins can reset AI learning and press «Fix»",
+    "One look for switches, fields and dropdowns on every page",
+    "Notices stack at the bottom right, no more than three at a time",
+    "Empty sections share one placeholder with an icon and a first-step button",
+    "Channel kind icons instead of emoji; deleted channels and roles are highlighted",
+    "The «View as» bar no longer covers the menu and the top bar",
+    "Dates in the panel use the server's time zone; hints and intros rewritten"
+   ]
+  }
+ },
+ {
   "bot": "3.46.0",
   "panel": "3.72.0",
   "date": "2026-12-07",

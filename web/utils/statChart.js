@@ -2,10 +2,13 @@
 // that stretches to the card's width; the axis labels are HTML on top, so they keep their size on a phone. Every column
 // has a hover area with a tooltip (the SVG <title>), and each chart has a table with the same numbers under «Таблица».
 // Colours come from the panel's tokens, so the light and the dark theme both work.
+const { fmtNum } = require('../../shared/time');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // the words of the charts (each a string of its own, so the English panel translates them)
-const L = { table: 'Таблица', day: 'День', came: 'пришли', left: 'ушли', cameKey: 'Пришли', leftKey: 'Ушли', empty: 'Данные появятся через минуту после включения модуля.' };
-const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('ru-RU');
+const RU = { table: 'Таблица', day: 'День', came: 'пришли', left: 'ушли', cameKey: 'Пришли', leftKey: 'Ушли', empty: 'Данные появятся через минуту после включения модуля.' };
+let L = RU; // the words of the chart being drawn (forLang() sets them for one call)
+let LANG = 'ru';
+const fmt = (n) => fmtNum(Math.round(Number(n) || 0), LANG);
 
 /** A round top for the axis: 0, 1, 2, 5, 10, 20, 50… times a power of ten, at least `v`. */
 function niceMax(v) {
@@ -14,7 +17,7 @@ function niceMax(v) {
   for (const k of [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (k * p >= v) return k * p;
   return 10 * p;
 }
-const dayLabel = (day) => { const [, m, d] = day.split('-'); return `${Number(d)}.${m}`; };
+const dayLabel = (day) => { const [, m, d] = day.split('-'); return LANG === 'en' ? `${Number(d)}/${m}` : `${Number(d)}.${m}`; };
 
 const W = 600; const H = 180; // the marks' own space (stretched to the card)
 
@@ -93,4 +96,17 @@ function line({ id, title, sub, days, value }) {
   return frame({ id, title, sub, svg, yTop: fmt(hi), yBottom: fmt(lo), labels: xLabels(days), table: tableOf(days, [[title, (d) => (value(d) ? fmt(value(d)) : '—')]]) });
 }
 
-module.exports = { bars, inOut, line, niceMax };
+/** The charts in a language: the words, the numbers and the units of the labels follow the viewer's language. */
+function forLang(lang) {
+  const en = lang === 'en';
+  const tr = (t) => (en ? require('../../i18n').toEnglish(t) : t);
+  const words = en ? Object.fromEntries(Object.entries(RU).map(([k, v]) => [k, tr(v)])) : RU;
+  const wrap = (f) => (opts) => {
+    const was = [L, LANG];
+    L = words; LANG = en ? 'en' : 'ru';
+    try { return f(opts.unit ? { ...opts, unit: tr(opts.unit) } : opts); } finally { [L, LANG] = was; }
+  };
+  return { bars: wrap(bars), inOut: wrap(inOut), line: wrap(line), niceMax };
+}
+
+module.exports = { bars, inOut, line, niceMax, forLang };

@@ -3,8 +3,9 @@
 const { SlashCommandBuilder, MessageFlags, ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } = require('discord.js');
 const embeds = require('../../utils/embeds');
 const cm = require('../../modules/communities');
+const { fmtNum } = require('../../../shared/time');
 
-const f = (n) => Number(n || 0).toLocaleString('ru-RU');
+const f = (n) => fmtNum(Number(n || 0));
 
 module.exports = {
   data: new SlashCommandBuilder().setName('vote').setDescription('Проголосовать за сервер в каталоге «Сообщества DARK»'),

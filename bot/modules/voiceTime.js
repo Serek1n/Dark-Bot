@@ -76,6 +76,7 @@ function seedFromGuilds(client) {
     xpTick(client).catch((err) => logger.error('voice xp tick failed', err)).finally(() => { ticking = false; });
   }, XP_TICK_MS);
   xpTimer.unref?.();
+  require('../utils/scheduler').registerStopHook('voiceTime', () => { clearInterval(timer); clearInterval(xpTimer); }); // the time held is written by shutdown()
 }
 
 /**

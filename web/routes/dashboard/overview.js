@@ -46,6 +46,20 @@ router.get('/', async (req, res) => {
 });
 
 
+// «Команды бота» on the home page: the slash commands of the modules switched on here (bot/utils/features.js), and the
+// prefix of the server's own text commands when those are on. /help is always there: it lists what the member may use.
+function botCommandsFor(settings) {
+  const { FEATURES, isEnabled } = require('../../../bot/utils/features');
+  const out = [];
+  for (const f of FEATURES) {
+    if (!f.commands.length || !isEnabled(settings, f.key)) continue;
+    out.push({ title: f.title, commands: f.commands.slice(0, 4).map((c) => `/${c}`) });
+  }
+  if (isEnabled(settings, 'customCommands') && settings?.prefix) out.push({ title: 'Префикс своих текстовых команд', commands: [settings.prefix] });
+  out.push({ title: 'Команды, которые доступны вам на этом сервере', commands: ['/help'] });
+  return out;
+}
+
 // ---- Overview ----
 router.get('/:guildId', ensureGuildAccess, async (req, res) => {
   const [guild, settings] = await Promise.all([getGuild(req.params.guildId), getSettings(req.params.guildId)]);
@@ -62,17 +76,19 @@ router.get('/:guildId', ensureGuildAccess, async (req, res) => {
   // "Требует внимания": what an admin should look at now, most urgent first; empty = all is well.
   const mods = res.locals.mods;
   const on = (k) => !mods || (mods.list.find((m) => m.key === k) || {}).on !== false;
-  const first = (k) => (stats[k] && stats[k][0] ? Number(stats[k][0].value) || 0 : 0);
   const g = `/dashboard/${req.params.guildId}`;
   const attention = [];
   if (res.locals.sys && !res.locals.sys.botOnline) attention.push({ level: 'bad', icon: 'moderation', text: 'Бот не в сети: команды и автоматические действия не работают', href: `${g}/changelog` });
-  const openReports = Number(stats.moderation?.[2]?.value) || 0; // «Жалобы» is a section of «Наказания» now
+  // «Жалобы и тикеты» (web/modules.js): [new reports, open tickets]
+  const openReports = Number(stats.tickets?.[0]?.value) || 0;
+  const openTickets = Number(stats.tickets?.[1]?.value) || 0;
   if (on('report') && openReports) attention.push({ level: 'warn', icon: 'report', text: `Новых жалоб: ${openReports}`, href: `${g}/moderation-reports` });
-  if (on('tickets') && first('tickets')) attention.push({ level: 'warn', icon: 'tickets', text: `Открытых обращений: ${first('tickets')}`, href: `${g}/tickets-list` });
+  if (on('tickets') && openTickets) attention.push({ level: 'warn', icon: 'tickets', text: `Открытых обращений: ${openTickets}`, href: `${g}/tickets-list` });
   if (on('moderation') && !settings.modLogChannelId) attention.push({ level: 'info', icon: 'moderation', text: 'Не выбран канал журнала наказаний', href: `${g}/moderation-settings` });
   if (on('logs') && !settings.logForumChannelId) attention.push({ level: 'info', icon: 'logs', text: 'Логи сервера не настроены', href: `${g}/logs` });
   if (on('welcome') && settings.welcomeEnabled && !settings.welcomeChannelId && !settings.autoRoleId) attention.push({ level: 'info', icon: 'welcome', text: 'Приветствие включено, но канал не выбран', href: `${g}/welcome` });
-  const offCount = mods ? mods.list.filter((m) => !m.on).length : 0;
+  // modules an admin can switch on (not a part of another one, not a system section)
+  const offCount = mods ? mods.list.filter((m) => !m.partOf && !m.system && m.switchable && !m.on).length : 0;
   if (offCount) attention.push({ level: 'info', icon: 'modules', text: `Выключено модулей: ${offCount}`, href: `${g}/features` });
   // «Здоровье сервера»: checked by the bot itself (its rights, the channels and roles of the settings); without the bot here — nothing
   const live = require('../../botBridge').getClient?.()?.guilds?.cache?.get(req.params.guildId);
@@ -82,6 +98,7 @@ router.get('/:guildId', ensureGuildAccess, async (req, res) => {
     health: healthReport,
     healthFixed: req.query.fixed !== undefined ? { ok: Number(req.query.fixed) || 0, fail: Number(req.query.failed) || 0, why: String(req.query.why || '').slice(0, 300) } : null,
     attention,
+    botCommands: botCommandsFor(settings),
     stats,
     selected,
     guild,

@@ -1,5 +1,5 @@
 // What the panel's search finds besides the pages themselves: every card heading, field label and switch of every page,
-// read once from the page templates. A result opens the page at that setting (#find=… — ui.js scrolls to it and lights it).
+// read once from the page templates. A result opens the page at that setting (#find=… — ui-nav.js scrolls to it and lights it).
 const fs = require('fs');
 const path = require('path');
 

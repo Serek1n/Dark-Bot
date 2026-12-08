@@ -226,7 +226,7 @@ img.dcp-bemoji { width: 18px; height: 18px; }
 .dcp-aacts [hidden] { display: none; }
 
 /* ---------- the preview by elements (data-el): each part of the message can be lit from the editor and opens its field
-   when clicked (the builders wire it, see js/messages.js and js/ui.js) ---------- */
+   when clicked (the builders wire it, see js/messages.js and js/ui-forms.js) ---------- */
 .dcp-block + .dcp-block:has(> .dcp-md, > .dcp-section) { margin-top: 8px; }
 .dcp-block:has(> .dcp-sep) + .dcp-block { margin-top: 0; }
 .dcp-thumbwrap { display: block; }

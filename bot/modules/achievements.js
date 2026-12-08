@@ -7,6 +7,7 @@
 // pays the reward and is announced. A check of the same member never runs twice at the same time.
 const { Op, QueryTypes } = require('sequelize');
 const logger = require('../utils/logger');
+const { fmtNum: numText } = require('../../shared/time');
 
 const CATEGORIES = [
   ['messages', 'Сообщения', '💬'],
@@ -93,7 +94,7 @@ async function catalog(guildId, settings) {
   const off = offList(settings);
   const goal = balanceGoal(settings);
   const builtin = BUILTIN.map((a) => ({ ...a, emoji: CATEGORY[a.category].emoji, value: a.key === 'eco_rich' ? goal : a.value,
-    description: a.key === 'eco_rich' ? `Накопить ${goal.toLocaleString('ru-RU')} монет на балансе` : a.description, enabled: !off.has(a.key), reward: { coins: 0, crystals: 0, roleId: null } }));
+    description: a.key === 'eco_rich' ? `Накопить ${fmtNum(goal)} монет на балансе` : a.description, enabled: !off.has(a.key), reward: { coins: 0, crystals: 0, roleId: null } }));
   const own = (await db().Achievement.findAll({ where: { guildId }, order: [['id', 'ASC']] })).map(fromRow);
   return [...builtin, ...own];
 }
@@ -558,7 +559,7 @@ async function notify(guild, member, userId, fresh, settings, where) {
 
 // ---- lists for the buttons and /achievements ----
 const bar = (r) => { const n = Math.round(r * 10); return '▰'.repeat(n) + '▱'.repeat(10 - n); };
-const fmtNum = (n) => Math.trunc(Number(n) || 0).toLocaleString('ru-RU');
+const fmtNum = (n) => numText(Math.trunc(Number(n) || 0));
 
 /** One member's achievements: what he has (with dates) and the closest ones still ahead. */
 async function memberView(guild, userId, member = null) {
@@ -575,7 +576,7 @@ function memberEmbed(view, name) {
   const { EmbedBuilder } = require('discord.js');
   const have = view.have.sort((x, y) => new Date(y.at) - new Date(x.at));
   const next = view.items.filter((x) => !x.has && !x.a.hidden && !x.p.manual).sort((x, y) => y.p.ratio - x.p.ratio).slice(0, 5);
-  const e = new EmbedBuilder().setColor(0xe3a857).setTitle(`🏆 Достижения: ${name}`)
+  const e = new EmbedBuilder().setColor(require('../utils/embeds').COLORS.primary).setTitle(`Достижения: ${name}`)
     .setDescription(`Открыто **${have.length}** из **${view.total}**.`);
   e.addFields({ name: 'Открыто', value: have.length ? have.slice(0, 12).map((x) => `${x.a.emoji || CATEGORY[x.a.category].emoji} **${x.a.name}** · ${RARITY[x.a.rarity].label}${x.at ? ` · <t:${Math.floor(new Date(x.at).getTime() / 1000)}:d>` : ''}`).join('\n') + (have.length > 12 ? `\n…и ещё ${have.length - 12}` : '') : 'Пока ни одного — всё впереди.' });
   if (next.length) e.addFields({ name: 'Ближе всего', value: next.map((x) => `${x.a.emoji || CATEGORY[x.a.category].emoji} **${x.a.name}** — ${x.a.description}\n${bar(x.p.ratio)} ${fmtNum(x.p.have)} / ${fmtNum(x.p.need)}`).join('\n') });
@@ -584,7 +585,7 @@ function memberEmbed(view, name) {
 
 function catalogEmbed(view, category = null) {
   const { EmbedBuilder } = require('discord.js');
-  const e = new EmbedBuilder().setColor(0xe3a857).setTitle('📜 Все достижения сервера')
+  const e = new EmbedBuilder().setColor(require('../utils/embeds').COLORS.primary).setTitle('Все достижения сервера')
     .setDescription(`Открыто вами: **${view.have.length}** из **${view.total}**. Скрытые показываются, когда их откроют.`);
   for (const [key, label, emoji] of CATEGORIES) {
     if (category && key !== category) continue;

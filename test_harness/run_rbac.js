@@ -60,22 +60,34 @@ stub('botBridge.js', { getClient: () => ({ guilds: { cache: new Map([[G, guild]]
   const patch = (p, body) => fetch(base + p, { method: 'PATCH', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(body) });
 
   await test('every address of the panel that opens a server needs a scope (none is left to «anyone who got in»)', async () => {
-    const missing = [];
+    const missing = []; let seen = 0;
+    // catch-alls that only send a request on to the address it names (checked there) and the short aliases (redirects)
+    const EXEMPT = new Set(['POST /:guildId/*', 'PATCH /:guildId/*', 'GET /:guildId/:alias']);
     const walk = (stack) => {
       for (const layer of stack) {
         if (layer.route) {
-          const names = layer.route.stack.map((x) => x.name);
-          if (!names.includes('ensureGuildAccess')) continue;
+          // every address of a server (its handlers are wrapped, so they can't be told by name): /:guildId/…
+          for (const route of [].concat(layer.route.path).map(String)) {
+          if (!route.startsWith('/:guildId')) continue;
           for (const m of Object.keys(layer.route.methods)) {
-            const p = String(layer.route.path).replace(/^\/:guildId/, '').replace(/:[a-zA-Z]+(\([^)]*\))?(\.png|\.csv)?/g, (x) => (x.includes('.png') ? '1.png' : x.includes('.csv') ? '1.csv' : '123'));
-            if (!access.scopeFor(m, p)) missing.push(`${m.toUpperCase()} ${layer.route.path}`);
+            // an enum parameter (:act(approve|reject)) gets its first value, others a number or a file name
+            const p = route.replace(/^\/:guildId/, '').replace(/:[a-zA-Z]+(\(([^)]*)\))?(\.png|\.csv)?/g, (x, _g, alts, ext) => (ext === '.png' ? '1.png' : ext === '.csv' ? '1.csv' : alts && /^[a-z|_-]+$/i.test(alts) ? alts.split('|')[0] : '123'));
+            if (EXEMPT.has(`${m.toUpperCase()} ${route}`)) continue;
+            seen++;
+            if (!access.scopeFor(m, p)) missing.push(`${m.toUpperCase()} ${route}`);
+          }
           }
         } else if (layer.handle && layer.handle.stack) walk(layer.handle.stack);
       }
     };
     walk(dash.stack);
+    assert(seen > 200, `the server's addresses are all looked at (${seen})`);
     assert(!missing.length, 'no scope: ' + missing.join(', '));
     assert.strictEqual(access.scopeFor('GET', '/something-new'), null, 'an unknown address is refused');
+    // the pictures of automod and «Проверка сервера» need «Основные настройки», not more (a delegated admin is not refused)
+    for (const [m, p] of [['POST', '/automod/learn/reset'], ['POST', '/automod/learn/forget'], ['POST', '/automod/banned/1/delete'], ['POST', '/health/fix']]) {
+      assert.deepStrictEqual([].concat(access.scopeFor(m, p)), ['settings.core'], `${m} ${p}`);
+    }
   });
 
   await test('the owner and administrators open everything; a member without rights gets 403 and does not see the server', async () => {

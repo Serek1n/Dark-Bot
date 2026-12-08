@@ -6,6 +6,7 @@ const { InteractiveMessage } = require('../../db');
 const { getOrCreateSettings } = require('./leveling');
 const { isEnabled } = require('../utils/features');
 const logger = require('../utils/logger');
+const { forText: mark } = require('./appEmojis');
 
 const PREFIX = 'im:';
 const MAX_ITEMS = 25;
@@ -98,9 +99,9 @@ async function handleInteractive(interaction) {
     for (const id of add) { if (!canSelfGive(role(id), interaction.guild)) { failed++; continue; } await member.roles.add(id, 'Интерактивное сообщение').then(() => done.add.push(id)).catch(() => failed++); }
     for (const id of remove) { if (!canTake(id)) { failed++; continue; } await member.roles.remove(id, 'Интерактивное сообщение').then(() => done.remove.push(id)).catch(() => failed++); }
     const lines = [];
-    if (done.add.length) lines.push(`✅ Выданы: ${done.add.map((id) => `<@&${id}>`).join(', ')}`);
+    if (done.add.length) lines.push(`${mark('✅')} Выданы: ${done.add.map((id) => `<@&${id}>`).join(', ')}`);
     if (done.remove.length) lines.push(`➖ Сняты: ${done.remove.map((id) => `<@&${id}>`).join(', ')}`);
-    if (failed) lines.push('⚠️ Часть ролей бот изменить не смог: его роль должна быть выше них.');
+    if (failed) lines.push(`${mark('⚠️')} Часть ролей бот изменить не смог: его роль должна быть выше них.`);
     return reply(lines.join('\n') || 'Ничего не изменилось.');
   } catch (err) {
     logger.warn(`Interactive message: ${err.message}`);

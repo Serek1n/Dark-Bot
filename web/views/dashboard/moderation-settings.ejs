@@ -30,7 +30,7 @@
             <div class="set-ctl"><select id="modLogChannelId" name="modLogChannelId">
               <option value="">Не публиковать</option>
               <% channels.forEach(c => { %><option value="<%= c.id %>" <%= settings.modLogChannelId === c.id ? 'selected' : '' %>>#<%= c.name %></option><% }) %>
-              <% if (settings.modLogChannelId && !channels.some((c) => c.id === settings.modLogChannelId)) { %><option value="<%= settings.modLogChannelId %>" selected data-gone>⚠️ Удалённый канал (ID: <%= settings.modLogChannelId %>)</option><% } %>
+              <% if (settings.modLogChannelId && !channels.some((c) => c.id === settings.modLogChannelId)) { %><option value="<%= settings.modLogChannelId %>" selected data-gone>Удалённый канал (ID: <%= settings.modLogChannelId %>)</option><% } %>
             </select></div>
           </div>
           <div class="set-actions">
@@ -51,7 +51,7 @@
              <input type="hidden" name="punishRoles_<%= i %>_id" value="<%= r.id %>" data-cv-uid />
              <div class="fld-pair">
                <div class="fld"><label>Название</label><input type="text" name="punishRoles_<%= i %>_label" value="<%= r.label %>" maxlength="60" placeholder="Текстовый мут" /></div>
-               <div class="fld"><label>Роль Discord</label><select name="punishRoles_<%= i %>_roleId"><option value="">Не выбрана</option><%- roleOpts(r.roleId) %><% if (gone) { %><option value="<%= r.roleId %>" selected data-gone>⚠️ Удалённая роль</option><% } %></select><span class="role-above" data-role-above hidden>⚠️ Роль выше роли бота — бот не сможет её выдать. Поднимите роль бота в настройках сервера.</span></div>
+               <div class="fld"><label>Роль Discord</label><select name="punishRoles_<%= i %>_roleId"><option value="">Не выбрана</option><%- roleOpts(r.roleId) %><% if (gone) { %><option value="<%= r.roleId %>" selected data-gone>Удалённая роль</option><% } %></select><span class="role-above" data-role-above hidden>⚠️ Роль выше роли бота — бот не сможет её выдать. Поднимите роль бота в настройках сервера.</span></div>
              </div>
              <div class="fld-pair">
                <div class="fld"><label>Тип</label><select name="punishRoles_<%= i %>_kind"><% KIND.forEach(([k, t]) => { %><option value="<%= k %>" <%= r.kind === k ? 'selected' : '' %>><%= t %></option><% }) %></select></div>
@@ -74,7 +74,7 @@
           <div class="set-ctl"><select id="quarantineChannelId" name="quarantineChannelId"><option value="">Не выбран</option><% channels.forEach((c) => { %><option value="<%= c.id %>" <%= cfg.quarantineChannelId === c.id ? 'selected' : '' %>>#<%= c.name %></option><% }) %></select></div>
         </div>
         <div class="set-row">
-          <div class="set-text"><label for="silentDefault">Тихий режим по умолчанию</label><p class="set-help">Команды /mod отвечают только модератору, участник в канале ничего не видит. Журнал и ЛС работают как обычно</p></div>
+          <div class="set-text"><label for="silentDefault">Тихий режим по умолчанию</label><p class="set-help">Ответ на /mod видит только модератор, в канале его нет. Запись в журнал и сообщение участнику в ЛС отправляются как обычно</p></div>
           <div class="set-ctl"><input type="checkbox" class="switch" id="silentDefault" name="silentDefault" <%= cfg.silentDefault ? 'checked' : '' %> /></div>
         </div>
         <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
@@ -110,8 +110,8 @@
            <td><input type="text" name="presets_<%= i %>_label" value="<%= x.label %>" maxlength="60" placeholder="Спам" aria-label="Название шаблона" /></td>
            <td><input type="text" name="presets_<%= i %>_reason" value="<%= x.reason %>" maxlength="300" placeholder="Пункт 2.1: спам и флуд" aria-label="Причина шаблона" /></td>
            <td><select name="presets_<%= i %>_action" aria-label="Наказание шаблона"><% PA.forEach(([k, t]) => { %><option value="<%= k %>" <%= x.action === k ? 'selected' : '' %>><%= t %></option><% }) %></select></td>
-           <td><input type="number" name="presets_<%= i %>_minutes" value="<%= x.minutes %>" min="0" max="5256000" style="width:100px" aria-label="Срок шаблона, минут" /></td>
-           <td><input type="number" name="presets_<%= i %>_points" value="<%= x.points %>" min="1" max="20" style="width:72px" aria-label="Баллы шаблона" /></td>
+           <td><input class="w-96" type="number" name="presets_<%= i %>_minutes" value="<%= x.minutes %>" min="0" max="5256000" aria-label="Срок шаблона, минут" /></td>
+           <td><input class="w-72" type="number" name="presets_<%= i %>_points" value="<%= x.points %>" min="1" max="20" aria-label="Баллы шаблона" /></td>
          </tr><% }; %>
       <form method="post" action="<%= g %>/moderation/modcfg" class="card set-section" id="presets">
         <h2>Шаблоны причин</h2>
@@ -133,7 +133,7 @@
       <section class="card set-section<%= ldOn ? ' raid-on' : '' %>" id="raid">
         <h2>Тревожный режим</h2>
         <% if (ldOn) { %>
-          <p class="set-lead raid-state" role="status"><b>🚨 Включён<%= ld.auto ? ' анти-рейдом' : '' %></b> — <%= ld.mode === 'slowmode' ? 'медленный режим в каналах' : 'писать могут только модераторы' %>. Каналов изменено: <%= JSON.parse(ld.channelsJson || '[]').length %>.<%= ld.reason ? ' Причина: ' + ld.reason + '.' : '' %><%= ld.invitesPaused ? ' Приглашения приостановлены.' : '' %><% if (ld.endsAt) { %> Снимется сам: <%= new Date(ld.endsAt).toLocaleString('ru-RU') %>.<% } %></p>
+          <p class="set-lead raid-state" role="status"><b>🚨 Включён<%= ld.auto ? ' анти-рейдом' : '' %></b> — <%= ld.mode === 'slowmode' ? 'медленный режим в каналах' : 'писать могут только модераторы' %>. Каналов изменено: <%= JSON.parse(ld.channelsJson || '[]').length %>.<%= ld.reason ? ' Причина: ' + ld.reason + '.' : '' %><%= ld.invitesPaused ? ' Приглашения приостановлены.' : '' %><% if (ld.endsAt) { %> Снимется сам: <%= fmtDate(ld.endsAt, 'numYear') %>.<% } %></p>
           <form method="post" action="<%= g %>/moderation/lockdown" data-no-guard><input type="hidden" name="action" value="off" /><div class="set-actions"><button class="btn" type="submit">Снять lockdown</button></div></form>
         <% } else { %>
           <p class="set-lead">При рейде: бот закроет все открытые каналы (или включит медленный режим) и запомнит, как было. «Снять lockdown» вернёт каждый канал в точности как до тревоги. То же в Discord: <code>/lockdown</code>.</p>

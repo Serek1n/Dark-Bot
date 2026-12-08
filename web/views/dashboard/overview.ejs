@@ -6,7 +6,7 @@
     <%- include('../partials/sidebar') %>
     <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
       <%# The home: every module on the left with its number; on the right the chosen one (?m=key) or the server summary. %>
-      <% const M = locals.M || global.__darkModules; const fmtN = (v) => (typeof v === 'string' ? v : Number(v || 0).toLocaleString('ru-RU').replace(/\s/g, '\u202f'));
+      <% const M = locals.M || global.__darkModules; const fmtN = (v) => (typeof v === 'string' ? v : fmtNum(Number(v || 0)).replace(/\s/g, '\u202f'));
          const mods = locals.mods || M.moduleState(settings); const stats = locals.stats || {}; const selected = locals.selected || null;
          const sel = selected ? mods.list.find((m) => m.key === selected) : null; %>
       <% const initial = String(guild.name || '?').trim().charAt(0).toUpperCase(); const online = locals.sys ? sys.botOnline : null; %>
@@ -51,7 +51,7 @@
           <div class="hp-acts">
             <% if (sel.page) { %>
               <a class="btn" href="/dashboard/<%= guild.id %>/<%= sel.page %>">Открыть настройки модуля</a>
-              <% sel.pages.slice(1).filter((p) => M.PAGE_LABELS[p] && true && M.pageVisible(p, locals.settings)).forEach((p) => { %><a class="btn btn-secondary" href="/dashboard/<%= guild.id %>/<%= p %>"><%= M.PAGE_LABELS[p] %></a><% }) %>
+              <% sel.pages.slice(1).filter((p) => M.PAGE_LABELS[p] && M.pageVisible(p, locals.settings)).forEach((p) => { %><a class="btn btn-secondary" href="/dashboard/<%= guild.id %>/<%= p %>"><%= M.PAGE_LABELS[p] %></a><% }) %>
             <% } else { %>
               <p class="hint">У этого модуля нет настроек в панели: он работает командами в Discord.</p>
             <% } %>
@@ -96,13 +96,14 @@
             <% att.forEach((a) => { %><a class="hd-attn-chip <%= a.level %>" href="<%= a.href %>"><span class="hp-attn-ico"><%- M.icon(a.icon, 14) %></span><span><%= a.text %></span></a><% }) %>
           </div>
           <% } %>
-          <div class="hd-kpis">
-            <% kpis.forEach((k) => { if (k.key && !isOn(k.key)) return; %>
+          <% const kpiShown = kpis.filter((k) => !k.key || isOn(k.key)); %>
+          <div class="hd-kpis<%= kpiShown.length < 6 ? ' n' + kpiShown.length : '' %>">
+            <% kpiShown.forEach((k) => { %>
               <% if (k.href) { %><a class="hd-kpi" href="<%= k.href %>"><b><%= k.v %></b><span><%= k.l %></span></a><% } else { %><div class="hd-kpi"><b><%= k.v %></b><span><%= k.l %></span></div><% } %>
             <% }) %>
           </div>
 
-          <% if (live.length) { %>
+          <% if (liveOpen.length) { %>
           <div class="hd-live" aria-label="Сейчас на сервере">
             <span class="hd-live-cap">Сейчас на сервере</span>
             <% liveOpen.forEach((x) => { const v = Number(sv(x.from || x.key, x.i)) || 0; %>
@@ -116,7 +117,7 @@
             <h2 id="su-title">Быстрая настройка за 2 минуты</h2>
             <p class="muted">Выберите, какое у вас сообщество, — бот включит нужные модули, тему, автомодерацию и каналы. Сначала покажет, что изменит.</p>
             <div class="su-quick">
-              <% Object.entries(WP).forEach(([k, p]) => { %><a class="btn btn-secondary" href="/dashboard/<%= guild.id %>/setup?profile=<%= k %>"><%= p.icon %> <%= p.title %></a><% }) %>
+              <% Object.entries(WP).forEach(([k, p]) => { %><a class="btn btn-secondary" href="/dashboard/<%= guild.id %>/setup?profile=<%= k %>"><%= p.title %></a><% }) %>
             </div>
           </section>
           <% } %>
@@ -154,7 +155,7 @@
               <h2>Топ по опыту</h2>
               <% if (!topMembers.length) { %>
                 <div class="hd-empty-state">
-                  <span class="hd-empty-ico"><%- M.icon('leveling', 22) %></span>
+                  <%- M.badge('leveling', 'lg') %>
                   <p>Пока никто не заработал опыт. Он начисляется за сообщения и время в голосовых каналах.</p>
                   <a class="btn btn-secondary" href="<%= g %>/leveling">Настроить уровни</a>
                 </div>
@@ -176,7 +177,7 @@
               <h2>Последние действия модераторов</h2>
               <% if (!recentLogs.length) { %>
                 <div class="hd-empty-state">
-                  <span class="hd-empty-ico"><%- M.icon('moderation', 22) %></span>
+                  <%- M.badge('moderation', 'lg') %>
                   <p>Действий пока нет. Здесь появятся предупреждения, муты, кики и баны — из команды /mod и автомодерации.</p>
                   <div class="btn-row">
                     <a class="btn btn-secondary" href="<%= g %>/moderation">Правила наказаний</a>
@@ -197,21 +198,15 @@
             </div>
 
             <div class="card hd-card g-span">
-              <h2>
-                <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="15" height="12" rx="1.5"/><path d="M5.5 8L8 10L5.5 12M10.5 12.5H14.5"/></svg>
-                Команды бота
-              </h2>
-              <p class="hp-cmd-intro">Настройки сервера делаются только здесь, в панели. В Discord остались команды для участников и модераторов:</p>
+              <h2>Команды бота</h2>
+              <p class="hp-cmd-intro">Настройки сервера делаются здесь, в панели. В Discord — команды включённых модулей для участников и модераторов:</p>
+              <% if (!botCommands.length) { %>
+                <%- include('../partials/empty-state', { icon: 'modules', text: 'Все модули с командами выключены.', action: { label: 'Модули', href: g + '/features' } }) %>
+              <% } else { %>
               <div class="cmd-grid hp-cmd-grid">
-                <div><code>/profile</code><br>Карточка: уровень, место, баланс</div>
-                <div><code>/top</code><br>Лидеры: общий и по голосу</div>
-                <div><code>/play</code><br>Музыка, управление кнопками</div>
-                <div><code>/daily</code> <code>/balance</code> <code>/pay</code><br>Награда, баланс и переводы</div>
-                <div><code>/shop</code><br>Магазин: роли и предметы за валюту</div>
-                <div><code>/mod</code><br>Наказания, дела и история, очистка, замок канала</div>
-                <div><code>/help</code><br>Подсказка по ролям</div>
-                <div><code><%= settings.prefix %></code><br>Префикс своих текстовых команд</div>
+                <% botCommands.forEach((c) => { %><div><% c.commands.forEach((x) => { %><code><%= x %></code> <% }) %><br><%= c.title %></div><% }) %>
               </div>
+              <% } %>
             </div>
 
           </div>

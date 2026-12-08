@@ -13,7 +13,7 @@
       <% const g = '/dashboard/' + guild.id; %>
       <% const LABEL = { create: 'Создана', empty: 'Удалена (пустая)', delete: 'Удалена владельцем', name: 'Переименована', limit: 'Лимит', access: 'Доступ', region: 'Регион', bitrate: 'Битрейт', invite: 'Приглашение', trust: 'Доверие', untrust: 'Снято доверие', ban: 'Бан', unban: 'Разбан', kick: 'Выгнан', transfer: 'Передана', claim: 'Забрана', autotransfer: 'Передана автоматически', spam: 'Слишком часто' };
          const name = (id) => (id ? (users[id] || { name: id }).name : 'бот');
-         const when = (d) => new Date(d).toLocaleString('ru-RU', { timeZone: process.env.TZ || 'Europe/Moscow', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); %>
+         const when = (d) => fmtDate(d, 'num'); %>
       <div class="stat-row four">
         <div class="stat-box"><div class="value"><%= rooms %></div><div class="label">Комнат сейчас</div></div>
         <div class="stat-box"><div class="value"><%= created7 %></div><div class="label">Создано за неделю</div></div>
@@ -22,14 +22,14 @@
       </div>
       <div class="card">
         <h2>Кто создаёт больше всех<span class="sub">30 дней</span></h2>
-        <% if (!topOwners.length) { %><p class="empty-state">Комнат ещё не создавали.</p><% } else { %>
+        <% if (!topOwners.length) { %><%- include('../partials/empty-state', { text: 'Комнат ещё не создавали.', compact: true }) %><% } else { %>
           <div class="mini-list"><% topOwners.forEach((t, i) => { const u = users[t.actorId] || { name: t.actorId, avatar: '' }; %><div class="mini-row"><span class="rk"><%= i + 1 %></span><span class="person"><% if (u.avatar) { %><img src="<%= u.avatar %>" alt="" loading="lazy" /><% } else { %><span class="av-letter" aria-hidden="true"><%= String(u.name || '?').charAt(0).toUpperCase() %></span><% } %><span><%= u.name %></span></span><span class="val"><%= t.n %></span></div><% }) %></div>
         <% } %>
       </div>
       <div class="card">
         <h2>Что делают в комнатах<span class="sub">30 дней</span></h2>
         <% const acts = byAction.filter((a) => a.action !== 'create').sort((a, b) => b.n - a.n); %>
-        <% if (!acts.length) { %><p class="empty-state">Пока ничего.</p><% } else { const top = Number(acts[0].n) || 1; %>
+        <% if (!acts.length) { %><%- include('../partials/empty-state', { text: 'Пока ничего.', compact: true }) %><% } else { const top = Number(acts[0].n) || 1; %>
           <div class="econ-bars"><% acts.forEach((a) => { %><div class="econ-bar"><span><%= LABEL[a.action] || a.action %></span><i style="width:<%= Math.max(1, (a.n / top) * 100).toFixed(1) %>%"></i><b><%= a.n %></b></div><% }) %></div>
         <% } %>
       </div>
@@ -39,7 +39,7 @@
           <a class="chip <%= !action ? 'active' : '' %>" href="<%= g %>/temp-voice-stats">Все</a>
           <% ['create', 'empty', 'access', 'ban', 'kick', 'transfer', 'autotransfer', 'claim', 'spam'].forEach((k) => { %><a class="chip <%= action === k ? 'active' : '' %>" href="<%= g %>/temp-voice-stats?action=<%= k %>"><%= LABEL[k] %></a><% }) %>
         </div>
-        <% if (!log.length) { %><p class="empty-state">История пуста — она ведётся с этого обновления.</p><% } else { %>
+        <% if (!log.length) { %><%- include('../partials/empty-state', { text: 'История пуста — она ведётся с этого обновления.', compact: true }) %><% } else { %>
           <div class="table-scroll"><table>
             <thead><tr><th>Когда</th><th>Комната</th><th>Что</th><th>Кто</th><th>Кому</th><th>Подробности</th></tr></thead>
             <tbody>

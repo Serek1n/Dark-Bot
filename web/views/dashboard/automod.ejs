@@ -230,7 +230,7 @@
               <input type="number" name="automodMuteMinutes" value="<%= settings.automodMuteMinutes || 10 %>" min="1" max="40320" />
             </div>
           </div>
-          <div class="callout">Предупреждения автомодерации считаются вместе с остальными. Что бот сделает после нескольких предупреждений (мут, кик, бан), задаётся на странице <a href="/dashboard/<%= guild.id %>/moderation-auto" style="color:var(--ember);">«Наказания» → «Автонаказания»</a>. Один нарушитель получает не больше одного наказания за 8 секунд, даже если продолжает писать.</div>
+          <div class="callout">Предупреждения автомодерации считаются вместе с остальными. Что бот сделает после нескольких предупреждений (мут, кик, бан), задаётся на странице <a class="c-accent" href="/dashboard/<%= guild.id %>/moderation-auto">«Наказания» → «Автонаказания»</a>. Один нарушитель получает не больше одного наказания за 8 секунд, даже если продолжает писать.</div>
         </div>
 
         <div class="card" id="per-rule">
@@ -299,7 +299,7 @@
           </div>
         </div>
 
-        <button class="btn" type="submit" style="align-self:flex-start;">Сохранить</button>
+        <button class="btn self-start" type="submit">Сохранить</button>
       </form>
 
       <div class="card" id="learn">

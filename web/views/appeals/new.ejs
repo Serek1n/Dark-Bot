@@ -2,7 +2,6 @@
 <html lang="ru">
 <head><%- include('../partials/head', { title: 'Новая апелляция' }) %></head>
 <body>
-  <div class="night-sky"></div>
   <main class="public-top appeal-page">
     <%- include('../partials/page-tools') %>
     <header class="pt-head">
@@ -12,7 +11,7 @@
         <p class="page-intro"><a href="/appeals">← Все мои наказания и апелляции</a></p>
       </div>
     </header>
-    <% if (error) { %><div class="card mod-alert"><p style="margin:0"><b>Не получилось:</b> <%= error %></p></div><% } %>
+    <% if (error) { %><div class="card mod-alert"><p class="m-0"><b>Не получилось:</b> <%= error %></p></div><% } %>
     <% if (p) { %>
       <div class="card">
         <h2>Наказание</h2>
@@ -25,7 +24,7 @@
           <div><small>До</small><b><%= p.until ? A.fmtDate(p.until) : (p.kind === 'ban' ? 'навсегда' : '—') %></b></div>
         </div>
         <p class="appeal-reason"><small>Причина</small><span><%= p.reason %></span></p>
-        <p class="hint" style="margin:0">Эти данные бот взял из своего журнала сам — изменить их нельзя.</p>
+        <p class="hint m-0">Эти данные бот взял из своего журнала сам — изменить их нельзя.</p>
       </div>
       <form method="post" action="/appeals" class="card">
         <h2>Ваше объяснение</h2>

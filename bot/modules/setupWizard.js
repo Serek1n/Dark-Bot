@@ -30,32 +30,32 @@ const CHANNELS = {
 
 const PROFILES = {
   gaming: {
-    title: 'Игровой', icon: '🎮', theme: 'neon', automod: 'soft', ladder: 'soft', antiRaid: false,
+    title: 'Игровой', badge: 'fun', theme: 'neon', automod: 'soft', ladder: 'soft', antiRaid: false,
     desc: 'Уровни и экономика, мини-игры с дуэлями, квесты, музыка, временные голосовые комнаты',
     modules: ['leveling', 'achievements', 'economy', 'fun', 'music', 'tempVoice', 'giveaways', 'polls', 'welcome', 'automod', 'moderation'],
     channels: ['modLog', 'welcome', 'tempVoice']
   },
   creative: {
-    title: 'Творческий', icon: '🎨', theme: 'violet', automod: 'soft', ladder: 'soft', antiRaid: false, starboard: true,
+    title: 'Творческий', badge: 'appearance', theme: 'violet', automod: 'soft', ladder: 'soft', antiRaid: false, starboard: true,
     desc: 'Доска лучших работ, роли по реакциям, уровни и достижения, приветствие с карточкой',
     modules: ['leveling', 'achievements', 'economy', 'reactionRoles', 'polls', 'giveaways', 'welcome', 'automod', 'moderation'],
     channels: ['modLog', 'welcome', 'starboard']
   },
   clan: {
-    title: 'Обучение / клан', icon: '🛡️', theme: 'ocean', automod: 'medium', ladder: 'medium', antiRaid: false,
+    title: 'Обучение / клан', badge: 'tickets', theme: 'ocean', automod: 'medium', ladder: 'medium', antiRaid: false,
     desc: 'Обращения к команде, голосования, напоминания, уровни, журнал наказаний',
     modules: ['tickets', 'polls', 'reminders', 'leveling', 'achievements', 'welcome', 'automod', 'moderation', 'report'],
     channels: ['modLog', 'welcome', 'tickets']
   },
   hub: {
-    title: 'Публичный хаб', icon: '🌐', theme: 'graphite', automod: 'strict', ladder: 'strict', antiRaid: true,
+    title: 'Публичный хаб', badge: 'moderation', theme: 'graphite', automod: 'strict', ladder: 'strict', antiRaid: true,
     desc: 'Строгая автомодерация, анти-рейд, жалобы и обращения, лестница наказаний, статистика',
     modules: ['automod', 'moderation', 'report', 'tickets', 'welcome', 'serverStats', 'polls'],
     channels: ['modLog', 'welcome', 'reports', 'tickets']
   }
 };
 const ACTION = { timeout: 'тайм-аут', kick: 'кик', tempban: 'временный бан', ban: 'бан' };
-const mins = (m) => (m >= 1440 ? `${Math.round(m / 1440)} дн.` : m >= 60 ? `${Math.round(m / 60)} ч` : `${m} мин`);
+const mins = (m) => { const { count } = require('../../shared/plural'); return m >= 1440 ? count(Math.round(m / 1440), 'day') : m >= 60 ? count(Math.round(m / 60), 'hour') : count(m, 'minute'); };
 const parse = (s) => { try { const o = JSON.parse(s || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; } };
 
 /** A channel this server already has for the spec: the one set in the field, or one with a fitting name. */

@@ -17,11 +17,11 @@
          function esc(v) { return String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); } %>
       <% const step = (st, i) => { %><tr data-cv-item>
            <td class="cv-num" data-cv-n><%= typeof i === 'number' ? i + 1 : '' %></td>
-           <td><input type="hidden" name="ladder_<%= i %>_id" value="<%= st.id || '' %>" /><input type="number" name="ladder_<%= i %>_at" value="<%= st.at %>" min="1" max="100" placeholder="—" aria-label="Порог ступени" style="width:88px" /></td>
+           <td><input type="hidden" name="ladder_<%= i %>_id" value="<%= st.id || '' %>" /><input class="w-96" type="number" name="ladder_<%= i %>_at" value="<%= st.at %>" min="1" max="100" placeholder="—" aria-label="Порог ступени" /></td>
            <td><select name="ladder_<%= i %>_action" aria-label="Наказание ступени"><% ACT.forEach(([k, t]) => { %><option value="<%= k %>" <%= st.action === k ? 'selected' : '' %>><%= t %></option><% }) %></select></td>
            <td><select name="ladder_<%= i %>_punishRoleId" aria-label="Роль наказания ступени"><option value="">—</option><% cfg.punishRoles.forEach((r) => { %><option value="<%= r.id %>" <%= st.punishRoleId === r.id ? 'selected' : '' %>><%= r.label || r.id %></option><% }) %></select></td>
            <td><select name="ladder_<%= i %>_roleId" aria-label="Роль Discord ступени"><option value="">—</option><% roleList.forEach(([id, n]) => { %><option value="<%= id %>" <%= st.roleId === id ? 'selected' : '' %>><%= n %></option><% }) %></select></td>
-           <td><input type="number" name="ladder_<%= i %>_minutes" value="<%= st.minutes %>" min="0" max="5256000" aria-label="Срок ступени, минут" style="width:110px" /></td>
+           <td><input class="w-120" type="number" name="ladder_<%= i %>_minutes" value="<%= st.minutes %>" min="0" max="5256000" aria-label="Срок ступени, минут" /></td>
            <td><input type="text" name="ladder_<%= i %>_reason" value="<%= st.reason || '' %>" maxlength="200" placeholder="Необязательно" aria-label="Причина ступени" /></td>
          </tr><% }; %>
       <form method="post" action="<%= g %>/moderation/modcfg" class="card set-section" id="steps">
@@ -73,7 +73,7 @@
               <% const rows = thresholds.concat(Array.from({ length: Math.max(0, 5 - thresholds.length) }, () => ({ count: 0, action: 'mute', minutes: 0 }))); %>
               <% rows.forEach(t => { %>
                 <tr>
-                  <td><input type="number" name="thrCount" value="<%= t.count || '' %>" min="0" max="100" placeholder="—" style="width:96px;" aria-label="Когда предупреждений" /></td>
+                  <td><input class="w-96" type="number" name="thrCount" value="<%= t.count || '' %>" min="0" max="100" placeholder="—" aria-label="Когда предупреждений" /></td>
                   <td>
                     <select name="thrAction" aria-label="Наказание">
                       <option value="mute" <%= t.action === 'mute' ? 'selected' : '' %>>Мут</option>
@@ -81,7 +81,7 @@
                       <option value="ban" <%= t.action === 'ban' ? 'selected' : '' %>>Бан</option>
                     </select>
                   </td>
-                  <td><input type="number" name="thrMinutes" value="<%= t.minutes || '' %>" min="0" placeholder="0" style="width:120px;" aria-label="Срок, минут" /></td>
+                  <td><input class="w-120" type="number" name="thrMinutes" value="<%= t.minutes || '' %>" min="0" placeholder="0" aria-label="Срок, минут" /></td>
                 </tr>
               <% }) %>
             </tbody>
@@ -110,11 +110,11 @@
       <div class="card">
         <h2>Последние срабатывания<span class="sub">За 30 дней</span></h2>
         <% if (!recent.length) { %>
-          <p class="empty-state">Автонаказания ещё не срабатывали.</p>
+          <%- include('../partials/empty-state', { text: 'Автонаказания ещё не срабатывали.', compact: true }) %>
         <% } else { %>
           <div class="mini-list">
             <% recent.forEach((r) => { const u = users[r.userId] || { name: r.userId, avatar: '' }; const d = describe(r.auto); %>
-              <div class="mini-row"><span class="rk">#<%= r.id %></span><span class="person"><% if (u.avatar) { %><img src="<%= u.avatar %>" alt="" loading="lazy" /><% } else { %><span class="av-letter" aria-hidden="true"><%= String(u.name || '?').charAt(0).toUpperCase() %></span><% } %><span><%= u.name %></span></span><span class="mod-auto <%= d.ok ? 'ok' : 'no' %>"><%= d.text.replace(/<t:(\d+):f>/, (m, t) => new Date(Number(t) * 1000).toLocaleString('ru-RU')) %></span></div>
+              <div class="mini-row"><span class="rk">#<%= r.id %></span><span class="person"><% if (u.avatar) { %><img src="<%= u.avatar %>" alt="" loading="lazy" /><% } else { %><span class="av-letter" aria-hidden="true"><%= String(u.name || '?').charAt(0).toUpperCase() %></span><% } %><span><%= u.name %></span></span><span class="mod-auto <%= d.ok ? 'ok' : 'no' %>"><%= d.text.replace(/<t:(\d+):f>/, (m, t) => fmtDate(Number(t) * 1000, 'numYear')) %></span></div>
             <% }) %>
           </div>
         <% } %>

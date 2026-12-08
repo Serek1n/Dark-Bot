@@ -118,7 +118,7 @@ async function setDmOff(userId, off) {
 /** The button under an optional private message: «don't send me such messages». */
 function dmOffRow() {
   const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
-  return new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('dmpref:off').setStyle(ButtonStyle.Secondary).setEmoji('🔕').setLabel('Не присылать такие сообщения'));
+  return new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('dmpref:off').setStyle(ButtonStyle.Secondary).setEmoji(require('./appEmojis').forButton('🔕')).setLabel('Не присылать такие сообщения'));
 }
 /** Sends an optional private message, if the person has not turned them off; adds the button to turn them off. */
 async function sendOptionalDm(user, payload) { // a User or a GuildMember: both can be written to

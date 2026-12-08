@@ -74,6 +74,22 @@ const { Collection } = require('discord.js');
     assert(await GuildStatDay.count({ where: { guildId: G2 } }) === 0, 'written');
   });
 
+  await test('the server\'s own time zone: days and the date follow it; a new zone is read after forget()', async () => {
+    const G3 = '777000000000000005';
+    await GuildSettings.create({ guildId: G3, timezone: 'Pacific/Kiritimati' }); // UTC+14
+    await ss.counting(G3);
+    assert(ss.zoneOf(G3) === 'Pacific/Kiritimati', ss.zoneOf(G3));
+    const t = new Date('2026-03-01T12:00:00Z'); // already 2 March in Kiritimati, still 1 March in Moscow
+    assert(ss.dayKey(t, G3) === '2026-03-02' && ss.dayKey(t) === '2026-03-01', ss.dayKey(t, G3) + ' ' + ss.dayKey(t));
+    ss.onMessage({ guild: { id: G3 }, author: { bot: false } }); await ss.flushAll();
+    const today = ss.dayKey(new Date(), G3);
+    assert((await GuildStatDay.findOne({ where: { guildId: G3, day: today } }))?.messages === 1, 'not on the server\'s day');
+    await GuildSettings.update({ timezone: 'Pacific/Pago_Pago' }, { where: { guildId: G3 } });
+    ss.forget(G3); await ss.counting(G3);
+    assert(ss.zoneOf(G3) === 'Pacific/Pago_Pago', 'zone not re-read');
+    assert(ss.dayKey(t, G3) === '2026-03-01', 'day in the new zone');
+  });
+
   await test('values and names: numbers with spaces, humans/bots, online asked from Discord, 100 characters at most', async () => {
     const v = await ss.values(guild);
     assert(v.members === 1234 && v.voice === 2 && v.online === 321 && v.bots === 1 && v.boosts === 3 && v.roles === 1, JSON.stringify(v));

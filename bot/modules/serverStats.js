@@ -9,17 +9,24 @@
 const { ChannelType, PermissionFlagsBits } = require('discord.js');
 const logger = require('../utils/logger');
 
-const TZ = process.env.STATS_TZ || 'Europe/Moscow';
+const TZ = process.env.STATS_TZ || 'Europe/Moscow'; // when a server has chosen no zone of its own
 const MAX_COUNTERS = 25;
 const RENAME_EVERY_MS = 10 * 60 * 1000;
 const NAME_MAX = 100;
 
 const db = () => require('../../db');
 const isOn = (settings) => require('../utils/features').isEnabled(settings, 'serverStats');
+const { fmtNum: numText, fmtDate: dateText, validZone } = require('../../shared/time');
 
-/** Today in the server's statistics zone: YYYY-MM-DD. */
-const DAY_FMT = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }); // made once: asked on every message
-const dayKey = (d = new Date()) => DAY_FMT.format(d);
+/** The day formatter of a zone, made once per zone: it is asked on every message. */
+const DAY_FMTS = new Map();
+function dayFmt(zone) {
+  let f = DAY_FMTS.get(zone);
+  if (!f) { f = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }); DAY_FMTS.set(zone, f); }
+  return f;
+}
+/** A day as YYYY-MM-DD in the zone of a server (its id, or a zone name); the default zone when unknown. */
+const dayKey = (d = new Date(), guildOrZone = null) => dayFmt(zoneOf(guildOrZone)).format(d);
 
 // ---- the values a counter can show ----
 const VARS = [
@@ -42,10 +49,18 @@ const VAR_NAMES = VARS.map((v) => v[0]);
 
 // ---- counting by day (in memory, then written once a minute) ----
 const pending = new Map(); // guildId -> { day, joins, leaves, messages, voiceMinutes, voicePeak, onlinePeak, members }
-const enabledCache = new Map(); // guildId -> { at, on }
+const enabledCache = new Map(); // guildId -> { at, on, zone }
+
+/** The statistics zone of a server: its own from the settings (read by counting()), else the default. */
+function zoneOf(guildOrZone) {
+  if (!guildOrZone) return TZ;
+  const hit = enabledCache.get(guildOrZone);
+  if (hit) return hit.zone;
+  return validZone(guildOrZone) || TZ;
+}
 
 function bucket(guildId) {
-  const day = dayKey();
+  const day = dayKey(new Date(), guildId);
   let b = pending.get(guildId);
   if (!b || b.day !== day) {
     if (b && b.day !== day) { const old = b; db().inTransaction((t) => flushOne(guildId, old, t)).catch(() => {}); } // yesterday's rest goes to its own day
@@ -55,30 +70,47 @@ function bucket(guildId) {
   return b;
 }
 
-/** Is the module on for this server (the flag is read at most once a minute)? */
+/** Is the module on for this server? The flag and the zone are read at most once a minute. */
 async function counting(guildId) {
   const hit = enabledCache.get(guildId);
   if (hit && Date.now() - hit.at < 60_000) return hit.on;
-  const s = await db().GuildSettings.findOne({ where: { guildId }, attributes: ['guildId', 'serverStatsEnabled'] }).catch(() => null);
+  const s = await db().GuildSettings.findOne({ where: { guildId }, attributes: ['guildId', 'serverStatsEnabled', 'timezone'] }).catch(() => null);
   const on = s ? s.serverStatsEnabled !== false : true;
-  enabledCache.set(guildId, { at: Date.now(), on });
+  const zone = validZone(s?.timezone) || TZ;
+  const was = hit?.zone;
+  enabledCache.set(guildId, { at: Date.now(), on, zone });
+  if (was && was !== zone) { // the zone was changed: what was counted goes to the day it was counted in
+    const b = pending.get(guildId);
+    if (b) { pending.delete(guildId); db().inTransaction((t) => flushOne(guildId, b, t)).catch(() => {}); }
+  }
   return on;
 }
-const forget = (guildId) => enabledCache.delete(guildId);
+/** Forgets the cached flag and zone of a server (after its settings are saved). */
+function forget(guildId) {
+  const hit = enabledCache.get(guildId);
+  if (hit) hit.at = 0; // read again on the next event; the old zone is kept to notice the change
+}
+
+/** Runs fn only when the module counts on this server; no bucket is made for a server that has it off. */
+function whenCounting(guildId, fn) {
+  const hit = enabledCache.get(guildId);
+  if (hit && Date.now() - hit.at < 60_000) { if (hit.on) fn(); return; }
+  const p = counting(guildId).then((on) => { if (on) fn(); }).catch(() => {}).finally(() => waiting.delete(p));
+  waiting.add(p);
+}
+const waiting = new Set(); // events whose server's flag is being read: flushAll() waits for them
 
 function onMessage(message) {
   if (!message.guild || message.author?.bot) return;
-  bucket(message.guild.id).messages += 1;
+  whenCounting(message.guild.id, () => { bucket(message.guild.id).messages += 1; });
 }
 function onJoin(member) {
   if (member.user?.bot) return;
-  const b = bucket(member.guild.id); b.joins += 1; b.members = member.guild.memberCount;
-  wake(member.guild);
+  whenCounting(member.guild.id, () => { const b = bucket(member.guild.id); b.joins += 1; b.members = member.guild.memberCount; wake(member.guild); });
 }
 function onLeave(member) {
   if (member.user?.bot) return;
-  const b = bucket(member.guild.id); b.leaves += 1; b.members = member.guild.memberCount;
-  wake(member.guild);
+  whenCounting(member.guild.id, () => { const b = bucket(member.guild.id); b.leaves += 1; b.members = member.guild.memberCount; wake(member.guild); });
 }
 
 /** People in voice right now: not bots, not in the AFK channel. */
@@ -94,11 +126,13 @@ function inVoice(guild) {
 /** Every minute: the minutes in voice and the peak; the members count. */
 function sampleVoice(client) {
   for (const guild of client.guilds.cache.values()) {
-    const n = inVoice(guild);
-    const b = bucket(guild.id);
-    b.voiceMinutes += n;
-    if (n > b.voicePeak) b.voicePeak = n;
-    b.members = guild.memberCount;
+    whenCounting(guild.id, () => {
+      const n = inVoice(guild);
+      const b = bucket(guild.id);
+      b.voiceMinutes += n;
+      if (n > b.voicePeak) b.voicePeak = n;
+      b.members = guild.memberCount;
+    });
   }
 }
 
@@ -116,6 +150,7 @@ async function flushOne(guildId, b, t = null) {
 
 /** Writes what was counted. The counts are taken out first, so what comes in meanwhile waits for the next minute. */
 async function flushAll() {
+  if (waiting.size) await Promise.all([...waiting]);
   const items = [];
   for (const [guildId, b] of pending) {
     if (!b.joins && !b.leaves && !b.messages && !b.voiceMinutes && !b.voicePeak && !b.onlinePeak && b.members === null) continue;
@@ -137,8 +172,9 @@ async function flushAll() {
 /** The days of the last `days` days (today included), every day present (zeros where nothing was counted). */
 async function history(guildId, days = 30) {
   const { GuildStatDay } = db();
+  await counting(guildId); // the server's zone
   const keys = [];
-  for (let i = days - 1; i >= 0; i--) keys.push(dayKey(new Date(Date.now() - i * 86400000)));
+  for (let i = days - 1; i >= 0; i--) keys.push(dayKey(new Date(Date.now() - i * 86400000), guildId));
   const rows = await GuildStatDay.findAll({ where: { guildId, day: keys }, raw: true });
   const by = new Map(rows.map((r) => [r.day, r]));
   const live = pending.get(guildId);
@@ -173,12 +209,13 @@ async function memberSplit(guild) {
 async function onlineNow(guild) {
   const fresh = await guild.client.guilds.fetch({ guild: guild.id, withCounts: true, force: true }).catch(() => null);
   const n = fresh?.approximatePresenceCount ?? null;
-  if (n !== null) { const b = bucket(guild.id); if (n > b.onlinePeak) b.onlinePeak = n; }
+  if (n !== null && (await counting(guild.id))) { const b = bucket(guild.id); if (n > b.onlinePeak) b.onlinePeak = n; }
   return n;
 }
 
-const fmtNum = (n) => (n === null || n === undefined ? '—' : Math.trunc(Number(n)).toLocaleString('ru-RU').replace(/\u00a0/g, ' '));
-const fmtDate = (d = new Date()) => new Intl.DateTimeFormat('ru-RU', { timeZone: TZ, day: 'numeric', month: 'long' }).format(d);
+const fmtNum = (n) => (n === null || n === undefined ? '—' : numText(Math.trunc(Number(n))).replace(/\u00a0/g, ' '));
+/** Today's date for a counter, in the server's zone. */
+const fmtDate = (guildId, d = new Date()) => dateText(d, 'dayMonth', zoneOf(guildId));
 
 /** The values the given templates need (only those: «online» asks Discord, «humans» may load the members). */
 async function values(guild, templates = null) {
@@ -199,7 +236,7 @@ async function values(guild, templates = null) {
     channels: guild.channels.cache.filter((c) => c.type !== ChannelType.GuildCategory).size, // channels hidden from the bot are still channels of the server
     roles: Math.max(0, guild.roles.cache.size - 1),
     emojis: guild.emojis?.cache?.size || 0,
-    date: fmtDate()
+    date: fmtDate(guild.id)
   };
 }
 
@@ -340,10 +377,11 @@ function startServerStats(client) {
   ];
   timers.forEach((t) => t.unref?.());
   setTimeout(() => refreshAll(client).catch(() => {}), 20_000).unref?.();
+  require('../utils/scheduler').registerStopHook('serverStats', () => stopServerStats());
 }
 const stopServerStats = () => { timers.forEach(clearInterval); timers = []; return flushAll(); };
 
 module.exports = {
-  VARS, VAR_NAMES, MAX_COUNTERS, TZ, dayKey, onMessage, onJoin, onLeave, sampleVoice, flushAll, history, values, renderName, inVoice,
+  VARS, VAR_NAMES, MAX_COUNTERS, TZ, dayKey, zoneOf, onMessage, onJoin, onLeave, sampleVoice, flushAll, history, values, renderName, inVoice,
   read, write, refreshGuild, refreshAll, createCounter, removeCounter, problems, startServerStats, stopServerStats, forget, counting, onlineNow, memberSplit, fmtNum
 };

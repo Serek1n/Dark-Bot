@@ -43,7 +43,7 @@
         <% const O = ach.msgOptions(settings); %>
         <div class="card" id="ach-text">
           <h2>Текст сообщения</h2>
-          <p class="hint" style="margin-top:0">Всё, что пишет бот, когда открывается достижение. Пусто — стандартный текст. Из чего состоит сообщение (карточка, текст или оба), рамка и формат картинки — в <a href="<%= g %>/appearance-achievements">Оформлении</a>.</p>
+          <p class="hint mt-0">Всё, что пишет бот, когда открывается достижение. Пусто — стандартный текст. Из чего состоит сообщение (карточка, текст или оба), рамка и формат картинки — в <a href="<%= g %>/appearance-achievements">Оформлении</a>.</p>
           <div class="ach-text-grid">
             <div class="fld">
               <label for="achievementsMessage">Свой текст</label>
@@ -51,7 +51,7 @@
               <details class="tpl-help" data-tpl-for="achievementsMessage" open>
                 <summary>Что можно вставить</summary>
                 <div class="tpl-body">
-                  <p class="hint" style="margin-top:0">Нажмите, чтобы вставить. Строка, в которой были только пустые значения (например, <code>{reward_line}</code> без награды), не попадёт в сообщение.</p>
+                  <p class="hint mt-0">Нажмите, чтобы вставить. Строка, в которой были только пустые значения (например, <code>{reward_line}</code> без награды), не попадёт в сообщение.</p>
                   <div class="tpl-chips">
                     <% ach.TEXT_VARS.forEach(([v, d]) => { %><button type="button" class="tpl-chip" data-insert="{<%= v %>}" title="<%= d %>"><%= v %></button><% }) %>
                   </div>

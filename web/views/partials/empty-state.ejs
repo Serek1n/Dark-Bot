@@ -1,8 +1,11 @@
-<%# An empty list: an icon, one line about what will be here, and the action that fills it. Params: icon (a module key for
-    M.icon), text, action: { label, href } or { label, drawer } or null. %>
-<% const ME = locals.M || global.__darkModules; %>
-<div class="empty-block">
-  <span class="eb-ico" aria-hidden="true"><%- ME.icon(icon || 'modules', 20) %></span>
+<%# An empty list: an icon, one line about what will be here, and the action that fills it.
+    Params: text; icon (a key of shared/icons.js, shown as the brand badge; the full block always has one, the compact one only when given);
+    action: { label, href } or { label, drawer } or null; compact: true for a small list inside a card (less padding,
+    smaller icon). Text with markup (a command in <code>) is written as the same markup by hand:
+    <div class="empty-block compact"><p>…</p></div>. %>
+<% const IC = locals.M || global.__darkModules; const small = !!locals.compact; const ic = locals.icon || (small ? null : 'modules'); %>
+<div class="empty-block<%= small ? ' compact' : '' %>">
+  <% if (ic) { %><%- IC.badge(ic, small ? 'sm' : 'lg') %><% } %>
   <p><%= text %></p>
   <% if (locals.action && action) { %><% if (action.drawer) { %><button type="button" class="btn" data-drawer-open="<%= action.drawer %>"><%= action.label %></button><% } else { %><a class="btn" href="<%= action.href %>"><%= action.label %></a><% } %><% } %>
 </div>

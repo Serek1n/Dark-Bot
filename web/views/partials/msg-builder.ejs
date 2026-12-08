@@ -13,7 +13,7 @@
               <div class="fld fld-inline" data-show="channel">
                 <label for="m-channel">Канал</label>
                 <select id="m-channel">
-                  <% msgChannels.forEach(c => { %><option value="<%= c.id %>" data-type="<%= c.type %>"><%= c.type === 2 || c.type === 13 ? '🔊' : c.type === 15 || c.type === 16 ? '🗂' : '#' %> <%= c.name %></option><% }) %>
+                  <% msgChannels.forEach(c => { %><option value="<%= c.id %>" data-type="<%= c.type %>"><%= c.type === 0 || c.type === 5 ? '# ' : '' %><%= c.name %></option><% }) %>
                 </select>
               </div>
               <div data-show="webhook" hidden>
@@ -136,12 +136,12 @@
           <h2>Сохранённые сообщения</h2>
           <div class="hint">До <%= maxSaved %> заготовок на сервер. Сохраняются в редакторе кнопкой «Сохранить».</div>
           <% if (!savedList.length) { %>
-            <p class="empty-state">Пока ничего не сохранено.</p>
+            <%- include('empty-state', { text: 'Пока ничего не сохранено.', compact: true }) %>
           <% } else { %>
             <div class="msg-list">
               <% savedList.forEach(m => { %>
                 <div class="msg-item">
-                  <div class="msg-item-main"><b><%= m.name %></b><span class="muted">изменено <time datetime="<%= new Date(m.updatedAt).toISOString() %>"><%= new Date(m.updatedAt).toLocaleString('ru-RU', { timeZone: process.env.TZ || 'Europe/Moscow', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) %></time></span></div>
+                  <div class="msg-item-main"><b><%= m.name %></b><span class="muted">изменено <time datetime="<%= new Date(m.updatedAt).toISOString() %>"><%= fmtDate(m.updatedAt, 'short') %></time></span></div>
                   <div class="msg-item-actions">
                     <button type="button" class="btn btn-secondary" data-open-saved="<%= m.id %>">Открыть</button>
                     <form method="post" action="/dashboard/<%= guild.id %>/messages/saved/<%= m.id %>/delete" data-no-guard data-confirm="Удалить заготовку «<%= m.name %>»?" data-confirm-ok="Удалить"><button type="submit" class="btn btn-danger">Удалить</button></form>
@@ -158,7 +158,7 @@
         <div class="card">
           <h2>Запланированные</h2>
           <% if (!scheduled.length) { %>
-            <p class="empty-state">Нет запланированных сообщений.</p>
+            <%- include('empty-state', { text: 'Нет запланированных сообщений.', compact: true }) %>
           <% } else { %>
             <div class="msg-list">
               <% scheduled.forEach(({ s, rule, target }) => { const ch = msgChannels.find(c => c.id === target.channelId); const hook = msgHooks.find(h => h.id === target.webhookId); %>
@@ -167,7 +167,7 @@
                     <div><span class="gw-state"><%= s.enabled ? 'Активно' : 'Выключено' %></span> <b><%= s.name %></b></div>
                     <div class="gw-meta">
                       <span><%= rule %> (<%= s.timezone %>)</span>
-                      <% if (s.enabled && s.nextRunAt) { %><span>Следующее: <time datetime="<%= new Date(s.nextRunAt).toISOString() %>"><%= new Date(s.nextRunAt).toLocaleString('ru-RU', { timeZone: s.timezone, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) %></time></span><% } %>
+                      <% if (s.enabled && s.nextRunAt) { %><span>Следующее: <time datetime="<%= new Date(s.nextRunAt).toISOString() %>"><%= fmtDate(s.nextRunAt, 'short', s) %></time></span><% } %>
                       <span><%= target.mode === 'webhook' ? 'Вебхук' + (hook ? ' «' + hook.name + '»' : '') : (ch ? '#' + ch.name : 'канал удалён') %></span>
                       <span>Отправлено: <b><%= s.runs %></b></span>
                     </div>

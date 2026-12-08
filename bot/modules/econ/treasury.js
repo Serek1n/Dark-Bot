@@ -10,8 +10,9 @@ const ledger = require('./ledger');
 const wallet = require('../wallet');
 const events = require('./events');
 const logger = require('../../utils/logger');
+const { fmtNum } = require('../../../shared/time');
 
-const fmt = (n) => Number(n || 0).toLocaleString('ru-RU');
+const fmt = (n) => fmtNum(Number(n || 0));
 const NUMBERS = ['1️⃣', '2️⃣', '3️⃣'];
 
 /** Members active in the last 7 days (they earned from chat or voice). */

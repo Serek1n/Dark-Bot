@@ -10,7 +10,7 @@
         <h1>Магазин</h1>
         <p class="page-intro">Участники тратят монеты и кристаллы командой <code>/shop</code>. Товар — это роль (выдаётся сразу) или «предмет» (текст с выдачей или ручная выдача).</p>
       </div>
-      <% const n = (v) => Number(v).toLocaleString('ru-RU'); const cn = (c) => c === 'crystals' ? settings.crystalName : settings.currencyName; %>
+      <% const n = (v) => fmtNum(Number(v)); const cn = (c) => c === 'crystals' ? settings.crystalName : settings.currencyName; %>
 
       <form method="post" action="/dashboard/<%= guild.id %>/shop/settings" class="card set-section" data-api="shop.settings">
         <h2>Журнал покупок</h2>
@@ -19,7 +19,7 @@
           <div class="set-ctl"><select id="shopLogChannelId" name="shopLogChannelId">
             <option value="">Не отправлять</option>
             <% channels.filter(c => c.type === 0 || c.type === 5).forEach(c => { %><option value="<%= c.id %>" <%= settings.shopLogChannelId === c.id ? 'selected' : '' %>>#<%= c.name %></option><% }) %>
-            <% if (settings.shopLogChannelId && !channels.some((c) => c.id === settings.shopLogChannelId)) { %><option value="<%= settings.shopLogChannelId %>" selected data-gone>⚠️ Удалённый канал (ID: <%= settings.shopLogChannelId %>)</option><% } %>
+            <% if (settings.shopLogChannelId && !channels.some((c) => c.id === settings.shopLogChannelId)) { %><option value="<%= settings.shopLogChannelId %>" selected data-gone>Удалённый канал (ID: <%= settings.shopLogChannelId %>)</option><% } %>
           </select></div>
         </div>
         <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
@@ -28,9 +28,9 @@
       <div class="card">
         <h2>Товары <span class="muted">(<%= items.length %> из <%= maxItems %>)</span></h2>
 <div class="table-toolbar"><button type="button" class="btn tt-add" data-drawer-open="shopAdd" hidden>+ Новый товар</button></div>
-        <% if (!items.length) { %><p class="empty-state">Товаров пока нет.</p><% } %>
+        <% if (!items.length) { %><%- include('../partials/empty-state', { text: 'Товаров пока нет.', compact: true }) %><% } %>
         <% items.forEach(it => { %>
-          <details class="shop-item" style="margin-bottom:10px;">
+          <details class="shop-item mb-8">
             <summary>
               <strong><%= it.name %></strong>
               — <%= n(it.price) %> <%= cn(it.currency) %>
@@ -58,9 +58,9 @@
 
       <div class="card">
         <h2>Роли на время <% if (terms.length) { %><span class="muted">· <%= terms.length %><%= terms.length >= 100 ? '+' : '' %></span><% } %></h2>
-        <p class="hint" style="margin-top:0">Купленные в магазине на срок и выданные командой <code>/temprole</code>. Когда срок выйдет, бот снимет роль сам.</p>
+        <p class="hint mt-0">Купленные в магазине на срок и выданные командой <code>/temprole</code>. Когда срок выйдет, бот снимет роль сам.</p>
         <% if (!terms.length) { %>
-          <p class="empty-state">Сейчас ни у кого нет ролей на время.</p>
+          <%- include('../partials/empty-state', { text: 'Сейчас ни у кого нет ролей на время.', compact: true }) %>
         <% } else { %>
           <div class="table-wrap"><div class="table-scroll"><table>
             <thead><tr><th>Участник</th><th>Роль</th><th>Откуда</th><th>До</th><th></th></tr></thead>
@@ -70,7 +70,7 @@
                   <td><%= u.name %></td>
                   <td><%= r ? '@' + r.name : t.roleId %></td>
                   <td><%= shopId ? 'магазин' + (it ? ': ' + it.name : '') : '/temprole' %></td>
-                  <td><time datetime="<%= end.toISOString() %>" title="<%= end.toISOString() %>"><%= end.toLocaleString('ru-RU', { timeZone: process.env.TZ || 'Europe/Moscow', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) %></time></td>
+                  <td><time datetime="<%= end.toISOString() %>" title="<%= end.toISOString() %>"><%= fmtDate(end, 'short') %></time></td>
                   <td>
                     <form method="post" action="/dashboard/<%= guild.id %>/shop/terms/<%= t.id %>/revoke" data-no-guard data-confirm="Снять роль сейчас, не дожидаясь конца срока?" data-confirm-ok="Снять роль">
                       <button class="btn btn-danger" type="submit"<%= r && r.blocked ? ' disabled title="' + r.blocked + '"' : '' %>>Снять</button>
@@ -86,7 +86,7 @@
       <div class="card">
         <h2>Покупки <% if (pending) { %><span class="muted">· ждут выдачи: <%= pending %></span><% } %></h2>
         <% if (!purchases.length) { %>
-          <p class="empty-state">Покупок пока не было.</p>
+          <%- include('../partials/empty-state', { text: 'Покупок пока не было.', compact: true }) %>
         <% } else { %>
           <div class="table-wrap"><div class="table-scroll"><table>
             <thead><tr><th>Участник</th><th>Товар</th><th>Цена</th><th>Статус</th><th>Срок роли</th><th></th></tr></thead>
@@ -97,7 +97,7 @@
                   <td><%= p.itemName %></td>
                   <td><%= n(p.price) %> <%= cn(p.currency) %></td>
                   <td><%= { done: 'Выдано', pending: 'Ждёт выдачи', refunded: 'Возвращено' }[p.status] || p.status %></td>
-                  <td><% if (p.itemType !== 'role') { %>—<% } else if (p.expiresAt) { const e = new Date(p.expiresAt); %><span class="<%= e < new Date() ? 'muted' : '' %>">до <%= e.toLocaleString('ru-RU', { timeZone: process.env.TZ || 'Europe/Moscow', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) %><%= e < new Date() ? ' (истёк)' : '' %></span><% } else { %>навсегда<% } %></td>
+                  <td><% if (p.itemType !== 'role') { %>—<% } else if (p.expiresAt) { const e = new Date(p.expiresAt); %><span class="<%= e < new Date() ? 'muted' : '' %>">до <%= fmtDate(e, 'short') %><%= e < new Date() ? ' (истёк)' : '' %></span><% } else { %>навсегда<% } %></td>
                   <td>
                     <div class="btn-row">
                       <% if (p.status === 'pending') { %>

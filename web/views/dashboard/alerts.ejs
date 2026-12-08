@@ -30,7 +30,7 @@
                 <tr>
                   <td class="nowrap"><%= a.platform === 'youtube' ? 'YouTube' : 'Twitch' %><% if (a.platform === 'twitch' && !twitchReady) { %> <span class="gone-inline">· не работает</span><% } %></td>
                   <td><%= a.targetName || a.targetId %></td>
-                  <td class="nowrap"><% if (channel) { %>#<%= channel.name %><% } else { %><span class="gone-inline">⚠️ Удалённый канал (ID: <span class="mono"><%= a.channelId %></span>)</span><% } %></td>
+                  <td class="nowrap"><% if (channel) { %>#<%= channel.name %><% } else { %><span class="gone-inline">Удалённый канал (ID: <span class="mono"><%= a.channelId %></span>)</span><% } %></td>
                   <td class="row-act">
                     <form method="post" action="/dashboard/<%= guild.id %>/alerts/delete/<%= a.id %>" data-confirm="Удалить подписку на «<%= a.targetName || a.targetId %>»?" data-confirm-ok="Удалить">
                       <button class="btn btn-danger btn-sm" type="submit">Удалить</button>

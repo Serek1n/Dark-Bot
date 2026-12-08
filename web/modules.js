@@ -17,45 +17,8 @@ const GROUPS = [
 ];
 const SYSTEM_GROUP = ['system', 'Настройки панели'];
 
-// 20×20 line icons (stroke = currentColor)
-const ICONS = {
-  leveling: '<path d="M3 17V11M9.5 17V7M16 17V3"/>',
-  economy: '<circle cx="10" cy="10" r="7"/><path d="M12.4 7.6C12 6.9 11.1 6.5 10 6.5C8.6 6.5 7.6 7.2 7.6 8.2C7.6 10.3 12.4 9.2 12.4 11.8C12.4 12.8 11.4 13.5 10 13.5C8.8 13.5 7.9 13.1 7.5 12.3M10 5V6.5M10 13.5V15"/>',
-  shop: '<path d="M4 7H16L15.2 16H4.8L4 7Z"/><path d="M7.5 7V6C7.5 4.6 8.6 3.5 10 3.5C11.4 3.5 12.5 4.6 12.5 6V7"/>',
-  giveaways: '<path d="M3.5 8H16.5V11H3.5Z"/><path d="M4.5 11V16.5H15.5V11M10 8V16.5"/><path d="M10 8C8.4 8 6.5 7.4 6.5 5.6C6.5 4.2 8.5 3.9 10 8ZM10 8C11.6 8 13.5 7.4 13.5 5.6C13.5 4.2 11.5 3.9 10 8Z"/>',
-  polls: '<path d="M4 5H14M4 10H16M4 15H10"/>',
-  fun: '<rect x="3.5" y="3.5" width="13" height="13" rx="3"/><path d="M7.5 7.5H7.51M12.5 12.5H12.51M10 10H10.01" stroke-width="2.4"/>',
-  moderation: '<path d="M10 2.5L16.5 5V9.5C16.5 13.5 13.7 16.8 10 17.5C6.3 16.8 3.5 13.5 3.5 9.5V5L10 2.5Z"/>',
-  automod: '<path d="M3 6L10 3L17 6V9C17 13 14 16.5 10 17.5C6 16.5 3 13 3 9V6Z"/><path d="M7.5 9.5L9 11L12.5 7.5"/>',
-  report: '<path d="M5 17V3.5M5 4H15L13 7.5L15 11H5"/>',
-  tickets: '<path d="M3 6.5V5H17V6.5C16 6.5 15.2 7.3 15.2 8.3S16 10 17 10V15H3V10C4 10 4.8 9.3 4.8 8.3S4 6.5 3 6.5Z"/>',
-  logs: '<path d="M5 3H12L15.5 6.5V17H5V3Z"/><path d="M12 3V6.5H15.5M7.5 10H13M7.5 13H11"/>',
-  welcome: '<path d="M5 17V4.5C5 3.7 5.7 3 6.5 3H12L15 6V17"/><path d="M5 17H15M12 17V3M12 10.2H12.3"/>',
-  reactionRoles: '<circle cx="10" cy="10" r="7.2"/><path d="M7.3 12C7.9 13 8.9 13.6 10 13.6C11.1 13.6 12.1 13 12.7 12"/><path d="M7.5 8H7.51M12.5 8H12.51" stroke-width="2.2"/>',
-  interactive: '<rect x="2.5" y="4" width="15" height="12" rx="2"/><rect x="5" y="10" width="4.5" height="3" rx="1"/><rect x="10.5" y="10" width="4.5" height="3" rx="1"/><path d="M5 7H12"/>',
-  tempVoice: '<rect x="7.5" y="2.5" width="5" height="8.5" rx="2.5"/><path d="M4.5 9.5C4.5 12.5 7 14.5 10 14.5C13 14.5 15.5 12.5 15.5 9.5M10 14.5V17.5M7 17.5H13"/>',
-  voiceRoles: '<path d="M3 8V12M6.5 5.5V14.5M10 3V17M13.5 5.5V14.5M17 8V12"/>',
-  customCommands: '<rect x="2.5" y="4" width="15" height="12" rx="1.5"/><path d="M5.5 8L8 10L5.5 12M10.5 12.5H14.5"/>',
-  alerts: '<path d="M5 8C5 5.2 7.2 3 10 3C12.8 3 15 5.2 15 8C15 11.5 16.5 12.5 16.5 13.5H3.5C3.5 12.5 5 11.5 5 8Z"/><path d="M8.3 16C8.6 16.6 9.2 17 10 17C10.8 17 11.4 16.6 11.7 16"/>',
-  webhooks: '<circle cx="6" cy="14" r="2.3"/><circle cx="14" cy="14" r="2.3"/><circle cx="10" cy="5.5" r="2.3"/><path d="M10 7.8L7.2 12M8.3 14H11.7M10 7.8L12.8 12"/>',
-  reminders: '<circle cx="10" cy="10.5" r="6.5"/><path d="M10 7V10.5L12.5 12"/>',
-  music: '<path d="M8 15V4.5L16 3V13.5"/><circle cx="6" cy="15" r="2"/><circle cx="14" cy="13.5" r="2"/>',
-  home: '<rect x="3" y="3" width="6" height="6" rx="1.2"/><rect x="11" y="3" width="6" height="6" rx="1.2"/><rect x="3" y="11" width="6" height="6" rx="1.2"/><rect x="11" y="11" width="6" height="6" rx="1.2"/>',
-  modules: '<path d="M3 6H11M15 6H17M3 14H5M9 14H17"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/>',
-  changelog: '<path d="M4 9.5H16V16.5H4Z"/><path d="M3 6.5H17V9.5H3Z"/><path d="M10 6.5V16.5"/>',
-  events: '<path d="M3.5 8V12H6L12.5 15.5V4.5L6 8H3.5Z"/><path d="M15 7.5C15.8 8.2 16.3 9.1 16.3 10C16.3 10.9 15.8 11.8 15 12.5M6.5 12L7.5 16.5"/>',
-  achievements: '<path d="M6.5 3.5H13.5V8C13.5 10 12 11.5 10 11.5C8 11.5 6.5 10 6.5 8V3.5Z"/><path d="M6.5 5H4V6.5C4 7.9 5 9 6.5 9.2M13.5 5H16V6.5C16 7.9 15 9 13.5 9.2M10 11.5V14.5M7 16.5H13M8 14.5H12V16.5H8Z"/>',
-  listing: '<circle cx="7" cy="7.5" r="2.5"/><circle cx="13.5" cy="7.5" r="2.5"/><path d="M2.5 16C2.8 13.3 4.7 11.5 7 11.5C9.3 11.5 11.2 13.3 11.5 16M10.5 12.3C11.2 11.8 12.3 11.5 13.5 11.5C15.8 11.5 17.2 13.3 17.5 16"/>',
-  appearance: '<path d="M10 2.8C5.9 2.8 2.8 5.8 2.8 9.6C2.8 13.6 6 17.2 9.6 17.2C10.7 17.2 11.2 16.5 11.2 15.7C11.2 14.6 10.3 14.3 10.3 13.4C10.3 12.6 10.9 12.1 11.8 12.1H13.6C15.6 12.1 17.2 10.6 17.2 8.6C17.2 5.4 14 2.8 10 2.8Z"/><circle cx="6.6" cy="9.4" r="1.1"/><circle cx="8.6" cy="6.1" r="1.1"/><circle cx="12.4" cy="6.1" r="1.1"/>',
-  serverStats: '<path d="M3 17H17"/><path d="M5.5 14V9M10 14V5M14.5 14V11"/>',
-  appeals: '<path d="M4 4.5H16V13H10L6.5 16V13H4Z"/><path d="M10 7V9.5M10 11.2V11.3"/>',
-  access: '<rect x="4" y="9" width="12" height="8.5" rx="2"/><path d="M7 9V6.5C7 4.8 8.3 3.5 10 3.5C11.7 3.5 13 4.8 13 6.5V9M10 12.5V14"/>',
-  core: '<circle cx="10" cy="10" r="2.6"/><path d="M10 2.8V4.6M10 15.4V17.2M2.8 10H4.6M15.4 10H17.2M4.9 4.9L6.2 6.2M13.8 13.8L15.1 15.1M4.9 15.1L6.2 13.8M13.8 6.2L15.1 4.9"/>',
-  boosts: '<path d="M10.8 2.5L4.5 11H9.7L9.2 17.5L15.5 9H10.3L10.8 2.5Z"/>'
-};
-
-const icon = (key, size = 18) =>
-  `<svg width="${size}" height="${size}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[key] || ICONS.modules}</svg>`;
+// the icons live in shared/icons.js (one set for the menu, headers, empty lists and the overview)
+const { ICONS, svg: icon, badge, channelIcon } = require('../shared/icons');
 
 const where = (guildId, extra) => ({ where: { guildId, ...(extra || {}) } });
 const db = () => require('../db');
@@ -116,8 +79,7 @@ const LAYOUT = [
       return [{ value: warns, label: 'предупреждений' }, { value: actions, label: 'действий модераторов' }];
     } },
   { key: 'automod', group: 'moderation', pages: ['automod'], keywords: 'спам ссылки фильтр слова капс' },
-  { key: 'appeals', group: 'moderation', pages: ['moderation-appeals'], field: 'appealsEnabled', depends: [], title: 'Апелляции',
-    desc: 'Наказанный участник просит снять бан, мут или предупреждение; модераторы решают в панели', keywords: 'обжалование снять бан разбан',
+  { key: 'appeals', group: 'moderation', pages: ['moderation-appeals'], keywords: 'обжалование снять бан разбан',
     stats: async (g) => { const { Appeal } = db(); return [{ value: await Appeal.count(where(g, { status: { [Op.in]: ['new', 'review'] } })), label: 'ждут решения' }]; } },
   { key: 'tickets', group: 'moderation', title: 'Жалобы и тикеты', desc: 'Жалобы на сообщения и участников и приватные обращения к команде сервера: /ticket, «Report message»',
     pages: ['tickets', 'tickets-list', 'moderation-reports'], parts: [{ key: 'report', tab: 'moderation-reports' }], keywords: 'тикет обращение жалоба репорт report',
@@ -201,7 +163,8 @@ const MODULES = LAYOUT.map((m) => {
     title: m.title || f?.title || m.key,
     desc: m.desc || f?.desc || '',
     field: m.field || f?.field || null, // null: always on
-    commands: f?.commands || [],
+    commands: f?.commands || [], // slash commands only; the menu commands are f.contextCommands
+    contextCommands: f?.contextCommands || [],
     pages: part ? [] : (m.pages || []),
     page: part ? part.tab : (m.pages || [])[0] || null,
     depends: m.depends || [],
@@ -234,7 +197,7 @@ const pageVisible = (page, settings) => !PAGE_LATER.has(page) && (!PAGE_NEEDS[pa
 
 // The grid of each page (99-layout.css): .layout-form — settings as rows in a reading-width column (the default);
 // .layout-wide — tables, journals, lists, catalogs and charts across the width; .layout-split-custom — a builder with
-// its preview beside it (the messages builder turns to it itself while its preview is open, see js/ui.js).
+// its preview beside it (the messages builder turns to it itself while its preview is open, see js/ui-forms.js).
 const WIDE_PAGES = new Set(['overview', 'features', 'changelog', 'leaderboard', 'leveling-data', 'channel-boosts', 'achievements', 'achievements-catalog',
   'achievements-members', 'alerts', 'community', 'custom-commands', 'economy-deals', 'economy-journal', 'logs', 'moderation', 'moderation-punishments',
   'moderation-warnings', 'moderation-log', 'tickets-list', 'music', 'reaction-roles', 'server-stats', 'server-stats-channels', 'shop', 'temp-voice', 'temp-voice-stats', 'giveaways', 'polls', 'appearance', 'audit']);
@@ -273,7 +236,7 @@ function canOpen(access, page) {
   const need = require('./utils/access').scopeFor('GET', page === 'overview' ? '' : '/' + page);
   return Boolean(need && need.some((x) => access.scopes.includes(x)));
 }
-/** The table of scopes and their names for the page (js/ui.js). */
+/** The table of scopes and their names for the page (js/ui-forms.js). */
 const accessForClient = () => { const A = require('./utils/access'); return { rules: A.rulesForClient(), titles: A.SCOPE_TITLE }; };
 /** May this viewer switch modules on and off (the «Модули» page and every switch)? */
 const canSwitch = (access) => !access || access.full || access.scopes.includes('settings.core');
@@ -315,7 +278,7 @@ function moduleStats(guildId) {
 /** Forget the numbers of a server (after a change the admin made, so the home page shows it at once). */
 const forgetStats = (guildId) => statsCache.delete(guildId);
 
-module.exports = { GROUPS, SYSTEM_GROUP, MODULES, layoutOf, canOpen, canSwitch, forViewer, accessForClient, BY_KEY, ICONS, icon, PAGE_TITLES, PAGE_LABELS, PAGE_NEEDS, pageVisible, moduleOfPage, modulesOfPage, moduleState, dependentsOf, moduleStats, forgetStats, isOn };
+module.exports = { GROUPS, SYSTEM_GROUP, MODULES, layoutOf, canOpen, canSwitch, forViewer, accessForClient, BY_KEY, ICONS, icon, badge, channelIcon, PAGE_TITLES, PAGE_LABELS, PAGE_NEEDS, pageVisible, moduleOfPage, modulesOfPage, moduleState, dependentsOf, moduleStats, forgetStats, isOn };
 
 // Templates read the modules as `M` (app.locals.M); a template rendered on its own (tests, error pages) finds them here.
 global.__darkModules = module.exports;

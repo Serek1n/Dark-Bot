@@ -2,14 +2,13 @@
 <html lang="ru">
 <head><%- include('partials/head', { title: 'Мои серверы' }) %></head>
 <body>
-  <div class="night-sky"></div>
   <%- include("partials/theme-fab") %>
-  <div class="guild-picker" style="position: relative; z-index: 1;">
+  <div class="guild-picker z-1">
     <h1>Выберите сервер</h1>
-    <p class="subtitle">Серверы, где у вас есть права администратора.</p>
+    <p class="subtitle">Серверы, где вы управляете сервером или где владелец открыл вам доступ к панели.</p>
     <% if (locals.platformQueue) { %><p class="picker-platform"><%- include('partials/platform-link', { cls: 'btn btn-secondary' }) %></p><% } %>
     <% if (!guilds.length) { %>
-      <p class="empty-state">У вас нет серверов с правами администратора.</p>
+      <%- include('partials/empty-state', { text: 'Нет серверов, где вы управляете сервером или где вам открыли доступ к панели.', compact: true }) %>
     <% } %>
     <div class="guild-list">
       <% guilds.forEach(g => { %>
@@ -22,7 +21,7 @@
             <% } else { %><span class="guild-initial" aria-hidden="true"><%= String(g.name || '?').trim().charAt(0).toUpperCase() %></span><% } %>
             <div>
               <div class="name"><%= g.name %></div>
-              <div class="status"><%= g.botPresent ? 'Открыть панель' : (g.daysLeft !== undefined ? 'Бот удалён — настройки сохранены ещё на ' + g.daysLeft + ' дн. Нажмите, чтобы вернуть бота' : 'Бот не добавлен — нажмите, чтобы пригласить') %></div>
+              <div class="status"><%= g.botPresent ? 'Открыть панель' : (g.daysLeft !== undefined ? 'Бот удалён — настройки сохранены ещё ' + countOf(g.daysLeft, 'day') + '. Нажмите, чтобы вернуть бота' : 'Бот не добавлен — нажмите, чтобы пригласить') %></div>
             </div>
           </a>
       <% }) %>

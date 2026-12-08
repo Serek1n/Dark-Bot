@@ -15,7 +15,7 @@
         <h2>Префикс</h2>
         <div class="set-row">
           <div class="set-text"><label for="ccPrefix">Знак перед командой</label><p class="set-help">С префиксом «!» команда «правила» вызывается сообщением <code>!правила</code>. До 3 знаков, без пробелов. Слеш-команды бота (/profile, /shop…) от префикса не зависят</p></div>
-          <div class="set-ctl"><input type="text" id="ccPrefix" name="prefix" value="<%= settings.prefix %>" maxlength="3" required pattern="\S+" style="max-width:96px" /></div>
+          <div class="set-ctl"><input class="maxw-96" type="text" id="ccPrefix" name="prefix" value="<%= settings.prefix %>" maxlength="3" required pattern="\S+" /></div>
         </div>
         <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
       </form>

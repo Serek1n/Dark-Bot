@@ -2,7 +2,7 @@
     DARK Coins tariffs in rubles with «Купить». Shown on the home page (before signing in) and on /communities/promote.
     Then Support Pack by the month and the year in rubles with «Купить» (to /support-pack).
     Locals: C (communities), plat, tariffs, sp (Support Pack prices), R (rubShop); steps (bool), faq (bool), contact (string). %>
-<% const fmt = (n) => Number(n || 0).toLocaleString('ru-RU'); const ICON = { bump: 'trend', pin: 'pin', highlight: 'star', featured: 'heart' }; %>
+<% const fmt = (n) => fmtNum(Number(n || 0)); const ICON = { bump: 'trend', pin: 'pin', highlight: 'star', featured: 'heart' }; %>
     <section class="pr-section" aria-labelledby="pr-kinds">
       <h2 id="pr-kinds">Что можно купить</h2>
       <div class="pr-kinds">

@@ -7,8 +7,8 @@ const DAY = 86400000;
 const steps = [];
 const sent = [];
 const step = (title, data = {}, ok = true) => { steps.push({ title, ok, data }); };
-const fmt = (n) => Number(n || 0).toLocaleString('ru-RU');
-const when = (d) => (d ? new Date(d).toLocaleString('ru-RU', { timeZone: process.env.TZ || 'Europe/Moscow', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
+const fmt = (n) => fmtNum(Number(n || 0));
+const when = (d) => (d ? fmtDate(d, 'dateTime') : '—');
 
 // a person who may press ads: an account from 2020 (old enough for any «minimum account age»)
 const OLD_USER = String((BigInt(Date.parse('2020-03-01T00:00:00Z') - 1420070400000) << 22n) + 4242n);
@@ -58,6 +58,7 @@ async function main({ scenario, params = {}, actorId }) {
 const coins = () => require('./darkCoins');
 const sp = () => require('./supportPack');
 const ads = () => require('./communityAds');
+const { fmtDate, fmtNum } = require('../../shared/time');
 const db = () => require('../../db');
 const userOf = (v, actorId) => (/^\d{15,25}$/.test(String(v || '')) ? String(v) : String(actorId));
 async function spLine(userId) {

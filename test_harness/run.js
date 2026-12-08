@@ -57,14 +57,16 @@ async function main() {
     if (!last.files?.length) throw new Error('leaderboard should be sent as an image attachment');
   });
 
-  // help adapts to the asker's role: members < moderators < admins
-  await run('help: member sees only member sections', async () => {
+  // help adapts to the asker's role and the server's modules: everyone < moderation < server setup
+  const helpText = (i) => JSON.stringify(i._replies[0].embeds.map((e) => e.data || e));
+  await run('help: member sees only the commands for everyone', async () => {
     const m = makeMember('plain', { rolePosition: 1 });
     m.permissions = { has: () => false };
     const i = makeInteraction({ member: m });
     await helpCmd.execute(i);
     const n = i._replies[0].embeds.length;
-    if (n !== 4) throw new Error(`member should see 4 embeds, got ${n}`);
+    if (n !== 1) throw new Error(`member should see 1 embed, got ${n}`);
+    if (!helpText(i).includes('/daily') || helpText(i).includes('/mod') || helpText(i).includes('/platform')) throw new Error('wrong commands: ' + helpText(i).slice(0, 300));
   });
   await run('help: moderator also sees moderation', async () => {
     const m = makeMember('mod', { rolePosition: 5 });
@@ -72,13 +74,23 @@ async function main() {
     const i = makeInteraction({ member: m });
     await helpCmd.execute(i);
     const n = i._replies[0].embeds.length;
-    if (n !== 5) throw new Error(`moderator should see 5 embeds, got ${n}`);
+    if (n !== 2) throw new Error(`moderator should see 2 embeds, got ${n}`);
+    if (!helpText(i).includes('/mod') || helpText(i).includes('/setup')) throw new Error('moderation card');
   });
   await run('help: admin sees everything', async () => {
     const i = makeInteraction({});
     await helpCmd.execute(i);
     const n = i._replies[0].embeds.length;
-    if (n !== 6) throw new Error(`admin should see 6 embeds, got ${n}`);
+    if (n !== 3) throw new Error(`admin should see 3 embeds, got ${n}`);
+    if (!helpText(i).includes('/setup') || helpText(i).includes('/platform')) throw new Error('setup card');
+  });
+  await run('help: a module switched off hides its commands', async () => {
+    const i = makeInteraction({});
+    const s = await require('../bot/modules/leveling').getOrCreateSettings(i.guild.id);
+    await s.update({ musicEnabled: false });
+    await helpCmd.execute(i);
+    await s.update({ musicEnabled: true });
+    if (helpText(i).includes('/play') || !helpText(i).includes('/daily')) throw new Error('music still listed');
   });
 
   // ===== moderation =====

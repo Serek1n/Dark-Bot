@@ -9,8 +9,9 @@ const embeds = require('../../utils/embeds');
 const { pendingSeconds, formatDuration } = require('../../modules/voiceTime');
 const logger = require('../../utils/logger');
 const { refuseTarget } = require('../../utils/memberGate');
+const { fmtNum } = require('../../../shared/time');
 
-const num = (n) => Math.round(Number(n) || 0).toLocaleString('ru-RU');
+const num = (n) => fmtNum(Math.round(Number(n) || 0));
 
 /** How far a member is from a level, and how much chatting or sitting in voice that takes (Polaris' /calculate). */
 async function calc(interaction) {

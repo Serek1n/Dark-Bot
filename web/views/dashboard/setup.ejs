@@ -23,7 +23,7 @@
       <nav class="su-profiles" aria-label="Профиль сообщества">
         <% Object.entries(PROFILES).forEach(([k, p]) => { %>
           <a class="card su-profile<%= k === profile ? ' is-on' : '' %>" href="<%= g %>/setup?profile=<%= k %><%= createChannels ? '' : '&channels=0' %>"<%= k === profile ? ' aria-current="true"' : '' %>>
-            <span class="su-ico" aria-hidden="true"><%= p.icon %></span>
+            <%- (locals.M || global.__darkModules).badge(p.badge, 'md') %>
             <b><%= p.title %></b>
             <small><%= p.desc %></small>
           </a>
@@ -31,7 +31,7 @@
       </nav>
 
       <form method="post" action="<%= g %>/setup" class="card set-section" data-no-guard data-confirm="Применить профиль «<%= PROFILES[profile].title %>»? Уже настроенное не изменится." data-confirm-soft data-confirm-ok="Применить">
-        <h2><%= PROFILES[profile].icon %> <%= PROFILES[profile].title %>: что будет сделано</h2>
+        <h2><%= PROFILES[profile].title %>: что будет сделано</h2>
         <input type="hidden" name="profile" value="<%= profile %>" />
         <% Object.entries(GROUP).forEach(([gk, title]) => { const list = items.filter((i) => i.group === gk); if (!list.length) return; %>
           <fieldset class="su-group">

@@ -8,6 +8,7 @@ const path = require('path');
 const crypto = require('crypto');
 const i18n = require('../i18n');
 const { apply, jsLiterals } = require('../i18n/templateUnits');
+const { fmtDate, fmtNum } = require('../shared/time');
 
 const VIEWS = path.join(__dirname, 'views');
 const PUBLIC_JS = path.join(__dirname, 'public', 'js');
@@ -82,6 +83,11 @@ function panelLanguage(req, res, next) {
   req.lang = langOfRequest(req);
   res.locals.lang = req.lang;
   res.locals.__t = same;
+  // dates and numbers in the viewer's language; a page of a server passes its settings for its time zone
+  const lang = req.lang === 'en' ? 'en' : 'ru';
+  res.locals.fmtDate = (when, style, where) => fmtDate(when, style, typeof where === 'string' ? { zone: where, lang } : { ...(where ? { timezone: where.timezone, zone: where.zone } : {}), lang: where?.lang || lang });
+  res.locals.fmtNum = (n) => fmtNum(n, lang);
+  res.locals.countOf = (n, unit) => require('../shared/plural').count(n, unit, lang);
   if (req.lang === 'en') {
     res.locals.__t = t;
     const { formatTerm } = require('../bot/utils/duration');

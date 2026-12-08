@@ -1,4 +1,4 @@
-/* The groups of modules (sidebar.ejs, group-tabs.ejs, js/ui.js «groups in the top bar»).
+/* The groups of modules (sidebar.ejs, group-tabs.ejs, js/ui-nav.js «groups in the top bar»).
    At the top of the page they are a strip above the page header. Scrolled down past it, a compact copy of the strip
    slides into the left side of the top bar and the right side makes room: the search folds to its icon, the language
    and season buttons step aside. Scrolled up, it slides back out and the top bar is as before. Only transform and
@@ -42,7 +42,7 @@ html.tb-leaving .tb-dock > * { animation: grp-out .16s ease forwards; }
    page name give their place to the groups */
 html.tb-docked .tb-search { width: 38px; min-width: 0; padding: 0; justify-content: center; }
 html.tb-docked .tb-search :is(.tb-search-text, .qj-kbd) { display: none; }
-html.tb-docked .topbar :is(.tb-lang, .tb-season, .tb-groups, .tb-page, .tb-guild-name) { display: none !important; }
+html.tb-docked .topbar :is(.tb-lang, .tb-season, .tb-groups, .tb-page, .tb-guild-name) { display: none; }
 html.tb-docked .tb-actions { margin-left: 0; animation: grp-fade .2s ease backwards; }
 @keyframes grp-fade { from { opacity: .4; } to { opacity: 1; } }
 /* narrow screens: the docked tabs are a strip that swipes sideways; the menu button and the server stay where they are */

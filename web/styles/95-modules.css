@@ -9,15 +9,6 @@
 
 /* ---------- module switch (also in rows and headers) ---------- */
 .mod-sw { display: inline-flex; flex-shrink: 0; cursor: pointer; margin: 0; }
-.mod-sw input { appearance: none; -webkit-appearance: none; width: 40px; height: 24px; margin: 0; border-radius: var(--r-pill); background: var(--panel-raised); border: 1px solid var(--hairline); position: relative; cursor: pointer; transition: background .15s ease, border-color .15s ease; }
-.mod-sw input::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--fog); transition: transform .15s ease, background .15s ease; }
-.mod-sw input:checked { background: var(--ember-tint-strong); border-color: var(--ember); }
-.mod-sw input:checked::after { transform: translateX(16px); background: var(--ember); }
-.mod-sw input:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
-.mod-sw input:disabled { opacity: .5; cursor: progress; }
-.mod-sw.sm input { width: 34px; height: 20px; }
-.mod-sw.sm input::after { width: 14px; height: 14px; }
-.mod-sw.sm input:checked::after { transform: translateX(14px); }
 .mod-core { font-size: var(--fs-11); color: var(--fog-dim); padding: 2px 8px; border-radius: var(--r-pill); border: 1px solid var(--hairline); white-space: nowrap; }
 
 /* ---------- "Модули ▾" ---------- */
@@ -133,16 +124,6 @@
 .card h2 { margin-bottom: 14px; padding-bottom: 12px; }
 .stat-row { gap: 10px; margin-bottom: 14px; }
 
-/* ---------- search (Ctrl+K): a small window under the "Поиск" button, like the "Модули" menu ---------- */
-.qj { background: transparent; padding: 0; display: block; }
-.qj-panel { position: fixed; top: var(--qj-top, 66px); right: var(--qj-right, 16px); width: min(480px, calc(100vw - 24px)); max-height: min(560px, calc(100vh - var(--qj-top, 66px) - 16px)); border-radius: var(--r-16); background: var(--panel); border: 1px solid var(--hairline); box-shadow: 0 24px 60px var(--shadow-pop); transform: translateY(-6px); }
-.qj-field { padding: 4px 10px 4px 14px; }
-.qj-field .qj-input { padding: 12px 0; font-size: var(--fs-15); }
-.qj-list { max-height: none; flex: 1; min-height: 0; }
-.qj-item { padding: 8px 10px; }
-.qj-hint { padding: 8px 14px; }
-@media (max-width: 760px) { .qj-panel { left: 12px; right: 12px; width: auto; } }
-
 /* ---------- home, refined: header with the server's state, "Требует внимания", phone order ---------- */
 .home-head { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
 .hh-icon { width: 56px; height: 56px; border-radius: var(--r-16); object-fit: cover; flex-shrink: 0; display: grid; place-items: center; font-size: var(--fs-24); font-weight: 600; }
@@ -185,19 +166,20 @@ a.hh-chip:hover { color: var(--paper); border-color: var(--field-border); }
 .grid-2 { align-items: stretch; }
 .grid-2 > .card, .grid-2 > form.card { height: 100%; display: flex; flex-direction: column; box-sizing: border-box; }
 .grid-2 > .card > .card-link { margin-top: auto; padding-top: 12px; }
-.grid-2 > .card > .empty-state { flex: 1; display: grid; place-items: center; margin: 0; }
+.grid-2 > .card > .empty-block { flex: 1; justify-content: center; margin: 0; }
 .grid-2 > .card > form:last-child, .grid-2 > form.card > .btn:last-child { margin-top: auto; }
 
 /* ---------- the page never jumps sideways: the scrollbar's place is kept even when a window locks scrolling ---------- */
 html { scrollbar-gutter: stable; }
-.qj-list { overscroll-behavior: contain; }
 
 /* ---------- home 2026-11: no module list (the top menu has it) — a full-width dashboard ---------- */
 .home-split.home-dash { display: block; }
 .home-dash .home-pane { max-width: 860px; }
 .home-dash .hp-back { display: inline-block; }
 
-.hd-attn { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; margin-bottom: 14px; border-radius: var(--r-14); background: var(--panel); border: 1px solid var(--hairline); }
+/* «Требует внимания»: problems to fix, so it is tinted with the warning colour; «Сейчас на сервере» (.hd-live) below the
+   numbers is a calm strip of counts — the two never look alike */
+.hd-attn { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; margin-bottom: 16px; border-radius: var(--r-container); background: color-mix(in srgb, var(--warning) 7%, var(--panel)); border: 1px solid color-mix(in srgb, var(--warning) 35%, var(--hairline)); border-left: 3px solid var(--warning); }
 .hd-attn-title { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: var(--fs-14); margin-right: 6px; }
 .hd-attn-chip { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border-radius: var(--r-pill); background: var(--soft); border: 1px solid var(--hairline-soft); color: var(--paper); text-decoration: none; font-size: var(--fs-13); }
 .hd-attn-chip:hover { border-color: var(--hairline); background: var(--panel-raised); }
@@ -206,7 +188,11 @@ html { scrollbar-gutter: stable; }
 .hd-attn-chip.warn .hp-attn-ico { background: var(--ember-tint); color: var(--ember); }
 
 /* the members count leads the row, wider and larger; the rest are compact readings next to it */
+/* the numbers: 6 columns on a wide screen (the first, members, twice as wide), 3 below 1280 px, 2 on a phone; a short last
+   row is filled by its last tile, so no empty cell is left (.n4/.n5: fewer tiles when a module is off) */
 .hd-kpis { display: grid; grid-template-columns: minmax(0, 2fr) repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.hd-kpis.n5 { grid-template-columns: minmax(0, 2fr) repeat(4, minmax(0, 1fr)); }
+.hd-kpis.n4 { grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); }
 .hd-kpi { display: flex; flex-direction: column; gap: 4px; padding: 16px 20px; border-radius: var(--r-14); background: var(--panel); border: 1px solid var(--hairline); color: inherit; justify-content: flex-end; text-decoration: none; min-width: 0; }
 a.hd-kpi:hover { border-color: var(--field-border); background: var(--panel-raised); }
 .hd-kpi b { font-size: var(--fs-24); font-weight: 500; color: var(--paper); line-height: 1.1; letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -226,7 +212,8 @@ a.hd-kpi:hover { border-color: var(--field-border); background: var(--panel-rais
 .hd-grid > .g-span { grid-column: 1 / -1; }
 .hd-empty { margin: 0 0 4px; color: var(--fog); font-size: var(--fs-14); line-height: 1.55; }
 
-.hd-live { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; padding: 10px 12px; border-radius: var(--r-14); background: var(--panel); border: 1px solid var(--hairline); }
+.hd-live { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; padding: 4px 0; }
+.hd-live-cap { color: var(--fog); font-weight: 500; }
 .hd-live-cap { font-weight: 600; font-size: var(--fs-14); margin-right: 6px; }
 .hd-live-row { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border-radius: var(--r-pill); background: var(--soft); border: 1px solid var(--hairline-soft); color: var(--fog); text-decoration: none; font-size: var(--fs-13); }
 .hd-live-row:hover { border-color: var(--hairline); background: var(--panel-raised); color: var(--paper); }
@@ -239,12 +226,19 @@ a.hd-kpi:hover { border-color: var(--field-border); background: var(--panel-rais
 
 .hd-grid .hp-cmd-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
-@media (max-width: 1280px) { .hd-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } .hd-kpi:first-child b { font-size: var(--fs-28); } }
+@media (max-width: 1280px) {
+  .hd-kpis, .hd-kpis.n5, .hd-kpis.n4 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .hd-kpi:first-child b { font-size: var(--fs-28); }
+  .hd-kpi:last-child:nth-child(3n + 1) { grid-column: 1 / -1; }
+  .hd-kpi:last-child:nth-child(3n + 2) { grid-column: span 2; }
+}
 @media (max-width: 900px) {
   .hd-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 720px) {
-  .hd-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .hd-kpis, .hd-kpis.n5, .hd-kpis.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .hd-kpi:last-child:nth-child(3n + 1), .hd-kpi:last-child:nth-child(3n + 2) { grid-column: auto; }
+  .hd-kpi:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .hd-kpi { padding: 12px 14px; }
   .hd-kpi b { font-size: var(--fs-24); }
   .hd-grid .hp-cmd-grid { grid-template-columns: 1fr; }
@@ -351,7 +345,7 @@ button, input, select, textarea, optgroup { font-family: inherit; }
 .ev-quick .econ-sub { margin-top: 0; }
 .ev-quick > .btn, .ev-quick > .btn-row { margin-top: auto; padding-top: 12px; }
 .ev-quick > .btn { align-self: flex-start; }
-.ev-quick-grid > .empty-state, .ev-quick-grid > .card-link { grid-column: 1 / -1; }
+.ev-quick-grid > .empty-block, .ev-quick-grid > .card-link { grid-column: 1 / -1; }
 .ev-routes { display: grid; gap: 6px; }
 .ev-route { display: grid; grid-template-columns: minmax(0, 10em) minmax(0, 1fr); gap: 10px; font-size: var(--fs-13); padding: 6px 0; border-top: 1px solid var(--hairline-soft); }
 .ev-route span { color: var(--fog-dim); }
@@ -494,7 +488,7 @@ form.card > h2 { margin-bottom: 0; }
   .hh-fixall { margin-left: 0; width: 100%; }
 }
 
-/* a role above the bot's highest one (js/ui.js toggles it) */
+/* a role above the bot's highest one (js/ui-select.js toggles it) */
 .role-above { display: block; margin-top: 6px; padding: 6px 10px; border-radius: var(--r-8); background: var(--ember-tint); color: var(--ember); font-size: var(--fs-13); line-height: 1.4; }
 .role-above[hidden] { display: none; }
 /* «Тревожный режим» while it is on */
@@ -569,7 +563,7 @@ tr.cc-off td { opacity: .55; }
 .su-profile:hover { border-color: var(--hairline); }
 .su-profile.is-on { border-color: var(--ember); box-shadow: 0 0 0 1px var(--ember) inset; }
 .su-profile small { color: var(--fog-dim); line-height: 1.4; }
-.su-ico { font-size: var(--fs-24); line-height: 1; }
+.su-profile .em-badge { margin-bottom: 4px; }
 .su-group { border: 0; padding: 0; margin: 0 0 12px; min-width: 0; }
 .su-group legend { font-weight: 600; margin-bottom: 4px; padding: 0; }
 .su-step.is-same { opacity: .6; }

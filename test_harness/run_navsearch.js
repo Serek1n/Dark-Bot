@@ -22,7 +22,7 @@ test('template code and tags are cleaned out of texts', () => {
   assert.strictEqual(_clean('<%= x %> за <b>новый</b>   уровень'), 'за новый уровень');
 });
 test('the client has the drawer, the tabs and the find-on-page jump', () => {
-  const ui = fs.readFileSync(path.join(__dirname, '..', 'web', 'public', 'js', 'ui.js'), 'utf8');
+  const ui = ['ui-select', 'ui-nav', 'ui-modal', 'ui-forms', 'ui-tables'].map((n) => require('fs').readFileSync(require('path').join(__dirname, '..', 'web', 'public', 'js', n + '.js'), 'utf8')).join('\n');
   assert(ui.includes('function navUi()') && ui.includes("'/dashboard/settings-index.json'") && ui.includes('function findOnPage()') && ui.includes("'#find='"));
   const idx = fs.readFileSync(path.join(__dirname, '..', 'web', 'routes', 'dashboard', 'index.js'), 'utf8');
   assert(idx.indexOf("router.get('/settings-index.json'") < idx.indexOf('router.use(require'), 'the route comes before /:guildId pages');

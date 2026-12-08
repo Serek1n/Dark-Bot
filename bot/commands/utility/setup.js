@@ -3,6 +3,7 @@
 const { SlashCommandBuilder, PermissionFlagsBits, MessageFlags, ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionsBitField } = require('discord.js');
 const embeds = require('../../utils/embeds');
 const wizard = require('../../modules/setupWizard');
+const { forText: mark } = require('../../modules/appEmojis');
 
 const GROUP = { modules: 'Модули', look: 'Оформление', automod: 'Автомодерация', moderation: 'Наказания', channels: 'Каналы' };
 
@@ -11,7 +12,7 @@ function previewPayload(guild, settings, profile, createChannels) {
   const p = wizard.PROFILES[profile];
   const items = wizard.plan(guild, settings, profile, { createChannels });
   const changes = items.filter((i) => i.change).length;
-  const e = embeds.baseEmbed().setTitle(`${p.icon} Мастер настройки: ${p.title}`).setDescription(`${p.desc}.\n\nУже настроенное останется как есть: мастер только включает и добавляет.`);
+  const e = embeds.baseEmbed().setTitle(`Мастер настройки: ${p.title}`).setDescription(`${p.desc}.\n\nУже настроенное останется как есть: мастер только включает и добавляет.`);
   for (const [g, title] of Object.entries(GROUP)) {
     const list = items.filter((i) => i.group === g);
     if (list.length) e.addFields({ name: title, value: list.map((i) => `${i.change ? '•' : '✓'} ${i.text}`).join('\n').slice(0, 1024) });
@@ -27,9 +28,9 @@ function previewPayload(guild, settings, profile, createChannels) {
 /** The result of «Применить». */
 function resultPayload(profile, r) {
   const p = wizard.PROFILES[profile];
-  const e = embeds.baseEmbed(r.failed.length ? embeds.COLORS.warning : embeds.COLORS.success).setTitle(`${p.icon} Готово: ${p.title}`)
-    .setDescription(r.done.length ? r.done.map((t) => `✅ ${t}`).join('\n').slice(0, 3500) : 'Ничего не изменилось.');
-  if (r.failed.length) e.addFields({ name: 'Не получилось', value: r.failed.map((f) => `❌ ${f.text} — ${f.error}`).join('\n').slice(0, 1024) });
+  const e = embeds.baseEmbed(r.failed.length ? embeds.COLORS.warning : embeds.COLORS.success).setTitle(`Готово: ${p.title}`)
+    .setDescription(r.done.length ? r.done.map((t) => `${mark('✅')} ${t}`).join('\n').slice(0, 3500) : 'Ничего не изменилось.');
+  if (r.failed.length) e.addFields({ name: 'Не получилось', value: r.failed.map((f) => `${mark('❌')} ${f.text} — ${f.error}`).join('\n').slice(0, 1024) });
   e.addFields({ name: 'Дальше', value: 'Проверьте права бота: `/diagnostics`. Тонкая настройка — в панели. Любое изменение можно откатить в панели: «Журнал изменений».' });
   return { embeds: [e], components: [] };
 }

@@ -2,7 +2,6 @@
 <html lang="ru">
 <head><%- include('../partials/head', { title: 'Сообщества' }) %></head>
 <body>
-  <div class="night-sky"></div>
   <main class="cm-page">
     <%- include('../partials/page-tools') %>
     <header class="cm-hero">
@@ -16,7 +15,7 @@
       </span>
     </header>
     <% const qs = (patch) => { const o = Object.assign({}, f, { page: '' }, patch); return '/communities?' + Object.keys(o).filter((k) => o[k] && !(k === 'sort' && o[k] === 'popular')).map((k) => k + '=' + encodeURIComponent(o[k])).join('&'); };
-       const fmt = (n) => Number(n || 0).toLocaleString('ru-RU'); %>
+       const fmt = (n) => fmtNum(Number(n || 0)); %>
     <form class="cm-search" method="get" action="/communities" role="search">
       <input type="text" inputmode="search" name="q" value="<%= f.q %>" placeholder="Название, описание или тег" aria-label="Поиск сообществ" />
       <% ['category', 'tag', 'fav'].forEach((k) => { if (f[k]) { %><input type="hidden" name="<%= k %>" value="<%= f[k] %>" /><% } }) %>
@@ -59,7 +58,7 @@
     <% } %>
     <p class="cm-count muted"><span>Найдено:</span> <b><%= total %></b></p>
     <% if (!items.length) { %>
-      <div class="card"><p class="empty-state">Ничего не нашлось. Попробуйте другой запрос или категорию.</p></div>
+      <div class="card"><%- include('../partials/empty-state', { text: 'Ничего не нашлось. Попробуйте другой запрос или категорию.', compact: true }) %></div>
     <% } else { %>
       <div class="cm-grid">
         <% items.forEach((c) => { %>
@@ -93,7 +92,7 @@
         </nav>
       <% } %>
     <% } %>
-    <p class="hint" style="text-align:center;">Сообщества добавляют их администраторы · Dark</p>
+    <p class="hint text-center">Сообщества добавляют их администраторы · Dark</p>
       <%- include('../partials/site-footer') %>
   </main>
 </body>

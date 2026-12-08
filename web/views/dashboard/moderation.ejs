@@ -8,9 +8,9 @@
       <div class="page-header">
         <%- include('../partials/module-head') %>
         <h1>Наказания</h1>
-        <p class="page-intro">Предупреждения, муты, кики и баны, автоматические наказания и жалобы участников — в одном месте. Наказывают модераторы командой <code>/mod</code> в Discord, автомодерация и правила за предупреждения — сами.</p>
+        <p class="page-intro">Предупреждения, муты, кики, баны, автонаказания и жалобы участников. Модераторы наказывают командой <code>/mod</code> в Discord, а автомодерация и правила за предупреждения срабатывают сами.</p>
       </div>
-      <% const g = '/dashboard/' + guild.id; const n = (v) => Number(v || 0).toLocaleString('ru-RU'); %>
+      <% const g = '/dashboard/' + guild.id; const n = (v) => fmtNum(Number(v || 0)); %>
       <div class="stat-row four">
         <a class="stat-box" href="<%= g %>/moderation-warnings"><div class="value"><%= n(stats.warns) %></div><div class="label">Действующих предупреждений</div></a>
         <a class="stat-box" href="<%= g %>/moderation-log"><div class="value"><%= n(stats.cases7) %></div><div class="label">Действий за неделю</div></a>
@@ -18,7 +18,7 @@
         <a class="stat-box" href="<%= g %>/moderation-punishments"><div class="value"><%= n(stats.tempBans) %></div><div class="label">Временных банов идёт</div></a>
       </div>
       <% if (stats.failedAuto) { %>
-        <div class="card mod-alert"><p style="margin:0"><b>За неделю не сработало автонаказаний: <%= stats.failedAuto %>.</b> Причина у каждого записана — <a href="<%= g %>/moderation-warnings?auto=failed">посмотреть</a>. Чаще всего роль участника выше роли бота или у него право «Администратор».</p></div>
+        <div class="card mod-alert"><p class="m-0"><b>За неделю не сработало автонаказаний: <%= stats.failedAuto %>.</b> Причина у каждого записана — <a href="<%= g %>/moderation-warnings?auto=failed">посмотреть</a>. Чаще всего роль участника выше роли бота или у него право «Администратор».</p></div>
       <% } %>
 
       <div class="card">
@@ -32,14 +32,14 @@
             <% thresholds.forEach((t) => { %><div class="mini-row"><span class="rk"><%= t.count %></span><span class="person"><span>предупреждений →</span></span><b><%= t.action === 'mute' ? 'мут на ' + formatDuration(t.minutes * 60000) : t.action === 'kick' ? 'кик' : t.minutes ? 'бан на ' + formatDuration(t.minutes * 60000) : 'бан навсегда' %></b></div><% }) %>
           </div>
         <% } else { %>
-          <p class="empty-state">Правил нет: бот только записывает предупреждения.</p>
+          <%- include('../partials/empty-state', { text: 'Правил нет: бот только записывает предупреждения.', compact: true }) %>
         <% } %>
         <a class="card-link" href="<%= g %>/moderation-auto">Настроить автонаказания →</a>
       </div>
       <div class="card">
         <h2>Последние действия</h2>
         <% if (!recent.length) { %>
-          <p class="empty-state">Наказаний пока не было.</p>
+          <%- include('../partials/empty-state', { text: 'Наказаний пока не было.', compact: true }) %>
         <% } else { %>
           <div class="mini-list">
             <% const actionRu = { warn: 'Предупреждение', unwarn: 'Снято предупреждение', mute: 'Мут', unmute: 'Размут', kick: 'Кик', ban: 'Бан', unban: 'Разбан', clear: 'Очистка', automod: 'Автомодерация', note: 'Заметка', role_mute: 'Мут ролью', unrole_mute: 'Мут ролью снят', quarantine: 'Карантин', unquarantine: 'Карантин снят', restrict: 'Ограничение', unrestrict: 'Ограничение снято', temprole: 'Временная роль', untemprole: 'Временная роль снята' }; %>
@@ -53,11 +53,11 @@
       <div class="card">
         <h2>Новые жалобы</h2>
         <% if (!reports.length) { %>
-          <p class="empty-state">Новых жалоб нет.</p>
+          <%- include('../partials/empty-state', { text: 'Новых жалоб нет.', compact: true }) %>
         <% } else { %>
           <div class="mini-list">
             <% reports.forEach((r) => { const t = users[r.targetId] || { name: r.targetId, avatar: '' }; %>
-              <div class="mini-row"><span class="rk">#<%= r.id %></span><span class="person"><% if (t.avatar) { %><img src="<%= t.avatar %>" alt="" loading="lazy" /><% } else { %><span class="av-letter" aria-hidden="true"><%= String(t.name || '?').charAt(0).toUpperCase() %></span><% } %><span><%= t.name %></span></span><span class="val"><%= new Date(r.createdAt).toLocaleDateString('ru-RU') %></span></div>
+              <div class="mini-row"><span class="rk">#<%= r.id %></span><span class="person"><% if (t.avatar) { %><img src="<%= t.avatar %>" alt="" loading="lazy" /><% } else { %><span class="av-letter" aria-hidden="true"><%= String(t.name || '?').charAt(0).toUpperCase() %></span><% } %><span><%= t.name %></span></span><span class="val"><%= fmtDate(r.createdAt, 'dateNum') %></span></div>
             <% }) %>
           </div>
         <% } %>

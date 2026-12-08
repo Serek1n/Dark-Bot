@@ -28,30 +28,30 @@
 .checkbox-row {
   padding: 12px 14px;
   border: 1px solid var(--hairline-soft);
-  border-radius: var(--radius);
+  border-radius: var(--r-control);
   background: var(--soft);
   transition: border-color 0.12s ease;
 }
 .checkbox-row:hover { border-color: var(--hairline); }
 .checkbox-row label { cursor: pointer; flex: 1; color: var(--paper); font-size: var(--fs-14); }
-.checkbox-row input[type=checkbox],
-.rule input[type=checkbox] {
+/* The switch: one component for the whole panel. A checkbox in a setting row (.checkbox-row, .rule), the module switch
+   (.mod-sw input) and a free-standing input.switch look and move the same. 40×24 (the smallest target WCAG 2.2 allows);
+   .sm makes it 34×20 for lists and menus. Vice Nights colours it in 98-season.css. */
+:is(.checkbox-row, .rule) input[type=checkbox], .mod-sw input, input[type=checkbox].switch {
   appearance: none;
   -webkit-appearance: none;
   flex-shrink: 0;
-  order: 2;
+  position: relative;
   width: 40px;
-  height: 24px; /* 24 px: the smallest target WCAG 2.2 allows */
+  height: 24px;
   margin: 0;
   border-radius: var(--r-pill);
   background: var(--panel-raised);
   border: 1px solid var(--hairline);
-  position: relative;
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
-.checkbox-row input[type=checkbox]::after,
-.rule input[type=checkbox]::after {
+:is(.checkbox-row, .rule) input[type=checkbox]::after, .mod-sw input::after, input[type=checkbox].switch::after {
   content: '';
   position: absolute;
   top: 2px;
@@ -60,14 +60,17 @@
   height: 18px;
   border-radius: 50%;
   background: var(--fog);
-  transition: transform 0.15s ease, background 0.15s ease;
+  transition: transform 0.15s ease, background-color 0.15s ease;
 }
-.checkbox-row input[type=checkbox]:checked,
-.rule input[type=checkbox]:checked { background: var(--ember-tint-strong); border-color: var(--ember); }
-.checkbox-row input[type=checkbox]:checked::after,
-.rule input[type=checkbox]:checked::after { transform: translateX(16px); background: var(--ember); }
-.checkbox-row input[type=checkbox]:focus-visible,
-.rule input[type=checkbox]:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
+:is(.checkbox-row, .rule) input[type=checkbox]:checked, .mod-sw input:checked, input[type=checkbox].switch:checked { background: var(--ember-tint-strong); border-color: var(--ember); }
+:is(.checkbox-row, .rule) input[type=checkbox]:checked::after, .mod-sw input:checked::after, input[type=checkbox].switch:checked::after { transform: translateX(16px); background: var(--ember); }
+:is(.checkbox-row, .rule) input[type=checkbox]:focus-visible, .mod-sw input:focus-visible, input[type=checkbox].switch:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
+:is(.checkbox-row, .rule) input[type=checkbox]:disabled, .mod-sw input:disabled, input[type=checkbox].switch:disabled { opacity: .5; cursor: not-allowed; }
+.mod-sw input:disabled { cursor: progress; } /* a module being switched on or off */
+:is(.mod-sw.sm input, input[type=checkbox].switch.sm) { width: 34px; height: 20px; }
+:is(.mod-sw.sm input, input[type=checkbox].switch.sm)::after { width: 14px; height: 14px; }
+:is(.mod-sw.sm input, input[type=checkbox].switch.sm):checked::after { transform: translateX(14px); }
+.checkbox-row input[type=checkbox] { order: 2; }
 
 /* ============================================================
    Forms: hints, actions, select arrow
@@ -75,14 +78,21 @@
 
 .hint { color: var(--fog-dim); font-size: var(--fs-13); margin-top: 6px; line-height: 1.5; }
 form.card > .btn[type=submit] { align-self: flex-start; margin-top: 4px; }
+/* Arrow of a native select: two gradient strokes in the theme's fog colour,
+   so it follows dark, light and vice without a baked-in SVG colour. */
 select {
   appearance: none;
   -webkit-appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none' stroke='%238a8d97' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5'/%3E%3C/svg%3E");
+  --sel-arrow: var(--fog);
+  background-image:
+    linear-gradient(45deg, transparent calc(50% - .8px), var(--sel-arrow) calc(50% - .8px), var(--sel-arrow) calc(50% + .8px), transparent calc(50% + .8px)),
+    linear-gradient(-45deg, transparent calc(50% - .8px), var(--sel-arrow) calc(50% - .8px), var(--sel-arrow) calc(50% + .8px), transparent calc(50% + .8px));
+  background-size: 6px 6px, 6px 6px;
+  background-position: right 17px center, right 12px center;
   background-repeat: no-repeat;
-  background-position: right 12px center;
   padding-right: 32px;
 }
+select:hover, select:focus-visible { --sel-arrow: var(--paper); }
 input:hover, select:hover, textarea:hover { border-color: var(--fog-dim); }
 .btn:active { transform: translateY(1px); }
 .btn-danger { padding: 6px 14px; font-size: var(--fs-13); }
@@ -104,7 +114,7 @@ input:hover, select:hover, textarea:hover { border-color: var(--fog-dim); }
   border-left: 3px solid var(--success);
   color: var(--paper);
   padding: 12px 18px 12px 14px;
-  border-radius: var(--radius);
+  border-radius: var(--r-control);
   font-size: var(--fs-14);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
   animation: toast-in 0.25s ease-out, toast-out 0.3s ease-in 3.2s forwards;
@@ -137,7 +147,7 @@ input:hover, select:hover, textarea:hover { border-color: var(--fog-dim); }
   border-bottom: 1px solid var(--hairline-soft);
 }
 .lb-row:last-child { border-bottom: none; }
-.lb-rank { font-family: var(--font-mono); color: var(--fog); font-size: var(--fs-14); text-align: center; }
+.lb-rank { font-family: var(--font-num); color: var(--fog); font-size: var(--fs-14); text-align: center; }
 .lb-row.top-1 .lb-rank { color: var(--gold); font-weight: 500; }
 .lb-row.top-2 .lb-rank { color: var(--silver); font-weight: 500; }
 .lb-row.top-3 .lb-rank { color: var(--bronze); font-weight: 500; }
@@ -145,7 +155,7 @@ input:hover, select:hover, textarea:hover { border-color: var(--fog-dim); }
 .lb-row.top-1 .person img { box-shadow: 0 0 0 2px var(--ember); }
 .lb-row .person .nm { font-weight: 500; font-size: var(--fs-15); }
 .lb-xp { display: flex; flex-direction: column; gap: 6px; }
-.lb-xp .num { font-family: var(--font-mono); font-size: var(--fs-13); color: var(--fog); }
+.lb-xp .num { font-family: var(--font-num); font-size: var(--fs-13); color: var(--fog); }
 .bar { height: 5px; background: var(--panel-raised); border-radius: var(--r-pill); overflow: hidden; }
 .bar > i { display: block; height: 100%; background: var(--ember); border-radius: var(--r-pill); }
 .lb-level { text-align: right; }
@@ -170,9 +180,9 @@ input:hover, select:hover, textarea:hover { border-color: var(--fog-dim); }
 .feature-panels { width: 100%; }
 .feature-panel { display: none; text-align: left; padding: 14px 16px; border: 1px solid var(--hairline); background: var(--panel); border-radius: var(--r-14); }
 .feature-panel b { display: block; color: var(--paper); margin-bottom: 4px; font-size: var(--fs-15); }
-.feature-panel p { font-size: var(--fs-14) !important; max-width: none !important; }
+.feature-panel p { font-size: var(--fs-14); max-width: none; }
 .feature-more { display: inline-block; margin-top: 8px; font-size: var(--fs-14); color: var(--ember); }
-.feature-hint { font-size: var(--fs-13) !important; opacity: .8; }
+p.feature-hint { font-size: var(--fs-13); opacity: .8; }
 #f-levels:checked ~ .feature-panels #p-levels { display: block; }
 #f-levels:checked ~ .feature-list label[for="f-levels"] { color: var(--paper); border-color: var(--ember); background: var(--panel-raised); }
 #f-levels:focus-visible ~ .feature-list label[for="f-levels"] { outline: 2px solid var(--ember); outline-offset: 2px; }
@@ -254,15 +264,117 @@ td { vertical-align: middle; word-break: break-word; }
 .legal p a, .legal li a { color: var(--ember); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--ember-tint-strong); }
 .legal p a:hover, .legal li a:hover { text-decoration-color: var(--ember); }
 
-.legal-links { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 18px !important; font-size: var(--fs-13) !important; }
+p.legal-links { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 18px; font-size: var(--fs-13); }
 .legal-links a { color: var(--fog); }
 .legal-links a:hover { color: var(--ember); }
 .legal-links span { color: var(--fog-dim); }
 
-/* notices after an action, over the page (partials/flash.ejs) */
-.toast.flash { max-width: min(460px, calc(100vw - 32px)); padding-right: 8px; bottom: var(--toast-gap, 24px); }
+/* notices after an action, over the page (partials/flash.ejs, window.flashToast): a stack in the corner, newest last,
+   at most three at once (js/ui-modal.js keeps the rest in a queue) */
+.toast-stack { position: fixed; right: 24px; bottom: 24px; z-index: 50; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+.toast-stack > .toast { position: static; pointer-events: auto; }
+.toast.flash { max-width: min(460px, calc(100vw - 32px)); padding-right: 8px; }
 .toast.flash span { flex: 1; min-width: 0; line-height: 1.4; }
 .toast-x { flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--r-6); background: none; color: var(--fog); font-size: var(--fs-18); line-height: 1; cursor: pointer; }
 .toast-x:hover, .toast-x:focus-visible { background: var(--ember-tint); color: var(--paper); }
 .toast.flash.leaving { opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .2s; }
-@media (max-width: 640px) { .toast.flash { --toast-gap: 16px; max-width: none; } }
+@media (max-width: 640px) { .toast-stack { left: 16px; right: 16px; bottom: 16px; align-items: stretch; } .toast.flash { max-width: none; } }
+
+/* Dropdowns (ui-select.js fancySelect): a button with the chosen value and a popover list */
+.fs { position: relative; display: block; width: 100%; }
+.fs.fs-inline { display: inline-block; width: auto; vertical-align: middle; }
+.fs[hidden] { display: none; }
+select.fs-native { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; margin: 0; }
+.fs-btn { display: flex; align-items: center; gap: 10px; width: 100%; min-height: var(--h-control); padding: 8px 12px 8px 14px; border-radius: var(--r-control); border: 1px solid var(--field-border); background: var(--ink); color: var(--paper); font: inherit; font-size: var(--fs-15); text-align: left; cursor: pointer; transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease; }
+.fs-btn:hover { border-color: var(--fog-dim); }
+.fs-btn:focus-visible, .fs.open .fs-btn { outline: none; border-color: var(--ember); box-shadow: var(--focus-ring); }
+.fs-btn:disabled { opacity: .55; cursor: not-allowed; }
+.fs-val { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fs.fs-empty .fs-val { color: var(--fog-dim); }
+.fs-chev { flex: 0 0 auto; color: var(--fog); transition: transform .18s ease; }
+.fs.open .fs-chev { transform: rotate(180deg); color: var(--ember); }
+.fs-pop { position: fixed; z-index: 90; min-width: 0; max-width: calc(100vw - 16px); background: var(--panel); border: 1px solid var(--hairline); border-radius: var(--r-12); box-shadow: 0 18px 46px var(--shadow-pop); overflow: hidden; animation: pop .1s ease backwards; }
+.fs-search { padding: 8px; border-bottom: 1px solid var(--hairline-soft); }
+.fs-search input { width: 100%; max-width: 100%; box-sizing: border-box; min-height: 36px; padding: 8px 10px; border-radius: var(--r-8); font-size: var(--fs-14); }
+.fs-list { max-height: 280px; overflow-y: auto; padding: 6px; overscroll-behavior: contain; }
+.fs-opt { position: relative; padding: 10px 32px 10px 12px; border-radius: var(--r-8); color: var(--paper); font-size: var(--fs-14); cursor: pointer; line-height: 1.3; }
+.fs-opt.none { color: var(--fog); }
+.fs-opt.act { background: var(--panel-raised); }
+.fs-opt.sel { color: var(--ember); font-weight: 600; }
+.fs-opt.sel::after { content: ''; position: absolute; right: 12px; top: 50%; width: 10px; height: 5px; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-70%) rotate(-45deg); }
+.fs-opt.off { color: var(--fog-dim); cursor: not-allowed; }
+.fs-opt[hidden], .fs-group[hidden], .fs-nothing[hidden] { display: none; }
+.fs-group { padding: 10px 12px 4px; font-size: var(--fs-11); font-weight: 600; color: var(--fog-dim); }
+.fs-nothing { padding: 12px; color: var(--fog-dim); font-size: var(--fs-14); text-align: center; }
+/* native lists that stay (phones, tablets): the same look when closed */
+@media (pointer: coarse) {
+  .content select { background-color: var(--ink); border-radius: var(--r-10); }
+}
+@media (prefers-reduced-motion: reduce) { .fs-pop { animation: none; } .fs-chev { transition: none; } }
+.fs-search input { background: var(--ink); border: 1px solid var(--hairline); }
+.fs-search input:focus { border-color: var(--ember); box-shadow: none; }
+
+/* confirmation window (ui-modal.js: darkConfirm) */
+.ask { position: fixed; inset: 0; z-index: 1100; display: grid; place-items: center; padding: 16px; background: var(--backdrop); opacity: 0; transition: opacity .1s ease; }
+.ask.in { opacity: 1; }
+.ask-panel { width: 100%; max-width: 420px; padding: 24px 24px 18px; border-radius: var(--r-16); background: var(--panel); border: 1px solid var(--hairline); box-shadow: 0 24px 60px var(--shadow-pop); transform: translateY(6px) scale(.98); transition: transform .12s ease; }
+.ask.in .ask-panel { transform: none; }
+.ask-text { margin: 0 0 18px; font-size: var(--fs-15); line-height: 1.5; color: var(--paper); overflow-wrap: anywhere; }
+.ask-row { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.ask-row .btn { min-width: 110px; }
+@media (max-width: 560px) { .ask { align-items: end; } .ask-row .btn { flex: 1; } }
+@media (prefers-reduced-motion: reduce) { .ask, .ask-panel { transition: none; } }
+
+/* tables on phones: each row is a small card, each cell has the column name as its caption (ui-select.js sets data-label) */
+@media (max-width: 640px) {
+  .table-scroll:has(> table.rt) { overflow: visible; }
+  table.rt, table.rt tbody, table.rt tr, table.rt td { display: block; width: 100%; min-width: 0; }
+  table.rt { min-width: 0; }
+  table.rt thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  table.rt tr { margin: 0 0 10px; padding: 6px 12px; border: 1px solid var(--hairline); border-radius: var(--r-12); background: var(--soft); }
+  table.rt tbody tr:hover { background: var(--soft); }
+  table.rt td { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--hairline-soft); text-align: right; white-space: normal; }
+  table.rt td:last-child { border-bottom: 0; }
+  /* the number of a case is the card's title; empty cells ("—") are not repeated on every card */
+  table.rt td.rt-head { justify-content: flex-start; font-weight: 600; color: var(--fog); font-size: var(--fs-13); padding-top: 6px; }
+  table.rt td.rt-head::before { display: none; }
+  table.rt td.rt-empty { display: none; }
+  table.rt td[data-label]::before { content: attr(data-label); flex: 0 0 auto; max-width: 45%; color: var(--fog-dim); font-size: var(--fs-13); text-align: left; }
+  table.rt td:not([data-label]), table.rt td.rt-wide { justify-content: flex-start; text-align: left; }
+  table.rt td > * { min-width: 0; }
+  table.rt td input:not([type=checkbox]), table.rt td select, table.rt td .fs { width: 55%; max-width: 55%; flex: 0 0 55%; }
+  table.rt td:last-child:has(> form), table.rt td:last-child:has(> .btn) { justify-content: flex-end; flex-wrap: wrap; }
+  .table-wrap:has(table.rt) { overflow: visible; }
+}
+
+/* 2026-11-18: tables in a scroll box keep words whole — a narrow screen scrolls the table sideways instead of stacking a
+   word letter by letter (overflow-wrap: anywhere let a column shrink to one letter). Very long tokens still break. */
+.table-scroll td, .table-scroll th { overflow-wrap: break-word; word-break: normal; }
+.table-scroll td :is(a, .btn, button, .badge), .table-scroll th { white-space: nowrap; }
+.table-scroll td { min-width: 0; }
+/* a person without an avatar picture: the first letter in the avatar's place */
+.av-letter { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--panel-raised); color: var(--fog); font-size: var(--fs-12); font-weight: 600; }
+.ach-person .av-letter { width: 48px; height: 48px; border-radius: var(--r-12); font-size: var(--fs-18); }
+.lb-row .person .av-letter { width: 34px; height: 34px; }
+
+/* The brand badge (shared/icons.js → badge): a line icon on a tile tinted with the theme's accent. Sizes by the icon:
+   .em-sm 16 px, .em-md 20 px, .em-lg 24 px; tones for status. Vice Nights tints it in 98-season.css. */
+.em-badge { display: inline-grid; place-items: center; flex: none; border-radius: var(--r-control); background: var(--ember-tint); color: var(--ember); }
+.em-badge svg { display: block; }
+.em-badge.em-sm { width: 28px; height: 28px; border-radius: var(--r-6); }
+.em-badge.em-md { width: 36px; height: 36px; }
+.em-badge.em-lg { width: 44px; height: 44px; border-radius: var(--r-container); }
+.em-badge.em-success { background: var(--success-tint); color: var(--success); }
+.em-badge.em-warning { background: var(--warning-tint); color: var(--warning); }
+.em-badge.em-danger { background: var(--danger-tint); color: var(--danger); }
+
+/* a saved channel or role that is gone in Discord (option[data-gone], js/ui-select.js): its name in the warning colour
+   with a small dot instead of an emoji; .gone-note under the field says what to do */
+option[data-gone] { color: var(--warning); }
+.fs.fs-gone .fs-btn > span:first-child, .fs-opt.gone { color: var(--warning); }
+.fs.fs-gone .fs-btn > span:first-child::before, .fs-opt.gone::before { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 8px 2px 0; border-radius: 50%; background: currentColor; vertical-align: middle; }
+
+/* the kind of a channel (shared/icons.js channelIcon, js/ui-select.js): a small line icon before its name */
+.ch-ic { display: inline-block; flex: none; vertical-align: -2px; margin-right: 6px; color: var(--fog); }
+.fs-opt .ch-ic, .fs-btn .ch-ic { margin-right: 8px; }
+

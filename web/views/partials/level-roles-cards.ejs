@@ -13,9 +13,9 @@
           <% levelRoles.forEach(lr => { const role = roles.find(r => r.id === lr.roleId); %>
             <tr>
               <td class="num"><%= lr.level %></td>
-              <td class="nowrap"><% if (role) { %><span class="role-chip"><i style="background:<%= role.color ? '#' + Number(role.color).toString(16).padStart(6, '0') : 'var(--fog-dim)' %>"></i>@<%= role.name %></span><% if (role.blocked) { %> <span class="hint" style="color:var(--warning)">⚠️ <%= role.blocked %></span><% } %><% } else { %><span class="gone-inline">⚠️ Удалённая роль (ID: <span class="mono"><%= lr.roleId %></span>)</span><% } %></td>
+              <td class="nowrap"><% if (role) { %><span class="role-chip"><i style="background:<%= role.color ? '#' + Number(role.color).toString(16).padStart(6, '0') : 'var(--fog-dim)' %>"></i>@<%= role.name %></span><% if (role.blocked) { %> <span class="hint c-warning">⚠️ <%= role.blocked %></span><% } %><% } else { %><span class="gone-inline">Удалённая роль (ID: <span class="mono"><%= lr.roleId %></span>)</span><% } %></td>
               <td class="nowrap">
-                <form method="post" action="/dashboard/<%= guild.id %>/level-roles/keep/<%= lr.id %>" data-no-guard style="display:inline;">
+                <form class="d-inline" method="post" action="/dashboard/<%= guild.id %>/level-roles/keep/<%= lr.id %>" data-no-guard>
                   <input type="hidden" name="keep" value="<%= lr.keep ? '' : 'on' %>" />
                   <button class="btn btn-secondary btn-sm" type="submit" title="Роль остаётся у участника, даже когда он получает следующую (в режиме «только самая высокая»)"><%= lr.keep ? '✓ да' : 'нет' %></button>
                 </form>

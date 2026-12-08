@@ -10,6 +10,7 @@ const db = () => require('../../db');
 const ag = () => require('../../bot/modules/appealGuild');
 
 const { signedIn } = require('../middleware/ensureAuth');
+require('../../shared/time'); // fmtDate / fmtNum for the templates
 const fileLimit = rateLimit({ windowMs: 10 * 60 * 1000, max: 10, message: 'Слишком много попыток подать апелляцию. Подождите 10 минут.' });
 
 async function guildsOf(ids) {

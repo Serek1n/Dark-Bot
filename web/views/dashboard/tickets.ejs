@@ -14,7 +14,7 @@
          const cats = channels.filter((c) => c.type === 4);
          const text = channels.filter((c) => c.type === 0 || c.type === 5);
          const roleItems = roles.map((r) => ({ id: r.id, label: r.name }));
-         const opt = (list, cur, none) => '<option value="">' + none + '</option>' + list.map((c) => '<option value="' + c.id + '"' + (cur === c.id ? ' selected' : '') + '>' + (c.type === 4 ? '📁 ' : '#') + c.name.replace(/</g, '&lt;') + '</option>').join('');
+         const opt = (list, cur, none) => '<option value="">' + none + '</option>' + list.map((c) => '<option value="' + c.id + '"' + (cur === c.id ? ' selected' : '') + '>' + (c.type === 4 ? '' : '#') + c.name.replace(/</g, '&lt;') + '</option>').join('');
          const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
          const supportSel = [...new Set([settings.ticketSupportRoleId, ...cfg.supportRoles].filter(Boolean))]; %>
       <% if (!botOnline) { %><div class="callout">Бот сейчас не в сети: настройки сохраняются, а опубликовать панель можно, когда он запустится.</div><% } %>

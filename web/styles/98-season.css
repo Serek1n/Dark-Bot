@@ -27,8 +27,6 @@ html[data-season="vice"] {
   --signal-tint: rgba(53, 224, 230, 0.14);
   --gold: #ffc35c;
 
-  --glow-violet: rgba(255, 95, 174, 0.12);
-  --glow-amber: rgba(255, 154, 60, 0.08);
   --card-sheen: rgba(255, 255, 255, 0.03);
   --card-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 18px 44px -26px rgba(255, 60, 160, 0.38);
   --focus-ring: 0 0 0 3px rgba(53, 224, 230, 0.4);
@@ -72,8 +70,6 @@ html[data-season="vice"][data-theme="light"] {
   --signal-tint: #d9f6f6;
   --gold: #a35d00;
 
-  --glow-violet: rgba(196, 36, 111, 0.06);
-  --glow-amber: rgba(255, 154, 60, 0.10);
   --card-sheen: rgba(255, 255, 255, 0);
   --card-shadow: 0 1px 2px rgba(90, 20, 60, 0.06), 0 14px 30px -22px rgba(196, 36, 111, 0.35);
   --focus-ring: 0 0 0 3px rgba(0, 128, 138, 0.3);
@@ -115,7 +111,6 @@ html[data-season="vice"] body::before {
   opacity: var(--vice-scene-opacity);
   -webkit-mask-image: linear-gradient(to top, #000 82%, transparent); mask-image: linear-gradient(to top, #000 82%, transparent);
 }
-html[data-season="vice"] .night-sky { display: none !important; }
 
 /* ---------------------------------------------------------------------------------------------------------------------
    Top bar, menus and popovers
@@ -153,15 +148,11 @@ html[data-season="vice"] .btn:not(.btn-secondary):not(.btn-danger):not(.danger):
 html[data-season="vice"] .btn:not(.btn-secondary):not(.btn-danger):not(.danger):disabled { background: var(--vice-btn); opacity: 0.45; box-shadow: none; }
 html[data-season="vice"] .btn-secondary:hover { border-color: var(--vice-teal); }
 /* switches: a sunset track when on */
-html[data-season="vice"] .mod-sw input:checked,
-html[data-season="vice"] .checkbox-row input[type=checkbox]:checked,
-html[data-season="vice"] .rule input[type=checkbox]:checked { background: var(--vice-btn); border-color: transparent; }
-html[data-season="vice"] .mod-sw input:checked::after,
-html[data-season="vice"] .checkbox-row input[type=checkbox]:checked::after,
-html[data-season="vice"] .rule input[type=checkbox]:checked::after { background: #fff; }
+html[data-season="vice"] :is(:is(.checkbox-row, .rule) input[type=checkbox], .mod-sw input, input[type=checkbox].switch):checked { background: var(--vice-btn); border-color: transparent; }
+html[data-season="vice"] :is(:is(.checkbox-row, .rule) input[type=checkbox], .mod-sw input, input[type=checkbox].switch):checked::after { background: #fff; }
 /* cards: a thin warm edge on top; number tiles get a sunset value */
 html[data-season="vice"] .card, html[data-season="vice"] .stat-box { border-top-color: color-mix(in srgb, var(--vice-pink) 45%, var(--hairline)); }
-html[data-season="vice"] .empty-state svg { color: var(--vice-pink); opacity: 0.55; }
+html[data-season="vice"] .em-badge:not(.em-success, .em-warning, .em-danger) { color: var(--vice-pink); background: color-mix(in srgb, var(--vice-pink) 14%, transparent); }
 html[data-season="vice"] .chip.active { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--vice-pink) 45%, transparent); }
 html[data-season="vice"] input:focus-visible, html[data-season="vice"] select:focus-visible, html[data-season="vice"] textarea:focus-visible, html[data-season="vice"] .fs-btn:focus-visible { border-color: var(--vice-teal); }
 

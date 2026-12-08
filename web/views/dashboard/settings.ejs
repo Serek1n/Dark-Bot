@@ -27,7 +27,7 @@
       <form method="post" class="card set-section" data-api="core.basics">
         <h2>Время</h2>
         <div class="set-row">
-          <div class="set-text"><label for="timezone">Часовой пояс сервера</label><p class="set-help">С него начинается расписание новых сообщений в конструкторе</p></div>
+          <div class="set-text"><label for="timezone">Часовой пояс сервера</label><p class="set-help">По нему бот считает дни в статистике сервера, показывает даты и ставит расписание новых сообщений</p></div>
           <div class="set-ctl"><select id="timezone" name="timezone">
             <% Z.ZONES.forEach((z) => { %><option value="<%= z %>" <%= z === zone ? 'selected' : '' %>><%= zoneName(z) %></option><% }) %>
           </select></div>

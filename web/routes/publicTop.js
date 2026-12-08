@@ -5,6 +5,7 @@ const { Op } = require('sequelize');
 const { MemberProfile, GuildSettings } = require('../../db');
 const { getGuild, getUsers, getBotGuildIds } = require('../discordApi');
 const { rateLimit } = require('../middleware/rateLimit');
+require('../../shared/time'); // fmtDate / fmtNum for the templates
 
 const router = express.Router();
 const limit = rateLimit({ windowMs: 60_000, max: 60, key: (req) => req.ip, message: 'Слишком много запросов. Подождите минуту.' });

@@ -1,4 +1,4 @@
-<%# Several channels or roles at once (js/ui.js turns it into a search with chips). Locals: name, items [{ id, label, group }],
+<%# Several channels or roles at once (js/ui-select.js turns it into a search with chips). Locals: name, items [{ id, label, group }],
     selected (IDs), kind ('roles' | 'channels'), empty (text when there is nothing to pick). Nothing ticked sends nothing:
     the form names the field in its _fields so the server knows it was emptied. %>
 <% const sel = new Set((locals.selected || []).map(String)); %>

@@ -150,7 +150,7 @@ const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
     let p = renderPanel({ playing: track, tracks, volume: 0.5, look });
     let t = textOf(p);
     assert(/Заказал <@420000000000000042>/.test(t) && p.components[0].components[0].type === 9 && /`4\.` T3/.test(t) && /…и ещё 3 треков/.test(t), 'defaults: cover, requester, 4 rows + «и ещё»: ' + t);
-    assert(p.components[0].accent_color === 0xe3a857, 'gold');
+    assert(p.components[0].accent_color === 0x9a93ff, 'brand violet');
     look.targets.musicPanel = { ...look.targets.musicPanel, showQueueCount: 0, showRequester: false, showCover: false, themeColor: true };
     look.theme = 'neon';
     p = renderPanel({ playing: track, tracks, volume: 0.5, look }); t = textOf(p);

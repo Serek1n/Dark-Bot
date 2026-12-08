@@ -1,6 +1,6 @@
 <%# The groups of modules as tabs: the four groups and «Настройки панели». Used twice by sidebar.ejs — the strip at the top
    of the page (variant 'bar') and its compact copy that slides into the top bar while the page is scrolled down (variant
-   'dock', js/ui.js). A tab opens the list of its modules (one shared popover, #grpPop). %>
+   'dock', js/ui-nav.js). A tab opens the list of its modules (one shared popover, #grpPop). %>
 <% const M = locals.M || global.__darkModules;
    const all = [...mods.groups, mods.system];
    const cur = locals.curGroup || ''; %>

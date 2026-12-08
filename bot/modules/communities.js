@@ -9,6 +9,7 @@ class CommunityError extends Error {}
 const db = () => require('../../db');
 const coins = () => require('./darkCoins');
 const client = () => require('../../web/botBridge').getClient();
+const { fmtDate, fmtNum } = require('../../shared/time');
 
 const CATEGORIES = [
   ['gaming', 'Игры', '🎮'], ['social', 'Общение', '💬'], ['anime', 'Аниме', '🌸'], ['music', 'Музыка', '🎵'],
@@ -360,7 +361,7 @@ async function vote(communityId, userId, ip) {
       const left = Math.max(1, Math.ceil((next.getTime() - Date.now()) / 60000));
       const h = Math.floor(left / 60); const m = left % 60;
       const wait = h ? (m ? `${h} ч ${m} мин` : `${h} ч`) : `${m} мин`;
-      throw new CommunityError(`Вы уже голосовали за это сообщество. Снова можно через ${wait} (в ${next.toLocaleString('ru-RU', { timeZone: process.env.TZ || 'Europe/Moscow', hour: '2-digit', minute: '2-digit' })} по Москве).`);
+      throw new CommunityError(`Вы уже голосовали за это сообщество. Снова можно через ${wait} (в ${fmtDate(next, 'time')} по Москве).`);
     }
     const h = ipHash(ip);
     if (h && (await CommunityVote.count({ where: { ipHash: h, createdAt: { [Op.gt]: new Date(Date.now() - 3600000) } } })) >= IP_VOTES_PER_HOUR) throw new CommunityError('Слишком много голосов из этой сети. Попробуйте позже.');
@@ -748,7 +749,7 @@ async function handleCommunityButton(interaction) {
     if (kind === 'cmvote') {
       const row = await vote(id, interaction.user.id, null);
       const again = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`cmremind:${id}`).setLabel('Напомнить через 12 ч').setEmoji('⏰').setStyle(ButtonStyle.Secondary));
-      return interaction.reply({ embeds: [embeds.success(`Голос за «${row.name}» учтён — спасибо! Теперь голосов: ${Number(row.votes).toLocaleString('ru-RU')}.`)], components: [again], flags: MessageFlags.Ephemeral });
+      return interaction.reply({ embeds: [embeds.success(`Голос за «${row.name}» учтён — спасибо! Теперь голосов: ${fmtNum(Number(row.votes))}.`)], components: [again], flags: MessageFlags.Ephemeral });
     }
     const { at, created } = await remindVote(id, interaction.user.id);
     return interaction.reply({ embeds: [embeds.success(created ? `Напомню в личные сообщения <t:${Math.floor(at / 1000)}:R>.` : 'Напоминание уже стоит.')], flags: MessageFlags.Ephemeral });

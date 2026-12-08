@@ -45,6 +45,22 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   s3.start(); await sleep(100); assert(n >= 1);
   s.stop(); s2.stop(); s3.stop();
   poke('t1'); // stopped / unknown names are ignored
+
+  // 5) stopAll(): every scheduler stops, every stop hook runs once (a failing one does not stop the rest)
+  {
+    const { registerStopHook, stopAll } = require('../bot/utils/scheduler');
+    let ran = 0; const hooks = [];
+    const s5 = createScheduler({ name: 't5', nextDue: async () => Date.now() + 50, run: async () => { ran++; } }).start();
+    registerStopHook('a', () => { hooks.push('a'); throw new Error('broken'); });
+    registerStopHook('b', async () => { await sleep(10); hooks.push('b'); });
+    registerStopHook('b', async () => { hooks.push('b2'); }); // the same name replaces the hook
+    const n = await stopAll();
+    const before = ran; await sleep(200);
+    assert(!s5.running && ran === before, 'the scheduler still runs');
+    assert.deepStrictEqual(hooks, ['a', 'b2'], 'hooks: ' + hooks);
+    assert.strictEqual(n, 2);
+    assert.strictEqual(await stopAll(), 0, 'hooks run once');
+  }
   console.log('scheduler OK');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

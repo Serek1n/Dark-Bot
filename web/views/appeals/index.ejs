@@ -2,7 +2,6 @@
 <html lang="ru">
 <head><%- include('../partials/head', { title: 'Апелляции' }) %></head>
 <body>
-  <div class="night-sky"></div>
   <main class="public-top appeal-page">
     <%- include('../partials/page-tools') %>
     <header class="pt-head">
@@ -19,7 +18,7 @@
     <div class="card">
       <h2>Можно обжаловать</h2>
       <% if (!punishments.length) { %>
-        <p class="empty-state">Действующих наказаний нет — или на этих серверах апелляции выключены.</p>
+        <%- include('../partials/empty-state', { text: 'Действующих наказаний нет — или на этих серверах апелляции выключены.', compact: true }) %>
       <% } else { %>
         <div class="appeal-list">
           <% punishments.forEach((p) => { const g = guilds[p.guildId] || { name: p.guildId }; %>
@@ -62,7 +61,7 @@
     <div class="card">
       <h2>Мои апелляции</h2>
       <% if (!appeals.length) { %>
-        <p class="empty-state">Вы ещё не подавали апелляций.</p>
+        <%- include('../partials/empty-state', { text: 'Вы ещё не подавали апелляций.', compact: true }) %>
       <% } else { %>
         <div class="table-scroll"><table>
           <thead><tr><th>№</th><th>Сервер</th><th>Наказание</th><th>Подана</th><th>Статус</th></tr></thead>
@@ -74,7 +73,7 @@
         </table></div>
       <% } %>
     </div>
-    <p class="hint" style="text-align:center;">Решение придёт в личные сообщения Discord, если бот может вам написать, и всегда видно здесь · Dark</p>
+    <p class="hint text-center">Решение придёт в личные сообщения Discord, если бот может вам написать, и всегда видно здесь · Dark</p>
       <%- include('../partials/site-footer') %>
   </main>
 </body>

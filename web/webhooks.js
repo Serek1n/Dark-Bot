@@ -25,7 +25,7 @@ async function create(channelId, name, avatarUrl, reason) {
 const remove = (id, reason) => botApi.delete(`/webhooks/${id}`, { headers: { 'X-Audit-Log-Reason': encodeURIComponent(reason) } });
 
 /** The framed look (same orange bar as the bot's own messages). */
-const frame = (title, text) => ({ color: 0xe3a857, ...(title ? { title: String(title).slice(0, 256) } : {}), description: String(text).slice(0, 4000), timestamp: new Date().toISOString() });
+const frame = (title, text) => ({ color: 0x9a93ff, ...(title ? { title: String(title).slice(0, 256) } : {}), description: String(text).slice(0, 4000), timestamp: new Date().toISOString() });
 
 /** Posts through a webhook, as plain text or in a frame; no mentions are parsed, so @everyone stays text. */
 const send = (hook, { content, username, avatarUrl, framed, title }) =>

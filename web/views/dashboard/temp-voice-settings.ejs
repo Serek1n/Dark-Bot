@@ -29,7 +29,7 @@
       </form>
       <div class="card">
         <h2>Сохранённые настройки</h2>
-        <p style="margin-top:0">Сохранены у <b><%= prefs %></b> владельцев.</p>
+        <p class="mt-0">Сохранены у <b><%= prefs %></b> владельцев.</p>
         <form method="post" action="<%= g %>/temp-voice/prefs-reset" data-no-guard data-confirm="Забыть сохранённые настройки всех владельцев? Их следующие комнаты будут созданы по шаблону сервера." data-confirm-ok="Забыть"><button class="btn btn-danger" type="submit"<%= prefs ? '' : ' disabled' %>>Забыть все</button></form>
       </div>
     </main>

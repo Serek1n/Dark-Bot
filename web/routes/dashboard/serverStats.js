@@ -28,10 +28,10 @@ router.get('/:guildId/server-stats', ensureGuildAccess, async (req, res) => {
   const users = await getUsers([...byMessages, ...byVoice].map((r) => r.userId));
   const busiest = hist.reduce((b, d) => (d.messages > (b?.messages || 0) ? d : b), null);
   res.render('dashboard/server-stats', {
-    guild, settings, active: 'server-stats', days, PERIODS, hist, chart: require('../../utils/statChart'), live, online, split, users,
+    guild, settings, active: 'server-stats', days, PERIODS, hist, chart: require('../../utils/statChart').forLang(req.lang), live, online, split, users,
     totals: { messages: sum('messages'), joins: sum('joins'), leaves: sum('leaves'), voiceHours: Math.round(sum('voiceMinutes') / 60), voicePeak: Math.max(0, ...hist.map((d) => d.voicePeak)) },
     members: live?.memberCount ?? guild?.approximate_member_count ?? null, firstMembers, busiest,
-    byMessages: byMessages.filter((r) => r.messageCount > 0), byVoice: byVoice.filter((r) => r.voiceSeconds > 0), inVoice: live ? ss().inVoice(live) : null, tz: ss().TZ
+    byMessages: byMessages.filter((r) => r.messageCount > 0), byVoice: byVoice.filter((r) => r.voiceSeconds > 0), inVoice: live ? ss().inVoice(live) : null, tz: ss().zoneOf(guildId)
   });
 });
 

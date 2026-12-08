@@ -25,7 +25,7 @@
       <% } else { %>
 
       <% if (featureOff) { %>
-        <div class="callout" style="margin-bottom:18px"><%= disabledNote %> Пока она выключена, команда <code>/webhook</code> и кнопки в Discord не работают, а эта страница продолжает работать.</div>
+        <div class="callout mb-16"><%= disabledNote %> Пока она выключена, команда <code>/webhook</code> и кнопки в Discord не работают, а эта страница продолжает работать.</div>
       <% } %>
 
       <% if (error) { %>
@@ -39,7 +39,7 @@
             <label>Канал</label>
             <select name="channelId" required>
               <% channels.forEach(c => { %>
-                <option value="<%= c.id %>"><%= c.type === 2 || c.type === 13 ? '🔊' : c.type === 15 || c.type === 16 ? '🗂' : '#' %> <%= c.name %></option>
+                <option value="<%= c.id %>"><%= c.type === 0 || c.type === 5 ? '# ' : '' %><%= c.name %></option>
               <% }) %>
             </select>
           </div>
@@ -74,7 +74,7 @@
         <h2>Вебхуки, созданные этим ботом</h2>
         <div class="table-toolbar"><button type="button" class="btn tt-add" data-drawer-open="whAdd" hidden>+ Новый вебхук</button></div>
         <% if (!hooks.length) { %>
-          <p class="empty-state">Пока нет ни одного. Вебхук логов сервера здесь не показывается — им управляет страница «Логи».</p>
+          <%- include('../partials/empty-state', { text: 'Пока нет ни одного. Вебхук логов сервера здесь не показывается — им управляет страница «Логи».', compact: true }) %>
         <% } else { %>
           <div class="hint">Ссылка вебхука — как пароль: любой, у кого она есть, может писать в канал. Не публикуйте её.</div>
           <% hooks.forEach(h => {

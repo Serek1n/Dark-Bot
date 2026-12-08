@@ -6,6 +6,7 @@ const { rateLimit } = require('../middleware/rateLimit');
 
 const router = express.Router();
 const ud = () => require('../../bot/modules/userData');
+require('../../shared/time'); // fmtDate / fmtNum for the templates
 const limit = rateLimit({ windowMs: 60 * 1000, max: 6, message: 'Слишком много запросов. Подождите минуту.' });
 
 // names of the tables in words

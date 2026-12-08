@@ -76,4 +76,19 @@ function createScheduler({ name, nextDue, run, maxWaitMs = 5 * 60_000 }) {
 /** Tells the scheduler `name` that a new item exists. Safe to call when that scheduler is not running (tests, a panel started alone). */
 function poke(name) { registry.get(name)?.poke(); }
 
-module.exports = { createScheduler, poke };
+// Timers that are not schedulers (intervals, cron jobs) register how to stop them; stopAll() stops everything on a clean
+// shutdown, so nothing starts a new run while the database is being closed.
+const stopHooks = new Map();
+/** fn() stops a background job (may return a promise: what it still holds is written). The same name replaces the hook. */
+function registerStopHook(name, fn) { stopHooks.set(name, fn); }
+/** Stops every scheduler and every registered job; a failing hook does not keep the others from stopping. */
+async function stopAll() {
+  for (const s of [...registry.values()]) s.stop();
+  const hooks = [...stopHooks]; stopHooks.clear();
+  for (const [name, fn] of hooks) {
+    try { await fn(); } catch (err) { logger.warn(`Stop ${name}: ${err.message}`); }
+  }
+  return hooks.length;
+}
+
+module.exports = { createScheduler, poke, registerStopHook, stopAll };

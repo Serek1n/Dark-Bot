@@ -4,6 +4,7 @@
 //   Discord bot (required by Discord for the app profile); /support — how to reach the team.
 const express = require('express');
 const support = require('../utils/support');
+require('../../shared/time'); // fmtDate / fmtNum for the templates
 
 const router = express.Router();
 

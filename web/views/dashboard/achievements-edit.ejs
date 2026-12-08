@@ -12,7 +12,7 @@
       </div>
       <% const g = '/dashboard/' + guild.id; %>
       <% if (!id && own >= MAX_OWN) { %>
-        <div class="card mod-alert"><p style="margin:0">Своих достижений уже <b><%= own %></b> — это предел. Удалите ненужные в каталоге.</p></div>
+        <div class="card mod-alert"><p class="m-0">Своих достижений уже <b><%= own %></b> — это предел. Удалите ненужные в каталоге.</p></div>
       <% } else { %>
       <form method="post" action="<%= g %>/achievements/save" class="plain">
         <% if (id) { %><input type="hidden" name="id" value="<%= id %>" /><% } %>

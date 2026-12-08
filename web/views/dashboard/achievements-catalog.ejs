@@ -29,10 +29,10 @@
             <a class="chip <%= f.state === 'off' ? 'active' : '' %>" href="<%= q({ state: f.state === 'off' ? '' : 'off' }) %>">Выключенные</a>
           </div>
         </div>
-        <p class="hint" style="margin:0">Показано: <b><%= shown.length %></b> из <b><%= list.length %></b> · своих <b><%= own %></b> из <b><%= MAX_OWN %></b>.</p>
+        <p class="hint m-0">Показано: <b><%= shown.length %></b> из <b><%= list.length %></b> · своих <b><%= own %></b> из <b><%= MAX_OWN %></b>.</p>
       </div>
       <% if (!shown.length) { %>
-        <div class="card"><p class="empty-state">По этим фильтрам ничего нет.</p></div>
+        <div class="card"><%- include('../partials/empty-state', { text: 'По этим фильтрам ничего нет.', compact: true }) %></div>
       <% } else { %>
         <div class="ach-grid">
           <% shown.forEach((a) => { const n = st.byKey[a.key] || 0; const r = A.RARITY[a.rarity]; %>
@@ -45,7 +45,7 @@
               <div class="ach-cond">
                 <% if (a.manual) { %><span>Выдаётся вручную</span>
                 <% } else if (a.condType === 'role') { %><span>Есть роль</span>
-                <% } else { %><span><%= A.METRICS[a.metric].label %>:</span> <b><%= Number(a.value).toLocaleString('ru-RU') %></b><% } %>
+                <% } else { %><span><%= A.METRICS[a.metric].label %>:</span> <b><%= fmtNum(Number(a.value)) %></b><% } %>
                 <% if (a.reward && (a.reward.coins || a.reward.crystals || a.reward.roleId)) { %><span class="ach-reward">🎁 <% if (a.reward.coins) { %><span><%= a.reward.coins %> монет</span><% } %><% if (a.reward.crystals) { %> <span><%= a.reward.crystals %> кристаллов</span><% } %><% if (a.reward.roleId) { %> <span>роль</span><% } %></span><% } %>
               </div>
               <div class="ach-meter"><i style="width:<%= Math.min(100, pct(n, counted)) %>%"></i></div>

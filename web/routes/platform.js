@@ -9,6 +9,7 @@ const coins = () => require('../../bot/modules/darkCoins');
 const cm = () => require('../../bot/modules/communities');
 const shop = () => require('../../bot/modules/telegramShop');
 const db = () => require('../../db');
+require('../../shared/time'); // fmtDate / fmtNum for the templates
 
 function ownerOnly(req, res, next) {
   if (coins().isPlatformOwner(req.user?.id)) return next();

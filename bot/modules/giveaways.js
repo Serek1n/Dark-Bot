@@ -11,9 +11,10 @@ const { getOrCreateSettings } = require('./leveling');
 
 const { canSelfGive } = require('../utils/safeRole');
 const { formatTerm } = require('../utils/duration');
+const { fmtNum } = require('../../shared/time');
 
 const PREFIX = 'gw:';
-const fmt = (n) => Math.trunc(Number(n) || 0).toLocaleString('ru-RU').replace(/\s/g, ' ');
+const fmt = (n) => fmtNum(Math.trunc(Number(n) || 0)).replace(/\s/g, ' ');
 const parseIds = (text) => { try { const v = JSON.parse(text || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
 
 /** "1 000 монет", "роль @VIP на 7 д" — what the bot gives each winner, or null. Names come from the server's settings. */
@@ -123,7 +124,7 @@ function joinRow(giveaway, count = 0, disabled = false) {
     new ButtonBuilder()
       .setCustomId(`${PREFIX}${giveaway.id}`)
       .setStyle(ButtonStyle.Success)
-      .setEmoji('🎉')
+      .setEmoji(require('./appEmojis').forButton('🎉'))
       .setLabel(disabled ? 'Завершён' : count ? `Участвовать (${count})` : 'Участвовать')
       .setDisabled(disabled)
   );
@@ -133,7 +134,7 @@ function giveawayEmbed(giveaway, { count = 0, winnerIds = null, settings = {} } 
   const ended = Boolean(giveaway.ended);
   // the colour of a running giveaway: its own in «Оформление» → «Игры, медиа и события», else the bot's accent
   const own = settings && settings.appearance !== undefined ? require('./appearance').read(settings).targets.giveaways.color : null;
-  const embed = embeds.baseEmbed(ended ? embeds.COLORS.neutral : own ? parseInt(own.slice(1), 16) : embeds.COLORS.primary).setTitle(`🎉 ${giveaway.prize}`);
+  const embed = embeds.baseEmbed(ended ? embeds.COLORS.neutral : own ? parseInt(own.slice(1), 16) : embeds.COLORS.primary).setTitle(String(giveaway.prize));
   const lines = [];
   if (ended) {
     lines.push(winnerIds?.length ? `${winnerIds.length > 1 ? '**Победители:**' : '**Победитель:**'} ${winnerIds.map((id) => `<@${id}>`).join(', ')}` : '**Победителя нет:** никто не участвовал.');

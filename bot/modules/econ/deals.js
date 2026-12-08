@@ -8,9 +8,10 @@ const embeds = require('../../utils/embeds');
 const config = require('./config');
 const ledger = require('./ledger');
 const wallet = require('../wallet');
+const { fmtNum } = require('../../../shared/time');
 
 const PREFIX = 'edeal';
-const fmt = (n) => Number(n || 0).toLocaleString('ru-RU');
+const fmt = (n) => fmtNum(Number(n || 0));
 const unix = (d) => Math.floor(new Date(d).getTime() / 1000);
 const STATUS = { pending: 'Ждёт, когда продавец примет', active: 'В работе', disputed: 'Спор — решает модератор', done: 'Завершена: деньги у продавца', refunded: 'Деньги вернулись покупателю' };
 

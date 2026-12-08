@@ -2,22 +2,21 @@
 <html lang="ru">
 <head><%- include('../partials/head', { title: 'Кошелёк DARK Coins' }) %></head>
 <body>
-  <div class="night-sky"></div>
   <main class="cm-page">
     <%- include('../partials/page-tools') %>
     <header class="cm-hero">
       <div><h1>Кошелёк DARK Coins</h1><p class="page-intro">Валюта платформы Dark для продвижения сообществ в каталоге. Не связана с монетами серверов, её нельзя вывести или обменять.</p></div>
       <span class="cm-hero-act"><a class="btn btn-secondary" href="/support-pack">Support Pack</a><a class="btn btn-secondary" href="/communities">Каталог сообществ</a></span>
     </header>
-    <% const fmt = (n) => Number(n || 0).toLocaleString('ru-RU');
-       const when = (d) => new Date(d).toLocaleString('ru-RU', { timeZone: process.env.TZ || 'Europe/Moscow', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    <% const fmt = (n) => fmtNum(Number(n || 0));
+       const when = (d) => fmtDate(d, 'num');
        const KIND = { grant: 'Начисление', revoke: 'Списание', promo: 'Продвижение', daily: 'Ежедневный бонус', vote: 'Голос в каталоге', join: 'Вход из каталога', quest: 'Задание', top: 'Топ недели', purchase: 'Покупка', refund: 'Возврат' };
        const PST = { pending: 'ожидает', paid: 'зачислено', cancelled: 'отменено', held: 'на проверке' };
        const OST = { created: 'не оплачен', paid: 'оплачен', refunded: 'возвращён' }; %>
     <% if (error) { %><%- include('../partials/flash', { head: 'Не получилось:', text: error, error: true, param: 'err' }) %><% } %>
     <% if (done === 'daily') { %><%- include('../partials/flash', { head: 'Бонус получен:', text: '+' + got + ' DARK Coins.', param: 'done,got' }) %><% } %>
     <% if (done === 'held') { %><%- include('../partials/flash', { text: 'Бонус засчитан и ждёт проверки: сегодня платформа уже выдала много монет. Он придёт после решения администрации.', param: 'done,got' }) %><% } %>
-    <% if (frozen) { %><div class="card mod-alert"><p style="margin:0">Кошелёк заморожен администрацией платформы: награды не начисляются, тратить нельзя.</p></div><% } %>
+    <% if (frozen) { %><div class="card mod-alert"><p class="m-0">Кошелёк заморожен администрацией платформы: награды не начисляются, тратить нельзя.</p></div><% } %>
     <% if (needEmail) { %><%- include('../partials/flash', { error: true, head: 'Нужна почта.', text: 'Укажите адрес для связи по покупке — потом снова нажмите «Оплатить».', param: 'need' }) %><% } %>
     <% if (done === 'email') { %><%- include('../partials/flash', { text: 'Почта сохранена.', param: 'done,email' }) %><% } %>
     <% if (paySoon) { %><%- include('../partials/flash', { error: true, head: 'Оплата пока недоступна.', text: 'Платёжная система подключается — скоро можно будет оплатить картой или по СБП. Попробуйте позже.', param: 'pay,pick' }) %><% } %>
@@ -72,7 +71,7 @@
           </form>
         <% }) %>
       </div>
-      <p class="hint" style="margin-bottom:0">Цена указана полностью, без скрытых комиссий. После нажатия «Оплатить» откроется платёжная форма Platega; монеты придут на кошелёк аккаунта Discord, с которого вы вошли. <%= rubOn ? '' : 'Оплата в рублях ещё подключается — кнопка покажет, когда она заработает.' %> Вопросы по оплате: <a href="/terms">условия</a>.</p>
+      <p class="hint mb-0">Цена указана полностью, без скрытых комиссий. После нажатия «Оплатить» откроется платёжная форма Platega; монеты придут на кошелёк аккаунта Discord, с которого вы вошли. <%= rubOn ? '' : 'Оплата в рублях ещё подключается — кнопка покажет, когда она заработает.' %> Вопросы по оплате: <a href="/terms">условия</a>.</p>
       <% if (rubOrders.length) { const RST = { created: 'не оплачен', paid: 'оплачен', canceled: 'отменён', chargeback: 'возврат' }; %>
         <h3 class="econ-sub">Мои оплаты в рублях</h3>
         <div class="table-scroll"><table>
@@ -94,13 +93,13 @@
           <li>Добавьте свой сервер в каталог: серверу начисляется <b>+<%= earn.join %></b> за каждого, кто вошёл в каталоге через Discord, нажал «Присоединиться» и остался на сервере, плюс задания и награды недельного топа. Эти монеты лежат в кошельке сервера, их тратят те, кто им управляет.</li>
           <li>Ивенты и конкурсы платформы.</li>
         </ul>
-        <p class="hint" style="margin:0">Награды за голоса и входы приходят через <%= earn.holdHours %> ч: так платформа отсеивает накрутку.</p>
+        <p class="hint m-0">Награды за голоса и входы приходят через <%= earn.holdHours %> ч: так платформа отсеивает накрутку.</p>
       </div>
       <% if (tg) { %>
       <div class="card">
         <h2>Купить за Telegram Stars</h2>
         <% if (!tg) { %>
-          <p class="empty-state">Покупка за звёзды сейчас недоступна. Попробуйте позже.</p>
+          <%- include('../partials/empty-state', { text: 'Покупка за звёзды сейчас недоступна. Попробуйте позже.', compact: true }) %>
         <% } else { %>
           <div class="wl-packs">
             <% Object.values(packages).filter((p) => p.on).forEach((p) => { %>
@@ -111,7 +110,7 @@
               </form>
             <% }) %>
           </div>
-          <p class="hint" style="margin-bottom:0">Оплата звёздами Telegram в нашем боте. Монеты придут на кошелёк того аккаунта Discord, с которого вы вошли сюда. Покупка окончательная, звёзды не возвращаются. Если монеты не пришли — команда /paysupport в боте.</p>
+          <p class="hint mb-0">Оплата звёздами Telegram в нашем боте. Монеты придут на кошелёк того аккаунта Discord, с которого вы вошли сюда. Покупка окончательная, звёзды не возвращаются. Если монеты не пришли — команда /paysupport в боте.</p>
         <% } %>
       </div>
       <% } %>
@@ -127,7 +126,7 @@
     <% } %>
     <div class="card">
       <h2>История</h2>
-      <% if (!log.length) { %><p class="empty-state">Пока ни одной операции.</p><% } else { %>
+      <% if (!log.length) { %><%- include('../partials/empty-state', { text: 'Пока ни одной операции.', compact: true }) %><% } else { %>
         <div class="table-scroll"><table>
           <thead><tr><th>Когда</th><th>Что</th><th>Сумма</th><th>Баланс</th><th>Подробности</th></tr></thead>
           <tbody><% log.forEach((t) => { %><tr><td class="nowrap"><%= when(t.createdAt) %></td><td class="nowrap"><%= KIND[t.kind] || t.kind %></td><td class="nowrap"><%= t.amount > 0 ? '+' : '' %><%= fmt(t.amount) %></td><td class="nowrap"><%= fmt(t.balanceAfter) %></td><td class="muted"><%= t.note || '' %></td></tr><% }) %></tbody>

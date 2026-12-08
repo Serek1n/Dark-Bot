@@ -18,22 +18,22 @@
         <a class="stat-box" href="<%= g %>/temp-voice-panel"><div class="value"><%= settings.tempVoicePanelMessageId ? '✓' : '—' %></div><div class="label">Панель управления</div></a>
       </div>
       <% if (!settings.tempVoiceJoinChannelId) { %>
-        <div class="card mod-alert"><p style="margin:0"><b>Канал-создатель не выбран</b> — комнаты не создаются. <a href="<%= g %>/temp-voice-rooms">Выбрать →</a></p></div>
+        <div class="card mod-alert"><p class="m-0"><b>Канал-создатель не выбран</b> — комнаты не создаются. <a href="<%= g %>/temp-voice-rooms">Выбрать →</a></p></div>
       <% } %>
       <div class="card">
         <h2>Комнаты сейчас</h2>
         <% if (!rooms.length) { %>
-          <p class="empty-state">Сейчас комнат нет. Зайдите в канал-создатель<%= settings.tempVoiceJoinChannelId && chName(settings.tempVoiceJoinChannelId) ? ' «' + chName(settings.tempVoiceJoinChannelId) + '»' : '' %>, чтобы проверить.</p>
+          <div class="empty-block compact"><p>Сейчас комнат нет. Зайдите в канал-создатель<%= settings.tempVoiceJoinChannelId && chName(settings.tempVoiceJoinChannelId) ? ' «' + chName(settings.tempVoiceJoinChannelId) + '»' : '' %>, чтобы проверить.</p></div>
         <% } else { %>
           <div class="table-scroll"><table>
             <thead><tr><th>Комната</th><th>Владелец</th><th>Доступ</th><th>Создана</th></tr></thead>
             <tbody>
               <% rooms.forEach((r) => { const u = users[r.ownerId] || { name: r.ownerId, avatar: '' }; %>
                 <tr>
-                  <td>🔊 <%= chName(r.channelId) || r.channelId %></td>
+                  <td><%- (locals.M || global.__darkModules).channelIcon(2) %> <%= chName(r.channelId) || r.channelId %></td>
                   <td class="nowrap"><span class="person"><% if (u.avatar) { %><img src="<%= u.avatar %>" alt="" loading="lazy" /><% } else { %><span class="av-letter" aria-hidden="true"><%= String(u.name || '?').charAt(0).toUpperCase() %></span><% } %><span><%= u.name %></span></span></td>
                   <td><%= { open: 'Открыта', locked: 'Закрыта', hidden: 'Скрыта' }[r.access] || r.access %></td>
-                  <td class="nowrap"><%= new Date(r.createdAt).toLocaleString('ru-RU', { timeZone: process.env.TZ || 'Europe/Moscow', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) %></td>
+                  <td class="nowrap"><%= fmtDate(r.createdAt, 'num') %></td>
                 </tr>
               <% }) %>
             </tbody>

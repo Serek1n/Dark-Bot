@@ -20,10 +20,11 @@ const PER_DAY = 5; // appeals one person may file in a day, on all servers toget
 class AppealError extends Error {}
 const db = () => require('../../db');
 const client = () => require('../../web/botBridge').getClient();
+const { fmtDate: dateText } = require('../../shared/time');
 const kindsOn = (settings) => String(settings?.appealsKinds ?? 'ban,mute,warn,role_mute,quarantine').split(',').filter((k) => KINDS[k]);
 const isOn = (settings) => settings?.appealsEnabled !== false && settings?.appealsEnabled !== 0;
 const panelBase = () => (process.env.WEB_BASE_URL || '').replace(/\/+$/, '');
-const fmtDate = (d) => (d ? new Date(d).toLocaleString('ru-RU', { timeZone: process.env.TZ || 'Europe/Moscow', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
+const fmtDate = (d) => (d ? dateText(d, 'numYear') : '—');
 
 /** Is this ban still in force? Asks Discord when the bot is on that server; otherwise the journal decides. */
 async function banInForce(guildId, userId, entry) {

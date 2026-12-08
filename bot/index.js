@@ -85,7 +85,7 @@ async function shutdown(signal) {
   const hardStop = setTimeout(() => process.exit(0), 8000); // never hang: pm2 kills after kill_timeout anyway
   hardStop.unref?.();
   try { if (webServer?.close) webServer.close(); } catch { /* not started */ }
-  try { await require('./modules/serverStats').stopServerStats(); } catch (err) { logger.warn(`server stats were not saved: ${err.message}`); }
+  try { await require('./utils/scheduler').stopAll(); } catch (err) { logger.warn(`background jobs were not stopped: ${err.message}`); } // schedulers, pollers, server stats (written)
   try { await require('./modules/voiceTime').flushAll(); } catch (err) { logger.warn(`voice time was not saved: ${err.message}`); }
   try { await require('./modules/communities').flushStats(); } catch (err) { logger.warn(`catalog counters were not saved: ${err.message}`); }
   try { const db = require('../db'); await db.inTransaction(async () => {}); } catch { /* nothing was running */ }

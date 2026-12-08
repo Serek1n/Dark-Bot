@@ -10,10 +10,10 @@
         <h1>Сообщество в каталоге</h1>
         <p class="page-intro">Карточка сервера в публичном каталоге <a href="/communities" target="_blank" rel="noopener">«Сообщества DARK»</a>: участники находят сервер, голосуют за него и переходят по приглашению. Продвижение оплачивается DARK Coins — отдельной валютой платформы.</p>
       </div>
-      <% const g = '/dashboard/' + guild.id; const fmt = (n) => Number(n || 0).toLocaleString('ru-RU');
+      <% const g = '/dashboard/' + guild.id; const fmt = (n) => fmtNum(Number(n || 0));
          const ST = { published: 'Опубликовано', pending: 'Ждёт проверки', hidden: 'Скрыто', blocked: 'Заблокировано' };
          const chip = { published: 'badge-unban', pending: 'badge-note', hidden: 'badge-mute', blocked: 'badge-ban' };
-         const cats = c ? c.cats : []; const when = (d) => new Date(d).toLocaleString('ru-RU', { timeZone: process.env.TZ || 'Europe/Moscow', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); %>
+         const cats = c ? c.cats : []; const when = (d) => fmtDate(d, 'num'); %>
       <% if (error) { %><%- include('../partials/flash', { head: 'Не получилось:', text: error, error: true, param: 'err' }) %><% } %>
       <% if (done === 'bought') { %><%- include('../partials/flash', { text: 'Продвижение куплено и уже работает.', param: 'done' }) %><% } %>
       <% if (done === 'dup') { %><%- include('../partials/flash', { text: 'Эта покупка уже проведена — повторно ничего не списано.', param: 'done' }) %><% } %>
@@ -58,7 +58,7 @@
       <div class="card">
         <div class="appeal-status"><h2>Состояние</h2><% if (c) { %><span class="badge <%= chip[c.status] %>"><%= ST[c.status] %></span><% } else { %><span class="badge badge-note">Не в каталоге</span><% } %></div>
         <% if (!c) { %>
-          <p class="hint" style="margin-top:0">Заполните карточку слева — сервер появится в каталоге<%= plat.premoderation ? ' после проверки модерацией платформы' : ' сразу' %>.</p>
+          <p class="hint mt-0">Заполните карточку слева — сервер появится в каталоге<%= plat.premoderation ? ' после проверки модерацией платформы' : ' сразу' %>.</p>
           <h3 class="econ-sub">Как это работает</h3>
           <ol class="ap-steps">
             <li>Карточку видят все на странице «Сообщества» — без входа в Discord.</li>
@@ -76,7 +76,7 @@
             <div><b><%= c.rating === null ? '—' : String(c.rating).replace('.', ',') %></b><small><%- C.icon('star', 13) %><%= fmt(c.ratingCount) %> отзывов</small></div>
             <div><b><%= fmt(stats.favorites) %></b><small><%- C.icon('heart', 13) %>в избранном</small></div>
           </div>
-          <p class="hint" style="margin-top:0">За 30 дней: <b><%= fmt(v30) %></b> просмотров, <b><%= fmt(c30) %></b> переходов (<%= v30 ? Math.round(c30 / v30 * 100) : 0 %>% от просмотров), <b><%= fmt(sum('votes')) %></b> голосов, <b><%= fmt(stats.newReviews) %></b> новых отзывов.</p>
+          <p class="hint mt-0">За 30 дней: <b><%= fmt(v30) %></b> просмотров, <b><%= fmt(c30) %></b> переходов (<%= v30 ? Math.round(c30 / v30 * 100) : 0 %>% от просмотров), <b><%= fmt(sum('votes')) %></b> голосов, <b><%= fmt(stats.newReviews) %></b> новых отзывов.</p>
           <div class="btn-row">
             <% if (c.status === 'published') { %><a class="btn btn-secondary" href="/communities/<%= c.id %>" target="_blank" rel="noopener">Открыть в каталоге</a><% } else { %><a class="btn btn-secondary" href="/communities/<%= c.id %>" target="_blank" rel="noopener">Предпросмотр страницы</a><% } %>
             <% if (c.status === 'published' || c.status === 'hidden') { %>
@@ -90,7 +90,7 @@
       </div>
       <div class="card cm-page-card">
         <h2>Страница сообщества</h2>
-        <p class="hint" style="margin-top:0">Что увидят на странице сервера в каталоге, кроме описания. Сохраняется вместе с карточкой.</p>
+        <p class="hint mt-0">Что увидят на странице сервера в каталоге, кроме описания. Сохраняется вместе с карточкой.</p>
         <div class="fld">
           <label for="cmRules">Правила (каждое с новой строки)</label>
           <textarea form="cmForm" id="cmRules" name="rules" rows="4" maxlength="4000" placeholder="Уважайте друг друга&#10;Без рекламы и спама"><%= c ? c.rules || '' : '' %></textarea>
@@ -129,7 +129,7 @@
           <div><small>Ваш кошелёк</small><b><%= fmt(balance) %></b><a href="/wallet">Пополнить ›</a></div>
           <div><small>Кошелёк сервера</small><b><%= fmt(serverBalance) %></b><% if (pendingServer) { %><span class="muted">+<%= fmt(pendingServer) %> ожидает</span><% } else { %><span class="muted">награды каталога</span><% } %></div>
         </div>
-        <p class="hint" style="margin-top:0">DARK Coins — валюта платформы, не связана с монетами серверов. Ваш кошелёк пополняется ежедневным бонусом, голосами и покупкой за рубли (картой или по СБП). Кошелёк сервера — наградами каталога: <b>+<%= earn.join %></b> за каждого, кто вошёл через каталог и остался (через <%= earn.holdHours %> ч), задания и недельный топ. Продвижение включается сразу и выключается само.</p>
+        <p class="hint mt-0">DARK Coins — валюта платформы, не связана с монетами серверов. Ваш кошелёк пополняется ежедневным бонусом, голосами и покупкой за рубли (картой или по СБП). Кошелёк сервера — наградами каталога: <b>+<%= earn.join %></b> за каждого, кто вошёл через каталог и остался (через <%= earn.holdHours %> ч), задания и недельный топ. Продвижение включается сразу и выключается само.</p>
         <% if (!c || c.status !== 'published') { %><p class="hint cm-promo-wait">Продвижение можно купить, когда карточка сервера опубликована в каталоге.</p><% } %>
         <div class="cm-promos">
           <% Object.entries(C.PROMOS).forEach(([k, p]) => { const active = c && c.promo[k]; %>
@@ -165,8 +165,8 @@
         <% const AP = ads.plan; const AS = ads.s; const pct = (x) => Math.round(Number(x || 0) * 100);
            const on = c && c.status === 'published'; const shown = AP && AP.categories ? AP.categories.split(',') : cats;
            const OW = ads.owner || {}; const spOn = Boolean(OW.active);
-           const spDay = (d) => new Date(d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }); %>
-        <p class="hint" style="margin-top:0">Серверы каталога рекламируют друг друга. Бот показывает в вашем канале другие серверы ваших категорий, а ваш сервер — на чужих. Платят только за тех, кто нажал «Присоединиться» под рекламой и зашёл; если человек ушёл раньше чем через <%= earn.holdHours %> ч, оплата возвращается.</p>
+           const spDay = (d) => fmtDate(d, 'date'); %>
+        <p class="hint mt-0">Серверы каталога рекламируют друг друга. Бот показывает в вашем канале другие серверы ваших категорий, а ваш сервер — на чужих. Платят только за тех, кто нажал «Присоединиться» под рекламой и зашёл; если человек ушёл раньше чем через <%= earn.holdHours %> ч, оплата возвращается.</p>
         <% if (done === 'ads') { %><%- include('../partials/flash', { text: 'План обмена рекламой сохранён. Первая подборка появится в течение 10 минут.', param: 'done' }) %><% } %>
         <p class="cm-sp-line" data-sp="<%= spOn ? 'active' : (OW.alumni ? 'alumni' : 'none') %>">
           <% if (spOn) { %><span class="cm-sp-badge">Support Pack</span> у владельца сервера до <%= spDay(OW.until) %>: продвижение до <%= 100 - pct(ads.floor) %>%, тарифы «Партнёр» и «Витрина», до <%= ads.maxCats %> категорий и тонкая настройка.
@@ -257,7 +257,7 @@
         <div class="card" id="reviews">
           <h2>Отзывы<% if (c.ratingCount) { %><span class="sub">★ <%= String(c.rating).replace('.', ',') %> · <%= fmt(c.ratingCount) %></span><% } %></h2>
           <% if (!reviews.items.length) { %>
-            <p class="empty-state">Отзывов пока нет. Их оставляют участники сервера на странице сообщества<%= c.notifyChannelId ? '' : '; выберите канал в карточке — бот будет присылать новые туда' %>.</p>
+            <div class="empty-block compact"><p>Отзывов пока нет. Их оставляют участники сервера на странице сообщества<%= c.notifyChannelId ? '' : '; выберите канал в карточке — бот будет присылать новые туда' %>.</p></div>
           <% } else { %>
             <div class="cm-owner-reviews">
               <% reviews.items.forEach((r) => { const u = users[r.userId] || { name: 'Участник' }; %>

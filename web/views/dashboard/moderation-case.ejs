@@ -7,7 +7,7 @@
     <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
       <% const g = '/dashboard/' + guild.id;
          const who = (id) => (users[id] && users[id].name) || id || '—';
-         const when = (d) => new Date(d).toLocaleString('ru-RU', { timeZone: process.env.TZ || 'Europe/Moscow', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+         const when = (d) => fmtDate(d, 'numYear');
          const RU = { warn: 'Предупреждение', unwarn: 'Снято предупреждение', mute: 'Мут', unmute: 'Размут', kick: 'Кик', ban: 'Бан', unban: 'Разбан', clear: 'Очистка', automod: 'Автомодерация', note: 'Заметка', role_mute: 'Мут ролью', unrole_mute: 'Мут ролью снят', quarantine: 'Карантин', unquarantine: 'Карантин снят', restrict: 'Ограничение', unrestrict: 'Ограничение снято', temprole: 'Временная роль', untemprole: 'Временная роль снята' };
          const label = (a, n) => { const t = RU[a] || a; const own = n && locals.punLabels && punLabels.get(n); return own ? t + ' «' + own + '»' : t; };
          const NOTE = { note: 'Заметка', reason: 'Изменена причина', duration: 'Изменён срок', lifted: 'Снято' };
@@ -39,7 +39,7 @@
       <section class="card set-section" id="notes">
         <h2>Заметки и изменения</h2>
         <% if (!notes.length) { %>
-          <p class="empty-state">Заметок пока нет.</p>
+          <%- include('../partials/empty-state', { text: 'Заметок пока нет.', compact: true }) %>
         <% } else { %>
           <ul class="case-notes">
             <% notes.forEach((n) => { %><li><span class="badge"><%= NOTE[n.kind] || n.kind %></span> <%= n.text %> <span class="muted">· <%= who(n.authorId) %> · <%= when(n.createdAt) %></span></li><% }) %>

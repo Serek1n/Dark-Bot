@@ -6,6 +6,7 @@ const logger = require('../../utils/logger');
 const { memberHasPermission, hierarchyError } = require('../../utils/permissions');
 const { parseDuration, formatDuration, MAX_TIMEOUT } = require('../../utils/duration');
 const mod = require('../../modules/moderation');
+const { fmtDate } = require('../../../shared/time');
 
 const DURATION_HELP = 'Например 30m, 2h, 1d, 1w (минуты, часы, дни, недели)';
 const ephemeral = { flags: MessageFlags.Ephemeral };
@@ -104,7 +105,7 @@ const data = new SlashCommandBuilder()
     .addStringOption((o) => o.setName('duration').setDescription('Новый срок от сейчас. «0» — до снятия. ' + DURATION_HELP).setRequired(true)));
 
 const short = (text, n) => (text.length > n ? `${text.slice(0, n)}…` : text);
-const dateRu = (d) => new Date(d).toLocaleDateString('ru-RU');
+const dateRu = (d) => fmtDate(d, 'dateNum');
 
 module.exports = {
   data,
@@ -342,7 +343,7 @@ module.exports = {
     if (sub === 'case') {
       const entry = await ModLog.findOne({ where: { guildId: guild.id, caseNumber: interaction.options.getInteger('number') } });
       if (!entry) return fail(interaction, 'Дело с таким номером не найдено.');
-      const embed = caseEmbed(entry).addFields({ name: 'Дата', value: new Date(entry.createdAt).toLocaleString('ru-RU'), inline: true });
+      const embed = caseEmbed(entry).addFields({ name: 'Дата', value: fmtDate(entry.createdAt, 'numYear'), inline: true });
       if (entry.active && entry.expiresAt) embed.addFields({ name: 'Разбан', value: `<t:${Math.floor(new Date(entry.expiresAt).getTime() / 1000)}:R>`, inline: true });
       return interaction.reply({ embeds: [embed], ...ephemeral });
     }
