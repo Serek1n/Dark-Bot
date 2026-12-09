@@ -1,5 +1,22 @@
 [
  {
+  "bot": "3.54.1",
+  "panel": "3.80.1",
+  "date": "2026-12-09",
+  "botChanges": [],
+  "panelChanges": [
+   "Главная и юридические страницы открываются всегда, даже когда бот занят.",
+   "При нагрузке публичная страница отдаётся из кеша, а не ответом «Сайт перегружен»."
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "The home and legal pages always open, even while the bot is busy.",
+    "Under load a public page comes from the cache instead of a «site is busy» answer."
+   ]
+  }
+ },
+ {
   "bot": "3.54.0",
   "panel": "3.80.0",
   "date": "2026-12-09",

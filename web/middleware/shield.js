@@ -18,7 +18,10 @@ const CFG = {
   cacheMs: process.env.WEB_MICROCACHE_MS === undefined ? 5000 : Number(process.env.WEB_MICROCACHE_MS) || 0
 };
 const HEAVY = /^\/(communities|top)(\/|$)/;
-const CACHEABLE = /^\/(|terms|privacy|communities|communities\/\d+|top\/\d+(\/[a-z]+)?)$/;
+const CACHEABLE = /^\/(|terms|privacy|terms\/bot|privacy\/bot|support-pack|communities|communities\/\d+|top\/\d+(\/[a-z]+)?)$/;
+// the home page and the legal ones (the payment provider and the bank check them): light pages that are never turned away
+// as «busy» — a slow process still builds them, and an old copy from the cache is given first if there is one
+const ALWAYS = /^\/(|terms|privacy|terms\/bot|privacy\/bot|support-pack)$/;
 const SESSION_COOKIE = /(?:^|;\s*)connect\.sid=([^;]+)/;
 // «signed in» only with a session cookie that really carries the panel's signature: a forged cookie is cheap to send
 // and would otherwise skip the cache and get the larger share of the panel
@@ -71,16 +74,15 @@ function shield(req, res, next) {
   if (wait) { res.status(429); return busy(res, wait, 'Слишком много запросов с вашего адреса. Подождите минуту. / Too many requests, wait a minute.'); }
 
   const anonGet = req.method === 'GET' && !signedIn && CFG.cacheMs > 0 && CACHEABLE.test(req.path);
-  if (anonGet) {
-    const hit = cache.get(cacheKey(req, res));
-    if (hit && t - hit.at < CFG.cacheMs) {
-      res.set({ 'Content-Type': hit.type, 'X-Cache': 'HIT' });
-      return res.status(200).send(hit.body);
-    }
+  const hit = anonGet ? cache.get(cacheKey(req, res)) : null;
+  if (hit && t - hit.at < CFG.cacheMs) {
+    res.set({ 'Content-Type': hit.type, 'X-Cache': 'HIT' });
+    return res.status(200).send(hit.body);
   }
   // the signed-in are let through a bit longer: they are the server's admins at work
   if (inFlight >= CFG.maxInFlight * (signedIn ? 3 : 1) || (!signedIn && lagMs > CFG.maxLagMs)) {
-    return busy(res, 5, 'Сайт сейчас перегружен. Обновите страницу через несколько секунд. / The site is busy, try again in a few seconds.');
+    if (hit) { res.set({ 'Content-Type': hit.type, 'X-Cache': 'STALE' }); return res.status(200).send(hit.body); } // an older copy beats «busy»
+    if (!(req.method === 'GET' && ALWAYS.test(req.path))) return busy(res, 5, 'Сайт сейчас перегружен. Обновите страницу через несколько секунд. / The site is busy, try again in a few seconds.');
   }
   inFlight++;
   let done = false;

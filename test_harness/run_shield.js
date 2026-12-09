@@ -22,6 +22,7 @@ fs.mkdirSync('./data', { recursive: true });
   app.use(shield);
   app.get('/healthz', (req, res) => res.send('ok'));
   app.get('/privacy', (req, res) => { built++; res.send('<p>policy ' + built + '</p>'); });
+  app.get('/terms', (req, res) => { built++; res.send('<p>terms ' + built + '</p>'); });
   app.get('/communities/:id(\\d+)', async (req, res) => { built++; if (slow) await slow; res.send('<p>community ' + built + '</p>'); });
   app.get('/dashboard', (req, res) => { built++; res.send('dash'); });
   const server = app.listen(0);
@@ -64,10 +65,26 @@ fs.mkdirSync('./data', { recursive: true });
     const r = await get('/communities/52', '5.0.0.3');
     assert(r.status === 503 && r.headers.get('retry-after') === '5', 'shed ' + r.status);
     assert((await get('/dashboard', '5.0.0.4', signed)).status === 200, 'the signed in get a larger share');
+    // the home and legal pages (the bank and the payment provider check them) are never turned away
+    const terms = await get('/terms', '5.0.0.6');
+    assert(terms.status === 200 && /terms/.test(await terms.text()), 'legal page while busy: ' + terms.status);
     release(); slow = null; await Promise.all(hanging);
     assert(shield.stats().inFlight === 0, 'the count returns to zero');
     assert((await get('/communities/53', '5.0.0.5')).status === 200, 'free again');
     shield.CFG.maxInFlight = keep;
+  });
+  await test('busy: a public page that was built before is given from the cache, even an old copy', async () => {
+    shield.reset();
+    const keep = [shield.CFG.maxInFlight, shield.CFG.cacheMs]; shield.CFG.maxInFlight = 1; shield.CFG.cacheMs = 30;
+    await get('/communities/70', '6.0.0.1');
+    await new Promise((r) => setTimeout(r, 60)); // the copy is old now
+    let release; slow = new Promise((r) => { release = r; });
+    const hanging = get('/communities/71', '6.0.0.2');
+    await new Promise((r) => setTimeout(r, 50));
+    const r = await get('/communities/70', '6.0.0.3');
+    assert(r.status === 200 && r.headers.get('x-cache') === 'STALE', 'stale ' + r.status);
+    release(); slow = null; await hanging;
+    [shield.CFG.maxInFlight, shield.CFG.cacheMs] = keep;
   });
   server.close();
 
