@@ -8,19 +8,12 @@ const logger = require('../utils/logger');
 
 const file = path.join(__dirname, '..', '..', 'data', 'commands.hash');
 
-// Each slash command twice: the English one and its Russian copy (/balance and /баланс, i18n/commandNames.js); context
-// menus once, with a Russian name for Russian clients.
+// Each command once, with Russian names for members whose Discord is in Russian (/баланс) and English ones for the rest
+// (/balance): i18n/commandNames.js. English descriptions for English clients: i18n/discord.js.
 function commandBodies(commands) {
   const { localizeCommand } = require('../../i18n/discord');
   const names = require('../../i18n/commandNames');
-  const out = [];
-  for (const c of commands.values()) {
-    const json = { ...c.data.toJSON(), ...(c.dmAllowed ? {} : { contexts: [0] }) };
-    out.push(names.localizeMenu(localizeCommand(json)));
-    const ru = names.russianCopy(json);
-    if (ru) out.push(localizeCommand(ru)); // English descriptions for English clients here too
-  }
-  return out;
+  return [...commands.values()].map((c) => names.localizeNames(localizeCommand({ ...c.data.toJSON(), ...(c.dmAllowed ? {} : { contexts: [0] }) })));
 }
 const fingerprint = (bodies) => crypto.createHash('sha256').update(JSON.stringify(bodies)).digest('hex');
 

@@ -133,39 +133,24 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     }
   });
 
-  await test('commands in Russian too: /баланс next to /balance, Russian subcommands and options; they run as the English ones', async () => {
+  await test('commands: Russian names for a Russian Discord, English for the rest — one set each, no copies', async () => {
     const names = require('../i18n/commandNames');
     const { loadCommands } = require('../bot/handlers/loadCommands');
     const cmds = loadCommands();
     assert.deepStrictEqual(names.problems([...cmds.values()]), [], 'valid, unique names');
     const bodies = require('../bot/modules/commandSync').commandBodies(cmds);
-    const chat = bodies.filter((b) => !b.type || b.type === 1); const menus = bodies.filter((b) => b.type === 2 || b.type === 3);
-    assert(chat.length <= 100, 'Discord allows 100 slash commands: ' + chat.length);
-    assert(menus.filter((b) => b.type === 2).length <= 5 && menus.filter((b) => b.type === 3).length <= 5, 'context menus are not doubled');
-    assert(chat.some((b) => b.name === 'balance') && chat.some((b) => b.name === 'баланс'), 'both');
-    const english = [...cmds.values()].filter((c) => { const j = c.data.toJSON(); return !j.type || j.type === 1; });
-    assert.strictEqual(chat.length, english.length * 2, 'every slash command has its Russian copy');
-    const mod = chat.find((b) => b.name === 'модерация');
-    const warn = mod.options.find((o) => o.name === 'предупреждение');
-    assert(warn && warn.options.some((o) => o.name === 'участник') && warn.options.some((o) => o.name === 'причина'), 'subcommand and options in Russian');
-    assert(warn.description_localizations?.['en-US'], 'English descriptions on the copy too');
-    assert(menus.find((m) => m.name === 'Profile').name_localizations.ru === 'Профиль', 'menus: a Russian name for Russian clients');
-    // /модерация предупреждение участник:@x причина:спам → mod warn user reason
-    const user = { id: '42', username: 'x' };
-    const i = {
-      commandName: 'модерация', client: {},
-      options: { data: [{ name: 'предупреждение', type: 1, options: [{ name: 'участник', type: 6, value: '42', user }, { name: 'причина', type: 3, value: 'спам' }] }], resolved: {} }
-    };
-    assert(names.normalize(i, cmds));
-    assert.strictEqual(i.commandName, 'mod');
-    assert.strictEqual(i.options.getSubcommand(), 'warn');
-    assert.strictEqual(i.options.getUser('user').id, '42');
-    assert.strictEqual(i.options.getString('reason'), 'спам');
-    const en = { commandName: 'balance', options: { data: [] } };
-    assert.strictEqual(names.normalize(en, cmds), false, 'English ones are left alone');
-    // a level's amount is «количество», the voice room's limit «мест»
-    const lvl = chat.find((b) => b.name === 'уровень').options.find((o) => o.name === 'добавить');
-    assert(lvl.options.some((o) => o.name === 'количество'));
+    assert.strictEqual(bodies.length, cmds.size, 'each command once');
+    assert(!bodies.some((b) => /[А-Яа-яЁё]/.test(b.name)), 'the names themselves stay English');
+    const bal = bodies.find((b) => b.name === 'balance'); assert.strictEqual(bal.name_localizations.ru, 'баланс');
+    const warn = bodies.find((b) => b.name === 'mod').options.find((o) => o.name === 'warn');
+    assert.strictEqual(warn.name_localizations.ru, 'предупреждение');
+    assert.strictEqual(warn.options.find((o) => o.name === 'user').name_localizations.ru, 'участник');
+    assert(warn.description_localizations?.['en-US'], 'English descriptions stay');
+    assert.strictEqual(bodies.find((b) => b.name === 'level').options.find((o) => o.name === 'add').options.find((o) => o.name === 'amount').name_localizations.ru, 'количество');
+    assert.strictEqual(bodies.find((b) => b.name === 'Profile').name_localizations.ru, 'Профиль', 'menus too');
+    // every command, subcommand and option has its Russian name
+    const walk = (o, path) => { assert(o.name_localizations?.ru || o.name === 'id', 'no Russian name: ' + [...path, o.name].join(' ')); (o.options || []).filter((x) => x.type !== undefined).forEach((x) => walk(x, [...path, o.name])); };
+    bodies.filter((b) => !b.type || b.type === 1).forEach((b) => walk(b, []));
   });
 
   // ---------- panel ----------

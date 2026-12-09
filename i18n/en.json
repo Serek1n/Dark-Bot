@@ -7400,5 +7400,5 @@
  "[{\"f\":\"trig_channel\",\"t\":\"Канал\"},{\"f\":\"trig_category\",\"t\":\"Категория\"},{\"f\":\"trig_name\",\"t\":\"Имя комнаты\"},{\"f\":\"trig_limit\",\"t\":\"Лимит\",\"num\":true},{\"f\":\"trig_kind\",\"t\":\"Создаёт\"}]": "[{\"f\":\"trig_channel\",\"t\":\"Channel\"},{\"f\":\"trig_category\",\"t\":\"Category\"},{\"f\":\"trig_name\",\"t\":\"Room name\"},{\"f\":\"trig_limit\",\"t\":\"Limit\",\"num\":true},{\"f\":\"trig_kind\",\"t\":\"Creates\"}]",
  "Нет права создавать": "No right to create",
  "не больше {0} входов": "at most {0} joins",
- "Показаны команды, которые доступны вам на этом сервере. Любую можно вызвать и по-русски: /баланс, /модерация, /помощь": "Showing the commands available to you on this server. Each also has a Russian name: /баланс, /модерация, /помощь"
+ "Показаны команды, которые доступны вам на этом сервере. Названия команд — на языке вашего Discord": "Showing the commands available to you on this server. Command names follow your Discord language"
 }

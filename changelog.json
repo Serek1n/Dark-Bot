@@ -1,5 +1,28 @@
 [
  {
+  "bot": "3.53.0",
+  "panel": "3.79.0",
+  "date": "2026-12-09",
+  "botChanges": [
+   "Команды видны на языке Discord участника: /баланс или /balance — без дублей",
+   "Подкоманды и параметры тоже: /модерация предупреждение участник или /mod warn user",
+   "Число слеш-команд снова 42: русские копии больше не нужны"
+  ],
+  "panelChanges": [
+   "README: названия команд следуют языку Discord участника"
+  ],
+  "en": {
+   "botChanges": [
+    "Commands show in the member's Discord language: /баланс or /balance — no copies",
+    "Subcommands and options too: /модерация предупреждение участник or /mod warn user",
+    "Back to 42 slash commands: the Russian copies are no longer needed"
+   ],
+   "panelChanges": [
+    "README: command names follow the member's Discord language"
+   ]
+  }
+ },
+ {
   "bot": "3.52.0",
   "panel": "3.78.0",
   "date": "2026-12-09",

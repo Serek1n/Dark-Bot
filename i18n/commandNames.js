@@ -1,7 +1,7 @@
-// Russian copies of the slash commands: every command is registered twice — /balance and /баланс — with its subcommands
-// and options named in Russian too, so people type the one they like. The Russian copy is turned back into the English
-// names before it runs (normalize), so the commands themselves know only the English ones. Context menus (Profile,
-// Ban picture…) cannot be doubled (Discord allows 5 of each kind), so they get Russian names for Russian clients instead.
+// Russian names of the commands: each command, subcommand and option gets a Russian name (name_localizations.ru), so a
+// member whose Discord is in Russian sees only /баланс, the others only /balance — one set each, never both. Discord
+// sends the English names back whatever the member typed, so the commands themselves know only the English ones.
+// Context menus (Profile, Ban picture…) get Russian names the same way.
 // Discord's rules for a name: lowercase, 1–32 letters, digits, «-» or «_».
 
 const COMMANDS = {
@@ -59,7 +59,7 @@ function ruOf(path, en, kind) {
   return (kind === 'cmd' ? COMMANDS : kind === 'sub' ? SUBCOMMANDS : OPTIONS)[en] || null;
 }
 
-/** The Russian copy of a chat command (its JSON), or null when it has no Russian name. */
+/** The command as a Russian client sees it (all names Russian), or null when it has no Russian name — for the checks. */
 function russianCopy(json) {
   if (json.type && json.type !== 1) return null;
   const name = COMMANDS[json.name];
@@ -77,49 +77,26 @@ function russianCopy(json) {
   return copy;
 }
 
+/** A command with Russian names for Russian clients on it, its subcommands and options (the English ones stay the names). */
+function localizeNames(json) {
+  const out = JSON.parse(JSON.stringify(json));
+  if (out.type === 2 || out.type === 3) return localizeMenu(out);
+  const add = (o, ru) => { if (ru) o.name_localizations = { ...(o.name_localizations || {}), ru }; };
+  add(out, COMMANDS[json.name]);
+  const walk = (options, path) => (options || []).forEach((o) => {
+    add(o, ruOf(path, o.name, isGroup(o) ? 'sub' : 'opt'));
+    walk(o.options, [...path, o.name]);
+  });
+  walk(out.options, [json.name]);
+  return out;
+}
+
 /** Context menus: a Russian name for Russian clients (the English one stays the name). */
 function localizeMenu(json) {
   const ru = CONTEXT_MENUS[json.name];
   if (!ru || (json.type !== 2 && json.type !== 3)) return json;
   return { ...json, name_localizations: { ...(json.name_localizations || {}), ru } };
 }
-
-// Russian name → English, per command: { en, names: Map(«ru path» → en name) }
-let reverse = null;
-function reverseOf(commands) {
-  const out = new Map();
-  for (const c of commands) {
-    const json = typeof c.data?.toJSON === 'function' ? c.data.toJSON() : c;
-    const copy = russianCopy(json);
-    if (!copy) continue;
-    const names = new Map();
-    const walk = (en, ru, path) => (en || []).forEach((o, i) => { names.set([...path, ru[i].name].join('.'), o.name); walk(o.options, ru[i].options, [...path, ru[i].name]); });
-    walk(json.options, copy.options, []);
-    out.set(copy.name, { en: json.name, names });
-  }
-  return out;
-}
-
-/**
- * A Russian copy was used: the interaction gets the English names back (command, subcommands, options), so the command
- * reads interaction.options.getUser('user') as always. Returns true when something was renamed.
- */
-function normalize(interaction, commands) {
-  if (!interaction?.commandName || !/[^\x20-\x7e]/.test(interaction.commandName)) return false;
-  reverse = reverse || reverseOf([...commands.values()]);
-  const r = reverse.get(interaction.commandName);
-  if (!r) return false;
-  const rename = (list, path) => (list || []).map((o) => {
-    const key = [...path, o.name].join('.');
-    return { ...o, name: r.names.get(key) || o.name, ...(o.options ? { options: rename(o.options, [...path, o.name]) } : {}) };
-  });
-  const { CommandInteractionOptionResolver } = require('discord.js');
-  const data = rename(interaction.options?.data, []);
-  interaction.commandName = r.en;
-  interaction.options = new CommandInteractionOptionResolver(interaction.client, data, interaction.options?.resolved);
-  return true;
-}
-const resetReverse = () => { reverse = null; };
 
 /** Every name valid for Discord, unique on its level? The problems found (for the tests). */
 function problems(commands) {
@@ -144,4 +121,4 @@ function problems(commands) {
   return out;
 }
 
-module.exports = { COMMANDS, SUBCOMMANDS, OPTIONS, CONTEXT_MENUS, russianCopy, localizeMenu, normalize, problems, resetReverse };
+module.exports = { COMMANDS, SUBCOMMANDS, OPTIONS, CONTEXT_MENUS, russianCopy, localizeNames, localizeMenu, problems };
