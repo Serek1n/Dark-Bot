@@ -412,8 +412,8 @@ const LEARN_PICS = 4; // pictures of one message answered in the AI learning cha
 
 /**
  * A message in the AI learning channel: each picture (files only) is scored as in an ordinary channel and answered with a
- * question (imageLearn.recordChannel). A flagged picture is removed quietly — unless the channel is 18+ — without a
- * warning or a punishment. Banned and allowed pictures, the memory and the text on pictures are not looked at here.
+ * question (imageLearn.recordChannel), without a warning or a punishment. The picture stays for everyone to vote on; only
+ * one the AI takes for 18+ is removed quietly, unless the channel is marked 18+. Banned and allowed pictures, the memory and the text on pictures are not looked at here.
  */
 async function learnScan(message, cfg, learn) {
   if (!cfg._main && !cfg._clip) return null;
@@ -440,7 +440,8 @@ async function learnScan(message, cfg, learn) {
       return { key, score, min: thresholdFor(c, key) };
     }).sort((a, b) => b.score / b.min - a.score / a.min)[0];
     const emb = c.memory && c._clip ? await require('./imageClip').embeddingOf(buf).catch(() => null) : null;
-    if (v && !nsfwChannel && !removed) { removed = Boolean(await message.delete().then(() => true).catch(() => false)); }
+    // the picture stays for everyone to see and vote on; only 18+ outside an age-restricted channel is removed (Discord's rules)
+    if (v?.key === 'sexual' && !nsfwChannel && !removed) { removed = Boolean(await message.delete().then(() => true).catch(() => false)); }
     if (v) state.flagged++;
     await learn.recordChannel({ message, cfg: c, v: near, flagged: Boolean(v), removed, buf, emb });
     first ||= v;

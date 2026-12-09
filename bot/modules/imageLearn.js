@@ -7,8 +7,8 @@
 // 3. «Память примеров» (off by default): a picture marked «Запомнить как нарушение» / «Запомнить как нормальную» is kept as
 //    CLIP's 512 numbers; a new picture very close to one of them is removed or let through without the threshold.
 // 4. The AI learning channel (cfg.learnChannelId, optional): members post pictures there to teach the AI. No warnings and
-//    no punishments: the AI answers each picture with what it thinks (a flagged one is removed quietly unless the channel
-//    is 18+), everyone who sees the channel votes «Верно» / «Ошибка», and the threshold moves only when a moderator
+//    no punishments: the AI answers each picture with what it thinks (the picture stays; only 18+ is removed unless the
+//    channel is 18+), everyone who sees the channel votes «Верно» / «Ошибка», and the threshold moves only when a moderator
 //    approves. A missed violation lowers the threshold. Votes, approvals and follow-ups go to the learning log.
 // The picture itself is kept only in memory, shrunk, for PREVIEW_MS — for «Посмотреть», shown to the one who asks.
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, PermissionFlagsBits, AttachmentBuilder } = require('discord.js');

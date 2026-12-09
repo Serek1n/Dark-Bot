@@ -1,5 +1,26 @@
 [
  {
+  "bot": "3.50.1",
+  "panel": "3.76.1",
+  "date": "2026-12-09",
+  "botChanges": [
+   "Канал обучения ИИ: картинки участников больше не удаляются — их видят все",
+   "Тихо удаляется только 18+, если канал не отмечен в Discord как 18+"
+  ],
+  "panelChanges": [
+   "«Канал обучения ИИ»: описание — картинки остаются видны всем"
+  ],
+  "en": {
+   "botChanges": [
+    "AI learning channel: members' pictures are no longer removed — everyone sees them",
+    "Only 18+ is removed quietly, if the channel is not marked 18+ in Discord"
+   ],
+   "panelChanges": [
+    "«AI learning channel»: description — pictures stay visible to everyone"
+   ]
+  }
+ },
+ {
   "bot": "3.50.0",
   "panel": "3.76.0",
   "date": "2026-12-09",

@@ -769,21 +769,27 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
       return { ...x, cards };
     };
     const realHV = automod.handleViolation; let violations = 0; automod.handleViolation = async (...x) => { violations++; return realHV(...x); };
-    // a picture the AI flags: removed quietly, no warning, a question in the channel
+    // a picture the AI flags: it stays for everyone, no warning, a question under it
     const a = post(['blue']);
     const v = await imageMod.scan(a.m, settings);
-    assert.strictEqual(v?.key, 'violence'); assert(a.log.deleted, 'removed quietly');
+    assert.strictEqual(v?.key, 'violence'); assert(!a.log.deleted, 'stays visible to everyone');
     assert.strictEqual(a.log.notices.length, 0, 'no warning in the channel'); assert.strictEqual(posted.length, 0, 'nothing in the mod-log');
-    assert.strictEqual(violations, 0, 'no punishment'); automod.handleViolation = realHV;
-    assert.strictEqual(a.cards.length, 1); assert.strictEqual(a.cards[0].how, 'send', 'the message is gone: a new one');
+    assert.strictEqual(violations, 0, 'no punishment');
+    assert.strictEqual(a.cards.length, 1); assert.strictEqual(a.cards[0].how, 'reply', 'a reply under the picture');
     const card = a.cards[0].p;
     assert(/нарушением — верно\?/.test(card.embeds[0].data.title));
     assert.deepStrictEqual(card.components.map((r) => r.components.map((b) => b.data.custom_id.split(':')[2])), [['vok', 'vbad', 'show'], ['ok', 'bad']]);
     assert(/Голоса участников: Верно — 0 · Ошибка — 0/.test(card.embeds[0].data.description));
     const ev = await db.ImageModEvent.findOne({ order: [['id', 'DESC']] }); assert.strictEqual(ev.flagged, true);
-    // even a moderator's picture is answered (the channel is for teaching), and an 18+ channel keeps the picture
-    const kept = post(['blue'], { nsfw: true }); kept.m.member.permissions.has = () => true; imageMod._test.cache.clear();
-    await imageMod.scan(kept.m, settings); assert(!kept.log.deleted, 'kept in an 18+ channel'); assert.strictEqual(kept.cards[0]?.how, 'reply', 'a reply under it');
+    // even a moderator's picture is answered (the channel is for teaching)
+    const kept = post(['blue']); kept.m.member.permissions.has = () => true; imageMod._test.cache.clear();
+    await imageMod.scan(kept.m, settings); assert(!kept.log.deleted); assert.strictEqual(kept.cards[0]?.how, 'reply', 'a reply under it');
+    // 18+ is removed quietly outside an age-restricted channel (a new message with the question), kept in an 18+ one
+    const s18on = await ensureSettings({ sexual: true, violence: true, selfHarm: false, learnChannelId: LC, learnLogChannelId: LL }); imageMod._test.cache.clear(); learn._test.hourly.clear();
+    const r1 = post(['red']); assert.strictEqual((await imageMod.scan(r1.m, s18on))?.key, 'sexual'); assert(r1.log.deleted, '18+ removed'); assert.strictEqual(r1.cards[0]?.how, 'send');
+    const r2 = post(['red'], { nsfw: true }); await imageMod.scan(r2.m, s18on); assert(!r2.log.deleted, 'kept in an 18+ channel'); assert.strictEqual(r2.cards[0]?.how, 'reply');
+    assert.strictEqual(violations, 0, 'no punishment for 18+ either'); automod.handleViolation = realHV;
+    await ensureSettings({ sexual: false, violence: true, selfHarm: false, learnChannelId: LC, learnLogChannelId: LL });
     // a fine picture stays and gets «the AI thinks it's fine — right?»
     const fine = post(['green']); assert.strictEqual(await imageMod.scan(fine.m, settings), null);
     assert(!fine.log.deleted); assert(/нормальной — верно\?/.test(fine.cards[0].p.embeds[0].data.title) && /Больше всего похожа на/.test(fine.cards[0].p.embeds[0].data.description));
