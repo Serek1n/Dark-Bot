@@ -1,5 +1,50 @@
 [
  {
+  "bot": "3.55.0",
+  "panel": "3.81.0",
+  "date": "2026-12-09",
+  "botChanges": [
+   "Support Pack+: второй уровень подписки — 399 ₽ в месяц или 3 990 ₽ в год.",
+   "Support Pack+ за DARK Coins и в подарок от платформы; возврат платежа снимает и SP+.",
+   "Наценка до 50% на платные показы в своём канале — только с Support Pack+.",
+   "Ставка за вход: сервер сам решает, сколько готов платить за одного пришедшего.",
+   "«Партнёр» и «Витрина»: от трёх претендентов платные места идут через аукцион.",
+   "SP-теги: проверенные теги каталога для серверов владельцев с Support Pack.",
+   "Новый тег принимает платформа или голосование владельцев с Support Pack+.",
+   "Уровень SP-тега 1–5: меньшее из заслуженного сервером и ставки DARK Coins."
+  ],
+  "panelChanges": [
+   "/support-pack: два уровня, тарифы Support Pack+ и что он даёт.",
+   "«Сообщество в каталоге»: раздел «SP-теги» — добавить тег, ставка, снять.",
+   "«Обмен рекламой»: поля «Наценка» (SP+) и «Ставка за вход», подсказка об аукционе.",
+   "/support-pack/tags: голосование владельцев с Support Pack+ за новые теги.",
+   "Поиск по тегу в каталоге ставит серверы с SP-тегом первыми, по уровню.",
+   "На странице сервера — значок Support Pack+ и SP-теги с уровнем.",
+   "Платформа: очередь новых SP-тегов, цены SP+, подарок SP+ и режим «Смотреть как»."
+  ],
+  "en": {
+   "botChanges": [
+    "Support Pack+: a second subscription level, 399 ₽ a month or 3,990 ₽ a year.",
+    "Support Pack+ for DARK Coins and as a platform gift; a chargeback removes SP+ too.",
+    "A markup up to 50% on paid shows in your channel, Support Pack+ only.",
+    "Bid per join: a server decides how much it pays for one person who joins.",
+    "«Partner» and «Showcase»: with three or more bidders paid places go to an auction.",
+    "SP-tags: checked catalog tags for servers of owners with Support Pack.",
+    "A new tag is accepted by the platform or by a vote of Support Pack+ owners.",
+    "An SP-tag level 1–5 is the lower of what the server deserves and its coin stake."
+   ],
+   "panelChanges": [
+    "/support-pack: two levels, Support Pack+ plans and what it gives.",
+    "«Community in the catalog»: an «SP-tags» section to add a tag, stake, remove.",
+    "«Ad exchange»: «Markup» (SP+) and «Bid per join» fields, a note on the auction.",
+    "/support-pack/tags: owners with Support Pack+ vote on new tags.",
+    "A catalog search by tag puts servers with the SP-tag first, by level.",
+    "The server page shows the Support Pack+ badge and SP-tags with their level.",
+    "Platform: a queue of new SP-tags, SP+ prices, an SP+ gift and a «View as» mode."
+   ]
+  }
+ },
+ {
   "bot": "3.54.1",
   "panel": "3.80.1",
   "date": "2026-12-09",

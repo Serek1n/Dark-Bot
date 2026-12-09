@@ -156,7 +156,7 @@ async function credit(order, transactionId) {
     const [changed] = await RubOrder.update({ status: 'paid', paidAt: new Date() }, { where: { id: order.id, status: 'created' }, transaction: t });
     if (!changed) return { credited: false, duplicate: true };
     const sp = require('./supportPack');
-    if (sp.isPackage(order.packageKey)) { await sp.extend(order.userId, sp.monthsOf(order.packageKey), 'rub', t); return { credited: true }; }
+    if (sp.isPackage(order.packageKey)) { await sp.extend(order.userId, sp.monthsOf(order.packageKey), 'rub', t, new Date(), { plus: sp.isPlusPackage(order.packageKey) }); return { credited: true }; }
     // a purchase is credited even to a frozen wallet: the person paid; spending stays blocked while it is frozen
     await coins().move(order.userId, order.coins, { kind: 'purchase', opKey: `platega:${String(transactionId).slice(0, 80)}`, note: `Покупка за ${order.amount} ₽ · заказ №${order.id}`, allowFrozen: true }, t);
     return { credited: true };
@@ -180,7 +180,7 @@ async function applyStatus(order, { status, amount, currency, transactionId }) {
   if (status === 'CHARGEBACKED') {
     const [changed] = await db().RubOrder.update({ status: 'chargeback' }, { where: { id: order.id, status: { [Op.ne]: 'chargeback' } } });
     const sp = require('./supportPack');
-    if (changed && order.status === 'paid' && sp.isPackage(order.packageKey)) await sp.extend(order.userId, -sp.monthsOf(order.packageKey), 'rub').catch(() => {}); // the months paid back are taken back
+    if (changed && order.status === 'paid' && sp.isPackage(order.packageKey)) await sp.extend(order.userId, -sp.monthsOf(order.packageKey), 'rub', null, new Date(), { plus: sp.isPlusPackage(order.packageKey) }).catch(() => {}); // the months paid back are taken back
     logger.warn(`Platega chargeback for order #${order.id} (user ${order.userId}, ${order.coins} coins): check the wallet`);
     return 'chargeback';
   }

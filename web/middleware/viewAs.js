@@ -3,8 +3,8 @@
 // works with the real state. A strip at the top of every page says that the view is simulated and turns it off.
 const sp = () => require('../../bot/modules/supportPack');
 const isOwner = (id) => require('../../bot/modules/darkCoins').isPlatformOwner(id);
-const MODES = ['guest', 'none', 'active', 'alumni'];
-const LABEL = { guest: 'гость (не вошёл)', none: 'без Support Pack', active: 'с Support Pack', alumni: 'Support Alumni' };
+const MODES = ['guest', 'none', 'active', 'plus', 'alumni'];
+const LABEL = { guest: 'гость (не вошёл)', none: 'без Support Pack', active: 'с Support Pack', plus: 'с Support Pack+', alumni: 'Support Alumni' };
 const safeBack = (v) => (typeof v === 'string' && /^\/(?!\/)[\w\-./?=&%#]{0,300}$/.test(v) ? v : '/platform?tab=lab');
 
 function strip(mode, back) {

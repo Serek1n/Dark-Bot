@@ -70,7 +70,8 @@ router.get('/', signedIn, ownerOnly, async (req, res) => {
   const L = require('../../bot/modules/platformLab');
   const lab = tab === 'lab' ? { L, features: await L.features(), report: L.report(req.query.run), recent: L.recent(), viewAs: req.session?.viewAs || null,
     servers: await Community.findAll({ where: { status: 'published' }, attributes: ['id', 'guildId', 'name', 'ownerId'], order: [['name', 'ASC']], limit: 300, raw: true }) } : null;
-  res.render('platform/index', { lab, rubPackages, rubStats, payRows, payTotal, pay, rubOn: rubShop.enabled(), RUB: rubShop, callbackUrl: `${(process.env.WEB_BASE_URL || '').replace(/\/+$/, '')}/pay/platega/callback`, ping: req.query.ping ? { ok: req.query.ping === 'ok', text: String(req.query.pt || '').slice(0, 300) } : null, title: 'Платформа DARK', tab, state, decide, adSettings: await require('../../bot/modules/communityAds').settings(), spSettings: await require('../../bot/modules/supportPack').settings(), spStatus: userId && !userId.startsWith('g') ? await require('../../bot/modules/supportPack').status(userId) : null, badId: Boolean(raw) && !userId, settings, pending, reports, listed, byId, badReviews, reviewReasons, top, log, users, userId, balance: userId ? await coins().balanceOf(userId) : null,
+  const spPending = tab === 'queue' ? await require('../../bot/modules/spTags').pending() : [];
+  res.render('platform/index', { spPending, lab, rubPackages, rubStats, payRows, payTotal, pay, rubOn: rubShop.enabled(), RUB: rubShop, callbackUrl: `${(process.env.WEB_BASE_URL || '').replace(/\/+$/, '')}/pay/platega/callback`, ping: req.query.ping ? { ok: req.query.ping === 'ok', text: String(req.query.pt || '').slice(0, 300) } : null, title: 'Платформа DARK', tab, state, decide, adSettings: await require('../../bot/modules/communityAds').settings(), spSettings: await require('../../bot/modules/supportPack').settings(), spStatus: userId && !userId.startsWith('g') ? await require('../../bot/modules/supportPack').status(userId) : null, badId: Boolean(raw) && !userId, settings, pending, reports, listed, byId, badReviews, reviewReasons, top, log, users, userId, balance: userId ? await coins().balanceOf(userId) : null,
     key: coins().newKey(), C: cm(), earn, EARN: coins().EARN_DEFAULTS, packages, held, orders, emitted, frozen, tg: shop().enabled(), tgStatus: await shop().status(true), done: req.query.done || null, error: req.query.err ? String(req.query.err).slice(0, 200) : null });
 });
 
@@ -137,11 +138,19 @@ router.post('/lab/run', signedIn, ownerOnly, async (req, res) => {
   }
 });
 
+// SP-tags: accept, turn down (taken off the servers, stakes back in part) or merge into another tag
+router.post('/sptags/:id(\\d+)', signedIn, ownerOnly, async (req, res) => {
+  const T = require('../../bot/modules/spTags');
+  try { await T.decide(req.user.id, req.params.id, String(req.body.action || ''), req.body.into); res.redirect(go('tab=queue&done=sptag')); } catch (e) {
+    if (!(e instanceof T.TagError)) throw e;
+    res.redirect(go(`tab=queue&err=${encodeURIComponent(e.message)}`));
+  }
+});
 // Support Pack months as a gift of the platform (systematic recognition, a prize)
 router.post('/support', signedIn, ownerOnly, async (req, res) => {
   const userId = String(req.body.userId || '');
   const sp = require('../../bot/modules/supportPack');
-  try { await sp.grant(req.user.id, userId, req.body.months); res.redirect(go(`tab=coins&user=${encodeURIComponent(userId)}&done=sp`)); } catch (e) {
+  try { await sp.grant(req.user.id, userId, req.body.months, { plus: req.body.plus === '1' }); res.redirect(go(`tab=coins&user=${encodeURIComponent(userId)}&done=sp`)); } catch (e) {
     if (!(e instanceof sp.SupportError)) throw e;
     res.redirect(go(`tab=coins&user=${encodeURIComponent(userId)}&err=${encodeURIComponent(e.message)}`));
   }

@@ -9,6 +9,7 @@ module.exports = (sequelize) => {
     {
       userId: { type: DataTypes.STRING, allowNull: false, unique: true },
       until: { type: DataTypes.DATE, allowNull: false },
+      plusUntil: { type: DataTypes.DATE, allowNull: true }, // Support Pack+ while ahead (never after `until`)
       startedAt: { type: DataTypes.DATE, allowNull: false },
       rubMonths: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
       coinMonths: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },

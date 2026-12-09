@@ -215,6 +215,7 @@ async function remove(guildId, { force = false } = {}) {
   const row = await Community.findOne({ where: { guildId: String(guildId) } });
   if (!row) { if (force) await require('./communityMedia').prune(String(guildId), []).catch(() => {}); return false; }
   if (row.status === 'blocked' && !force) throw new CommunityError('Заблокированное сообщество удалить нельзя — напишите модерации платформы.');
+  await require('./spTags').forget(row.id).catch(() => {}); // its SP-tags: the stakes come back as if the owner took them off
   await inTransaction(async (t) => {
     const reviewIds = (await CommunityReview.findAll({ where: { communityId: row.id }, attributes: ['id'], raw: true, transaction: t })).map((r) => r.id);
     if (reviewIds.length) await CommunityReviewReport.destroy({ where: { reviewId: reviewIds }, transaction: t });
@@ -425,7 +426,9 @@ async function catalog({ q = '', category = '', sort = 'popular', page = 1, tag 
   const tg = String(tag || '').trim().toLowerCase().slice(0, 20);
   if (query) rows = rows.filter((c) => `${c.name} ${c.shortDesc} ${c.tags}`.toLowerCase().includes(query));
   if (CATEGORY[category]) rows = rows.filter((c) => listOf(c.categories).includes(category));
-  if (tg) rows = rows.filter((c) => listOf(c.tags).includes(tg));
+  // an SP-tag (bot/modules/spTags.js) finds its servers too, and they go first, by the tag's level
+  const spLevels = tg ? await require('./spTags').levelsForTag(tg).catch(() => new Map()) : new Map();
+  if (tg) rows = rows.filter((c) => listOf(c.tags).includes(tg) || spLevels.has(c.id));
   if (favIds) rows = rows.filter((c) => favIds.has(c.id));
   if (minRating) rows = rows.filter((c) => (rating(c) || 0) >= minRating);
   const ids = all.map((c) => c.id);
@@ -438,7 +441,7 @@ async function catalog({ q = '', category = '', sort = 'popular', page = 1, tag 
     const live = liveOf(c);
     const pr = promos.get(c.id) || {};
     return { ...c, ...live, icon: iconUrl({ ...c, ...live }), cats: listOf(c.categories), tagList: listOf(c.tags), votes30: votes30.get(c.id) || 0, trend: trendOf(week.get(c.id)), rating: rating(c),
-      promo: pr, pinned: Boolean(pr.pin), bumped: Boolean(pr.bump), highlighted: Boolean(pr.highlight), featured: Boolean(pr.featured), fav: Boolean(favIds && favIds.has(c.id)) };
+      promo: pr, pinned: Boolean(pr.pin), bumped: Boolean(pr.bump), highlighted: Boolean(pr.highlight), featured: Boolean(pr.featured), fav: Boolean(favIds && favIds.has(c.id)), spLevel: spLevels.get(c.id) || 0 };
   };
   let items = rows.map(shape);
   if (SIZES[size]) items = items.filter((c) => c.memberCount >= SIZES[size][1] && c.memberCount <= SIZES[size][2]);
@@ -450,7 +453,7 @@ async function catalog({ q = '', category = '', sort = 'popular', page = 1, tag 
     members: (c) => [c.pinned ? 1 : 0, 0, c.memberCount],
     new: (c) => [c.pinned ? 1 : 0, 0, new Date(c.publishedAt || c.createdAt).getTime()]
   }[SORTS[sort] ? sort : 'popular'];
-  items.sort((a, b) => { const x = key(a); const y = key(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return y[i] - x[i]; return a.id - b.id; });
+  items.sort((a, b) => { const x = key(a); const y = key(b); if (x[0] !== y[0]) return y[0] - x[0]; if (a.spLevel !== b.spLevel) return b.spLevel - a.spLevel; for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return y[i] - x[i]; return a.id - b.id; });
   const pages = Math.max(1, Math.ceil(items.length / PER_PAGE));
   const p = Math.min(pages, Math.max(1, Math.trunc(Number(page)) || 1));
   const front = !query && !CATEGORY[category] && !tg && !favIds && !minRating && !SIZES[size] && p === 1;
@@ -648,13 +651,14 @@ async function notifyReview(c, review) {
 // ---- the moderation queue of the platform ----
 /** What waits for the platform owners: communities to check, open complaints, published reviews with complaints. */
 async function queue() {
-  const { Community, CommunityReport, CommunityReview } = db();
-  const [pending, reports, reviews] = await Promise.all([
+  const { Community, CommunityReport, CommunityReview, SpTag } = db();
+  const [pending, reports, reviews, tags] = await Promise.all([
     Community.count({ where: { status: 'pending' } }),
     CommunityReport.count({ where: { status: 'open' } }),
-    CommunityReview.count({ where: { status: 'published', reports: { [Op.gt]: 0 } } })
+    CommunityReview.count({ where: { status: 'published', reports: { [Op.gt]: 0 } } }),
+    SpTag.count({ where: { status: 'pending' } })
   ]);
-  return { pending, reports, reviews, total: pending + reports + reviews };
+  return { pending, reports, reviews, tags, total: pending + reports + reviews + tags };
 }
 /** A community sent for checking: a direct message to every platform owner with a link to the queue. */
 async function notifyPending(c) {

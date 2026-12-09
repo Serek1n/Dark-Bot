@@ -9,20 +9,22 @@
        const when = (d) => fmtDate(d, 'num');
        const T = A.TARIFFS; const pct = (x) => Math.round(x * 100); %>
     <header class="cm-hero">
-      <div><h1>Support Pack</h1><p class="page-intro">Подписка владельца сервера в «Сообществах DARK»: сильнее продвижение в обмене рекламой, больше тарифов и тонкая настройка. Оплачивается помесячно и сама не продлевается.</p></div>
+      <div><h1>Support Pack</h1><p class="page-intro">Подписка владельца сервера в «Сообществах DARK»: сильнее продвижение в обмене рекламой, больше тарифов и тонкая настройка. Два уровня — Support Pack и Support Pack+. Оплачивается помесячно и сама не продлевается.</p></div>
       <a class="btn btn-secondary" href="/communities">Каталог сообществ</a>
     </header>
     <% if (error) { %><%- include('../partials/flash', { head: 'Не получилось:', text: error, error: true, param: 'err' }) %><% } %>
     <% if (done === 'coins') { %><%- include('../partials/flash', { text: 'Support Pack продлён на месяц за DARK Coins.', param: 'done' }) %><% } %>
+    <% if (done === 'coinsplus') { %><%- include('../partials/flash', { text: 'Support Pack+ продлён на месяц за DARK Coins.', param: 'done' }) %><% } %>
     <% if (done === 'email') { %><%- include('../partials/flash', { text: 'Почта сохранена. Теперь можно оплатить.', param: 'done,pick' }) %><% } %>
     <% if (needEmail) { %><%- include('../partials/flash', { error: true, head: 'Нужна почта.', text: 'Укажите адрес для связи по покупке — потом снова нажмите «Оплатить».', param: 'need' }) %><% } %>
     <% if (paySoon) { %><%- include('../partials/flash', { error: true, head: 'Оплата пока недоступна.', text: 'Платёжная система подключается — скоро можно будет оплатить картой или по СБП. Попробуйте позже.', param: 'pay,pick' }) %><% } %>
-    <% if (order) { const o = order; const term = o.packageKey === 'sp_year' ? 'год' : 'месяц'; %>
+    <% const termOf = (k) => (P[k] && P[k].months === 12 ? 'год' : 'месяц'); const nameOf = (k) => (P[k] && P[k].plus ? 'Support Pack+' : 'Support Pack'); %>
+    <% if (order) { const o = order; const term = termOf(o.packageKey); %>
       <div class="card wl-order" id="order">
         <% if (o.status === 'paid') { %>
-          <div><b>Оплачено: заказ №<%= o.id %></b><span class="muted">Support Pack продлён на <%= term %> за <%= fmt(o.amount) %> ₽.</span></div>
+          <div><b>Оплачено: заказ №<%= o.id %></b><span class="muted"><%= nameOf(o.packageKey) %> продлён на <%= term %> за <%= fmt(o.amount) %> ₽.</span></div>
         <% } else if (o.status === 'created' && o.payUrl) { %>
-          <div><b>Заказ №<%= o.id %>: Support Pack на <%= term %> за <%= fmt(o.amount) %> ₽</b><span class="muted">Откроется защищённая платёжная форма: карта или СБП. Срок продлится сразу после оплаты.</span></div>
+          <div><b>Заказ №<%= o.id %>: <%= nameOf(o.packageKey) %> на <%= term %> за <%= fmt(o.amount) %> ₽</b><span class="muted">Откроется защищённая платёжная форма: карта или СБП. Срок продлится сразу после оплаты.</span></div>
           <a class="btn" href="<%= o.payUrl %>" rel="noopener noreferrer">Перейти к оплате <%= fmt(o.amount) %> ₽</a>
         <% } else { %>
           <div><b>Заказ №<%= o.id %> не оплачен</b><span class="muted">Оплата отменена или не прошла — деньги не списаны. Можно попробовать снова.</span></div>
@@ -30,9 +32,10 @@
       </div>
     <% } %>
     <% if (status) { %>
-      <div class="card sp-status" data-sp="<%= status.active ? 'active' : (status.alumni ? 'alumni' : 'none') %>">
+      <div class="card sp-status" data-sp="<%= status.plus ? 'plus' : status.active ? 'active' : (status.alumni ? 'alumni' : 'none') %>">
         <% if (status.active) { %>
           <div><span class="cm-sp-badge">Support Pack</span><b>Действует до <%= day(status.until) %></b></div>
+          <% if (status.plus) { %><div><span class="cm-sp-badge cm-sp-plus">Support Pack+</span><b>Действует до <%= day(status.plusUntil) %></b></div><% } %>
           <p class="muted">Продление добавляет срок к текущему. Оплачено рублями: <%= fmt(status.rubMonths) %> мес.<% if (status.coinMonths) { %>, DARK Coins: <%= fmt(status.coinMonths) %> мес.<% } %><% if (status.grantMonths) { %>, подарено платформой: <%= fmt(status.grantMonths) %> мес.<% } %></p>
         <% } else if (status.alumni) { %>
           <div><span class="cm-sp-badge cm-sp-alumni">Support Alumni</span><b>Support Pack закончился <%= day(status.until) %></b></div>
@@ -51,6 +54,15 @@
         <li><b>До <%= A.MAX_CATS_SP %> категорий и тонкая настройка</b><span>Для каждой категории — свой рынок: только платные показы, только обмен или оба.</span></li>
         <li><b>Приоритет в подборках</b><span>Ваш сервер чуть чаще попадает в подборки на других серверах.</span></li>
         <li><b>Значок в каталоге</b><span>Support Pack у владельца — на карточке сервера. После окончания — Support Alumni навсегда.</span></li>
+        <li><b>SP-теги</b><span>Свои проверенные теги сервера («аниме», «майнкрафт»): в каталоге по тегу ваш сервер выше. До <%= SPT.MAX_TAGS.active %> тегов, уровень до <%= SPT.MAX_LEVEL.active %>.</span></li>
+      </ul>
+      <h2 class="mt-24">Support Pack+ — всё то же и ещё</h2>
+      <ul class="sp-gives">
+        <li><b>Продвижение до <%= 100 - pct(A.FLOOR_PLUS) %>%</b><span>Ваш сервер показывается в обмене рекламой в полную силу, если план и сервер хорошие.</span></li>
+        <li><b>До <%= A.MAX_CATS_PLUS %> категорий</b><span>Подборки в вашем канале — из большего числа категорий, у каждой свой рынок.</span></li>
+        <li><b>Наценка на показы до <%= A.MAX_MARKUP %>%</b><span>Вход по платной рекламе в вашем канале стоит дороже — и ваша доля растёт вместе с ценой. Рекламодатели видят цену и сами решают, платить ли её.</span></li>
+        <li><b>SP-теги выше и голос за новые</b><span>До <%= SPT.MAX_TAGS.plus %> тегов, уровень до <%= SPT.MAX_LEVEL.plus %>. Вы <a href="/support-pack/tags">голосуете</a>, принять ли новый тег в каталог.</span></li>
+        <li><b>Больше приоритета и свой значок</b><span>Ваш сервер ещё чаще попадает в подборки; на карточке — значок Support Pack+.</span></li>
       </ul>
     </div>
     <div class="card wl-rub" id="buy">
@@ -75,32 +87,35 @@
           <% } %>
         </div>
       <% } %>
-      <div class="wl-tariffs">
-        <% Object.entries(P).forEach(([k, p]) => { const price = s[p.key]; const per = Math.round(price / p.months); %>
-          <form method="post" action="/support-pack/pay" class="wl-tariff<%= pick === k ? ' picked' : '' %>">
-            <input type="hidden" name="pkg" value="<%= k %>" />
-            <span class="wl-tariff-name"><%= p.months === 12 ? 'Год' : 'Месяц' %></span>
-            <b class="wl-tariff-coins"><%= fmt(price) %> ₽</b>
-            <span class="wl-tariff-price muted"><% if (p.months === 12) { %>≈ <%= fmt(per) %> ₽ в месяц<% } else { %>30 дней<% } %></span>
-            <% if (me) { %><button class="btn" type="submit">Оплатить <%= fmt(price) %> ₽</button><% } else { %><a class="btn" href="/auth/login?next=<%= encodeURIComponent('/support-pack?pick=' + k) %>">Оплатить <%= fmt(price) %> ₽</a><% } %>
-          </form>
-        <% }) %>
-        <% if (me && s.coinRatio) { const can = status && status.coinsLeft >= 1 && balance >= s.coinMonth; %>
-          <form method="post" action="/support-pack/coins" class="wl-tariff">
-            <input type="hidden" name="key" value="<%= key %>" />
-            <span class="wl-tariff-name">Месяц за DARK Coins</span>
-            <b class="wl-tariff-coins"><%= fmt(s.coinMonth) %> <small>DARK Coins</small></b>
-            <span class="wl-tariff-price muted">Доступно: <%= fmt(status ? status.coinsLeft : 0) %> мес. · на кошельке <%= fmt(balance) %></span>
-            <button class="btn btn-secondary" type="submit"<%= can ? '' : ' disabled' %>>Продлить за монеты</button>
-          </form>
-        <% } %>
-      </div>
-      <p class="hint mb-0">Цена указана полностью, без скрытых комиссий. Подписка <b>не продлевается автоматически</b>: деньги списываются только когда вы сами нажимаете «Оплатить». <% if (s.coinRatio) { %>За DARK Coins можно продлить один месяц на каждые <%= s.coinRatio %> мес., оплаченных рублями. <% } %><%= rubOn ? '' : 'Оплата в рублях ещё подключается — кнопка покажет, когда она заработает. ' %>Вопросы по оплате: <a href="/terms">условия</a>.</p>
+      <% [[false, 'Support Pack'], [true, 'Support Pack+']].forEach(([plus, title]) => { %>
+        <h3 class="econ-sub"><%= title %></h3>
+        <div class="wl-tariffs">
+          <% Object.entries(P).filter(([, p]) => Boolean(p.plus) === plus).forEach(([k, p]) => { const price = s[p.key]; const per = Math.round(price / p.months); %>
+            <form method="post" action="/support-pack/pay" class="wl-tariff<%= pick === k ? ' picked' : '' %>">
+              <input type="hidden" name="pkg" value="<%= k %>" />
+              <span class="wl-tariff-name"><%= p.months === 12 ? 'Год' : 'Месяц' %></span>
+              <b class="wl-tariff-coins"><%= fmt(price) %> ₽</b>
+              <span class="wl-tariff-price muted"><% if (p.months === 12) { %>≈ <%= fmt(per) %> ₽ в месяц<% } else { %>30 дней<% } %></span>
+              <% if (me) { %><button class="btn" type="submit">Оплатить <%= fmt(price) %> ₽</button><% } else { %><a class="btn" href="/auth/login?next=<%= encodeURIComponent('/support-pack?pick=' + k) %>">Оплатить <%= fmt(price) %> ₽</a><% } %>
+            </form>
+          <% }) %>
+          <% if (me && s.coinRatio) { const cost = plus ? s.coinPlusMonth : s.coinMonth; const can = status && status.coinsLeft >= 1 && balance >= cost; %>
+            <form method="post" action="/support-pack/coins" class="wl-tariff">
+              <input type="hidden" name="key" value="<%= key %>-<%= plus ? 'p' : 's' %>" /><% if (plus) { %><input type="hidden" name="plus" value="1" /><% } %>
+              <span class="wl-tariff-name">Месяц за DARK Coins</span>
+              <b class="wl-tariff-coins"><%= fmt(cost) %> <small>DARK Coins</small></b>
+              <span class="wl-tariff-price muted">Доступно: <%= fmt(status ? status.coinsLeft : 0) %> мес. · на кошельке <%= fmt(balance) %></span>
+              <button class="btn btn-secondary" type="submit"<%= can ? '' : ' disabled' %>>Продлить за монеты</button>
+            </form>
+          <% } %>
+        </div>
+      <% }) %>
+      <p class="hint mb-0">Месяц Support Pack+ — это и месяц Support Pack. Цена указана полностью, без скрытых комиссий. Подписка <b>не продлевается автоматически</b>: деньги списываются только когда вы сами нажимаете «Оплатить». <% if (s.coinRatio) { %>За DARK Coins можно продлить один месяц на каждые <%= s.coinRatio %> мес., оплаченных рублями. <% } %><%= rubOn ? '' : 'Оплата в рублях ещё подключается — кнопка покажет, когда она заработает. ' %>Вопросы по оплате: <a href="/terms">условия</a>.</p>
       <% if (orders.length) { const RST = { created: 'не оплачен', paid: 'оплачен', canceled: 'отменён', chargeback: 'возврат' }; %>
         <h3 class="econ-sub">Мои оплаты</h3>
         <div class="table-scroll"><table>
           <thead><tr><th>№</th><th>Создан</th><th>Срок</th><th>Сумма</th><th>Состояние</th><th></th></tr></thead>
-          <tbody><% orders.forEach((o) => { const live = o.status === 'created' && o.payUrl && Date.now() - new Date(o.createdAt).getTime() < 3600000; %><tr><td>#<%= o.id %></td><td class="nowrap"><%= when(o.createdAt) %></td><td><%= o.packageKey === 'sp_year' ? 'год' : 'месяц' %></td><td class="nowrap"><%= fmt(o.amount) %> ₽</td><td><%= o.status === 'created' && !live ? 'истёк' : (RST[o.status] || o.status) %></td><td><% if (live) { %><a class="btn btn-secondary" href="/support-pack?pay=<%= o.id %>#order">Оплатить</a><% } %></td></tr><% }) %></tbody>
+          <tbody><% orders.forEach((o) => { const live = o.status === 'created' && o.payUrl && Date.now() - new Date(o.createdAt).getTime() < 3600000; %><tr><td>#<%= o.id %></td><td class="nowrap"><%= when(o.createdAt) %></td><td><%= nameOf(o.packageKey) %>, <%= termOf(o.packageKey) %></td><td class="nowrap"><%= fmt(o.amount) %> ₽</td><td><%= o.status === 'created' && !live ? 'истёк' : (RST[o.status] || o.status) %></td><td><% if (live) { %><a class="btn btn-secondary" href="/support-pack?pay=<%= o.id %>#order">Оплатить</a><% } %></td></tr><% }) %></tbody>
         </table></div>
       <% } %>
     </div>

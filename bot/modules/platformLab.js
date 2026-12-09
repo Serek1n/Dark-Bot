@@ -82,20 +82,23 @@ const recent = () => [...reports.values()].reverse();
 async function features() {
   const sp = require('./supportPack'); const rub = require('./rubShop');
   const shop = require('./telegramShop'); const cm = require('./communities');
-  const { SupportPack, PromoPlan, PromoJoin } = db();
+  const { SupportPack, PromoPlan, PromoJoin, SpTag, SpTagLink } = db();
   const { Op } = require('sequelize');
   const now = new Date();
-  const [spActive, spAll, s, plans, waiting, plat] = await Promise.all([
+  const [spActive, spAll, s, plans, waiting, plat, spPlus, tagsOk, tagsWait, tagLinks] = await Promise.all([
     SupportPack.count({ where: { until: { [Op.gt]: now } } }), SupportPack.count(), sp.settings(),
-    PromoPlan.findAll({ attributes: ['tariff', 'modes'], raw: true }), PromoJoin.count({ where: { status: 'joined' } }), cm.platform()
+    PromoPlan.findAll({ attributes: ['tariff', 'modes', 'markup', 'bid'], raw: true }), PromoJoin.count({ where: { status: 'joined' } }), cm.platform(),
+    SupportPack.count({ where: { until: { [Op.gt]: now }, plusUntil: { [Op.gt]: now } } }), SpTag.count({ where: { status: 'approved' } }), SpTag.count({ where: { status: 'pending' } }), SpTagLink.count()
   ]);
   const by = (k) => plans.filter((x) => x.tariff === k).length;
   const off = (name) => String(process.env[name] || '').trim().toLowerCase() === 'off';
   const site = String(process.env.WEB_BASE_URL || '');
   const demo = String(process.env.DEMO_LOGIN_KEY || '');
   return [
-    { key: 'sp', name: 'Support Pack', who: 'Владельцы серверов с подпиской; значок — всем на карточке сервера', on: true, state: `действует у ${spActive}, Support Alumni — ${spAll - spActive}; ${s.rubMonth} ₽ / мес, ${s.rubYear} ₽ / год, ${s.coinMonth} DARK Coins`, view: ['none', 'active', 'alumni'], lab: ['pay', 'sp_coins', 'sp_end'], link: '/support-pack' },
-    { key: 'sptariffs', name: 'Тарифы «Партнёр» и «Витрина», тонкая настройка рынков', who: 'Только серверы владельцев с Support Pack', on: true, state: `«Партнёр» — ${by('partner')}, «Витрина» — ${by('showcase')}, с тонкой настройкой — ${plans.filter((x) => x.modes).length}`, view: ['none', 'active', 'alumni'], lab: ['ads_round', 'sp_end'] },
+    { key: 'sp', name: 'Support Pack', who: 'Владельцы серверов с подпиской; значок — всем на карточке сервера', on: true, state: `действует у ${spActive}, Support Alumni — ${spAll - spActive}; ${s.rubMonth} ₽ / мес, ${s.rubYear} ₽ / год, ${s.coinMonth} DARK Coins`, view: ['none', 'active', 'plus', 'alumni'], lab: ['pay', 'sp_coins', 'sp_end'], link: '/support-pack' },
+    { key: 'spplus', name: 'Support Pack+: наценка на показы, ставки и аукцион', who: 'Владельцы с Support Pack+ (наценка); ставки и аукцион — с Support Pack', on: true, state: `Support Pack+ у ${spPlus}; ${s.rubPlusMonth} ₽ / мес, ${s.rubPlusYear} ₽ / год, ${s.coinPlusMonth} DARK Coins; с наценкой ${plans.filter((x) => x.markup > 0).length}, со ставкой ${plans.filter((x) => x.bid > 0).length}`, view: ['active', 'plus'], lab: ['ads_round'], link: '/support-pack' },
+    { key: 'sptags', name: 'SP-теги', who: 'Серверы владельцев с Support Pack; голос — у Support Pack+', on: true, state: `принято ${tagsOk}, ждут проверки ${tagsWait}, на серверах ${tagLinks}`, view: ['none', 'active', 'plus'], link: '/support-pack/tags' },
+    { key: 'sptariffs', name: 'Тарифы «Партнёр» и «Витрина», тонкая настройка рынков', who: 'Только серверы владельцев с Support Pack', on: true, state: `«Партнёр» — ${by('partner')}, «Витрина» — ${by('showcase')}, с тонкой настройкой — ${plans.filter((x) => x.modes).length}`, view: ['none', 'active', 'plus', 'alumni'], lab: ['ads_round', 'sp_end'] },
     { key: 'ads', name: 'Обмен рекламой', who: 'Серверы, опубликованные в каталоге', on: true, state: `планов ${plans.length}: «Обмен» ${by('exchange')}, «Стандарт» ${by('standard')}, выключено ${by('off')}; ждут проверки ${waiting}`, lab: ['ads_round', 'ads_join'] },
     { key: 'platega', name: 'Оплата в рублях (Platega)', who: 'Все вошедшие: кошелёк и Support Pack', on: rub.enabled() && site.startsWith('https://'), state: rub.enabled() ? (site.startsWith('https://') ? 'ключи заданы, оплата работает' : 'ключи заданы, но у сайта нет https — показывается заглушка') : 'ключей нет — кнопка «Оплатить» показывает заглушку', lab: ['pay'], link: '/platform?tab=payments' },
     { key: 'stars', name: 'Telegram Stars', who: 'Все вошедшие, в кошельке', on: shop.enabled(), state: shop.enabled() ? 'включено' : 'выключено (TELEGRAM_STARS_ENABLED / TELEGRAM_BOT_TOKEN)' },
@@ -105,6 +108,6 @@ async function features() {
   ];
 }
 
-const VIEWS = { guest: 'Гость (не вошёл)', none: 'Без Support Pack', active: 'С Support Pack', alumni: 'Support Alumni' };
+const VIEWS = { guest: 'Гость (не вошёл)', none: 'Без Support Pack', active: 'С Support Pack', plus: 'С Support Pack+', alumni: 'Support Alumni' };
 
 module.exports = { LabError, SCENARIOS, VIEWS, RUN_MS, run, report, recent, features, _clean: clean };

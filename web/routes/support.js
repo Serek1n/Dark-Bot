@@ -26,7 +26,7 @@ router.get('/', async (req, res) => {
   const order = orderId ? await rub().check(orderId, me) : null;
   res.render('support/index', {
     title: 'Support Pack', me, s, status, balance, buyerEmail, orders, order: order && sp().isPackage(order.packageKey) ? order : null,
-    P: sp().PACKAGES, A: ads(), rubOn: rub().enabled(), key: coins().newKey(),
+    P: sp().PACKAGES, A: ads(), SPT: require('../../bot/modules/spTags'), rubOn: rub().enabled(), key: coins().newKey(),
     needEmail: req.query.need === 'email', paySoon: req.query.pay === 'soon', pick: String(req.query.pick || ''),
     done: req.query.done || null, error: req.query.err ? String(req.query.err).slice(0, 200) : null
   });
@@ -47,13 +47,31 @@ router.post('/pay', signedIn, limit, async (req, res) => {
 });
 
 router.post('/coins', signedIn, limit, async (req, res) => {
-  const key = /^[a-f0-9]{24}$/.test(String(req.body.key || '')) ? String(req.body.key) : coins().newKey();
+  const key = /^[a-f0-9]{24}(-[ps])?$/.test(String(req.body.key || '')) ? String(req.body.key) : coins().newKey();
   try {
-    await sp().buyWithCoins(req.user.id, key);
-    res.redirect(back('done=coins'));
+    const plus = req.body.plus === '1';
+    await sp().buyWithCoins(req.user.id, key, { plus });
+    res.redirect(back(plus ? 'done=coinsplus' : 'done=coins'));
   } catch (e) {
     if (!(e instanceof sp().SupportError) && !(e instanceof coins().CoinError)) throw e;
     res.redirect(back(`err=${encodeURIComponent(e.message)}#buy`));
+  }
+});
+
+// /support-pack/tags — new SP-tags waiting for a check; owners with Support Pack+ vote for or against them
+router.get('/tags', signedIn, async (req, res) => {
+  const T = require('../../bot/modules/spTags');
+  const [plus, list] = await Promise.all([sp().isPlus(req.user.id), T.pending(req.user.id)]);
+  res.render('support/tags', { title: 'Новые SP-теги', plus, list, me: req.user.id, T, done: req.query.done || null, error: req.query.err ? String(req.query.err).slice(0, 200) : null });
+});
+router.post('/tags/:id(\\d+)', signedIn, limit, async (req, res) => {
+  const T = require('../../bot/modules/spTags');
+  try {
+    const tag = await T.vote(req.user.id, req.params.id, req.body.vote === 'yes');
+    res.redirect(`/support-pack/tags?done=${tag.status === 'pending' ? 'voted' : tag.status}`);
+  } catch (e) {
+    if (!(e instanceof T.TagError)) throw e;
+    res.redirect(`/support-pack/tags?err=${encodeURIComponent(e.message)}`);
   }
 });
 

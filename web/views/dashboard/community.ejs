@@ -164,12 +164,14 @@
         <h2>Обмен рекламой</h2>
         <% const AP = ads.plan; const AS = ads.s; const pct = (x) => Math.round(Number(x || 0) * 100);
            const on = c && c.status === 'published'; const shown = AP && AP.categories ? AP.categories.split(',') : cats;
-           const OW = ads.owner || {}; const spOn = Boolean(OW.active);
+           const OW = ads.owner || {}; const spOn = Boolean(OW.active); const plusOn = Boolean(OW.plus);
+           const CATN = { 3: 'трёх', 6: 'шести', 10: 'десяти' };
            const spDay = (d) => fmtDate(d, 'date'); %>
         <p class="hint mt-0">Серверы каталога рекламируют друг друга. Бот показывает в вашем канале другие серверы ваших категорий, а ваш сервер — на чужих. Платят только за тех, кто нажал «Присоединиться» под рекламой и зашёл; если человек ушёл раньше чем через <%= earn.holdHours %> ч, оплата возвращается.</p>
         <% if (done === 'ads') { %><%- include('../partials/flash', { text: 'План обмена рекламой сохранён. Первая подборка появится в течение 10 минут.', param: 'done' }) %><% } %>
-        <p class="cm-sp-line" data-sp="<%= spOn ? 'active' : (OW.alumni ? 'alumni' : 'none') %>">
-          <% if (spOn) { %><span class="cm-sp-badge">Support Pack</span> у владельца сервера до <%= spDay(OW.until) %>: продвижение до <%= 100 - pct(ads.floor) %>%, тарифы «Партнёр» и «Витрина», до <%= ads.maxCats %> категорий и тонкая настройка.
+        <p class="cm-sp-line" data-sp="<%= plusOn ? 'plus' : spOn ? 'active' : (OW.alumni ? 'alumni' : 'none') %>">
+          <% if (plusOn) { %><span class="cm-sp-badge cm-sp-plus">Support Pack+</span> у владельца сервера до <%= spDay(OW.plusUntil) %>: продвижение до <%= 100 - pct(ads.floor) %>%, тарифы «Партнёр» и «Витрина», до <%= ads.maxCats %> категорий, наценка на показы и SP-теги до 5 уровня.
+          <% } else if (spOn) { %><span class="cm-sp-badge">Support Pack</span> у владельца сервера до <%= spDay(OW.until) %>: продвижение до <%= 100 - pct(ads.floor) %>%, тарифы «Партнёр» и «Витрина», до <%= ads.maxCats %> категорий и тонкая настройка. С <a href="/support-pack">Support Pack+</a> — до 100%, до десяти категорий и наценка на показы.
           <% } else if (OW.alumni) { %><span class="cm-sp-badge cm-sp-alumni">Support Alumni</span> Support Pack владельца закончился: план работает как без него. Продлите в течение 90 дней — всё вернётся. <a href="/support-pack">Продлить</a>
           <% } else { %>С <a href="/support-pack">Support Pack</a> владельца сервера продвижение сильнее — до 90%, появляются тарифы «Партнёр» и «Витрина» и до шести категорий.<% } %>
         </p>
@@ -199,7 +201,7 @@
               <% channels.forEach((ch) => { %><option value="<%= ch.id %>" <%= AP && AP.channelId === ch.id ? 'selected' : '' %>>#<%= ch.name %></option><% }) %>
             </select>
           </div>
-          <label>Какие серверы показывать (до <%= ads.maxCats === 6 ? 'шести' : 'трёх' %> категорий)</label>
+          <label>Какие серверы показывать (до <%= CATN[ads.maxCats] || ads.maxCats %> категорий)</label>
           <div class="cm-pick"><% C.CATEGORIES.forEach(([k, l]) => { %><label class="cm-pick-item" style="--ic:<%= C.hue(k) %>"><input type="checkbox" name="categories" value="<%= k %>" <%= shown.includes(k) ? 'checked' : '' %> /><%- C.icon(k, 16) %><span><%= l %></span></label><% }) %></div>
           <p class="hint">Совпадают с категориями вашего сервера — качество плана выше: людям интереснее то же, что у вас.</p>
           <% if (spOn) { const MD = ads.modes || {}; const L = { both: 'Оба рынка', free: 'Только обмен', paid: 'Только платные' }; %>
@@ -214,6 +216,14 @@
               <% }) %>
             </details>
           <% } %>
+          <% if (plusOn) { %>
+            <div class="fld fld-inline">
+              <label for="adMarkup">Наценка на платные показы, %</label>
+              <input id="adMarkup" type="number" name="markup" min="0" max="<%= ads.maxMarkup %>" value="<%= AP ? AP.markup || 0 : 0 %>" />
+            </div>
+            <p class="hint">Support Pack+: вход по платной рекламе в вашем канале стоит <%= fmt(ads.price) %> DARK Coins вместо <%= fmt(AS.paidPrice) %>, и ваша доля растёт вместе с ценой. Показываются только серверы, чья ставка не ниже этой цены.</p>
+          <% } %>
+          <% if (spOn) { %><p class="hint">В тарифах «Партнёр» и «Витрина» платные места разыгрываются аукционом, когда на них претендуют от <%= ads.auctionMin %> серверов: места по ставке и стоимости сервера, каждый платит ровно столько, чтобы обойти следующего.</p><% } %>
           <h3 class="econ-sub">Показы вашего сервера</h3>
           <div class="rules"><label class="rule"><span class="rule-text"><b>Бесплатный рынок</b><span>Показывать сервер на других серверах за кредит обмена: <%= fmt(AS.freePrice) %> за каждого, кто зашёл. Кредит зарабатывается подборками в вашем канале.</span></span><input type="checkbox" name="buyFree" <%= !AP || AP.buyFree ? 'checked' : '' %> /></label></div>
           <div class="fld fld-inline">
@@ -221,6 +231,11 @@
             <input id="adBudget" type="number" name="buyBudget" min="0" max="1000000" value="<%= AP ? AP.buyBudget : 0 %>" />
           </div>
           <p class="hint">DARK Coins кошелька сервера: <%= fmt(AS.paidPrice) %> за каждого, кто зашёл по рекламе. 0 — не покупать. Сегодня потрачено <%= fmt(ads.spentToday || 0) %>.</p>
+          <div class="fld fld-inline">
+            <label for="adBid">Ставка за вход, не больше</label>
+            <input id="adBid" type="number" name="bid" min="0" max="100000" value="<%= AP && AP.bid ? AP.bid : 0 %>" />
+          </div>
+          <p class="hint">Сколько DARK Coins вы готовы заплатить за одного пришедшего. 0 — по цене платформы (<%= fmt(AS.paidPrice) %>). Ставка выше — вас показывают каналы с наценкой (Support Pack+) и вы чаще выигрываете аукционы в «Партнёре» и «Витрине». Списывается не ставка, а цена показа: она не выше ставки.</p>
           <button class="btn" type="submit"<%- on ? '' : ' disabled' %>>Сохранить план</button>
         </form>
         <% if (AP) { const M = ads.money; const ST = ads.stats; %>
@@ -245,6 +260,45 @@
           </details>
         <% } %>
       </div>
+      <% if (c) { const OWT = ads.owner || {}; const spLvl = OWT.plus ? 'plus' : OWT.active ? 'active' : null; const STAT = { approved: 'работает', pending: 'на проверке', rejected: 'не принят' }; %>
+        <div class="card" id="sptags">
+          <h2>SP-теги</h2>
+          <p class="hint mt-0">Проверенные теги каталога. Когда ищут по тегу, серверы с SP-тегом стоят выше, по уровню. Уровень от 1 до 5 — меньшее из двух: насколько сервер заслуживает (оценки, голоса, остаются ли пришедшие) и ставки DARK Coins из кошелька сервера. Ставка не поднимает выше заслуженного.</p>
+          <% if (done === 'sptag') { %><%- include('../partials/flash', { text: 'SP-тег добавлен и уже работает.', param: 'done' }) %><% } %>
+          <% if (done === 'sptagwait') { %><%- include('../partials/flash', { text: 'Тег отправлен на проверку. Он заработает, когда его примут.', param: 'done' }) %><% } %>
+          <% if (done === 'sptagstake') { %><%- include('../partials/flash', { text: 'Ставка сделана.', param: 'done' }) %><% } %>
+          <% if (done === 'sptagoff') { %><%- include('../partials/flash', { text: 'SP-тег снят, 80% ставки вернулись в кошелёк сервера.', param: 'done' }) %><% } %>
+          <% if (!spLvl) { %>
+            <p class="hint">SP-теги — для владельцев с <a href="/support-pack">Support Pack</a>: до <%= SPT.MAX_TAGS.active %> тегов уровня до <%= SPT.MAX_LEVEL.active %>, с Support Pack+ — до <%= SPT.MAX_TAGS.plus %> тегов уровня до <%= SPT.MAX_LEVEL.plus %>.</p>
+          <% } %>
+          <% if (spTags.length) { %>
+            <div>
+              <% spTags.forEach((st) => { %>
+                <div class="sp-tag-row">
+                  <span class="sp-tag">#<%= st.name %><% if (st.level) { %> <b><%= st.level %></b><% } %></span>
+                  <span class="muted"><%= STAT[st.status] || st.status %><% if (st.status === 'approved') { %> · ставка <%= fmt(st.stake) %> · потолок <%= st.ceiling %><% } %></span>
+                  <% if (st.status === 'approved' && spLvl) { %>
+                    <form method="post" action="<%= g %>/community/sptags/<%= st.id %>/stake">
+                      <input type="hidden" name="key" value="<%= key %>-<%= st.id %>">
+                      <input type="number" name="amount" min="1" max="100000" step="1" required aria-label="Ставка на тег «<%= st.name %>»" placeholder="DARK Coins">
+                      <button class="btn btn-secondary" type="submit">Поставить</button>
+                    </form>
+                  <% } %>
+                  <form method="post" action="<%= g %>/community/sptags/<%= st.id %>/remove"><button class="btn btn-danger" type="submit">Снять</button></form>
+                </div>
+              <% }) %>
+            </div>
+            <p class="hint">Уровни по ставке: <%= SPT.STAKE_LEVELS.map((n, i) => `${i + 1} — ${fmt(n)}`).join(', ') %>. Ставка списывается с кошелька сервера (сейчас <%= fmt(serverBalance) %>). Снятый вами тег возвращает 80% ставки, снятый платформой как неподходящий — 50%.</p>
+          <% } %>
+          <% if (spLvl && c.status === 'published' && spTags.length < SPT.MAX_TAGS[spLvl]) { %>
+            <form method="post" action="<%= g %>/community/sptags" class="sp-tag-row">
+              <input type="text" name="name" maxlength="24" minlength="2" required placeholder="аниме" aria-label="Новый SP-тег">
+              <button class="btn btn-primary" type="submit">Добавить тег</button>
+            </form>
+            <p class="hint">Принятый тег работает сразу. Новый проверяет платформа или голосуют владельцы с Support Pack+; похожие теги объединяются. Новых тегов — не больше <%= SPT.WEEK_NEW %> в неделю.</p>
+          <% } %>
+        </div>
+      <% } %>
       <% if (c) { %>
         <div class="card">
           <h2>Статистика по дням</h2>

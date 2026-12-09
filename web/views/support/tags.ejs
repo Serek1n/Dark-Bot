@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: 'Новые SP-теги' }) %></head>
+<body>
+  <main class="cm-page">
+    <%- include('../partials/page-tools') %>
+    <% const when = (d) => fmtDate(d, 'num'); %>
+    <header class="cm-hero">
+      <div><h1>Новые SP-теги</h1><p class="page-intro">Теги, которые владельцы серверов с Support Pack предложили для каталога. Владельцы с Support Pack+ голосуют: тег принимается, когда «за» не меньше <%= T.VOTE_YES %> и на 2 больше, чем «против», и отклоняется наоборот. Решить может и платформа.</p></div>
+      <a class="btn btn-secondary" href="/support-pack">Support Pack</a>
+    </header>
+    <% if (error) { %><%- include('../partials/flash', { head: 'Не получилось:', text: error, error: true, param: 'err' }) %><% } %>
+    <% if (done === 'voted') { %><%- include('../partials/flash', { text: 'Голос учтён.', param: 'done' }) %><% } %>
+    <% if (done === 'approved') { %><%- include('../partials/flash', { text: 'Голос учтён — тег принят в каталог.', param: 'done' }) %><% } %>
+    <% if (done === 'rejected') { %><%- include('../partials/flash', { text: 'Голос учтён — тег отклонён.', param: 'done' }) %><% } %>
+    <div class="card">
+      <% if (!plus) { %><p class="hint mt-0">Голосовать могут владельцы с <a href="/support-pack">Support Pack+</a>. Список виден всем, кто вошёл.</p><% } %>
+      <% if (!list.length) { %>
+        <p class="muted mb-0">Новых тегов на проверке нет.</p>
+      <% } else { %>
+        <% list.forEach((t) => { const own = String(t.createdBy) === String(me); %>
+          <div class="sp-tag-row">
+            <span class="sp-tag">#<%= t.name %></span>
+            <span class="muted">за <%= t.yes %> · против <%= t.no %> · <%= t.servers.map((x) => x.name).join(', ') || '—' %> · <%= when(t.createdAt) %></span>
+            <% if (plus && !own) { %>
+              <form method="post" action="/support-pack/tags/<%= t.id %>">
+                <button class="btn<%= t.myVote > 0 ? '' : ' btn-secondary' %>" type="submit" name="vote" value="yes" aria-pressed="<%= t.myVote > 0 %>">За</button>
+                <button class="btn<%= t.myVote < 0 ? ' btn-danger' : ' btn-secondary' %>" type="submit" name="vote" value="no" aria-pressed="<%= t.myVote < 0 %>">Против</button>
+              </form>
+            <% } else if (own) { %><span class="muted">ваш тег</span><% } %>
+          </div>
+        <% }) %>
+      <% } %>
+    </div>
+    <%- include('../partials/site-footer') %>
+  </main>
+</body>
+</html>

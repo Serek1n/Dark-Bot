@@ -59,7 +59,8 @@ router.get('/:id(\\d+)', async (req, res) => {
   const MSG = { voted: 'voted', reported: 'reported', reviewed: 'reviewed', unreviewed: 'unreviewed', rreported: 'rreported', faved: 'faved', unfaved: 'unfaved' };
   const msg = Object.keys(MSG).find((k) => req.query[k]) || null;
   const spTier = (await require('../../bot/modules/supportPack').tiersOf([c.ownerId])).get(String(c.ownerId)) || null; // the owner's badge
-  res.render('communities/show', { title: c.name, c, spTier, C: cm(), preview, platformOwner: Boolean(res.locals.platformQueue), reviews, extra, similar, users, fav: favs.has(c.id), msg, error: req.query.err ? String(req.query.err).slice(0, 200) : null, base: (process.env.WEB_BASE_URL || '').replace(/\/+$/, '') });
+  const spTags = spTier && spTier !== 'alumni' ? (await require('../../bot/modules/spTags').tagsOf(c.id).catch(() => [])).filter((t) => t.level > 0) : [];
+  res.render('communities/show', { title: c.name, c, spTier, spTags, C: cm(), preview, platformOwner: Boolean(res.locals.platformQueue), reviews, extra, similar, users, fav: favs.has(c.id), msg, error: req.query.err ? String(req.query.err).slice(0, 200) : null, base: (process.env.WEB_BASE_URL || '').replace(/\/+$/, '') });
 });
 
 // «Присоединиться»: counted, then to the server's invite

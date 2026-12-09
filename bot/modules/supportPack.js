@@ -5,6 +5,9 @@
 // instead of 65 %, the tariffs «Партнёр» and «Витрина», up to six categories with their own market each, and a little
 // priority in other servers' showcases. When it ends the person is «Support Alumni» for good; his plans work as without it
 // and are whole again if he returns within 90 days (after that they are cut down: communityAds.lapse).
+// Support Pack+ (SP+) is the higher level, inside Support Pack (its months are SP months too, plusUntil ≤ until): promotion
+// up to 100 %, up to ten categories, a markup on paid shows in the owner's showcases, SP-tags of higher levels and a vote
+// on new SP-tags (bot/modules/spTags.js), its own badge. Orders 'spp_month' and 'spp_year'.
 const { Op } = require('sequelize');
 const { AsyncLocalStorage } = require('async_hooks');
 // «Смотреть как» of the platform's owners (web/middleware/viewAs.js): inside one GET request every owner is shown as
@@ -18,9 +21,14 @@ const coins = () => require('./darkCoins');
 
 const MONTH = 30 * 86400000;
 const RETURN_DAYS = 90;
-const DEFAULTS = { rubMonth: 199, rubYear: 1990, coinMonth: 1500, coinRatio: 2 };
-const LIMITS = { rubMonth: [1, 10000], rubYear: [1, 10000], coinMonth: [1, 1_000_000], coinRatio: [0, 12] };
-const PACKAGES = { sp_month: { months: 1, key: 'rubMonth', title: 'Support Pack на месяц' }, sp_year: { months: 12, key: 'rubYear', title: 'Support Pack на год' } };
+const DEFAULTS = { rubMonth: 199, rubYear: 1990, coinMonth: 1500, coinRatio: 2, rubPlusMonth: 399, rubPlusYear: 3990, coinPlusMonth: 3000 };
+const LIMITS = { rubMonth: [1, 10000], rubYear: [1, 10000], coinMonth: [1, 1_000_000], coinRatio: [0, 12], rubPlusMonth: [1, 20000], rubPlusYear: [1, 20000], coinPlusMonth: [1, 2_000_000] };
+const PACKAGES = {
+  sp_month: { months: 1, key: 'rubMonth', title: 'Support Pack на месяц' },
+  sp_year: { months: 12, key: 'rubYear', title: 'Support Pack на год' },
+  spp_month: { months: 1, key: 'rubPlusMonth', title: 'Support Pack+ на месяц', plus: true },
+  spp_year: { months: 12, key: 'rubPlusYear', title: 'Support Pack+ на год', plus: true }
+};
 
 async function settings() {
   const row = await db().PlatformSetting.findOne({ where: { key: 'support_pack' } });
@@ -43,6 +51,7 @@ async function setSettings(actorId, values = {}) {
 }
 
 const activeRow = (row, now = new Date()) => Boolean(row && new Date(row.until) > now);
+const plusRow = (row, now = new Date()) => Boolean(row?.plusUntil && new Date(row.plusUntil) > now && activeRow(row, now));
 
 /** { active, alumni, until, since, rubMonths, coinMonths, coinsLeft } — coinsLeft: months that may be paid with coins now. */
 async function status(userId, now = new Date()) {
@@ -50,27 +59,31 @@ async function status(userId, now = new Date()) {
   if (f) return fakeStatus(f, now);
   const row = userId ? await db().SupportPack.findOne({ where: { userId: String(userId) } }) : null;
   const s = await settings();
-  if (!row) return { active: false, alumni: false, until: null, since: null, rubMonths: 0, coinMonths: 0, coinsLeft: s.coinRatio ? 0 : Infinity };
+  if (!row) return { active: false, plus: false, alumni: false, until: null, plusUntil: null, since: null, rubMonths: 0, coinMonths: 0, coinsLeft: s.coinRatio ? 0 : Infinity };
   const coinsLeft = s.coinRatio ? Math.max(0, Math.floor(row.rubMonths / s.coinRatio) - row.coinMonths) : Infinity;
-  return { active: activeRow(row, now), alumni: !activeRow(row, now), until: row.until, since: row.startedAt, rubMonths: row.rubMonths, coinMonths: row.coinMonths, grantMonths: row.grantMonths, coinsLeft };
+  return { active: activeRow(row, now), plus: plusRow(row, now), alumni: !activeRow(row, now), until: row.until, plusUntil: plusRow(row, now) ? row.plusUntil : null, since: row.startedAt, rubMonths: row.rubMonths, coinMonths: row.coinMonths, grantMonths: row.grantMonths, coinsLeft };
 }
 function fakeStatus(f, now) {
   const at = (days) => new Date(now.getTime() + days * 86400000);
-  if (f === 'active') return { active: true, alumni: false, until: at(20), since: at(-40), rubMonths: 2, coinMonths: 0, grantMonths: 0, coinsLeft: 1, simulated: true };
-  if (f === 'alumni') return { active: false, alumni: true, until: at(-10), since: at(-70), rubMonths: 2, coinMonths: 0, grantMonths: 0, coinsLeft: 1, simulated: true };
-  return { active: false, alumni: false, until: null, since: null, rubMonths: 0, coinMonths: 0, grantMonths: 0, coinsLeft: 0, simulated: true };
+  if (f === 'active' || f === 'plus') return { active: true, plus: f === 'plus', alumni: false, until: at(20), plusUntil: f === 'plus' ? at(20) : null, since: at(-40), rubMonths: 2, coinMonths: 0, grantMonths: 0, coinsLeft: 1, simulated: true };
+  if (f === 'alumni') return { active: false, plus: false, alumni: true, until: at(-10), plusUntil: null, since: at(-70), rubMonths: 2, coinMonths: 0, grantMonths: 0, coinsLeft: 1, simulated: true };
+  return { active: false, plus: false, alumni: false, until: null, plusUntil: null, since: null, rubMonths: 0, coinMonths: 0, grantMonths: 0, coinsLeft: 0, simulated: true };
 }
-async function isActive(userId, now = new Date()) { if (forced()) return forced() === 'active'; return activeRow(await db().SupportPack.findOne({ where: { userId: String(userId) } }), now); }
-/** Map userId → 'active' | 'alumni' for many people at once (one query). */
+async function isActive(userId, now = new Date()) { if (forced()) return ['active', 'plus'].includes(forced()); return activeRow(await db().SupportPack.findOne({ where: { userId: String(userId) } }), now); }
+async function isPlus(userId, now = new Date()) { if (forced()) return forced() === 'plus'; return plusRow(await db().SupportPack.findOne({ where: { userId: String(userId) } }), now); }
+/** Map userId → 'plus' | 'active' | 'alumni' for many people at once (one query). */
 async function tiersOf(userIds, now = new Date()) {
   const ids = [...new Set(userIds.filter(Boolean).map(String))];
   if (forced()) return new Map(forced() === 'none' ? [] : ids.map((id) => [id, forced()]));
   const rows = ids.length ? await db().SupportPack.findAll({ where: { userId: { [Op.in]: ids } }, raw: true }) : [];
-  return new Map(rows.map((r) => [r.userId, activeRow(r, now) ? 'active' : 'alumni']));
+  return new Map(rows.map((r) => [r.userId, plusRow(r, now) ? 'plus' : activeRow(r, now) ? 'active' : 'alumni']));
 }
 
-/** Adds months (negative: takes them back, for a chargeback). Starts from now when it had ended. Inside `t` when given. */
-async function extend(userId, months, source, t = null, now = new Date()) {
+/**
+ * Adds months (negative: takes them back, for a chargeback). Starts from now when it had ended. Inside `t` when given.
+ * plus: the months are SP+ months — they extend Support Pack and SP+ together (SP+ never outlives Support Pack).
+ */
+async function extend(userId, months, source, t = null, now = new Date(), { plus = false } = {}) {
   const { SupportPack } = db();
   const m = Math.trunc(Number(months));
   if (!Number.isSafeInteger(m) || m === 0) throw new SupportError('Неверный срок.');
@@ -80,35 +93,42 @@ async function extend(userId, months, source, t = null, now = new Date()) {
   const was = row ? new Date(row.until) : null;
   if (!row) {
     if (m < 0) return null;
-    row = await SupportPack.create({ userId: String(userId), until: new Date(now.getTime() + m * MONTH), startedAt: now, [field]: m, lastSource: source }, { transaction: t });
+    const until = new Date(now.getTime() + m * MONTH);
+    row = await SupportPack.create({ userId: String(userId), until, plusUntil: plus ? until : null, startedAt: now, [field]: m, lastSource: source }, { transaction: t });
   } else {
     const base = m > 0 && was < now ? now : was;
-    await row.update({ until: new Date(base.getTime() + m * MONTH), [field]: Math.max(0, row[field] + m), lastSource: source, startedAt: m > 0 && was < now ? now : row.startedAt }, { transaction: t });
+    const fields = { until: new Date(base.getTime() + m * MONTH), [field]: Math.max(0, row[field] + m), lastSource: source, startedAt: m > 0 && was < now ? now : row.startedAt };
+    if (plus) {
+      const p = row.plusUntil ? new Date(row.plusUntil) : null;
+      const pBase = m > 0 && (!p || p < now) ? now : (p || now);
+      fields.plusUntil = new Date(Math.min(pBase.getTime() + m * MONTH, fields.until.getTime()));
+    } else if (m < 0 && row.plusUntil && new Date(row.plusUntil) > fields.until) fields.plusUntil = fields.until; // SP+ ends with Support Pack
+    await row.update(fields, { transaction: t });
   }
   return row;
 }
 
-/** One month for DARK Coins of the person's own wallet, when his months in rubles allow it. opKey: one form, one month. */
-async function buyWithCoins(userId, opKey) {
+/** One month for DARK Coins of the person's own wallet, when his months in rubles allow it. opKey: one form, one month. plus: of SP+. */
+async function buyWithCoins(userId, opKey, { plus = false } = {}) {
   const s = await settings();
   const st = await status(userId);
   if (!(st.coinsLeft >= 1)) throw new SupportError(s.coinRatio ? `За DARK Coins можно продлить один месяц на каждые ${s.coinRatio} мес., оплаченных рублями. Сейчас — нельзя.` : 'Продление за DARK Coins выключено.');
   const { inTransaction } = db();
   return inTransaction(async (t) => {
-    const { duplicate } = await coins().charge(String(userId), s.coinMonth, { kind: 'sp', opKey: `sp:${userId}:${opKey}`, note: 'Support Pack на месяц' }, t);
+    const { duplicate } = await coins().charge(String(userId), plus ? s.coinPlusMonth : s.coinMonth, { kind: 'sp', opKey: `sp:${userId}:${opKey}`, note: plus ? 'Support Pack+ на месяц' : 'Support Pack на месяц' }, t);
     if (duplicate) return { duplicate: true };
-    await extend(userId, 1, 'coins', t);
+    await extend(userId, 1, 'coins', t, new Date(), { plus });
     return { duplicate: false };
   });
 }
 
-/** The platform owner gives months (systematic recognition, a prize). */
-async function grant(actorId, userId, months) {
+/** The platform owner gives months (systematic recognition, a prize). plus: months of SP+. */
+async function grant(actorId, userId, months, { plus = false } = {}) {
   if (!coins().isPlatformOwner(actorId)) throw new SupportError('Это может только владелец платформы.');
   if (!/^\d{15,25}$/.test(String(userId || ''))) throw new SupportError('Неверный ID пользователя.');
   const m = Math.trunc(Number(months));
   if (!(m >= 1 && m <= 24)) throw new SupportError('Срок — от 1 до 24 месяцев.');
-  return extend(String(userId), m, 'grant');
+  return extend(String(userId), m, 'grant', null, new Date(), { plus });
 }
 
 /** For rubShop: what an order of Support Pack costs. */
@@ -120,5 +140,6 @@ async function quote(pkg) {
 }
 const isPackage = (key) => Boolean(PACKAGES[key]);
 const monthsOf = (key) => PACKAGES[key]?.months || 0;
+const isPlusPackage = (key) => Boolean(PACKAGES[key]?.plus);
 
-module.exports = { viewAs, SupportError, DEFAULTS, PACKAGES, RETURN_DAYS, MONTH, settings, setSettings, status, isActive, tiersOf, extend, buyWithCoins, grant, quote, isPackage, monthsOf };
+module.exports = { viewAs, SupportError, DEFAULTS, PACKAGES, RETURN_DAYS, MONTH, settings, setSettings, status, isActive, isPlus, tiersOf, extend, buyWithCoins, grant, quote, isPackage, isPlusPackage, monthsOf };

@@ -8,11 +8,11 @@
     <% const fmt = (n) => fmtNum(Number(n || 0)); const name = (id) => (id ? (users[id] || { name: id }).name : '—');
        const when = (d) => fmtDate(d, 'numYear');
        const KIND = { grant: 'Начисление', revoke: 'Списание', promo: 'Продвижение', daily: 'Ежедневный бонус', vote: 'Голос', join: 'Вход из каталога', quest: 'Задание', top: 'Топ недели', purchase: 'Покупка', refund: 'Возврат' };
-       const DONE = { 'paycheck-paid': 'Platega подтвердила оплату — монеты зачислены.', paycheck: 'Статус заказа сверен с Platega.', review: 'Решение по отзыву применено.', coins: 'Операция проведена.', dup: 'Эта операция уже была проведена — повтор ничего не изменил.', settings: 'Настройки сохранены.', pending: 'Решение по начислению принято.', frozen: 'Состояние кошелька изменено.', sp: 'Support Pack продлён.', moderated: 'Решение сохранено.', report: 'Жалоба закрыта.' };
+       const DONE = { 'paycheck-paid': 'Platega подтвердила оплату — монеты зачислены.', paycheck: 'Статус заказа сверен с Platega.', review: 'Решение по отзыву применено.', coins: 'Операция проведена.', dup: 'Эта операция уже была проведена — повтор ничего не изменил.', settings: 'Настройки сохранены.', pending: 'Решение по начислению принято.', frozen: 'Состояние кошелька изменено.', sp: 'Support Pack продлён.', sptag: 'Решение по SP-тегу сохранено.', moderated: 'Решение сохранено.', report: 'Жалоба закрыта.' };
        const STATE = { published: 'Опубликовано', pending: 'Ждёт проверки', hidden: 'Скрыто', blocked: 'Заблокировано' };
        const openReviews = badReviews.filter((r) => r.status !== 'hidden');
        const hiddenReviews = badReviews.filter((r) => r.status === 'hidden');
-       const queueN = pending.length + reports.length + openReviews.length;
+       const queueN = pending.length + reports.length + openReviews.length + spPending.length;
        const inbox = queueN + held.length;
        const limit = Number(earn.emissionPerDay) || 0;
        const pct = limit ? Math.min(100, Math.round((Number(emitted) || 0) / limit * 100)) : 0;
@@ -84,6 +84,22 @@
                 <% if (why.length) { %><small class="muted">Жалобы (<%= r.reports %>): <%= why.map((x) => x.reason).join(' · ') %></small><% } %>
               </div>
               <form method="post" action="/platform/reviews/<%= r.id %>" class="pf-btns"><button class="btn btn-secondary" type="submit" name="action" value="hide">Скрыть</button><button class="btn btn-secondary" type="submit" name="action" value="dismiss">Жалобы необоснованны</button></form>
+            </div>
+          <% }) %></div>
+        </div>
+      <% } %>
+
+      <% if (spPending.length) { %>
+        <div class="card pf-sec" id="sptags">
+          <h2>Новые SP-теги <span class="pf-count"><%= spPending.length %></span></h2>
+          <p class="hint pf-note">Владельцы с Support Pack+ тоже голосуют: тег принимается или отклоняется сам, когда голосов достаточно. Похожий тег лучше объединить с существующим.</p>
+          <div class="pf-rows"><% spPending.forEach((t) => { %>
+            <div class="pf-row">
+              <div class="pf-row-main"><b>#<%= t.name %></b><span><%= t.servers.map((x) => x.name).join(', ') || '—' %></span><small class="muted">Голоса: за <%= t.yes %>, против <%= t.no %> · предложен <%= when(t.createdAt) %></small></div>
+              <form method="post" action="/platform/sptags/<%= t.id %>" class="pf-decide">
+                <input type="text" name="into" maxlength="24" placeholder="Объединить с тегом" aria-label="Объединить с тегом" />
+                <span class="pf-btns"><button class="btn" type="submit" name="action" value="approve">Принять</button><button class="btn btn-secondary" type="submit" name="action" value="merge">Объединить</button><button class="btn btn-secondary pf-danger" type="submit" name="action" value="reject">Отклонить</button></span>
+              </form>
             </div>
           <% }) %></div>
         </div>
@@ -190,8 +206,8 @@
             <% if (spStatus) { const spDay = (d) => fmtDate(d, 'date'); %>
               <form method="post" action="/platform/support" class="pf-freeze pf-sp">
                 <input type="hidden" name="userId" value="<%= userId %>" />
-                <span class="muted">Support Pack: <%= spStatus.active ? 'действует до ' + spDay(spStatus.until) : (spStatus.alumni ? 'Support Alumni, закончился ' + spDay(spStatus.until) : 'нет') %>.</span>
-                <span class="pf-find-row"><input type="number" name="months" min="1" max="24" value="1" aria-label="Месяцев" /><button class="btn btn-secondary" type="submit">Подарить месяцы</button></span>
+                <span class="muted">Support Pack: <%= spStatus.active ? 'действует до ' + spDay(spStatus.until) : (spStatus.alumni ? 'Support Alumni, закончился ' + spDay(spStatus.until) : 'нет') %><%= spStatus.plus ? '; Support Pack+ до ' + spDay(spStatus.plusUntil) : '' %>.</span>
+                <span class="pf-find-row"><input type="number" name="months" min="1" max="24" value="1" aria-label="Месяцев" /><select name="plus" aria-label="Уровень"><option value="0">Support Pack</option><option value="1">Support Pack+</option></select><button class="btn btn-secondary" type="submit">Подарить месяцы</button></span>
               </form>
             <% } %>
           <% } else { %>
@@ -338,8 +354,8 @@
           </div>
           <div class="card pf-sec" id="sppack">
             <h2>Support Pack</h2>
-            <p class="hint pf-note">Подписка владельца сервера: продвижение до 90%, тарифы «Партнёр» и «Витрина», до шести категорий. Не продлевается сама. Месяц за DARK Coins — один на каждые N месяцев, оплаченных рублями (0 — без ограничения).</p>
-            <% [['rubMonth', 'Месяц', '₽', 10000, 1], ['rubYear', 'Год', '₽', 10000, 1], ['coinMonth', 'Месяц за DARK Coins', 'монет', 1000000, 1], ['coinRatio', 'Месяцев в рублях на месяц за монеты', 'мес.', 12, 0]].forEach(([k, label, unit, max, min]) => { %>
+            <p class="hint pf-note">Подписка владельца сервера: продвижение до 90%, тарифы «Партнёр» и «Витрина», до шести категорий, SP-теги. Support Pack+ — продвижение до 100%, до десяти категорий, наценка на показы, больше SP-тегов и голос за новые теги. Не продлевается сама. Месяц за DARK Coins — один на каждые N месяцев, оплаченных рублями (0 — без ограничения).</p>
+            <% [['rubMonth', 'Месяц', '₽', 10000, 1], ['rubYear', 'Год', '₽', 10000, 1], ['coinMonth', 'Месяц за DARK Coins', 'монет', 1000000, 1], ['coinRatio', 'Месяцев в рублях на месяц за монеты', 'мес.', 12, 0], ['rubPlusMonth', 'Support Pack+: месяц', '₽', 20000, 1], ['rubPlusYear', 'Support Pack+: год', '₽', 20000, 1], ['coinPlusMonth', 'Support Pack+: месяц за DARK Coins', 'монет', 2000000, 1]].forEach(([k, label, unit, max, min]) => { %>
               <label class="pf-field" for="sp_<%= k %>"><span><%= label %></span><span class="pf-input"><input id="sp_<%= k %>" type="number" name="sp_<%= k %>" min="<%= min %>" max="<%= max %>" value="<%= spSettings[k] %>" /><em><%= unit %></em></span></label>
             <% }) %>
           </div>

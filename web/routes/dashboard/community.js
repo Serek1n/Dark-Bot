@@ -20,7 +20,9 @@ router.get('/:guildId/community', ensureGuildAccess, async (req, res) => {
   const [channels, reviews] = await Promise.all([getGuildChannels(guildId), c ? cm().reviewsOf(c.id, { page: req.query.rpage, all: true }) : null]);
   const users = reviews ? await getUsers(reviews.items.map((r) => r.userId)).catch(() => ({})) : {};
   const ads = await require('../../../bot/modules/communityAds').overview(guildId);
-  res.render('dashboard/community', { guild, settings, c, stats, plat, balance, mine, serverBalance, serverLog, earn, pendingServer, key: coins().newKey(), C: cm(), active: 'community', ads, A: require('../../../bot/modules/communityAds'),
+  const SPT = require('../../../bot/modules/spTags');
+  const spTags = c ? await SPT.tagsOf(c.id) : [];
+  res.render('dashboard/community', { spTags, SPT, guild, settings, c, stats, plat, balance, mine, serverBalance, serverLog, earn, pendingServer, key: coins().newKey(), C: cm(), active: 'community', ads, A: require('../../../bot/modules/communityAds'),
     channels: channels.filter((ch) => ch.type === 0 || ch.type === 5), reviews, users, chart: require('../../utils/statChart').forLang(req.lang),
     error: req.query.err ? String(req.query.err).slice(0, 200) : null, done: req.query.done || null });
 });
@@ -70,6 +72,27 @@ router.post('/:guildId/community/ads', ensureGuildAccess, async (req, res) => {
     await A.savePlan(req.params.guildId, req.user?.id, req.body);
     res.redirect(page(req.params.guildId, 'done=ads') + '#ads');
   } catch (e) { if (!(e instanceof A.AdError)) throw e; res.redirect(page(req.params.guildId, `err=${encodeURIComponent(e.message)}`) + '#ads'); }
+});
+// SP-tags (bot/modules/spTags.js): propose / put on, stake the server's coins, take off
+const spt = () => require('../../../bot/modules/spTags');
+const spFail = (res, guildId, e) => { if (!(e instanceof spt().TagError) && !(e instanceof coins().CoinError)) throw e; res.redirect(page(guildId, `err=${encodeURIComponent(e.message)}`) + '#sptags'); };
+router.post('/:guildId/community/sptags', ensureGuildAccess, async (req, res) => {
+  try {
+    const { created, tag } = await spt().add(req.params.guildId, req.user?.id, req.body.name);
+    res.redirect(page(req.params.guildId, `done=${created || tag.status === 'pending' ? 'sptagwait' : 'sptag'}`) + '#sptags');
+  } catch (e) { spFail(res, req.params.guildId, e); }
+});
+router.post('/:guildId/community/sptags/:tagId/stake', ensureGuildAccess, async (req, res) => {
+  try {
+    const { duplicate } = await spt().stake(req.params.guildId, req.user?.id, req.params.tagId, req.body.amount, String(req.body.key || ''));
+    res.redirect(page(req.params.guildId, `done=${duplicate ? 'dup' : 'sptagstake'}`) + '#sptags');
+  } catch (e) { spFail(res, req.params.guildId, e); }
+});
+router.post('/:guildId/community/sptags/:tagId/remove', ensureGuildAccess, async (req, res) => {
+  try {
+    await spt().removeOwn(req.params.guildId, req.params.tagId);
+    res.redirect(page(req.params.guildId, 'done=sptagoff') + '#sptags');
+  } catch (e) { spFail(res, req.params.guildId, e); }
 });
 router.post('/:guildId/community/buy', ensureGuildAccess, async (req, res) => {
   try {

@@ -16,6 +16,9 @@ module.exports = (sequelize) => {
       buyFree: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
       buyBudget: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 }, // DARK Coins a day for paid shows
       credit: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 }, // exchange credit (DARK Coins' worth, not coins)
+      markup: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 }, // Support Pack+: % on top of the price of paid shows here (0–50)
+      bid: { type: DataTypes.INTEGER, allowNull: true }, // the most it pays for a join from a paid ad; null — the platform's price
+      shownPrices: { type: DataTypes.TEXT, allowNull: true }, // the prices of the paid ads of its last showcase, JSON { communityId: coins }
       starterGiven: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
       quality: { type: DataTypes.FLOAT, allowNull: true }, // Q of the plan, 0..1
       value: { type: DataTypes.FLOAT, allowNull: true }, // V of the server, 0..1
