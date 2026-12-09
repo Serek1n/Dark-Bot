@@ -32,6 +32,8 @@ module.exports = {
       if (verdict === 'tell') return interaction.reply({ embeds: [embeds.info('Слишком часто. Подождите несколько секунд и попробуйте снова.')], flags: MessageFlags.Ephemeral }).catch(() => {});
       if (verdict === 'drop') return;
     }
+    // /баланс and the other Russian copies run as their English commands (i18n/commandNames.js)
+    if (interaction.isChatInputCommand?.() || interaction.isAutocomplete?.()) require('../../i18n/commandNames').normalize(interaction, interaction.client.commands);
     if (interaction.isChatInputCommand() || interaction.isContextMenuCommand()) {
       const command = interaction.client.commands.get(interaction.commandName);
       if (!command) return;

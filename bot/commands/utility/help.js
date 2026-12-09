@@ -110,7 +110,7 @@ module.exports = {
     const settings = guildId ? await require('../../modules/leveling').getOrCreateSettings(guildId).catch(() => null) : null;
     const cards = helpFor({ commands: allCommands(interaction.client), settings, member: interaction.member });
     const embeds = cards.map((c, i) => toEmbed(c, i, cards.length));
-    embeds[embeds.length - 1].setFooter({ text: 'Показаны команды, которые доступны вам на этом сервере' });
+    embeds[embeds.length - 1].setFooter({ text: 'Показаны команды, которые доступны вам на этом сервере. Любую можно вызвать и по-русски: /баланс, /модерация, /помощь' });
     // Ephemeral: the list depends on who asks, and it keeps busy channels tidy.
     await interaction.reply({ embeds, flags: MessageFlags.Ephemeral });
   }

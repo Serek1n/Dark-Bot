@@ -7284,7 +7284,6 @@
  "Команды для всех": "Commands for everyone",
  "Модули, каналы, роли и тексты настраиваются в веб-панели: {0}": "Modules, channels, roles and texts are set up in the web panel: {0}",
  "Модули, каналы, роли и тексты настраиваются в веб-панели бота: войдите в неё через Discord.": "Modules, channels, roles and texts are set up in the bot's web panel: sign in with Discord.",
- "Показаны команды, которые доступны вам на этом сервере": "Showing the commands available to you on this server",
  "Бонусов пока нет: во всех каналах опыт начисляется по общим правилам.": "No boosts yet: every channel gives XP by the common rules.",
  "Простая⟦0⟧⟦1⟧Монеты, кристаллы, ⟦2⟧/daily⟦3⟧, ⟦4⟧/pay⟦5⟧ и магазин — без банка, сделок и событий.": "Simple⟦0⟧⟦1⟧Coins, crystals, ⟦2⟧/daily⟦3⟧, ⟦4⟧/pay⟦5⟧ and the shop — no bank, deals or events.",
  "Ответ на /mod видит только модератор, в канале его нет. Запись в журнал и сообщение участнику в ЛС отправляются как обычно": "Only the moderator sees the reply to /mod; nothing appears in the channel. The log entry and the member's DM are sent as usual",
@@ -7400,5 +7399,6 @@
  "Создаёт": "Creates",
  "[{\"f\":\"trig_channel\",\"t\":\"Канал\"},{\"f\":\"trig_category\",\"t\":\"Категория\"},{\"f\":\"trig_name\",\"t\":\"Имя комнаты\"},{\"f\":\"trig_limit\",\"t\":\"Лимит\",\"num\":true},{\"f\":\"trig_kind\",\"t\":\"Создаёт\"}]": "[{\"f\":\"trig_channel\",\"t\":\"Channel\"},{\"f\":\"trig_category\",\"t\":\"Category\"},{\"f\":\"trig_name\",\"t\":\"Room name\"},{\"f\":\"trig_limit\",\"t\":\"Limit\",\"num\":true},{\"f\":\"trig_kind\",\"t\":\"Creates\"}]",
  "Нет права создавать": "No right to create",
- "не больше {0} входов": "at most {0} joins"
+ "не больше {0} входов": "at most {0} joins",
+ "Показаны команды, которые доступны вам на этом сервере. Любую можно вызвать и по-русски: /баланс, /модерация, /помощь": "Showing the commands available to you on this server. Each also has a Russian name: /баланс, /модерация, /помощь"
 }

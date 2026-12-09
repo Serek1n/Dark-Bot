@@ -1,5 +1,30 @@
 [
  {
+  "bot": "3.52.0",
+  "panel": "3.78.0",
+  "date": "2026-12-09",
+  "botChanges": [
+   "Каждая слеш-команда есть и по-русски: /баланс рядом с /balance",
+   "Русские подкоманды и параметры: /модерация предупреждение участник причина",
+   "Пункты контекстного меню в русском Discord называются по-русски",
+   "/help подсказывает, что любую команду можно вызвать по-русски"
+  ],
+  "panelChanges": [
+   "README: как устроены русские и английские команды"
+  ],
+  "en": {
+   "botChanges": [
+    "Every slash command also has a Russian name: /баланс next to /balance",
+    "Russian subcommands and options: /модерация предупреждение участник причина",
+    "Context menu items have Russian names in the Russian Discord client",
+    "/help mentions that any command can be called by its Russian name"
+   ],
+   "panelChanges": [
+    "README: how the Russian and English commands work"
+   ]
+  }
+ },
+ {
   "bot": "3.51.0",
   "panel": "3.77.0",
   "date": "2026-12-09",
