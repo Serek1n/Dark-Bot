@@ -1,7 +1,8 @@
-// Russian names of the commands: each command, subcommand and option gets a Russian name (name_localizations.ru), so a
-// member whose Discord is in Russian sees only /баланс, the others only /balance — one set each, never both. Discord
-// sends the English names back whatever the member typed, so the commands themselves know only the English ones.
-// Context menus (Profile, Ban picture…) get Russian names the same way.
+// Russian names of the commands. Each server chooses in the panel («Язык команд»): auto — each command, subcommand and
+// option gets a Russian name (name_localizations.ru), so a member whose Discord is in Russian sees only /баланс, the
+// others only /balance, and Discord sends the English names back; ru or en — everyone on the server sees one language
+// (russianBase / englishBase), and Russian names that come back are turned into the English ones before the command runs
+// (normalize), so the commands themselves know only the English names. Context menus (Profile, Ban picture…) too.
 // Discord's rules for a name: lowercase, 1–32 letters, digits, «-» or «_».
 
 const COMMANDS = {
@@ -98,6 +99,73 @@ function localizeMenu(json) {
   return { ...json, name_localizations: { ...(json.name_localizations || {}), ru } };
 }
 
+// Russian name → English, per command: { en, names: Map(«ru path» → en name) }. Used on servers whose commands are
+// registered with Russian names (the «Язык команд» setting): Discord then sends the Russian names in the interaction.
+let reverse = null;
+function reverseOf(commands) {
+  const out = new Map();
+  for (const c of commands) {
+    const json = typeof c.data?.toJSON === 'function' ? c.data.toJSON() : c;
+    if (json.type === 2 || json.type === 3) { if (CONTEXT_MENUS[json.name]) out.set(CONTEXT_MENUS[json.name], { en: json.name, names: new Map() }); continue; }
+    const copy = russianCopy(json);
+    if (!copy) continue;
+    const names = new Map();
+    const walk = (en, ru, path) => (en || []).forEach((o, i) => { names.set([...path, ru[i].name].join('.'), o.name); walk(o.options, ru[i].options, [...path, ru[i].name]); });
+    walk(json.options, copy.options, []);
+    out.set(copy.name, { en: json.name, names });
+  }
+  return out;
+}
+
+/**
+ * The command came with Russian names: the interaction gets the English ones back (command, subcommands, options), so
+ * the command reads interaction.options.getUser('user') as always. Returns true when something was renamed.
+ */
+function normalize(interaction, commands) {
+  if (!interaction?.commandName || !/[^\x20-\x7e]/.test(interaction.commandName)) return false;
+  reverse = reverse || reverseOf([...commands.values()]);
+  const r = reverse.get(interaction.commandName);
+  if (!r) return false;
+  interaction.commandName = r.en;
+  if (typeof interaction.isContextMenuCommand === 'function' && interaction.isContextMenuCommand()) return true;
+  const rename = (list, path) => (list || []).map((o) => {
+    const key = [...path, o.name].join('.');
+    return { ...o, name: r.names.get(key) || o.name, ...(o.options ? { options: rename(o.options, [...path, o.name]) } : {}) };
+  });
+  const { CommandInteractionOptionResolver } = require('discord.js');
+  const data = rename(interaction.options?.data, []);
+  interaction.options = new CommandInteractionOptionResolver(interaction.client, data, interaction.options?.resolved);
+  return true;
+}
+const resetReverse = () => { reverse = null; };
+
+/** The command with Russian names for everyone (a server whose command language is Russian). */
+function russianBase(json) {
+  if (json.type === 2 || json.type === 3) {
+    const out = { ...json, name: CONTEXT_MENUS[json.name] || json.name };
+    delete out.name_localizations;
+    return out;
+  }
+  const out = russianCopy(json) || JSON.parse(JSON.stringify(json));
+  const strip = (o) => { delete o.name_localizations; delete o.description_localizations; (o.choices || []).forEach((c) => delete c.name_localizations); (o.options || []).forEach(strip); };
+  strip(out);
+  return out;
+}
+
+/** The command in English for everyone: the English texts (from localizeCommand's en-US) become the base ones. */
+function englishBase(json) {
+  const out = JSON.parse(JSON.stringify(json));
+  const lift = (o, key, locKey) => { const t = o[locKey]?.['en-US']; if (t) o[key] = t; delete o[locKey]; };
+  const walk = (o) => {
+    delete o.name_localizations;
+    lift(o, 'description', 'description_localizations');
+    (o.choices || []).forEach((c) => lift(c, 'name', 'name_localizations'));
+    (o.options || []).forEach(walk);
+  };
+  walk(out);
+  return out;
+}
+
 /** Every name valid for Discord, unique on its level? The problems found (for the tests). */
 function problems(commands) {
   const out = [];
@@ -121,4 +189,4 @@ function problems(commands) {
   return out;
 }
 
-module.exports = { COMMANDS, SUBCOMMANDS, OPTIONS, CONTEXT_MENUS, russianCopy, localizeNames, localizeMenu, problems };
+module.exports = { COMMANDS, SUBCOMMANDS, OPTIONS, CONTEXT_MENUS, russianCopy, localizeNames, localizeMenu, russianBase, englishBase, normalize, resetReverse, problems };

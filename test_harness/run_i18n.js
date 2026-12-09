@@ -138,7 +138,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     const { loadCommands } = require('../bot/handlers/loadCommands');
     const cmds = loadCommands();
     assert.deepStrictEqual(names.problems([...cmds.values()]), [], 'valid, unique names');
-    const bodies = require('../bot/modules/commandSync').commandBodies(cmds);
+    const bodies = require('../bot/modules/commandSync').guildBodies(cmds, 'auto');
     assert.strictEqual(bodies.length, cmds.size, 'each command once');
     assert(!bodies.some((b) => /[А-Яа-яЁё]/.test(b.name)), 'the names themselves stay English');
     const bal = bodies.find((b) => b.name === 'balance'); assert.strictEqual(bal.name_localizations.ru, 'баланс');
@@ -151,6 +151,74 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     // every command, subcommand and option has its Russian name
     const walk = (o, path) => { assert(o.name_localizations?.ru || o.name === 'id', 'no Russian name: ' + [...path, o.name].join(' ')); (o.options || []).filter((x) => x.type !== undefined).forEach((x) => walk(x, [...path, o.name])); };
     bodies.filter((b) => !b.type || b.type === 1).forEach((b) => walk(b, []));
+  });
+
+  await test('commands: the server chooses the command language — Russian or English for everyone, names come back English', async () => {
+    const names = require('../i18n/commandNames');
+    const sync = require('../bot/modules/commandSync');
+    const { loadCommands } = require('../bot/handlers/loadCommands');
+    const cmds = loadCommands();
+    const ru = sync.guildBodies(cmds, 'ru');
+    const en = sync.guildBodies(cmds, 'en');
+    assert.strictEqual(ru.length, cmds.size); assert.strictEqual(en.length, cmds.size);
+    const has = (o, key) => JSON.stringify(o).includes(`"${key}"`);
+    // ru: Russian names everywhere, no localizations (an English Discord sees the same)
+    assert(ru.some((b) => b.name === 'баланс') && !ru.some((b) => b.name === 'balance'));
+    assert(ru.some((b) => b.name === 'Профиль'), 'menus in Russian');
+    assert(!ru.some((b) => has(b, 'name_localizations') || has(b, 'description_localizations')), 'no localizations in ru');
+    // en: English names and descriptions, nothing Russian left in names or descriptions
+    const bal = en.find((b) => b.name === 'balance');
+    assert(bal && !/[А-Яа-яЁё]/.test(bal.description), 'English description: ' + bal.description);
+    assert(!en.some((b) => has(b, 'name_localizations')), 'no Russian names in en');
+    const cyr = []; const walk = (o, p) => { if (/[А-Яа-яЁё]/.test(o.name)) cyr.push(p + o.name); (o.options || []).forEach((x) => walk(x, p + o.name + ' ')); };
+    en.forEach((b) => walk(b, ''));
+    assert.deepStrictEqual(cyr, [], 'English names');
+    // no global-only fields on server commands; the global set is only the DM commands, for DMs
+    assert(![...ru, ...en].some((b) => b.contexts || b.integration_types));
+    const glob = sync.globalBodies(cmds);
+    assert(glob.length >= 1 && glob.every((b) => JSON.stringify(b.contexts) === '[1]'), 'global: DMs only');
+    // the interaction from a Russian server runs as the English command
+    names.resetReverse();
+    const { CommandInteractionOptionResolver } = require('discord.js');
+    const warnRu = ru.find((b) => b.name === names.COMMANDS.mod);
+    const sub = warnRu.options.find((o) => o.name === 'предупреждение');
+    const userOpt = sub.options.find((o) => o.name === 'участник');
+    const i = { commandName: warnRu.name, client: null, isContextMenuCommand: () => false,
+      options: new CommandInteractionOptionResolver(null, [{ name: sub.name, type: 1, options: [{ name: userOpt.name, type: 6, value: '42' }] }], {}) };
+    assert.strictEqual(names.normalize(i, cmds), true);
+    assert.strictEqual(i.commandName, 'mod');
+    assert.strictEqual(i.options.getSubcommand(), 'warn');
+    assert.strictEqual(i.options.get('user').value, '42');
+    const menu = { commandName: 'Профиль', isContextMenuCommand: () => true };
+    assert.strictEqual(names.normalize(menu, cmds), true); assert.strictEqual(menu.commandName, 'Profile');
+    const plain = { commandName: 'balance' }; assert.strictEqual(names.normalize(plain, cmds), false);
+  });
+
+  await test('commands: each server gets its set once, a changed language is sent again, others untouched', async () => {
+    const sync = require('../bot/modules/commandSync');
+    const fs = require('fs');
+    const { loadCommands } = require('../bot/handlers/loadCommands');
+    const saved = fs.existsSync(sync.file) ? fs.readFileSync(sync.file) : null;
+    try { fs.unlinkSync(sync.file); } catch { /* none */ }
+    const sent = {}; let globalSent = null;
+    const guild = (id) => ({ id, commands: { set: async (b) => { sent[id] = b; } } });
+    const client = { commands: loadCommands(), application: { commands: { set: async (b) => { globalSent = b; } } },
+      guilds: { cache: new Map([['cs1', guild('cs1')], ['cs2', guild('cs2')]]) } };
+    await db.GuildSettings.findOrCreate({ where: { guildId: 'cs1' } });
+    await db.GuildSettings.update({ commandLang: 'ru' }, { where: { guildId: 'cs1' } });
+    try {
+      assert.strictEqual(await sync.syncCommands(client, { spacing: 0 }), 3);
+      assert(sent.cs1.some((b) => b.name === 'баланс'), 'ru server'); assert(sent.cs2.some((b) => b.name === 'balance' && b.name_localizations?.ru), 'auto server');
+      assert(globalSent.length >= 1);
+      for (const k of Object.keys(sent)) delete sent[k]; globalSent = null;
+      assert.strictEqual(await sync.syncCommands(client, { spacing: 0 }), 0, 'nothing changed — nothing sent');
+      await db.GuildSettings.update({ commandLang: 'en' }, { where: { guildId: 'cs1' } });
+      assert.strictEqual(await sync.syncCommands(client, { spacing: 0 }), 1);
+      assert(sent.cs1 && !sent.cs2 && !globalSent, 'only the changed server');
+      assert(!sent.cs1.some((b) => b.name_localizations));
+    } finally {
+      if (saved) fs.writeFileSync(sync.file, saved); else try { fs.unlinkSync(sync.file); } catch { /* none */ }
+    }
   });
 
   // ---------- panel ----------
@@ -203,6 +271,12 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     const s = await db.GuildSettings.findByPk(G);
     assert(s.language === 'en' && s.welcomeMessage === 'Welcome, {user}, to **{server}**!' && s.crystalName === 'crystals', s.welcomeMessage);
     assert.strictEqual(i18n.langOf(G), 'en');
+    // the command language is saved with it; anything else falls back to «by Discord language»
+    await fetch(`${base}/dashboard/${G}/language`, { method: 'POST', body: new URLSearchParams({ language: 'en', commandLang: 'ru' }), redirect: 'manual' });
+    assert.strictEqual((await db.GuildSettings.findByPk(G)).commandLang, 'ru');
+    await fetch(`${base}/dashboard/${G}/language`, { method: 'POST', body: new URLSearchParams({ language: 'en', commandLang: 'xx' }), redirect: 'manual' });
+    assert.strictEqual((await db.GuildSettings.findByPk(G)).commandLang, 'auto');
+    assert((await get(`/dashboard/${G}/settings`)).text.includes('name="commandLang"'), 'the setting is on the page');
   });
 
   await test('panel: every English copy of a template compiles (a translated quote never breaks the code of a page)', async () => {

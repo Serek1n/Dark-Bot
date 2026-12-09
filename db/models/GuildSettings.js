@@ -37,6 +37,7 @@ module.exports = (sequelize) => {
       welcomeChannelId: { type: DataTypes.STRING, allowNull: true },
       timezone: { type: DataTypes.STRING, allowNull: true }, // the server's time zone (shared/zones.js); null: Moscow
       language: { type: DataTypes.STRING, defaultValue: 'auto' }, // the bot's language here: ru | en | auto (by the server's Discord language)
+      commandLang: { type: DataTypes.STRING, defaultValue: 'auto' }, // command names here: auto (each member's Discord language) | ru | en
       welcomeMessage: { type: DataTypes.STRING, defaultValue: 'Добро пожаловать, {user}, на сервере **{server}**!' },
       autoRoleId: { type: DataTypes.STRING, allowNull: true },
       welcomeEmbed: { type: DataTypes.TEXT, allowNull: true }, // message editor: the embed part (bot/utils/messageBuilder.js)

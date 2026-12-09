@@ -37,18 +37,25 @@ function allowed(member, perm) {
   try { return Boolean(member?.permissions?.has(BigInt(perm))); } catch { return false; }
 }
 
-/** The line of one command: «/name — what it does», or the menu item for a context command. */
-function lineOf(json) {
-  if (json.type === 2) return `«${json.name}» — в меню «Приложения» участника`;
-  if (json.type === 3) return `«${json.name}» — в меню «Приложения» сообщения`;
-  return `\`/${json.name}\` — ${json.description}`;
+/** The line of one command: «/name — what it does», or the menu item for a context command. ru: the Russian names. */
+function lineOf(json, ru) {
+  const N = require('../../../i18n/commandNames');
+  if (json.type === 2 || json.type === 3) {
+    const name = (ru && N.CONTEXT_MENUS[json.name]) || json.name;
+    return json.type === 2 ? `«${name}» — в меню «Приложения» участника` : `«${name}» — в меню «Приложения» сообщения`;
+  }
+  return `\`/${(ru && N.COMMANDS[json.name]) || json.name}\` — ${json.description}`;
 }
+
+/** Are the command names Russian for this member: the server's «Язык команд», or their Discord language. */
+const russianNames = (settings, locale) => (settings?.commandLang === 'ru' || settings?.commandLang === 'en' ? settings.commandLang === 'ru' : String(locale || '').startsWith('ru'));
 
 /**
  * The help for one member on one server: [{ audience, groups: [{ title, lines }] }], in the order of FEATURES, with
  * the commands that belong to no module in «Общее».
  */
-function helpFor({ commands, settings, member }) {
+function helpFor({ commands, settings, member, locale }) {
+  const ru = russianNames(settings, locale);
   const byFeature = new Map(FEATURES.map((f) => [f.key, []]));
   const other = [];
   const featureOf = new Map(FEATURES.flatMap((f) => [...f.commands, ...(f.contextCommands || [])].map((c) => [c, f])));
@@ -59,7 +66,7 @@ function helpFor({ commands, settings, member }) {
     if (!allowed(member, perm)) continue;
     const f = featureOf.get(name);
     if (f && !isEnabled(settings, f.key)) continue;
-    (f ? byFeature.get(f.key) : other).push({ audience: audienceOf(perm), line: lineOf(json), context: json.type === 2 || json.type === 3 });
+    (f ? byFeature.get(f.key) : other).push({ audience: audienceOf(perm), line: lineOf(json, ru), context: json.type === 2 || json.type === 3 });
   }
   const out = [];
   for (const audience of ['all', 'mod', 'setup']) {
@@ -108,9 +115,9 @@ module.exports = {
   async execute(interaction) {
     const guildId = interaction.guildId || interaction.guild?.id;
     const settings = guildId ? await require('../../modules/leveling').getOrCreateSettings(guildId).catch(() => null) : null;
-    const cards = helpFor({ commands: allCommands(interaction.client), settings, member: interaction.member });
+    const cards = helpFor({ commands: allCommands(interaction.client), settings, member: interaction.member, locale: interaction.locale });
     const embeds = cards.map((c, i) => toEmbed(c, i, cards.length));
-    embeds[embeds.length - 1].setFooter({ text: 'Показаны команды, которые доступны вам на этом сервере. Названия команд — на языке вашего Discord' });
+    embeds[embeds.length - 1].setFooter({ text: 'Показаны команды, которые доступны вам на этом сервере. Язык названий команд меняется в панели: Базовые настройки → Язык команд' });
     // Ephemeral: the list depends on who asks, and it keeps busy channels tidy.
     await interaction.reply({ embeds, flags: MessageFlags.Ephemeral });
   }

@@ -7400,5 +7400,8 @@
  "[{\"f\":\"trig_channel\",\"t\":\"Канал\"},{\"f\":\"trig_category\",\"t\":\"Категория\"},{\"f\":\"trig_name\",\"t\":\"Имя комнаты\"},{\"f\":\"trig_limit\",\"t\":\"Лимит\",\"num\":true},{\"f\":\"trig_kind\",\"t\":\"Создаёт\"}]": "[{\"f\":\"trig_channel\",\"t\":\"Channel\"},{\"f\":\"trig_category\",\"t\":\"Category\"},{\"f\":\"trig_name\",\"t\":\"Room name\"},{\"f\":\"trig_limit\",\"t\":\"Limit\",\"num\":true},{\"f\":\"trig_kind\",\"t\":\"Creates\"}]",
  "Нет права создавать": "No right to create",
  "не больше {0} входов": "at most {0} joins",
- "Показаны команды, которые доступны вам на этом сервере. Названия команд — на языке вашего Discord": "Showing the commands available to you on this server. Command names follow your Discord language"
+ "Показаны команды, которые доступны вам на этом сервере. Язык названий команд меняется в панели: Базовые настройки → Язык команд": "Showing the commands available to you on this server. The language of command names is set in the panel: Basic settings → Command language",
+ "Язык команд": "Command language",
+ "Как называются слэш-команды. «По языку Discord» — каждый участник видит названия на языке своего Discord: /баланс или /balance. «Русский» или «English» — все на сервере видят одни и те же названия. Discord обновляет список в течение пары минут": "What the slash commands are called. «By Discord language»: each member sees names in the language of their Discord, /баланс or /balance. «Русский» or «English»: everyone on the server sees the same names. Discord updates the list within a couple of minutes",
+ "По языку Discord": "By Discord language"
 }

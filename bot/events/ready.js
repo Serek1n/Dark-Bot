@@ -65,6 +65,7 @@ module.exports = {
     require('../modules/communityAds').start(); // «Обмен рекламой»: showcases in the hosts' channels, payments for joins
     require('../modules/telegramShop').startTelegramShop(); // DARK Coins for Telegram Stars (only with TELEGRAM_BOT_TOKEN)
     require('../modules/commandSync').syncCommands(client).catch((err) => logger.warn(`Commands were not registered: ${err.message}`)); // new commands appear without a manual step
+    require('../modules/commandSync').watch(client); // the command language chosen in the panel reaches Discord within a minute
     require('../modules/tempRooms').sweepTempRooms(client).catch(() => {}); // rooms that emptied while the bot was off
     require('../modules/giveaways').settleUnpaid?.(client).catch(() => {}); // prizes of giveaways that ended right before a stop
     require('../modules/shop').resumeDeliveries(client).catch(() => {}); // roles of purchases paid right before a stop

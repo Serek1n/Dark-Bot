@@ -20,6 +20,14 @@
             <option value="en" <%= settings.language === 'en' ? 'selected' : '' %>>English</option>
           </select></div>
         </div>
+        <div class="set-row">
+          <div class="set-text"><label for="commandLang">Язык команд</label><p class="set-help">Как называются слэш-команды. «По языку Discord» — каждый участник видит названия на языке своего Discord: /баланс или /balance. «Русский» или «English» — все на сервере видят одни и те же названия. Discord обновляет список в течение пары минут</p></div>
+          <div class="set-ctl"><select id="commandLang" name="commandLang">
+            <option value="auto" <%= (settings.commandLang || 'auto') === 'auto' ? 'selected' : '' %>>По языку Discord</option>
+            <option value="ru" <%= settings.commandLang === 'ru' ? 'selected' : '' %>>Русский</option>
+            <option value="en" <%= settings.commandLang === 'en' ? 'selected' : '' %>>English</option>
+          </select></div>
+        </div>
         <div class="set-actions"><button class="btn" type="submit">Сохранить язык</button></div>
       </form>
       <% const zone = Z.zoneOf(settings);

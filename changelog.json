@@ -1,5 +1,32 @@
 [
  {
+  "bot": "3.54.0",
+  "panel": "3.80.0",
+  "date": "2026-12-09",
+  "botChanges": [
+   "Язык команд выбирается для сервера: по языку Discord, русский или английский для всех.",
+   "Команды регистрируются на каждом сервере; в ЛС остаётся только /appeal.",
+   "Новый сервер получает команды сразу, смена языка в панели доходит за минуту.",
+   "Русские названия команд и параметров бот понимает как английские.",
+   "/help показывает названия команд на том языке, который видит участник."
+  ],
+  "panelChanges": [
+   "«Базовые настройки»: новая строка «Язык команд» рядом с языком бота."
+  ],
+  "en": {
+   "botChanges": [
+    "Command language is chosen per server: by Discord language, Russian or English for all.",
+    "Commands are registered on each server; only /appeal stays global, for DMs.",
+    "A new server gets commands at once; a language change in the panel applies in a minute.",
+    "Russian command and option names are understood as the English ones.",
+    "/help shows command names in the language the member sees."
+   ],
+   "panelChanges": [
+    "«Basic settings»: a new «Command language» row next to the bot language."
+   ]
+  }
+ },
+ {
   "bot": "3.53.0",
   "panel": "3.79.0",
   "date": "2026-12-09",

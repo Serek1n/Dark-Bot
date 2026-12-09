@@ -28,6 +28,8 @@ module.exports = [
       } catch (err) {
         logger.error('Guild create error:', err);
       }
+      // the commands live on each server: the new one gets its set at once, not at the next restart
+      require('../modules/commandSync').syncCommands(guild.client, { only: [guild.id] }).catch((err) => logger.warn(`Commands were not registered on ${guild.id}: ${err.message}`));
     }
   }
 ];

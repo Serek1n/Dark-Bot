@@ -79,8 +79,10 @@ router.post('/:guildId/language', ensureGuildAccess, async (req, res) => {
     const effective = lang === 'auto' ? null : lang;
     if (effective) require('../../../i18n/settings').switchDefaults(settings, effective);
     settings.language = lang;
-    await settings.save();
   }
+  // the command names: the bot picks the change up within a minute and registers this server's commands again
+  if (req.body.commandLang !== undefined) settings.commandLang = ['ru', 'en', 'auto'].includes(req.body.commandLang) ? req.body.commandLang : 'auto';
+  if (settings.changed()) await settings.save();
   res.redirect(saved(req.params.guildId, 'settings'));
 });
 
