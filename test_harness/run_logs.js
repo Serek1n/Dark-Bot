@@ -373,6 +373,80 @@ WebhookClient.prototype.send = capture;
     assert(!t.find((x) => x.includes('Роль удалена')).includes('Удалил'), 'a minute old entry is not used');
     assert(auditCalls <= 2, 'requests were shared: ' + auditCalls);
   });
+  await test('invites: created and deleted (who, uses, term); the join shows the invite and its maker', async () => {
+    await db.GuildSettings.update({ logDisabled: '[]' }, { where: { guildId: G } }); S.invalidate(G);
+    const tracker = require('../bot/modules/inviteTracker');
+    let list = [{ code: 'abc', uses: 2, maxUses: 0, maxAge: 0, inviterId: 'INV1', channelId: 'C1' }, { code: 'one', uses: 0, maxUses: 1, maxAge: 0, inviterId: 'INV2' }];
+    const g = guildWith({ vanityURLCode: null, invites: { fetch: async () => new Collection(list.map((i) => [i.code, { ...i }])) } });
+    assert(await tracker.prime(g), 'primed');
+    clear(); await sleep(1100);
+    const inv = { code: 'new1', guild: g, inviterId: 'ADM', channelId: 'C1', maxUses: 5, maxAge: 86400, temporary: false, uses: 0 };
+    await h('inviteCreate')(inv);
+    let e = text(to('server')[0].embed);
+    assert(e.includes('Создано приглашение') && e.includes('discord.gg/new1') && e.includes('<@ADM>') && e.includes('не больше 5') && e.includes('действует до'), 'created: ' + e);
+    list.push({ code: 'new1', uses: 0, maxUses: 5, maxAge: 86400, inviterId: 'ADM' });
+    // a join by «abc»: its count went up
+    list[0] = { ...list[0], uses: 3 };
+    clear(); await h('guildMemberAdd')(member({ guild: { ...g, memberCount: 5 } }));
+    e = text(to('members')[0].embed); assert(e.includes('discord.gg/abc') && e.includes('<@INV2>') === false && e.includes('<@INV1>') && e.includes('3-й вход'), 'join by abc: ' + e);
+    // a one-use invite disappears when used
+    list = list.filter((i) => i.code !== 'one');
+    clear(); await h('guildMemberAdd')(member({ guild: { ...g, memberCount: 6 } }));
+    e = text(to('members')[0].embed); assert(e.includes('discord.gg/one') && e.includes('<@INV2>'), 'used up: ' + e);
+    // nothing changed: unknown
+    clear(); await h('guildMemberAdd')(member({ guild: { ...g, memberCount: 7 } }));
+    assert(text(to('members')[0].embed).includes('не удалось определить'), 'unknown'); lastEmbedOk();
+    // deleted by a moderator
+    clear(); await sleep(1100); auditEntries = [entry(AE.InviteDelete, null, { executorId: 'MODI', changes: [{ key: 'code', old: 'new1' }] })];
+    await h('inviteDelete')({ code: 'new1', guild: g });
+    e = text(to('server')[0].embed); assert(e.includes('Приглашение удалено') && e.includes('<@ADM>') && e.includes('<@MODI>') && e.includes('из 5'), 'deleted: ' + e);
+    // the pure diff: two at once is unknown, the vanity address counts
+    const snap = (arr, vanity = null) => ({ invites: new Map(arr.map((i) => [i.code, i])), vanity });
+    assert(tracker.diff(snap([{ code: 'a', uses: 1 }, { code: 'b', uses: 1 }]), snap([{ code: 'a', uses: 2 }, { code: 'b', uses: 2 }])) === null, 'two at once');
+    assert(tracker.diff(snap([], 4), snap([], 5), 'myserver').vanity === true, 'vanity');
+    auditEntries = [];
+  });
+  await test('webhooks: created, renamed, deleted — with who; the bot\'s own webhooks are left out', async () => {
+    clear(); await sleep(1100);
+    const g = guildWith({ client: { user: { id: 'BOT' } } }); const chan = { id: 'C9', guild: g };
+    auditEntries = [entry(AE.WebhookCreate, 'W1', { executorId: 'ADMW', changes: [{ key: 'name', new: 'GitHub' }, { key: 'channel_id', new: 'C9' }] })];
+    await h('webhooksUpdate')(chan);
+    let e = text(to('server')[0].embed); assert(e.includes('Вебхук создан') && e.includes('GitHub') && e.includes('<#C9>') && e.includes('<@ADMW>'), 'created: ' + e);
+    clear(); await sleep(1100); auditEntries = [entry(AE.WebhookUpdate, 'W1', { executorId: 'ADMW', target: { channelId: 'C9', name: 'Hub' }, changes: [{ key: 'name', old: 'GitHub', new: 'Hub' }] })];
+    await h('webhooksUpdate')(chan); e = text(to('server')[0].embed); assert(e.includes('Вебхук изменён') && e.includes('GitHub → Hub'), 'renamed: ' + e);
+    clear(); await sleep(1100); auditEntries = [entry(AE.WebhookDelete, 'W1', { executorId: 'ADMW', changes: [{ key: 'name', old: 'Hub' }, { key: 'channel_id', old: 'C9' }] })];
+    await h('webhooksUpdate')(chan); assert(text(to('server')[0].embed).includes('Вебхук удалён'), 'deleted');
+    clear(); await sleep(1100); auditEntries = [entry(AE.WebhookCreate, 'W2', { executorId: 'BOT', changes: [{ key: 'channel_id', new: 'C9' }] })];
+    await h('webhooksUpdate')(chan); assert(!to('server').length, 'own webhook not logged'); lastEmbedOk(); auditEntries = [];
+  });
+  await test('integrations: a bot or a Twitch integration added and removed, with who', async () => {
+    clear(); await sleep(1100); const g = guildWith();
+    auditEntries = [entry(AE.IntegrationCreate, 'I1', { executorId: 'OWNI', changes: [{ key: 'name', new: 'MEE6' }, { key: 'type', new: 'discord' }] })];
+    await h('guildIntegrationsUpdate')(g);
+    const e = text(to('server')[0].embed); assert(e.includes('Добавлена интеграция') && e.includes('MEE6') && e.includes('приложение (бот)') && e.includes('<@OWNI>'), e);
+    clear(); await sleep(1100); auditEntries = [entry(AE.IntegrationDelete, 'I2', { executorId: 'OWNI', changes: [{ key: 'name', old: 'chan' }, { key: 'type', old: 'twitch' }] })];
+    await h('guildIntegrationsUpdate')(g); assert(text(to('server')[0].embed).includes('Удалена интеграция') && text(to('server')[0].embed).includes('Twitch'), 'removed'); auditEntries = [];
+  });
+  await test('threads and forum posts: created, deleted, archived, closed by someone; Discord\'s own archiving and the log forum are left out', async () => {
+    clear(); await sleep(1100); const g = guildWith();
+    const forum = { id: 'F1', type: ChannelType.GuildForum }; const text0 = { id: 'C1', type: ChannelType.GuildText };
+    const th = (o = {}) => ({ id: 'TH1', name: 'Вопрос', type: ChannelType.PublicThread, guild: g, parentId: 'F1', parent: forum, ownerId: 'AUTH', archived: false, locked: false, ...o });
+    await h('threadCreate')(th(), true);
+    let e = text(to('channels')[0].embed); assert(e.includes('Пост форума создан') && e.includes('<#TH1>') && e.includes('<@AUTH>'), 'post: ' + e);
+    clear(); await h('threadCreate')(th({ id: 'TH2', parentId: 'C1', parent: text0 }), true); assert(text(to('channels')[0].embed).includes('Ветка создана'), 'thread');
+    clear(); await h('threadCreate')(th(), false); assert(!sent.length, 'only new ones');
+    clear(); await h('threadCreate')(th({ id: T('voice'), parentId: FORUM }), true); assert(!sent.length, 'the log forum is not logged');
+    // archived by Discord (no audit entry): nothing; archived by a moderator: logged
+    clear(); auditEntries = []; await h('threadUpdate')(th(), th({ archived: true })); assert(!sent.length, 'auto-archive skipped');
+    clear(); await sleep(1100); auditEntries = [entry(AE.ThreadUpdate, 'TH1', { executorId: 'MODT' })];
+    await h('threadUpdate')(th(), th({ archived: true, locked: true }));
+    e = text(to('channels')[0].embed); assert(e.includes('закрыт') && e.includes('архивирован') && e.includes('<@MODT>'), 'archived+locked: ' + e);
+    clear(); await sleep(1100); auditEntries = [entry(AE.ThreadDelete, 'TH1', { executorId: 'MODD' })];
+    await h('threadDelete')(th()); e = text(to('channels')[0].embed); assert(e.includes('Пост форума удалён') && e.includes('<@MODD>'), 'deleted: ' + e);
+    clear(); await sleep(1100); auditEntries = [];
+    await h('threadUpdate')(th({ parentId: 'C1', parent: text0 }), th({ parentId: 'C1', parent: text0, name: 'Новое' }));
+    assert(text(to('channels')[0].embed).includes('Ветка переименована') && text(to('channels')[0].embed).includes('Новое'), 'renamed'); lastEmbedOk();
+  });
   await test('the invite permission list contains "View Audit Log"', async () => {
     const { PERMISSIONS } = require('../bot/utils/invite'); const { PermissionFlagsBits: F } = require('discord.js');
     assert(PERMISSIONS.includes(F.ViewAuditLog), 'audit permission');
@@ -393,10 +467,10 @@ WebhookClient.prototype.send = capture;
   await test('every log event is registered with discord.js (array export) and the intents are enabled', async () => {
     const { loadEvents } = require('../bot/handlers/loadEvents'); const names = [];
     loadEvents({ on: (n) => names.push(n), once: (n) => names.push(n) });
-    for (const n of ['messageCreate', 'messageUpdate', 'messageDelete', 'messageDeleteBulk', 'guildMemberAdd', 'guildMemberRemove', 'guildMemberUpdate', 'guildBanAdd', 'guildBanRemove', 'voiceStateUpdate', 'channelCreate', 'channelDelete', 'channelUpdate', 'roleCreate', 'roleDelete', 'roleUpdate', 'guildUpdate', 'emojiCreate', 'emojiDelete', 'emojiUpdate', 'stickerCreate', 'stickerDelete', 'stickerUpdate', 'guildScheduledEventCreate', 'guildScheduledEventUpdate', 'guildScheduledEventDelete', 'interactionCreate', 'clientReady'])
+    for (const n of ['messageCreate', 'messageUpdate', 'messageDelete', 'messageDeleteBulk', 'guildMemberAdd', 'guildMemberRemove', 'guildMemberUpdate', 'guildBanAdd', 'guildBanRemove', 'voiceStateUpdate', 'channelCreate', 'channelDelete', 'channelUpdate', 'roleCreate', 'roleDelete', 'roleUpdate', 'guildUpdate', 'emojiCreate', 'emojiDelete', 'emojiUpdate', 'stickerCreate', 'stickerDelete', 'stickerUpdate', 'guildScheduledEventCreate', 'guildScheduledEventUpdate', 'guildScheduledEventDelete', 'interactionCreate', 'clientReady', 'inviteCreate', 'inviteDelete', 'webhooksUpdate', 'guildIntegrationsUpdate', 'threadCreate', 'threadDelete', 'threadUpdate'])
       assert(names.includes(n), 'not registered: ' + n);
     const src = fs.readFileSync(path.join(__dirname, '..', 'bot', 'index.js'), 'utf8');
-    for (const i of ['GuildExpressions', 'GuildScheduledEvents', 'GuildModeration']) assert(src.includes(i), 'intent ' + i);
+    for (const i of ['GuildExpressions', 'GuildScheduledEvents', 'GuildModeration', 'GuildInvites', 'GuildWebhooks', 'GuildIntegrations']) assert(src.includes(i), 'intent ' + i);
   });
   results.forEach((r) => console.log(r.ok ? '✅' : '❌', r.l, r.ok ? '' : '\n   ' + r.e));
   console.log(`\nИтого: ${results.filter((r) => r.ok).length}/${results.length} прошли успешно`);

@@ -242,6 +242,46 @@ const { PermissionsBitField, PermissionFlagsBits: P, ButtonStyle } = require('di
     const spam = await db.VoiceRoomLog.count({ where: { guildId: 'vg-lim', action: 'spam' } });
     assert(spam === 1, 'the refused attempt is in the history');
   });
+  await test('roles: «Запрет» and «Только для» — no room, moved out of the creator at once, told why; moderators may always', async () => {
+    const R = (o) => JSON.stringify(o);
+    const { guild, made } = await makeJoin('vg-roles', { tempVoiceDenyRoles: R(['100000000000000777']), tempVoiceAllowRoles: R(['100000000000000888']), tempVoiceCooldownSec: 0 });
+    const joinAs = async (userId, roleIds, { mod = false } = {}) => {
+      const moves = []; const dms = [];
+      const member = { id: userId, displayName: 'N' + userId, user: { id: userId }, roles: { cache: new Map(roleIds.map((r) => [r, { id: r }])) }, permissions: { has: () => mod }, send: async (p) => { dms.push(p); } };
+      const newState = { guild, id: userId, member, channelId: 'JOIN', channel: { parentId: 'CAT', parent: null }, setChannel: async (c) => { moves.push(c ? c.id : null); } };
+      await vsu.execute({ guild, channelId: null }, newState);
+      return { moves, dms };
+    };
+    let r = await joinAs('UB', ['100000000000000777', '100000000000000888']);
+    assert(made.length === 0 && r.moves.join() === '', 'denied: kicked out of the creator, no room ' + r.moves);
+    r = await joinAs('UN', []);
+    assert(made.length === 0 && r.moves[0] === null, 'without the needed role: kicked out');
+    r = await joinAs('UA', ['100000000000000888']);
+    assert(made.length === 1 && r.moves[0], 'with the role: a room');
+    r = await joinAs('UM', ['100000000000000777'], { mod: true });
+    assert(made.length === 2, 'those who manage channels may always');
+    assert((await db.VoiceRoomLog.count({ where: { guildId: 'vg-roles', action: 'denied' } })) === 2, 'refusals in the history');
+    const vt = require('../bot/utils/voiceTriggers');
+    assert(vt.mayCreate({ tempVoiceDenyRoles: '[]', tempVoiceAllowRoles: '[]' }, { roles: { cache: new Map() } }) === null, 'no lists: everyone');
+  });
+  await test('stages: a trigger makes a stage room, its owner is its moderator, it goes live; without «Community» a voice room instead', async () => {
+    const { ChannelType } = require('discord.js');
+    const { guild, made, join } = await makeJoin('vg-stage', { tempVoiceKind: 'stage', tempVoiceCooldownSec: 0 });
+    const create = guild.channels.create; const started = [];
+    guild.channels.create = async (o) => { const ch = await create(o); ch.type = o.type; ch.createStageInstance = async (x) => { started.push(x.topic); }; return ch; };
+    await join('S1');
+    assert(made[0].type === ChannelType.GuildStageVoice, 'a stage');
+    const own = made[0].permissionOverwrites.find((x) => x.id === 'S1');
+    assert(own.allow.includes(P.MuteMembers) && own.allow.includes(P.MoveMembers), 'the owner manages speakers');
+    assert(started.length === 1 && started[0] === 'Комната NS1', 'started with the room name: ' + started);
+    // a server without «Community»: Discord refuses a stage
+    guild.channels.create = async (o) => { if (o.type === ChannelType.GuildStageVoice) throw new Error('Community required'); const ch = await create(o); ch.type = o.type; return ch; };
+    await join('S2');
+    assert(made[made.length - 1].type === ChannelType.GuildVoice, 'a voice room instead');
+    const vt = require('../bot/utils/voiceTriggers');
+    assert(vt.triggerFor({ tempVoiceJoinChannelId: 'J', tempVoiceKind: 'stage' }, 'J').kind === 'stage');
+    assert(vt.triggerFor({ tempVoiceJoinChannelId: 'J', tempVoiceTriggers: JSON.stringify([{ channelId: '100000000000000123', kind: 'stage' }]) }, '100000000000000123').kind === 'stage', 'extra trigger kind');
+  });
   await test('settings are remembered: the next room comes with the name, limit, bitrate, white and black list of last time', async () => {
     const w = await world({ settings: { tempVoiceJoinChannelId: 'JOIN', tempVoiceEnabled: true } });
     w.channel.setBitrate = async (b) => { w.channel.bitrate = b; };

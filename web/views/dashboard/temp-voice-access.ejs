@@ -34,6 +34,27 @@
           <p class="hint mt-0">Кнопки «Доверять» и «Забанить» на панели. Списки хранятся у каждого владельца — сейчас сохранены настройки у <b><%= prefs %></b> владельцев. Модераторов сервера забанить в комнате нельзя.</p>
           </div></div>
         </div>
+        <div class="card" id="who">
+          <h2>Кто может создавать комнаты</h2>
+          <% const roleIds = (t) => { try { const v = JSON.parse(t || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+             const denyIds = roleIds(settings.tempVoiceDenyRoles), allowIds = roleIds(settings.tempVoiceAllowRoles);
+             const pickRoles = roles.filter((r) => r.id !== guild.id && !r.managed); %>
+          <div class="fld">
+            <label>Запрет: эти роли не могут создавать комнаты</label>
+            <div class="pick" data-kind="roles">
+              <% if (!pickRoles.length) { %><span class="pick-empty">Ролей не найдено</span><% } %>
+              <% pickRoles.forEach((r) => { %><label><input type="checkbox" name="denyRoles" value="<%= r.id %>" <%= denyIds.includes(r.id) ? 'checked' : '' %> /><span><%= r.name %></span></label><% }) %>
+            </div>
+            <p class="hint">Например, роль «Запрет войсы». Такого участника бот сразу выкидывает из канала «Зайди, чтобы создать», чтобы он не занимал в нём место, и пишет ему в личные сообщения почему.</p>
+          </div>
+          <div class="fld">
+            <label>Только для ролей (необязательно)</label>
+            <div class="pick" data-kind="roles">
+              <% pickRoles.forEach((r) => { %><label><input type="checkbox" name="allowRoles" value="<%= r.id %>" <%= allowIds.includes(r.id) ? 'checked' : '' %> /><span><%= r.name %></span></label><% }) %>
+            </div>
+            <p class="hint">Если выбрать роли, создавать комнаты смогут только участники хотя бы с одной из них. Не выбрано — все. Запрет важнее. Люди с правом «Управлять каналами» могут всегда.</p>
+          </div>
+        </div>
         <button class="btn" type="submit">Сохранить</button>
       </form>
     </main>

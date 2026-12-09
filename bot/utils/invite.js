@@ -10,6 +10,8 @@ const PERMISSIONS = [
   F.ManageWebhooks, // log forum webhook
   F.KickMembers, F.BanMembers, F.ModerateMembers, // /mod
   F.ViewAuditLog, // who made a change, in the log forum
+  F.ManageGuild, // the server's invites: which one a member came by, in the log forum
+  F.MuteMembers, // temporary rooms as stages: their owner brings people up to speak
   F.Connect, F.Speak, F.MoveMembers // music and temporary voice rooms
 ];
 

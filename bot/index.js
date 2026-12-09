@@ -17,7 +17,11 @@ const client = new Client({
     // Only for the "Логи" forum (none of these is privileged): emoji, scheduled events, bans.
     GatewayIntentBits.GuildExpressions,
     GatewayIntentBits.GuildScheduledEvents,
-    GatewayIntentBits.GuildModeration
+    GatewayIntentBits.GuildModeration,
+    // invites (who made them, which one a member came by), webhooks, integrations — also for the «Логи» forum
+    GatewayIntentBits.GuildInvites,
+    GatewayIntentBits.GuildWebhooks,
+    GatewayIntentBits.GuildIntegrations
   ],
   partials: [Partials.Message, Partials.Channel, Partials.Reaction, Partials.GuildMember],
   // Default for every message: only user mentions ping. Text from outside (track titles, nicknames, feed titles) can't

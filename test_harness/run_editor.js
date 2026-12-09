@@ -138,7 +138,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
   await test('voice: an extra "join to create" channel has its own category, name and limit; empty ones fall back to the main', async () => {
     const vt = require('../bot/utils/voiceTriggers');
     const s = { tempVoiceJoinChannelId: V1, tempVoiceNameTemplate: 'Комната {user}', tempVoiceUserLimit: 0, tempVoiceTriggers: JSON.stringify([{ channelId: V2, categoryId: CAT, name: '', limit: 2 }, { channelId: 'bad' }]) };
-    assert.deepStrictEqual(vt.triggerFor(s, V2), { channelId: V2, categoryId: CAT, name: 'Комната {user}', limit: 2 });
+    assert.deepStrictEqual(vt.triggerFor(s, V2), { channelId: V2, categoryId: CAT, name: 'Комната {user}', limit: 2, kind: 'voice' });
     assert.strictEqual(vt.triggerFor(s, V1).limit, 0); assert.strictEqual(vt.triggerFor(s, 'other'), null);
     assert.strictEqual(vt.extraTriggers(s).length, 1, 'a bad row is dropped');
     assert(vt.hasTriggers({ tempVoiceTriggers: s.tempVoiceTriggers }) && !vt.hasTriggers({}));
@@ -199,7 +199,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     const loc = await fetch(base2 + '/temp-voice', { method: 'POST', body, redirect: 'manual' }).then((r) => r.headers.get('location'));
     assert(loc.includes('saved'));
     const s = await S();
-    assert.deepStrictEqual(JSON.parse(s.tempVoiceTriggers), [{ channelId: V2, categoryId: CAT, name: 'Дуо', limit: 2 }]);
+    assert.deepStrictEqual(JSON.parse(s.tempVoiceTriggers), [{ channelId: V2, categoryId: CAT, name: 'Дуо', limit: 2, kind: 'voice' }]);
     assert.strictEqual(s.tempVoiceUserLimit, 99, 'limit clamped');
     const page = await (await fetch(base2 + '/temp-voice-rooms')).text(); // the tab «Создание комнат» of «Временные голосовые»
     // a list (CollectionView): the saved row, and the template of a new one

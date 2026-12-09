@@ -87,6 +87,9 @@ module.exports = (sequelize) => {
       tempVoiceMaxRooms: { type: DataTypes.INTEGER, defaultValue: 0 },
       tempVoiceBitrate: { type: DataTypes.INTEGER, defaultValue: 0 }, // kbps for new rooms, 0 = Discord's default
       tempVoiceDefaultAccess: { type: DataTypes.STRING, defaultValue: 'open' },
+      tempVoiceDenyRoles: { type: DataTypes.TEXT, defaultValue: '[]' }, // members with one of these roles may not create rooms
+      tempVoiceAllowRoles: { type: DataTypes.TEXT, defaultValue: '[]' }, // not empty: only members with one of these may
+      tempVoiceKind: { type: DataTypes.STRING, defaultValue: 'voice' }, // the main trigger makes 'voice' rooms or 'stage' ones
       voiceRolesExclude: { type: DataTypes.TEXT, defaultValue: '[]' }, // voice channels where voice roles are not given
       appealsEnabled: { type: DataTypes.BOOLEAN, defaultValue: true },
       appealsChannelId: { type: DataTypes.STRING, allowNull: true }, // new appeals are announced here (else the mod log channel)

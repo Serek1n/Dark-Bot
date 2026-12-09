@@ -3,6 +3,7 @@
 const { ChannelType, PermissionsBitField } = require('discord.js');
 const { TempVoiceChannel } = require('../../db');
 const L = require('../modules/serverLog');
+const invites = require('../modules/inviteTracker');
 const A = require('../modules/audit');
 const perms = require('../utils/permissionNames');
 const logger = require('../utils/logger');
@@ -171,15 +172,24 @@ on('messageDeleteBulk', async (messages, channel) => {
 });
 
 // ============================== Members ==============================
+const inviteLine = (inv) => {
+  if (!inv) return 'не удалось определить';
+  if (inv.vanity) return `адрес сервера${inv.code ? ` discord.gg/${inv.code}` : ''}`;
+  return `discord.gg/${inv.code}${inv.inviterId ? ` · создал ${user(inv.inviterId)}` : ''}${inv.uses ? ` · ${inv.uses}-й вход по ней` : ''}`;
+};
 on('guildMemberAdd', async (member) => {
   const isBot = member.user.bot;
+  // which invite: looked at right away (the next join changes the counts), even before the log is built
+  const used = !isBot && (await L.isOn(member.guild.id, 'members')) ? invites.usedBy(member.guild) : null;
   await L.log(member.guild.id, 'members', async (base) => {
     const entry = isBot ? await A.find(member.guild, AE.BotAdd, (e) => e.targetId === member.id) : null;
+    const inv = used ? await used : null;
     return base(COLORS.create)
       .setTitle(isBot ? 'Добавлен бот' : 'Участник зашёл')
       .setThumbnail(member.user.displayAvatarURL?.() || null)
       .setDescription(`${user(member.id)} (${clip(member.user.username, 60)})`)
-      .addFields({ name: 'Аккаунт создан', value: ts(member.user.createdAt), inline: true }, { name: 'Участников', value: String(member.guild.memberCount ?? '?'), inline: true }, ...A.actorFields(entry, 'Добавил'));
+      .addFields({ name: 'Аккаунт создан', value: ts(member.user.createdAt), inline: true }, { name: 'Участников', value: String(member.guild.memberCount ?? '?'), inline: true },
+        ...(isBot ? [] : [{ name: 'Приглашение', value: inviteLine(inv) }]), ...A.actorFields(entry, 'Добавил'));
   });
 });
 
@@ -464,6 +474,115 @@ on('guildScheduledEventUpdate', async (oldEv, ev) => {
   });
 });
 
+// ============================== Invites, webhooks, integrations ("server") ==============================
+on('inviteCreate', async (invite) => {
+  if (!invite.guild) return;
+  invites.onCreate(invite);
+  await L.log(invite.guild.id, 'server', (base) => base(COLORS.create).setTitle('Создано приглашение')
+    .setDescription(`discord.gg/${invite.code}`)
+    .addFields(
+      { name: 'Создал', value: user(invite.inviterId || invite.inviter?.id), inline: true },
+      ...(invite.channelId ? [{ name: 'Канал', value: `<#${invite.channelId}>`, inline: true }] : []),
+      { name: 'Использований', value: invite.maxUses ? `не больше ${invite.maxUses} входов` : 'без ограничений', inline: true },
+      { name: 'Срок', value: invite.maxAge ? `действует до ${ts(Date.now() + invite.maxAge * 1000)}` : 'бессрочно', inline: true },
+      ...(invite.temporary ? [{ name: 'Временное участие', value: 'да: выйдя из голосового, участник будет удалён с сервера', inline: true }] : [])
+    ));
+});
+on('inviteDelete', async (invite) => {
+  if (!invite.guild) return;
+  const info = invites.onDelete(invite);
+  await L.log(invite.guild.id, 'server', async (base) => {
+    const entry = await A.find(invite.guild, AE.InviteDelete, (e) => (e.changes || []).some((c) => c.key === 'code' && (c.old === invite.code || c.new === invite.code)) || e.target?.code === invite.code, { wait: 800 });
+    const expired = !entry && info && ((info.expiresTimestamp && info.expiresTimestamp <= Date.now() + 5000) || (info.maxUses && info.uses >= info.maxUses));
+    return base(COLORS.delete).setTitle('Приглашение удалено').setDescription(`discord.gg/${invite.code}`)
+      .addFields(
+        ...(info?.inviterId ? [{ name: 'Создал', value: user(info.inviterId), inline: true }] : []),
+        ...(info ? [{ name: 'Использовано', value: `${info.uses}${info.maxUses ? ` из ${info.maxUses}` : ''}`, inline: true }] : []),
+        ...(entry ? A.actorFields(entry, 'Удалил') : [{ name: 'Удалил', value: expired ? 'никто: закончился срок или использования' : 'неизвестно', inline: true }])
+      );
+  });
+});
+
+const WEBHOOK = { [AE.WebhookCreate]: ['Вебхук создан', COLORS.create, 'Создал'], [AE.WebhookUpdate]: ['Вебхук изменён', COLORS.edit, 'Изменил'], [AE.WebhookDelete]: ['Вебхук удалён', COLORS.delete, 'Удалил'] };
+const changeOf = (entry, key) => (entry?.changes || []).find((c) => c.key === key);
+on('webhooksUpdate', async (channel) => {
+  if (!channel?.guild) return;
+  const guild = channel.guild;
+  await L.log(guild.id, 'server', async (base) => {
+    const touches = (e) => [e.target?.channelId, e.target?.channel_id, changeOf(e, 'channel_id')?.old, changeOf(e, 'channel_id')?.new].includes(channel.id);
+    const entry = await A.find(guild, [AE.WebhookCreate, AE.WebhookUpdate, AE.WebhookDelete], touches, { wait: 800 });
+    if (!entry || entry.executorId === guild.client.user?.id) return null; // unknown, or the bot's own (log forum, panels)
+    const [title, color, label] = WEBHOOK[entry.action];
+    const name = changeOf(entry, 'name')?.new ?? changeOf(entry, 'name')?.old ?? entry.target?.name ?? 'без названия';
+    const fields = [{ name: 'Вебхук', value: clip(name, 80), inline: true }, { name: 'Канал', value: `<#${channel.id}>`, inline: true }];
+    if (entry.action === AE.WebhookUpdate) {
+      const nm = changeOf(entry, 'name'); const ch = changeOf(entry, 'channel_id');
+      if (nm?.old && nm?.new) fields.push({ name: 'Название', value: `${clip(nm.old, 60)} → ${clip(nm.new, 60)}` });
+      if (ch?.old && ch?.new) fields.push({ name: 'Перенесён', value: `<#${ch.old}> → <#${ch.new}>` });
+      if (changeOf(entry, 'avatar_hash')) fields.push({ name: 'Аватар', value: 'изменён', inline: true });
+    }
+    return base(color).setTitle(title).addFields(...fields, ...A.actorFields(entry, label));
+  });
+});
+
+const INTEGRATION = { [AE.IntegrationCreate]: ['Добавлена интеграция', COLORS.create, 'Добавил'], [AE.IntegrationUpdate]: ['Интеграция изменена', COLORS.edit, 'Изменил'], [AE.IntegrationDelete]: ['Удалена интеграция', COLORS.delete, 'Удалил'] };
+const INTEGRATION_KIND = { discord: 'приложение (бот)', twitch: 'Twitch', youtube: 'YouTube', guild_subscription: 'подписки сервера' };
+on('guildIntegrationsUpdate', async (guild) => {
+  if (!guild) return;
+  await L.log(guild.id, 'server', async (base) => {
+    const entry = await A.find(guild, [AE.IntegrationCreate, AE.IntegrationUpdate, AE.IntegrationDelete], () => true, { wait: 800 });
+    if (!entry) return null;
+    const [title, color, label] = INTEGRATION[entry.action];
+    const name = changeOf(entry, 'name')?.new ?? changeOf(entry, 'name')?.old ?? entry.target?.name ?? 'без названия';
+    const kind = changeOf(entry, 'type')?.new ?? changeOf(entry, 'type')?.old ?? entry.target?.type;
+    return base(color).setTitle(title).addFields({ name: 'Название', value: clip(name, 80), inline: true }, ...(kind ? [{ name: 'Тип', value: INTEGRATION_KIND[kind] || String(kind), inline: true }] : []), ...A.actorFields(entry, label));
+  });
+});
+
+// ============================== Threads and forum posts ("channels") ==============================
+const FORUMS = new Set([ChannelType.GuildForum, ChannelType.GuildMedia]);
+const threadKind = (t) => (FORUMS.has(t.parent?.type) ? 'Пост форума' : t.type === ChannelType.PrivateThread ? 'Приватная ветка' : 'Ветка');
+const threadIgnored = async (thread) => {
+  const cfg = await L.getConfig(thread.guild.id);
+  if (!cfg) return true;
+  if (cfg.threadIds.has(thread.id) || (cfg.forumId && thread.parentId === cfg.forumId)) return true; // the log forum itself
+  return L.skipped(cfg, { channelId: thread.id, parentId: thread.parentId });
+};
+const threadFields = (t) => [{ name: threadKind(t), value: `<#${t.id}> (${clip(t.name, 80)})`, inline: true }, ...(t.parentId ? [{ name: 'Канал', value: `<#${t.parentId}>`, inline: true }] : [])];
+// a post and a branch are feminine and masculine in Russian: «создан» / «создана»
+const made = (t, m, f) => (FORUMS.has(t.parent?.type) ? m : f);
+on('threadCreate', async (thread, newlyCreated) => {
+  if (!newlyCreated || !thread.guild || (await threadIgnored(thread))) return;
+  await L.log(thread.guild.id, 'channels', (base) => base(COLORS.create).setTitle(`${threadKind(thread)} ${made(thread, 'создан', 'создана')}`)
+    .addFields(...threadFields(thread), ...(thread.ownerId ? [{ name: 'Автор', value: user(thread.ownerId), inline: true }] : [])));
+});
+on('threadDelete', async (thread) => {
+  if (!thread.guild || (await threadIgnored(thread))) return;
+  await L.log(thread.guild.id, 'channels', async (base) => {
+    const entry = await A.find(thread.guild, AE.ThreadDelete, (e) => e.targetId === thread.id);
+    return base(COLORS.delete).setTitle(`${threadKind(thread)} ${made(thread, 'удалён', 'удалена')}`)
+      .addFields({ name: 'Название', value: clip(thread.name, 100), inline: true }, ...(thread.parentId ? [{ name: 'Канал', value: `<#${thread.parentId}>`, inline: true }] : []), ...(thread.ownerId ? [{ name: 'Автор', value: user(thread.ownerId), inline: true }] : []), ...A.actorFields(entry, 'Удалил'));
+  });
+});
+on('threadUpdate', async (oldThread, thread) => {
+  if (!thread.guild || !oldThread) return;
+  const archived = oldThread.archived !== thread.archived; const locked = oldThread.locked !== thread.locked; const renamed = oldThread.name !== thread.name;
+  if (!archived && !locked && !renamed) return;
+  if (await threadIgnored(thread)) return;
+  await L.log(thread.guild.id, 'channels', async (base) => {
+    const entry = await A.find(thread.guild, AE.ThreadUpdate, (e) => e.targetId === thread.id, { wait: 500 });
+    // archived or opened by Discord itself (inactivity, a new message) — not an action of anyone: not logged
+    if ((archived || locked) && !renamed && !entry) return null;
+    const what = [];
+    if (locked) what.push(thread.locked ? made(thread, 'закрыт', 'закрыта') : made(thread, 'открыт', 'открыта'));
+    if (archived && entry) what.push(thread.archived ? made(thread, 'архивирован', 'архивирована') : made(thread, 'возвращён из архива', 'возвращена из архива'));
+    if (renamed) what.push(made(thread, 'переименован', 'переименована'));
+    const e = base(thread.archived || thread.locked ? COLORS.delete : COLORS.edit).setTitle(`${threadKind(thread)} ${what.join(', ')}`).addFields(...threadFields(thread));
+    if (renamed) e.addFields({ name: 'Было', value: clip(oldThread.name, 100), inline: true }, { name: 'Стало', value: clip(thread.name, 100), inline: true });
+    return e.addFields(...A.actorFields(entry, 'Изменил'));
+  });
+});
+
 // ============================== Member cache ==============================
 // A role / nickname / avatar change can only be compared with the old state when the member is cached.
 // After a restart the cache is empty, so members are loaded once for every guild that has the log forum.
@@ -473,8 +592,15 @@ const loaded = new Set();
 // minute — it waits, longer after each failure (5 min, 10, 20 … up to 6 h).
 const MEMBERS_CAP = 25_000;
 const failures = new Map(); // guildId -> { n, until }
+const primed = new Set(); // servers whose invites are read (once; then inviteCreate / inviteDelete keep them)
+function primeInvites(guild) {
+  if (primed.has(guild.id)) return;
+  primed.add(guild.id);
+  invites.prime(guild).then((ok) => { if (!ok) setTimeout(() => primed.delete(guild.id), 30 * 60_000).unref?.(); }).catch(() => primed.delete(guild.id));
+}
 async function loadMembersForLogs(client) {
   for (const guild of client.guilds.cache.values()) {
+    if (!primed.has(guild.id) && (await L.isOn(guild.id, 'members'))) primeInvites(guild); // which invite a member came by
     if (loaded.has(guild.id)) continue;
     const f = failures.get(guild.id);
     if (f && Date.now() < f.until) continue;
@@ -504,6 +630,7 @@ handlers.push({
   })
 });
 handlers.push({ name: 'guildCreate', execute: safe('guildCreate', async (guild) => loadMembersForLogs(guild.client)) });
+handlers.push({ name: 'guildDelete', execute: safe('guildDelete', async (guild) => { invites.forgetGuild(guild.id); primed.delete(guild.id); }) });
 
 module.exports = handlers;
 module.exports.loadMembersForLogs = loadMembersForLogs;

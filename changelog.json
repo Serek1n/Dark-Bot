@@ -1,5 +1,44 @@
 [
  {
+  "bot": "3.51.0",
+  "panel": "3.77.0",
+  "date": "2026-12-09",
+  "botChanges": [
+   "Журнал: создание и удаление приглашений — кто, сколько использований, срок",
+   "Журнал входа: по какому приглашению зашёл участник и кто его создал",
+   "Журнал: создание, изменение и удаление вебхуков с тем, кто это сделал",
+   "Журнал: ветки и посты форумов — создание, удаление, архивация, закрытие",
+   "Журнал: добавление и удаление ботов и интеграций (Twitch, YouTube)",
+   "Временные комнаты: роли с запретом и «только для ролей»",
+   "Без права создавать бот сразу выкидывает из канала создания и пишет почему",
+   "Временные комнаты могут быть трибунами: владелец выпускает говорить",
+   "Ссылка-приглашение бота просит «Управлять сервером» и «Отключать микрофон»"
+  ],
+  "panelChanges": [
+   "«Права доступа» войсов: кто может создавать комнаты — запрет и разрешение",
+   "«Каналы-создатели»: выбор, что создавать — голосовой канал или трибуну",
+   "История комнат: отказы «Нет права создавать»"
+  ],
+  "en": {
+   "botChanges": [
+    "Log: invites created and deleted — who, how many uses, how long",
+    "Join log: which invite a member came by and who created it",
+    "Log: webhooks created, changed and deleted, with who did it",
+    "Log: threads and forum posts — created, deleted, archived, locked",
+    "Log: bots and integrations (Twitch, YouTube) added and removed",
+    "Temporary rooms: banned roles and «only for roles»",
+    "Without the right to create, the bot moves you out of the creator and says why",
+    "Temporary rooms can be stages: the owner lets people speak",
+    "The bot's invite link asks for «Manage Server» and «Mute Members»"
+   ],
+   "panelChanges": [
+    "Voice «Access»: who can create rooms — ban and allow by role",
+    "«Creator channels»: choose what to create — a voice channel or a stage",
+    "Room history: «No right to create» refusals"
+   ]
+  }
+ },
+ {
   "bot": "3.50.1",
   "panel": "3.76.1",
   "date": "2026-12-09",

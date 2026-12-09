@@ -63,6 +63,15 @@ async function createRoomFor(newState, settings, trigger) {
   try {
     const room = require('./voiceRoom');
     const notify = (text) => require('./userData').sendOptionalDm(member, { content: `${text}\n— сервер **${guild.name}**` });
+    // roles: «Запрет» says no, «Только для» needs one of its roles; those who manage channels may always. The member is
+    // moved out of the trigger at once — otherwise he stays there and takes its only place.
+    const no = member.permissions?.has?.(P.ManageChannels) ? null : require('../utils/voiceTriggers').mayCreate(settings, member);
+    if (no) {
+      await newState.setChannel(null, 'Нет права создавать комнаты').catch(() => {});
+      await notify(no.why === 'deny' ? 'Вам запрещено создавать голосовые комнаты на этом сервере.' : 'Создавать голосовые комнаты на этом сервере могут только участники с определёнными ролями.');
+      await room.logRoom(guild.id, null, 'denied', { actorId: member.id, details: no.why === 'deny' ? 'роль с запретом' : 'нет нужной роли' });
+      return null;
+    }
     // his own room still exists: back into it, no second room
     const own = await TempVoiceChannel.findOne({ where: { guildId: guild.id, ownerId: member.id } });
     const ownChannel = own && (await guild.channels.fetch(own.channelId).catch(() => null));
@@ -93,18 +102,23 @@ async function createRoomFor(newState, settings, trigger) {
     const limit = pref?.userLimit ?? trigger.limit ?? 0;
     const banned = room.parseJson(pref?.banned, []).filter((id) => /^\d{15,25}$/.test(id) && id !== member.id).slice(0, 50);
     const trusted = room.parseJson(pref?.trusted, []).filter((id) => /^\d{15,25}$/.test(id) && id !== member.id && !banned.includes(id)).slice(0, 50);
-    const channel = await guild.channels.create({
-      name, type: ChannelType.GuildVoice, parent: trigger.categoryId || newState.channel.parentId,
+    const stage = trigger.kind === 'stage';
+    const makeRoom = (type) => guild.channels.create({
+      name, type, parent: trigger.categoryId || newState.channel.parentId,
       ...(limit ? { userLimit: Math.min(99, limit) } : {}), ...(kbps >= 8 ? { bitrate: kbps * 1000 } : {}), ...(pref?.region ? { rtcRegion: pref.region } : {}),
       // The category's rules, plus the owner: he can always see and enter his room, even when he closes it;
       // his white list may enter, his black list may not.
       permissionOverwrites: [
         ...(newState.channel.parent?.permissionOverwrites?.cache ? [...newState.channel.parent.permissionOverwrites.cache.values()] : []),
-        { id: member.id, allow: [P.ViewChannel, P.Connect, P.Speak] },
+        // a stage's owner is its moderator: brings people up to speak and moves them back to the audience
+        { id: member.id, allow: [P.ViewChannel, P.Connect, P.Speak, ...(type === ChannelType.GuildStageVoice ? [P.MuteMembers, P.MoveMembers, P.RequestToSpeak] : [])] },
         ...trusted.map((id) => ({ id, allow: [P.ViewChannel, P.Connect] })),
         ...banned.map((id) => ({ id, deny: [P.ViewChannel, P.Connect] }))
       ]
     });
+    // a stage needs a Community server: elsewhere the room is an ordinary voice one
+    let channel = stage ? await makeRoom(ChannelType.GuildStageVoice).catch((err) => { logger.warn(`Stage room in ${guild.id}: ${err.message}; a voice room instead`); return null; }) : null;
+    if (!channel) channel = await makeRoom(ChannelType.GuildVoice);
     const rec = await TempVoiceChannel.create({ guildId: guild.id, channelId: channel.id, ownerId: member.id });
     rememberTempRoom(channel.id);
     // The member may already have left the trigger channel: then the new room would stay empty forever.
@@ -115,9 +129,11 @@ async function createRoomFor(newState, settings, trigger) {
       forgetTempRoom(channel.id);
       return null;
     }
+    // the stage goes live with the room's name as its topic, so the owner can bring people up to speak
+    if (channel.type === ChannelType.GuildStageVoice) await channel.createStageInstance?.({ topic: name.slice(0, 120) }).catch((err) => logger.warn(`Stage start in ${guild.id}: ${err.message}`));
     const access = pref?.access || settings.tempVoiceDefaultAccess || 'open';
     if (access !== 'open' && room.ACCESS[access]) await room.setAccess({ guild, channel, rec, member }, access).catch(() => {});
-    await room.logRoom(guild.id, channel, 'create', { actorId: member.id, details: pref ? 'с сохранёнными настройками' : null });
+    await room.logRoom(guild.id, channel, 'create', { actorId: member.id, details: [channel.type === ChannelType.GuildStageVoice ? 'трибуна' : null, pref ? 'с сохранёнными настройками' : null].filter(Boolean).join(', ') || null });
     return channel;
   } finally { busy.delete(key); }
 }

@@ -11,7 +11,7 @@
         <p class="page-intro">Сколько комнат создают, кто чаще всего и что в них происходит. История хранит действия владельцев и бота.</p>
       </div>
       <% const g = '/dashboard/' + guild.id; %>
-      <% const LABEL = { create: 'Создана', empty: 'Удалена (пустая)', delete: 'Удалена владельцем', name: 'Переименована', limit: 'Лимит', access: 'Доступ', region: 'Регион', bitrate: 'Битрейт', invite: 'Приглашение', trust: 'Доверие', untrust: 'Снято доверие', ban: 'Бан', unban: 'Разбан', kick: 'Выгнан', transfer: 'Передана', claim: 'Забрана', autotransfer: 'Передана автоматически', spam: 'Слишком часто' };
+      <% const LABEL = { create: 'Создана', empty: 'Удалена (пустая)', delete: 'Удалена владельцем', name: 'Переименована', limit: 'Лимит', access: 'Доступ', region: 'Регион', bitrate: 'Битрейт', invite: 'Приглашение', trust: 'Доверие', untrust: 'Снято доверие', ban: 'Бан', unban: 'Разбан', kick: 'Выгнан', transfer: 'Передана', claim: 'Забрана', autotransfer: 'Передана автоматически', spam: 'Слишком часто', denied: 'Нет права создавать' };
          const name = (id) => (id ? (users[id] || { name: id }).name : 'бот');
          const when = (d) => fmtDate(d, 'num'); %>
       <div class="stat-row four">

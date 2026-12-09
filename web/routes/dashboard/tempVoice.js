@@ -44,6 +44,9 @@ router.post('/:guildId/temp-voice/access', ensureGuildAccess, async (req, res) =
   const settings = await getSettings(req.params.guildId);
   settings.tempVoiceOwnerPerms = JSON.stringify(Object.fromEntries(room().OWNER_PERMS.map(([k]) => [k, req.body[`perm_${k}`] === 'on'])));
   settings.tempVoiceDefaultAccess = room().ACCESS[req.body.tempVoiceDefaultAccess] ? req.body.tempVoiceDefaultAccess : 'open';
+  const roleList = (v) => JSON.stringify([...new Set([].concat(v ?? []).map(snowflake).filter(Boolean))].slice(0, 50));
+  settings.tempVoiceDenyRoles = roleList(req.body.denyRoles);
+  settings.tempVoiceAllowRoles = roleList(req.body.allowRoles);
   await settings.save();
   res.redirect(saved(req.params.guildId, 'temp-voice-access'));
 });
@@ -112,16 +115,17 @@ router.post('/:guildId/temp-voice', ensureGuildAccess, async (req, res) => {
   settings.tempVoiceCategoryId = snowflake(req.body.tempVoiceCategoryId);
   settings.tempVoiceNameTemplate = String(req.body.tempVoiceNameTemplate || '').trim().slice(0, 90) || settings.tempVoiceNameTemplate;
   settings.tempVoiceUserLimit = Math.max(0, Math.min(99, parseInt(req.body.tempVoiceUserLimit, 10) || 0));
+  settings.tempVoiceKind = req.body.tempVoiceKind === 'stage' ? 'stage' : 'voice';
   // More trigger channels: rows trig_channel[], trig_category[], trig_name[], trig_limit[] (an empty channel drops the row)
   const col = (k) => [].concat(req.body[k] ?? []);
-  const chs = col('trig_channel'), cats = col('trig_category'), names = col('trig_name'), limits = col('trig_limit');
+  const chs = col('trig_channel'), cats = col('trig_category'), names = col('trig_name'), limits = col('trig_limit'), kinds = col('trig_kind');
   const seen = new Set([settings.tempVoiceJoinChannelId].filter(Boolean));
   const extra = [];
   chs.forEach((c, i) => {
     const channelId = snowflake(c);
     if (!channelId || seen.has(channelId) || extra.length >= MAX_EXTRA) return;
     seen.add(channelId);
-    extra.push({ channelId, categoryId: snowflake(cats[i]) || null, name: String(names[i] || '').trim().slice(0, 90), limit: Math.max(0, Math.min(99, parseInt(limits[i], 10) || 0)) });
+    extra.push({ channelId, categoryId: snowflake(cats[i]) || null, name: String(names[i] || '').trim().slice(0, 90), limit: Math.max(0, Math.min(99, parseInt(limits[i], 10) || 0)), kind: kinds[i] === 'stage' ? 'stage' : 'voice' });
   });
   settings.tempVoiceTriggers = JSON.stringify(extra);
   await settings.save();

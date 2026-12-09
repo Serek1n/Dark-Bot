@@ -38,6 +38,7 @@ async function getConfig(guildId) {
         token: s.logWebhookToken,
         threads,
         threadIds: new Set(Object.values(threads)),
+        forumId: s.logForumChannelId,
         disabled: new Set(parseJson(s.logDisabled, [])),
         ignoreChannels: new Set(parseJson(s.logIgnoreChannels, [])),
         ignoreRoles: new Set(parseJson(s.logIgnoreRoles, [])),
