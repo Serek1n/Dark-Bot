@@ -6,7 +6,10 @@
 //    its fingerprints, made when it was removed (the message and its picture are gone by then).
 // 3. «Память примеров» (off by default): a picture marked «Запомнить как нарушение» / «Запомнить как нормальную» is kept as
 //    CLIP's 512 numbers; a new picture very close to one of them is removed or let through without the threshold.
-// The picture itself is kept only in memory, shrunk, for PREVIEW_MS — for «Посмотреть», shown to the moderator who asks.
+// 4. The AI learning channel (cfg.learnChannelId, optional): the questions go there instead of the mod-log. Everyone who
+//    sees the channel votes «Верно» / «Ошибка» and may look at the picture; the threshold moves only when a moderator
+//    approves one of the answers. Votes, approvals and follow-ups go to the learning log (cfg.learnLogChannelId).
+// The picture itself is kept only in memory, shrunk, for PREVIEW_MS — for «Посмотреть», shown to the one who asks.
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, PermissionFlagsBits, AttachmentBuilder } = require('discord.js');
 const { Op } = require('sequelize');
 const embeds = require('../utils/embeds');
@@ -30,7 +33,8 @@ const SIM = { bad: 0.92, ok: 0.9 }; // cosine of CLIP's numbers: from here two p
 const PER_HOUR = 30; // review messages per server an hour: a flood of removals doesn't flood the mod-log
 const CACHE_MS = 5 * 60_000;
 
-const ACTS = new Set(['ok', 'bad', 'show', 'ban', 'allow', 'membad', 'memok']);
+const ACTS = new Set(['ok', 'bad', 'vok', 'vbad', 'show', 'ban', 'allow', 'membad', 'memok']);
+const MOD_ACTS = new Set(['ok', 'bad', 'ban', 'allow', 'membad', 'memok']); // need «Управлять сообщениями»
 
 const round = (x) => Math.round(x * 1000) / 1000;
 const clampOff = (x) => Math.min(MAX_OFF, Math.max(MIN_OFF, round(x)));
@@ -153,43 +157,89 @@ function previewOf(id) {
 const doneOf = (ev) => new Set(String(ev.done || '').split(',').filter(Boolean));
 const pct = (x) => `${Math.round(Number(x) * 100)}%`;
 
-/** The message under a removed picture, for its state. Pure (besides discord.js builders). */
-function view(ev, { thresholdNow = null, memory = false } = {}) {
+const voteLine = (votes) => `Голоса участников: Верно — ${votes?.ok || 0} · Ошибка — ${votes?.bad || 0}`;
+
+/**
+ * The message under a removed picture, for its state. votes: { ok, bad } — given, the card is the one of the AI learning
+ * channel: members vote, moderators approve. Pure (besides discord.js builders).
+ */
+function view(ev, { thresholdNow = null, memory = false, votes = null } = {}) {
   const c = imageMod().CATEGORIES[ev.category];
   const done = doneOf(ev);
+  const community = Boolean(votes);
   const lines = [
     `Участник: <@${ev.userId}>${ev.channelId ? ` · канал <#${ev.channelId}>` : ''}`,
     `Причина: ${c?.reason || ev.category}`,
     `Уверенность нейросети: ${pct(ev.score)} при пороге ${pct(ev.threshold)}`
   ];
+  if (community) lines.push('', voteLine(votes));
   if (ev.verdict) {
-    lines.push('', `${ev.verdict === 'ok' ? '✅ Верно' : '❌ Ошибка'} — отметил(а) <@${ev.decidedBy}>.${thresholdNow != null ? ` Порог этой категории на сервере теперь ${pct(thresholdNow)}.` : ''}`);
+    lines.push('', `${ev.verdict === 'ok' ? '✅ Верно' : '❌ Ошибка'} — ${community ? 'утвердил(а)' : 'отметил(а)'} <@${ev.decidedBy}>.${thresholdNow != null ? ` Порог этой категории на сервере теперь ${pct(thresholdNow)}.` : ''}`);
     if (done.has('ban')) lines.push('Картинка и её копии добавлены в запрещённые.');
     if (done.has('allow')) lines.push('Картинка и её копии добавлены в разрешённые.');
     if (done.has('membad')) lines.push('Запомнено как нарушение: похожие картинки будут удаляться.');
     if (done.has('memok')) lines.push('Запомнено как нормальная: похожие картинки нейросеть пропустит.');
   }
   const embed = embeds.baseEmbed(ev.verdict === 'bad' ? embeds.COLORS.success : ev.verdict === 'ok' ? embeds.COLORS.danger : undefined)
-    .setTitle('ИИ удалил картинку — проверьте')
+    .setTitle(community && !ev.verdict ? 'ИИ удалил картинку — верно?' : 'ИИ удалил картинку — проверьте')
     .setDescription(lines.join('\n'));
-  if (!ev.verdict) embed.setFooter({ text: 'Ответ подстроит чувствительность этой категории на сервере. Кнопки — для тех, у кого есть право «Управлять сообщениями».' });
+  if (!ev.verdict) {
+    embed.setFooter({ text: community
+      ? 'Голосовать может каждый, кто видит канал. Порог меняется, когда модератор утвердит ответ.'
+      : 'Ответ подстроит чувствительность этой категории на сервере. Кнопки — для тех, у кого есть право «Управлять сообщениями».' });
+  }
   const b = (act, label, style, disabled = false) => new ButtonBuilder().setCustomId(`${PREFIX}${ev.id}:${act}`).setLabel(label).setStyle(style).setDisabled(disabled);
   const show = b('show', 'Посмотреть', ButtonStyle.Secondary);
-  let row;
-  if (!ev.verdict) {
-    row = [b('ok', 'Верно', ButtonStyle.Success), b('bad', 'Ошибка', ButtonStyle.Danger), show];
+  const rows = [];
+  if (!ev.verdict && community) {
+    rows.push([b('vok', 'Верно', ButtonStyle.Success), b('vbad', 'Ошибка', ButtonStyle.Danger), show]);
+    rows.push([b('ok', 'Утвердить «Верно»', ButtonStyle.Secondary), b('bad', 'Утвердить «Ошибка»', ButtonStyle.Secondary)]);
+  } else if (!ev.verdict) {
+    rows.push([b('ok', 'Верно', ButtonStyle.Success), b('bad', 'Ошибка', ButtonStyle.Danger), show]);
   } else if (ev.verdict === 'ok') {
-    row = [];
+    const row = [];
     if (ev.hashes) row.push(b('ban', done.has('ban') ? 'В запрете ✓' : 'Добавить в запрет картинок', ButtonStyle.Danger, done.has('ban')));
     if (memory && ev.emb) row.push(b('membad', done.has('membad') ? 'Запомнено ✓' : 'Запомнить как нарушение', ButtonStyle.Secondary, done.has('membad')));
     row.push(show);
+    rows.push(row);
   } else {
-    row = [];
+    const row = [];
     if (ev.hashes) row.push(b('allow', done.has('allow') ? 'Разрешена ✓' : 'Добавить в разрешённые', ButtonStyle.Success, done.has('allow')));
     if (memory && ev.emb) row.push(b('memok', done.has('memok') ? 'Запомнено ✓' : 'Запомнить как нормальную', ButtonStyle.Secondary, done.has('memok')));
     row.push(show);
+    rows.push(row);
   }
-  return { embeds: [embed], components: [new ActionRowBuilder().addComponents(...row)] };
+  return { embeds: [embed], components: rows.map((r) => new ActionRowBuilder().addComponents(...r)) };
+}
+
+/** Votes under one event: { ok, bad }. */
+async function votesOf(eventId) {
+  const rows = await db().ImageModVote.findAll({ where: { eventId }, attributes: ['vote'], raw: true });
+  const out = { ok: 0, bad: 0 };
+  for (const r of rows) if (r.vote in out) out[r.vote]++;
+  return out;
+}
+
+/** A line in the learning log (cfg.learnLogChannelId). Never throws. */
+async function learnLog(guild, cfg, { title, lines, color, url = null }) {
+  try {
+    if (!cfg?.learnLogChannelId || !guild) return false;
+    const ch = await guild.channels.fetch(cfg.learnLogChannelId).catch(() => null);
+    if (!ch?.isTextBased?.()) return false;
+    const e = embeds.baseEmbed(color).setTitle(title).setDescription([...lines, ...(url ? [`[К проверке](${url})`] : [])].join('\n'));
+    return Boolean(await ch.send({ embeds: [e], allowedMentions: { parse: [] } }).catch(() => null));
+  } catch { return false; }
+}
+
+/** For the panel: the latest questions with their votes and answers. */
+async function journal(guildId, limit = 20) {
+  const { ImageModEvent, ImageModVote } = db();
+  const evs = await ImageModEvent.findAll({ where: { guildId }, order: [['id', 'DESC']], limit, attributes: ['id', 'userId', 'category', 'score', 'verdict', 'decidedBy', 'done', 'createdAt'], raw: true });
+  if (!evs.length) return [];
+  const votes = await ImageModVote.findAll({ where: { eventId: { [Op.in]: evs.map((e) => e.id) } }, attributes: ['eventId', 'vote'], raw: true });
+  const by = {};
+  for (const v of votes) { const o = (by[v.eventId] ||= { ok: 0, bad: 0 }); if (v.vote in o) o[v.vote]++; }
+  return evs.map((e) => ({ ...e, votes: by[e.id] || { ok: 0, bad: 0 }, done: String(e.done || '').split(',').filter(Boolean) }));
 }
 
 const hourly = new Map(); // guildId → { hour, n }
@@ -205,7 +255,9 @@ let lastPurge = 0;
 async function purge(now = Date.now()) {
   if (now - lastPurge < 3600_000) return 0;
   lastPurge = now;
-  return db().ImageModEvent.destroy({ where: { createdAt: { [Op.lt]: new Date(now - KEEP_MS) } } }).catch(() => 0);
+  const where = { createdAt: { [Op.lt]: new Date(now - KEEP_MS) } };
+  await db().ImageModVote.destroy({ where }).catch(() => 0);
+  return db().ImageModEvent.destroy({ where }).catch(() => 0);
 }
 
 /**
@@ -225,6 +277,12 @@ async function record({ message, settings, cfg, v, threshold, buf, emb = null })
       threshold, hashes: fp?.length ? fp.join(':') : null, emb: cfg.memory && emb ? toB64(emb) : null
     });
     keepPreview(ev.id, await shrink(buf));
+    if (cfg.learnChannelId) { // the AI learning channel: only there
+      const ch = await guild.channels.fetch(cfg.learnChannelId).catch(() => null);
+      const payload = view(ev, { memory: Boolean(cfg.memory), votes: { ok: 0, bad: 0 } });
+      if (ch?.isTextBased?.() && (await ch.send({ ...payload, allowedMentions: { parse: [] } }).catch(() => null))) return ev;
+      logger.warn(`Image learning: the AI channel ${cfg.learnChannelId} of ${guild.id} is unavailable, posting to the mod-log`);
+    }
     const payload = view(ev, { memory: Boolean(cfg.memory) });
     if (settings?.modLogChannelId) {
       const ch = await guild.channels.fetch(settings.modLogChannelId).catch(() => null);
@@ -250,20 +308,44 @@ async function thresholdNow(guildId, category) {
 
 const isLearnButton = (i) => Boolean(i.isButton?.() && String(i.customId || '').startsWith(PREFIX));
 
+const VERDICT = { ok: '✅ Верно', bad: '❌ Ошибка' };
+const msgUrl = (i) => (i.message?.id ? `https://discord.com/channels/${i.guildId}/${i.channelId}/${i.message.id}` : null);
+const evLine = (ev) => `Проверка №${ev.id} · ${imageMod().CATEGORIES[ev.category]?.reason || ev.category} · ${pct(ev.score)}`;
+
 async function handleLearnButton(interaction) {
   const [, idStr, act] = String(interaction.customId).split(':');
   const id = Number(idStr) || 0;
   const tell = (text, kind = 'error') => interaction.reply({ embeds: [embeds[kind](text)], flags: MessageFlags.Ephemeral });
   if (!interaction.inGuild?.() || !ACTS.has(act)) return null;
-  if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageMessages)) return tell('Отвечать могут те, у кого есть право «Управлять сообщениями».');
-  const { ImageModEvent } = db();
+  const isMod = Boolean(interaction.memberPermissions?.has(PermissionFlagsBits.ManageMessages));
+  const cfg0 = await imagesCfg(interaction.guildId);
+  const inChannel = Boolean(cfg0.learnChannelId && interaction.channelId === cfg0.learnChannelId);
+  if (!isMod && (MOD_ACTS.has(act) || !inChannel)) {
+    return tell(inChannel ? 'Утверждать ответ могут те, у кого есть право «Управлять сообщениями». Проголосуйте кнопками «Верно» или «Ошибка».' : 'Отвечать могут те, у кого есть право «Управлять сообщениями».');
+  }
+  const { ImageModEvent, ImageModVote } = db();
   const ev = await ImageModEvent.findOne({ where: { id, guildId: interaction.guildId } });
   if (!ev) return tell('Эта проверка устарела: ответы ждут 14 дней.', 'info');
+  const votes = inChannel ? await votesOf(ev.id) : null;
+  const log = (title, lines, color) => learnLog(interaction.guild, cfg0, { title, lines: [evLine(ev), ...lines], color, url: msgUrl(interaction) });
 
   if (act === 'show') {
+    // 18+ is shown to members only in a channel Discord marks age-restricted
+    if (!isMod && ev.category === 'sexual' && !interaction.channel?.nsfw) return tell('Картинки 18+ участникам показываются, только если канал обучения отмечен в Discord как 18+.', 'info');
     const buf = previewOf(ev.id);
     if (!buf) return tell('Картинки уже нет: бот держит её в памяти 6 часов и никуда не сохраняет.', 'info');
     return interaction.reply({ content: 'Удалённая картинка — видна только вам.', files: [new AttachmentBuilder(buf, { name: 'SPOILER_picture.jpg' })], flags: MessageFlags.Ephemeral });
+  }
+
+  if (act === 'vok' || act === 'vbad') {
+    if (ev.verdict) return tell('Модератор уже утвердил ответ — голосование закрыто.', 'info');
+    const vote = act === 'vok' ? 'ok' : 'bad';
+    const old = await ImageModVote.findOne({ where: { eventId: ev.id, userId: interaction.user.id } });
+    if (old?.vote === vote) return tell('Ваш голос уже учтён.', 'info');
+    if (old) { old.vote = vote; await old.save(); } else await ImageModVote.create({ eventId: ev.id, guildId: ev.guildId, userId: interaction.user.id, vote });
+    const now = await votesOf(ev.id);
+    log(old ? 'Голос изменён' : 'Голос', [`<@${interaction.user.id}>: ${VERDICT[vote]}`, voteLine(now)]);
+    return interaction.update(view(ev, { memory: Boolean(cfg0.memory), votes: now }));
   }
 
   if (act === 'ok' || act === 'bad') {
@@ -273,7 +355,8 @@ async function handleLearnButton(interaction) {
     await ev.reload();
     const { cfg, now } = await thresholdNow(ev.guildId, ev.category);
     logger.info(`Image learning: ${act} on ${ev.category} in ${ev.guildId} by ${interaction.user.id}`);
-    return interaction.update(view(ev, { thresholdNow: now, memory: Boolean(cfg.memory) }));
+    log('Ответ утверждён', [`${VERDICT[act]} — <@${interaction.user.id}>`, ...(votes ? [voteLine(votes)] : []), `Порог категории теперь ${pct(now)}`], act === 'bad' ? embeds.COLORS.success : embeds.COLORS.danger);
+    return interaction.update(view(ev, { thresholdNow: now, memory: Boolean(cfg.memory), votes }));
   }
 
   if (!ev.verdict) return tell('Сначала ответьте «Верно» или «Ошибка».', 'info');
@@ -293,11 +376,12 @@ async function handleLearnButton(interaction) {
   done.add(act);
   ev.done = [...done].join(',');
   await ev.save();
-  return interaction.update(view(ev, { thresholdNow: now, memory: Boolean(cfg.memory) }));
+  log({ ban: 'Добавлена в запрещённые', allow: 'Добавлена в разрешённые', membad: 'Запомнена как нарушение', memok: 'Запомнена как нормальная' }[act], [`<@${interaction.user.id}>`]);
+  return interaction.update(view(ev, { thresholdNow: now, memory: Boolean(cfg.memory), votes }));
 }
 
 module.exports = {
-  offsets, adjust, reset, table, examples, nearest, remember, forget, counts, hitExample, record, view, previewOf,
+  offsets, adjust, reset, table, examples, nearest, remember, forget, counts, hitExample, record, view, previewOf, votesOf, journal,
   isLearnButton, handleLearnButton, nextOffset, toB64, fromB64,
   STEP_BAD, STEP_OK, MIN_OFF, MAX_OFF, EXAMPLES_MAX, SIM, PREFIX,
   _test: { previews, keepPreview, hourly, takeSlot, calibCache, memCache, resetPurge: () => { lastPurge = 0; }, purge }

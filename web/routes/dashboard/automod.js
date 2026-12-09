@@ -1,6 +1,6 @@
 const express = require('express');
 const { ensureGuildAccess } = require('../../middleware/ensureGuildAccess');
-const { getGuildChannels, getGuildRoles, getGuild } = require('../../discordApi');
+const { getGuildChannels, getGuildRoles, getGuild, getUsers } = require('../../discordApi');
 const { clampInt, parseWords, snowflake, saved, getSettings } = require('../../utils/common');
 
 const { FILTERS, ACTIONS } = require('../../../bot/modules/automod');
@@ -15,6 +15,8 @@ const router = express.Router();
 router.get('/:guildId/automod', ensureGuildAccess, async (req, res) => {
   const [guild, settings, channels, roles, banned, allowed, memCounts] = await Promise.all([getGuild(req.params.guildId), getSettings(req.params.guildId), getGuildChannels(req.params.guildId), getGuildRoles(req.params.guildId), imageBans.list(req.params.guildId), imageBans.list(req.params.guildId, 'allow'), imageLearn.counts(req.params.guildId)]);
   const imgCfg = mc.read(settings, 'images');
+  const learnJournal = await imageLearn.journal(req.params.guildId, 15);
+  const learnUsers = learnJournal.length ? await getUsers([...new Set(learnJournal.map((e) => e.decidedBy).filter(Boolean))]).catch(() => ({})) : {};
   res.render('dashboard/automod', {
     guild, settings, channels, roles,
     bannedWords: parseWords(settings.automodBannedWords),
@@ -24,6 +26,7 @@ router.get('/:guildId/automod', ensureGuildAccess, async (req, res) => {
     filters: FILTERS, ruleCfg: (() => { try { const v = JSON.parse(settings.automodRules || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; } })(),
     imgCfg, imgStatus: imageMod.status(),
     learnTable: await imageLearn.table(req.params.guildId, imgCfg), memCounts, memMax: imageLearn.EXAMPLES_MAX,
+    learnJournal, learnUsers,
     learnStep: { bad: imageLearn.STEP_BAD, ok: imageLearn.STEP_OK, min: imageLearn.MIN_OFF, max: imageLearn.MAX_OFF },
     banned, allowed, bannedMax: imageBans.MAX_PER_GUILD,
     active: 'automod'
@@ -74,7 +77,8 @@ router.post('/:guildId/automod', ensureGuildAccess, async (req, res) => {
     enabled: img.img_enabled === 'on', sexual: img.img_sexual === 'on', suggestive: img.img_suggestive === 'on', extremism: img.img_extremism === 'on', violence: img.img_violence === 'on', selfHarm: img.img_selfHarm === 'on',
     level: ['soft', 'normal', 'strict'].includes(img.img_level) ? img.img_level : 'normal',
     allowNsfwChannels: img.img_allowNsfw === 'on', links: img.img_links === 'on', text: img.img_text === 'on',
-    learn: img.img_learn === 'on', memory: img.img_memory === 'on'
+    learn: img.img_learn === 'on', memory: img.img_memory === 'on',
+    learnChannelId: snowflake(img.img_learnChannel) || null, learnLogChannelId: snowflake(img.img_learnLog) || null
   });
   // the downloaded models (CLIP: symbols, gore, self-harm; the ViT: the second opinion on 18+) are fetched now, not with the first picture
   const imgNow = mc.read(settings, 'images');

@@ -137,7 +137,9 @@ const SPECS = {
       allowNsfwChannels: { type: 'bool', def: true }, // 18+ is allowed in channels marked age-restricted
       links: { type: 'bool', def: false }, // also the pictures of link previews (Discord shows them a moment later)
       learn: { type: 'bool', def: true }, // «Верно» / «Ошибка» under each removal; the answers move the thresholds (imageLearn.js)
-      memory: { type: 'bool', def: false } // «Память примеров»: pictures moderators marked, kept as CLIP's numbers
+      memory: { type: 'bool', def: false }, // «Память примеров»: pictures moderators marked, kept as CLIP's numbers
+      learnChannelId: { type: 'id', def: null }, // the AI learning channel: the review cards go there, members vote, moderators approve
+      learnLogChannelId: { type: 'id', def: null } // the learning log: votes, approvals and follow-ups
     }
   },
   // «Наказания» → roles of punishments, warning points, the ladder of automatic punishments, reason presets

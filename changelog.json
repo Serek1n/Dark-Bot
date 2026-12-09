@@ -1,5 +1,36 @@
 [
  {
+  "bot": "3.49.0",
+  "panel": "3.75.0",
+  "date": "2026-12-09",
+  "botChanges": [
+   "Канал обучения ИИ: удалённые картинки приходят туда, а не в журнал модерации",
+   "Участники канала голосуют «Верно» или «Ошибка» и могут посмотреть картинку",
+   "Порог меняется, только когда модератор утвердит ответ; голоса видны в карточке",
+   "Журнал обучения ИИ: голоса, утверждённые ответы, запреты и память примеров",
+   "Картинки 18+ участникам видны только в канале с отметкой 18+"
+  ],
+  "panelChanges": [
+   "«Картинки (ИИ)»: выбор канала обучения ИИ и журнала обучения",
+   "Блок «Обучение»: последние проверки с голосами участников и ответом модератора",
+   "Политика бота: голоса участников хранятся не дольше 14 дней"
+  ],
+  "en": {
+   "botChanges": [
+    "AI learning channel: removed pictures go there instead of the mod log",
+    "Channel members vote «Right» or «Mistake» and can view the picture",
+    "The threshold changes only when a moderator approves; votes show on the card",
+    "AI learning log: votes, approved answers, bans and example memory",
+    "Members see 18+ pictures only in a channel marked 18+"
+   ],
+   "panelChanges": [
+    "«Pictures (AI)»: choose the AI learning channel and the learning log",
+    "«Learning» block: recent reviews with members' votes and the moderator's answer",
+    "Bot privacy policy: members' votes are kept no longer than 14 days"
+   ]
+  }
+ },
+ {
   "bot": "3.48.0",
   "panel": "3.74.0",
   "date": "2026-12-08",

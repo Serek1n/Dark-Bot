@@ -751,6 +751,66 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     await db.BannedImage.destroy({ where: { guildId: G } }); imageBans._test.cache.clear();
   });
 
+  await test('learning: the AI channel — the card goes only there, members vote, a moderator approves, the learning log records it', async () => {
+    imageMod._test.cache.clear(); learn._test.hourly.clear(); posted.length = 0; await learn.reset(G);
+    const settings = await ensureSettings({ sexual: false, violence: true, selfHarm: false, learnChannelId: '200000000000000001', learnLogChannelId: '200000000000000002' });
+    const inLearn = []; const inLog = [];
+    const x = modlogMessage(['blue']);
+    x.m.guild.channels.fetch = async (id) => {
+      if (id === '200000000000000001') return { isTextBased: () => true, send: async (p) => { inLearn.push(p); return { id: 'L' }; } };
+      if (id === '200000000000000002') return { isTextBased: () => true, send: async (p) => { inLog.push(p); return { id: 'G' }; } };
+      if (id === 'MODLOG') return { isTextBased: () => true, send: async (p) => { if (p.components) posted.push(p); return { id: 'M' }; } };
+      return null;
+    };
+    await imageMod.scan(x.m, settings);
+    assert.strictEqual(inLearn.length, 1, 'the card is in the AI channel'); assert.strictEqual(posted.length, 0, 'not in the mod-log');
+    const card = inLearn[0];
+    assert.deepStrictEqual(card.components.map((r) => r.components.map((b) => b.data.custom_id.split(':')[2])), [['vok', 'vbad', 'show'], ['ok', 'bad']]);
+    assert(/Голоса участников: Верно — 0 · Ошибка — 0/.test(card.embeds[0].data.description) && !/предупрежд/i.test(JSON.stringify(card)), 'votes, no warning');
+    const ev = await db.ImageModEvent.findOne({ order: [['id', 'DESC']] });
+    const inCh = (act, o = {}) => { const p = press(ev.id, act, o); Object.assign(p.i, { channelId: '200000000000000001', channel: { nsfw: false }, guild: x.m.guild, message: { id: 'L' } }); return p; };
+    const flush = () => new Promise((r) => setImmediate(r));
+    // a member votes; changes the vote; the same vote twice is refused
+    const v1 = inCh('vbad', { perms: false, user: 'U1' }); await learn.handleLearnButton(v1.i);
+    assert(/Ошибка — 1/.test(v1.updates[0].embeds[0].data.description), 'counted');
+    const v2 = inCh('vok', { perms: false, user: 'U2' }); await learn.handleLearnButton(v2.i);
+    const v3 = inCh('vok', { perms: false, user: 'U1' }); await learn.handleLearnButton(v3.i);
+    assert(/Верно — 2 · Ошибка — 0/.test(v3.updates[0].embeds[0].data.description), 'the vote changed');
+    const v4 = inCh('vok', { perms: false, user: 'U1' }); await learn.handleLearnButton(v4.i); assert(/уже учтён/.test(v4.replies[0].embeds[0].data.description));
+    assert.strictEqual(await db.ImageModVote.count({ where: { eventId: ev.id } }), 2);
+    assert.deepStrictEqual(await learn.votesOf(ev.id), { ok: 2, bad: 0 });
+    await flush();
+    assert(inLog.length >= 3 && /Голос изменён/.test(JSON.stringify(inLog)), 'votes in the learning log');
+    // votes do not move the threshold; a member cannot approve, nor vote outside the channel
+    assert.strictEqual((await learn.offsets(G)).violence, undefined);
+    const no = inCh('ok', { perms: false, user: 'U1' }); await learn.handleLearnButton(no.i); assert(/Утверждать/.test(no.replies[0].embeds[0].data.description)); assert.strictEqual((await ev.reload()).verdict, null);
+    const out = press(ev.id, 'vok', { perms: false, user: 'U3' }); await learn.handleLearnButton(out.i); assert(/Управлять сообщениями/.test(out.replies[0].embeds[0].data.description));
+    // a member may look at the picture (not 18+), a moderator approves
+    const sh = inCh('show', { perms: false, user: 'U1' }); await learn.handleLearnButton(sh.i); assert.strictEqual(sh.replies[0].files?.[0]?.name, 'SPOILER_picture.jpg');
+    const ok = inCh('ok'); await learn.handleLearnButton(ok.i);
+    assert.strictEqual((await ev.reload()).verdict, 'ok'); assert.strictEqual((await learn.offsets(G)).violence, -0.01, 'the threshold moves on approval');
+    assert(/утвердил\(а\) <@MOD1>/.test(ok.updates[0].embeds[0].data.description) && /Верно — 2/.test(ok.updates[0].embeds[0].data.description));
+    await flush(); assert(/Ответ утверждён/.test(JSON.stringify(inLog)) && /Порог категории теперь 69%/.test(JSON.stringify(inLog)), 'the approval in the log');
+    const late = inCh('vbad', { perms: false, user: 'U3' }); await learn.handleLearnButton(late.i); assert(/закрыто/.test(late.replies[0].embeds[0].data.description));
+    const ban = inCh('ban', { perms: false, user: 'U1' }); await learn.handleLearnButton(ban.i); assert(/Утверждать/.test(ban.replies[0].embeds[0].data.description), 'follow-ups are for moderators');
+    // 18+ is shown to members only in an age-restricted channel
+    await db.ImageModEvent.update({ category: 'sexual' }, { where: { id: ev.id } });
+    const s18 = inCh('show', { perms: false, user: 'U1' }); await learn.handleLearnButton(s18.i); assert(/18\+/.test(s18.replies[0].embeds[0].data.description) && !s18.replies[0].files);
+    const s18n = inCh('show', { perms: false, user: 'U1' }); s18n.i.channel = { nsfw: true }; await learn.handleLearnButton(s18n.i); assert(s18n.replies[0].files);
+    // the panel journal
+    const j = await learn.journal(G); assert.deepStrictEqual([j[0].id, j[0].votes, j[0].verdict], [ev.id, { ok: 2, bad: 0 }, 'ok']);
+    // the AI channel is gone: back to the mod-log
+    imageMod._test.cache.clear(); learn._test.hourly.clear(); inLearn.length = 0;
+    const y = modlogMessage(['blue']); y.m.guild.channels.fetch = async (id) => (id === 'MODLOG' ? { isTextBased: () => true, send: async (p) => { if (p.components) posted.push(p); return { id: 'M' }; } } : null);
+    await imageMod.scan(y.m, settings); assert.strictEqual(posted.length, 1, 'fallback to the mod-log'); assert.deepStrictEqual(idsOf(posted[0]), ['ok', 'bad', 'show']);
+    // votes are the person's data and are deleted with the event's age
+    const ud = require('../bot/modules/userData');
+    assert(ud.FIELDS.ImageModVote && ud.ERASE.ImageModVote === 'userId');
+    await db.ImageModVote.update({ createdAt: new Date(Date.now() - 15 * 24 * 3600_000) }, { where: { eventId: ev.id }, silent: true });
+    learn._test.resetPurge(); await learn._test.purge(); assert.strictEqual(await db.ImageModVote.count({ where: { eventId: ev.id } }), 0);
+    await learn.reset(G); await ensureSettings({ learnChannelId: null, learnLogChannelId: null });
+  });
+
   await test('learning: «Верно» lowers the threshold and offers «Добавить в запрет картинок»; the panel shows and resets it', async () => {
     imageMod._test.cache.clear(); learn._test.hourly.clear(); posted.length = 0; await learn.reset(G);
     const settings = await ensureSettings({ sexual: false, violence: true, selfHarm: false });
@@ -833,6 +893,10 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
       assert.strictEqual(r.status, 302);
       const cfg = mc.read(await db.GuildSettings.findOne({ where: { guildId: G } }), 'images');
       assert.deepStrictEqual([cfg.learn, cfg.memory], [false, true]);
+      assert(/name="img_learnChannel"/.test(html) && /name="img_learnLog"/.test(html) && /Последние проверки/.test(html), 'the AI channel, the log and the journal');
+      await fetch(`${base}/automod`, { method: 'POST', body: new URLSearchParams({ img_enabled: 'on', img_learnChannel: '200000000000000001', img_learnLog: 'junk', automodAction: 'delete' }), redirect: 'manual' });
+      const c2 = mc.read(await db.GuildSettings.findOne({ where: { guildId: G } }), 'images');
+      assert.deepStrictEqual([c2.learnChannelId, c2.learnLogChannelId], ['200000000000000001', null]);
       await fetch(`${base}/automod/learn/reset`, { method: 'POST', body: new URLSearchParams({ category: 'violence' }), redirect: 'manual' });
       assert.deepStrictEqual(await learn.offsets(G), {});
       await db.ImageModExample.create({ guildId: G, kind: 'bad', category: 'violence', emb: learn.toB64(new Array(512).fill(0)) });
