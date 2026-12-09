@@ -15,7 +15,8 @@ module.exports = (sequelize) => {
       threshold: { type: DataTypes.FLOAT, allowNull: false }, // the server's threshold at that moment
       hashes: { type: DataTypes.TEXT, allowNull: true }, // perceptual hashes (imageBans.js), joined by «:»
       emb: { type: DataTypes.TEXT, allowNull: true }, // CLIP embedding, base64 Float32 — only with «Память примеров» on
-      verdict: { type: DataTypes.STRING(4), allowNull: true }, // null — not answered, 'ok' — right, 'bad' — a mistake
+      flagged: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true }, // false: let through (a picture in the AI learning channel)
+      verdict: { type: DataTypes.STRING(4), allowNull: true }, // null — not answered, 'ok' — the AI was right, 'bad' — a mistake
       decidedBy: { type: DataTypes.STRING, allowNull: true },
       done: { type: DataTypes.STRING(64), allowNull: false, defaultValue: '' } // the follow-up buttons pressed: 'ban,mem'
     },

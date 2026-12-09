@@ -1,5 +1,34 @@
 [
  {
+  "bot": "3.50.0",
+  "panel": "3.76.0",
+  "date": "2026-12-09",
+  "botChanges": [
+   "Канал обучения ИИ — для картинок участников: без предупреждений и наказаний",
+   "На каждую картинку бот отвечает, нарушение это по мнению ИИ или нет",
+   "Нарушение бот тихо удаляет (в канале 18+ оставляет), посмотреть можно кнопкой",
+   "Пропущенное нарушение, утверждённое модератором, снижает порог категории",
+   "Удалённые в других каналах картинки снова проверяют только модераторы"
+  ],
+  "panelChanges": [
+   "«Канал обучения ИИ»: новое описание — канал для картинок участников",
+   "«Последние проверки»: отмечены картинки, которые ИИ пропустил"
+  ],
+  "en": {
+   "botChanges": [
+    "AI learning channel is for members' pictures: no warnings or punishments",
+    "The bot answers every picture with whether the AI thinks it is a violation",
+    "A violation is removed quietly (kept in an 18+ channel), viewable with a button",
+    "A missed violation approved by a moderator lowers the category's threshold",
+    "Pictures removed in other channels are again reviewed by moderators only"
+   ],
+   "panelChanges": [
+    "«AI learning channel»: new description — a channel for members' pictures",
+    "«Recent reviews»: pictures the AI let through are marked"
+   ]
+  }
+ },
+ {
   "bot": "3.49.0",
   "panel": "3.75.0",
   "date": "2026-12-09",

@@ -328,13 +328,15 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
     const bans = await bansFor(settings, message.guild.id);
     if (!cfg && !bans) return null;
     const automod = require('./automod');
+    const learn = require('./imageLearn');
+    // the AI learning channel: members teach the AI there — no warnings, no punishments, the AI's opinion as a question
+    if (learn.inLearnChannel(cfg || mc.read(settings, 'images'), message)) return cfg && cfg.learn !== false ? learnScan(message, cfg, learn) : null;
     if (automod.isExempt(settings, message)) return null;
     if (automod.skipsRule(automod.rulesOf(settings).images, message)) return null;
     // banned pictures are also looked for in link previews: memes travel as links (Tenor, Imgur) as often as files
     const pics = picturesOf(message, { attachments, embeds: embeds ?? (bans || Boolean(cfg?.links)) });
     if (!pics.length) return null;
     const nsfwChannel = Boolean(message.channel?.nsfw || message.channel?.parent?.nsfw);
-    const learn = require('./imageLearn');
     if (cfg) cfg.calib = await learn.offsets(message.guild.id).catch(() => ({})); // the moderators' answers move the thresholds
     // «Память примеров»: pictures the moderators marked, as CLIP's numbers — asked only when there are any and CLIP is ready
     const memory = cfg?.memory && cfg._clip ? await learn.examples(message.guild.id).catch(() => []) : [];
@@ -404,6 +406,46 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
     logger.warn(`Image moderation failed: ${err.message}`);
     return null;
   }
+}
+
+const LEARN_PICS = 4; // pictures of one message answered in the AI learning channel
+
+/**
+ * A message in the AI learning channel: each picture (files only) is scored as in an ordinary channel and answered with a
+ * question (imageLearn.recordChannel). A flagged picture is removed quietly — unless the channel is 18+ — without a
+ * warning or a punishment. Banned and allowed pictures, the memory and the text on pictures are not looked at here.
+ */
+async function learnScan(message, cfg, learn) {
+  if (!cfg._main && !cfg._clip) return null;
+  const pics = picturesOf(message, { attachments: true, embeds: false }).slice(0, LEARN_PICS);
+  if (!pics.length) return null;
+  const c = { ...cfg, allowNsfwChannels: false, calib: await learn.offsets(message.guild.id).catch(() => ({})) };
+  const nsfwChannel = Boolean(message.channel?.nsfw || message.channel?.parent?.nsfw);
+  const on = Object.keys(CATEGORIES).filter((k) => c[k] && (NSFW_KEYS.includes(k) ? c._main : c._clip));
+  if (!on.length) return null;
+  let removed = false; let first = null;
+  for (const p of pics) {
+    let buf;
+    try { buf = await download(p.url); } catch { continue; }
+    const nsfwOn = NSFW_KEYS.filter((k) => on.includes(k));
+    let scores = null;
+    try {
+      scores = await scoresOf(buf, message.guild.id, { main: nsfwOn.length > 0, clip: c._clip, level: c.level, keys: nsfwOn, min: nsfwOn.length ? Math.min(...nsfwOn.map((k) => thresholdFor(c, k))) : undefined });
+    } catch (err) { noteError(explain(err)); }
+    if (!scores) continue;
+    const v = verdict(c, scores);
+    // let through: the category it came closest to (by its share of its own threshold)
+    const near = v || on.map((key) => {
+      const score = Math.max(0, ...CATEGORIES[key].scores.map((n) => Number(scores?.[n]) || 0));
+      return { key, score, min: thresholdFor(c, key) };
+    }).sort((a, b) => b.score / b.min - a.score / a.min)[0];
+    const emb = c.memory && c._clip ? await require('./imageClip').embeddingOf(buf).catch(() => null) : null;
+    if (v && !nsfwChannel && !removed) { removed = Boolean(await message.delete().then(() => true).catch(() => false)); }
+    if (v) state.flagged++;
+    await learn.recordChannel({ message, cfg: c, v: near, flagged: Boolean(v), removed, buf, emb });
+    first ||= v;
+  }
+  return first;
 }
 
 /** An edit: Discord added the previews of links — only those are checked (by the AI only with «links» on). */
