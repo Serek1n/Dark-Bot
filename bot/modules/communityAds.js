@@ -387,32 +387,47 @@ async function onMemberJoined(guildId, userId, now = new Date()) {
     }
     return row;
   }
-  const [changed] = await PromoPlan.update({ credit: sequelize.literal(`credit - ${Math.trunc(row.price)}`) }, { where: { communityId: target.id, credit: { [Op.gte]: row.price } } });
-  if (!changed) return reject('нет кредита обмена');
-  await row.update({ status: 'joined', joinedAt: now, settleAt });
-  return row;
+  // the free market: the row is taken (clicked → joined) and the credit paid in one transaction — a second join event of
+  // the same press (a repeated gateway event, a quick rejoin) finds the row taken and pays nothing
+  const outcome = await inTransaction(async (t) => {
+    const [taken] = await PromoJoin.update({ status: 'joined', joinedAt: now, settleAt }, { where: { id: row.id, status: 'clicked' }, transaction: t });
+    if (!taken) return null;
+    const [changed] = await PromoPlan.update({ credit: sequelize.literal(`credit - ${Math.trunc(row.price)}`) }, { where: { communityId: target.id, credit: { [Op.gte]: row.price } }, transaction: t });
+    if (changed) return 'joined';
+    await PromoJoin.update({ status: 'rejected', note: 'нет кредита обмена' }, { where: { id: row.id }, transaction: t });
+    return 'rejected';
+  });
+  if (!outcome) return null;
+  return row.reload();
 }
 
 const shareOf = (market, q) => (market === 'paid' ? 0.5 + 0.3 * q : 0.7 + 0.3 * q);
 
 /** Expires old presses; pays hosts for people who stayed, gives the advertisers back for those who left. */
 async function settle(now = new Date()) {
-  const { PromoJoin, Community, PromoPlan, sequelize } = db();
+  const { PromoJoin, Community, PromoPlan, sequelize, inTransaction } = db();
   await PromoJoin.update({ status: 'expired' }, { where: { status: 'clicked', clickedAt: { [Op.lt]: new Date(now.getTime() - CLICK_TTL) } } });
   const due = await PromoJoin.findAll({ where: { status: 'joined', settleAt: { [Op.lte]: now } }, order: [['id', 'ASC']], limit: 500 });
   const out = { settled: 0, refunded: 0 };
-  const credit = (communityId, n) => sequelize.query('UPDATE promo_plans SET credit = credit + ? WHERE communityId = ?', { replacements: [n, communityId] });
+  // the row is closed (joined → settled | refunded) and the exchange credit moved in one transaction: a second settlement
+  // running at the same time, or a restart between the two writes, cannot pay the same join twice. Coins of the paid
+  // market are safe by their operation keys; the row is still closed only once.
+  const close = (row, fields, creditTo = null, n = 0) => inTransaction(async (t) => {
+    const [taken] = await PromoJoin.update(fields, { where: { id: row.id, status: 'joined' }, transaction: t });
+    if (taken && creditTo) await sequelize.query('UPDATE promo_plans SET credit = credit + ? WHERE communityId = ?', { replacements: [n, creditTo], transaction: t });
+    return taken > 0;
+  });
   for (const row of due) {
     const [target, host] = await Promise.all([Community.findByPk(row.targetId, { raw: true }), Community.findByPk(row.hostId, { raw: true })]);
     let left = false;
     const g = target ? client()?.guilds?.cache?.get(target.guildId) : null;
     if (g) left = !(await g.members.fetch(row.userId).catch(() => null));
     const refund = async (note) => {
-      if (row.market === 'paid' && target) {
+      const free = row.market !== 'paid';
+      if (!free && target) {
         await coins().move(coins().guildWallet(target.guildId), row.price, { kind: 'adrefund', opKey: `adrefund:${row.id}`, note: `Возврат за рекламу: ${note}`, allowFrozen: true });
-      } else if (target) await credit(target.id, row.price);
-      await row.update({ status: 'refunded', note });
-      out.refunded++;
+      }
+      if (await close(row, { status: 'refunded', note }, free && target ? target.id : null, row.price)) out.refunded++;
     };
     if (left) { await refund('участник вышел'); continue; }
     if (!host) { await refund('площадки больше нет'); continue; }
@@ -421,9 +436,8 @@ async function settle(now = new Date()) {
     let note = null;
     if (row.market === 'paid') {
       try { await coins().move(coins().guildWallet(host.guildId), payout, { kind: 'adhost', opKey: `adhost:${row.id}`, note: `Обмен рекламой: показ «${target ? target.name : '—'}»` }); } catch (err) { if (!(err instanceof coins().CoinError)) throw err; note = err.message.slice(0, 200); }
-    } else if (plan) await credit(host.id, payout);
-    await row.update({ status: 'settled', payout: note ? 0 : payout, note });
-    out.settled++;
+    }
+    if (await close(row, { status: 'settled', payout: note ? 0 : payout, note }, row.market !== 'paid' && plan ? host.id : null, payout)) out.settled++;
   }
   return out;
 }
@@ -524,7 +538,8 @@ async function tick(now = new Date()) {
 let timer = null;
 function start() {
   if (timer) return;
-  const run = () => tick().catch((err) => logger().warn(`Ads exchange: ${err.message}`));
+  // one run at a time: a long settlement (many rows, slow member fetches) must not be started again by the next tick
+  const run = require('../utils/scheduler').oneAtATime(() => tick(), (err) => logger().warn(`Ads exchange: ${err.message}`));
   timer = setInterval(run, 10 * 60 * 1000); timer.unref?.();
   setTimeout(run, 60 * 1000).unref?.();
   require('../utils/scheduler').registerStopHook('communityAds', () => { clearInterval(timer); timer = null; });

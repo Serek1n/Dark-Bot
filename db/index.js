@@ -36,9 +36,17 @@ sequelize.connectionManager.getConnection = async function getConnection(options
 // Transactions of this process run ONE AT A TIME. Sequelize gives each transaction its own connection, and several of them racing for
 // SQLite's single write lock thrash (BEGIN fails with "database is locked" even with a wait). In a queue they are instant; against another
 // process (the web panel) the busy timeout above still waits. Never call inTransaction from inside another inTransaction.
+// A call from inside a running transaction would wait for that transaction, which waits for the call: the queue would stop
+// for good and nothing more would be written. So such a call fails at once with a clear error instead (work started from a
+// transaction that has already finished — a late callback — is not nested and runs as usual).
+class NestedTransactionError extends Error {}
+const txScope = new (require('async_hooks').AsyncLocalStorage)();
 let txQueue = Promise.resolve();
 function inTransaction(work) {
-  const run = txQueue.then(() => sequelize.transaction({ type: 'IMMEDIATE' }, work));
+  const outer = txScope.getStore();
+  if (outer && outer.active) return Promise.reject(new NestedTransactionError('inTransaction was called inside another inTransaction: pass its transaction instead'));
+  const scope = { active: true };
+  const run = txQueue.then(() => txScope.run(scope, () => sequelize.transaction({ type: 'IMMEDIATE' }, work))).finally(() => { scope.active = false; });
   txQueue = run.catch(() => {});
   return run;
 }
@@ -81,4 +89,4 @@ async function init() {
   await sequelize.query('PRAGMA optimize;').catch(() => {});
 }
 
-module.exports = { sequelize, init, inTransaction, ...models };
+module.exports = { sequelize, init, inTransaction, NestedTransactionError, ...models };

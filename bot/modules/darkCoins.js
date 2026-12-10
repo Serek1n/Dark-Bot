@@ -314,13 +314,12 @@ async function payWeeklyTop(now = new Date()) {
 let timer = null;
 function startDarkCoinsScheduler() {
   if (timer) return;
-  const tick = async () => {
-    try {
-      await settlePending();
-      for (const c of await db().Community.findAll({ where: { status: 'published' } })) await checkQuests(c);
-      await payWeeklyTop();
-    } catch (err) { require('../utils/logger').warn(`DARK Coins scheduler: ${err.message}`); }
-  };
+  // one run at a time: the next tick skips while the last one is still working
+  const tick = require('../utils/scheduler').oneAtATime(async () => {
+    await settlePending();
+    for (const c of await db().Community.findAll({ where: { status: 'published' } })) await checkQuests(c);
+    await payWeeklyTop();
+  }, (err) => require('../utils/logger').warn(`DARK Coins scheduler: ${err.message}`));
   timer = setInterval(tick, 10 * 60 * 1000);
   timer.unref?.();
   setTimeout(tick, 30 * 1000).unref?.();

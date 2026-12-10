@@ -2,6 +2,8 @@
 process.env.DATABASE_PATH = './data/test_security.sqlite';
 process.env.DISCORD_CLIENT_ID = 'BOTAPP'; process.env.DISCORD_CLIENT_SECRET = 'secret'; process.env.DISCORD_TOKEN = 'x';
 process.env.WEB_BASE_URL = 'https://panel.example.com'; process.env.SESSION_SECRET = 'a'.repeat(40);
+// the shield's «busy» answer on a slow machine is tested in run_shield; here it would hide the rate limits being checked
+process.env.WEB_MAX_LAG_MS = '60000';
 const fs = require('fs'); const path = require('path'); const os = require('os');
 fs.mkdirSync('./data', { recursive: true });
 ['', '-shm', '-wal'].forEach((x) => fs.rmSync(process.env.DATABASE_PATH + x, { force: true }));

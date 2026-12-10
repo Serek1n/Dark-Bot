@@ -148,6 +148,23 @@ fs.mkdirSync('./data', { recursive: true });
     eq((await ads.planOf(C.B.id)).credit, 5, 'untouched');
   });
 
+  await test('free: two join events of one press charge once; two settlements at once pay the host once', async () => {
+    const who = '700000000000000106';
+    await (await ads.planOf(C.B.id)).update({ credit: 1000 });
+    const hostBefore = (await ads.planOf(C.H.id)).credit;
+    const p = await ads.press({ hostId: C.H.id, targetId: C.B.id, market: 'free', userId: who }, now);
+    assert(p.counted, 'counted: ' + p.why); members[G.B].add(who);
+    const both = await Promise.all([ads.onMemberJoined(G.B, who, now), ads.onMemberJoined(G.B, who, now)]);
+    eq(both.filter(Boolean).length, 1, 'one of the two events takes the press');
+    eq((await ads.planOf(C.B.id)).credit, 1000 - s.freePrice, 'charged once');
+    const at = new Date(now.getTime() + 80 * H);
+    const runs = await Promise.all([ads.settle(at), ads.settle(at), ads.settle(at)]);
+    eq(runs.reduce((n, r) => n + r.settled, 0), 1, 'settled once');
+    const q = (await ads.planOf(C.H.id)).quality;
+    eq((await ads.planOf(C.H.id)).credit, hostBefore + Math.floor(s.freePrice * ads.shareOf('free', q)), 'the host earned once');
+    eq((await db.PromoJoin.findOne({ where: { targetId: C.B.id, userId: who } })).status, 'settled', 'closed');
+  });
+
   await test('a press is kept a day; a join after that pays nothing', async () => {
     const later = new Date(now.getTime() + 2 * 3600000);
     await ads.press({ hostId: C.B.id, targetId: C.H.id, market: 'free', userId: U[0] }, later);

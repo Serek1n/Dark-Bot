@@ -61,6 +61,33 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     assert.strictEqual(n, 2);
     assert.strictEqual(await stopAll(), 0, 'hooks run once');
   }
+  // oneAtATime: a tick during a slow run is skipped, an error goes to the handler and frees the next run
+  {
+    const { oneAtATime } = require('../bot/utils/scheduler');
+    let runs = 0; let release; const errs = [];
+    const job = oneAtATime(async (fail) => { runs++; if (fail) throw new Error('boom'); await new Promise((r) => { release = r; }); }, (e) => errs.push(e.message));
+    const first = job(); await sleep(5);
+    assert.strictEqual(await job(), false, 'the overlapping tick is skipped');
+    release(); assert.strictEqual(await first, true);
+    assert.strictEqual(runs, 1, 'ran once');
+    assert.strictEqual(await job(true), true); assert.deepStrictEqual(errs, ['boom'], 'error handled');
+    const next = job(); await sleep(5); release(); await next;
+    assert.strictEqual(runs, 3, 'runs again after an error');
+  }
+
+  // inTransaction: a nested call fails at once instead of stopping the write queue; a late callback is not nested
+  {
+    require('fs').mkdirSync('./data', { recursive: true });
+    const db = require('../db'); await db.init();
+    let nested = null; let late = null;
+    await db.inTransaction(async () => {
+      try { await db.inTransaction(async () => 1); } catch (e) { nested = e; }
+      setTimeout(() => { late = db.inTransaction(async () => 'late'); }, 30);
+    });
+    assert(nested instanceof db.NestedTransactionError, 'nested call rejected: ' + nested);
+    assert.strictEqual(await db.inTransaction(async () => 'next'), 'next', 'the queue still works');
+    await sleep(80); assert.strictEqual(await late, 'late', 'a callback after the commit runs');
+  }
   console.log('scheduler OK');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -91,4 +91,16 @@ async function stopAll() {
   return hooks.length;
 }
 
-module.exports = { createScheduler, poke, registerStopHook, stopAll };
+/** A job for setInterval that never runs twice at once: a tick that comes while the last run is still working is skipped
+ *  (a slow run must not be overlapped by the next one — money jobs would pay the same thing twice). */
+function oneAtATime(job, onError) {
+  let running = false;
+  return async (...args) => {
+    if (running) return false;
+    running = true;
+    try { await job(...args); } catch (err) { if (onError) onError(err); else throw err; } finally { running = false; }
+    return true;
+  };
+}
+
+module.exports = { createScheduler, poke, registerStopHook, stopAll, oneAtATime };

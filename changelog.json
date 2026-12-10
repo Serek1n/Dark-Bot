@@ -1,5 +1,28 @@
 [
  {
+  "bot": "3.55.1",
+  "panel": "3.81.0",
+  "date": "2026-12-10",
+  "botChanges": [
+   "Биржа рекламы: вход и расчёт бесплатного показа больше не начисляют кредит дважды.",
+   "Расчёт биржи рекламы и DARK Coins не запускается повторно, пока не закончен прошлый.",
+   "Вложенная транзакция базы сразу даёт понятную ошибку вместо остановки всех записей.",
+   "Тесты SP+ и переводов теперь входят в npm test; тест лимитов панели стал стабильным.",
+   "Аудит проекта и план развития: docs/PROJECT_AUDIT.md и docs/DEVELOPMENT_ROADMAP.md."
+  ],
+  "panelChanges": [],
+  "en": {
+   "botChanges": [
+    "Ad exchange: a join and settlement of a free ad no longer move credit twice.",
+    "Ad exchange and DARK Coins settlement never start again before the last run ends.",
+    "A nested database transaction now fails with a clear error instead of halting writes.",
+    "SP+ and translation tests are part of npm test; the panel rate limit test is stable.",
+    "Project audit and roadmap: docs/PROJECT_AUDIT.md and docs/DEVELOPMENT_ROADMAP.md."
+   ],
+   "panelChanges": []
+  }
+ },
+ {
   "bot": "3.55.0",
   "panel": "3.81.0",
   "date": "2026-12-09",
