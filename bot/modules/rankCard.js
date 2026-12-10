@@ -321,11 +321,15 @@ async function drawRankCard(data) {
   const th = 128; // a tile's height
   const gap = 14;
   const H = gy + rows * th + (rows - 1) * gap + 34;
-  const { canvas, ctx } = makeCanvas(W, H);
-
-  paintCard(ctx, W, H, C);
   // a Support Pack frame (bot/modules/spCosmetics.js): a gradient edge of the card and the avatar's frame in its colour
   const frame = data.frame && /^#[0-9a-f]{6}$/i.test(data.frame.from) && /^#[0-9a-f]{6}$/i.test(data.frame.to) ? data.frame : null;
+  // Discord rounds the corners of a picture more than the card does and trims its edge on a phone: a framed card gets a
+  // clear margin around it, so the frame is never cut
+  const M = frame ? 14 : 0;
+  const { canvas, ctx } = makeCanvas(W + M * 2, H + M * 2);
+  ctx.translate(M, M);
+
+  paintCard(ctx, W, H, C);
   if (frame) {
     const g = ctx.createLinearGradient(0, 0, W, H);
     g.addColorStop(0, frame.from); g.addColorStop(1, frame.to);
