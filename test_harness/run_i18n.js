@@ -145,7 +145,12 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     const warn = bodies.find((b) => b.name === 'mod').options.find((o) => o.name === 'warn');
     assert.strictEqual(warn.name_localizations.ru, 'предупреждение');
     assert.strictEqual(warn.options.find((o) => o.name === 'user').name_localizations.ru, 'участник');
-    assert(warn.description_localizations?.['en-US'], 'English descriptions stay');
+    // English is the base for every Discord language but Russian: no English names over Russian descriptions
+    assert(!/[А-Яа-яЁё]/.test(warn.description) && /[А-Яа-яЁё]/.test(warn.description_localizations?.ru || ''), 'English description, Russian in ru: ' + warn.description);
+    const cyrBase = []; const walkBase = (o, p) => { if (/[А-Яа-яЁё]/.test(o.description || '')) cyrBase.push(p + o.name); (o.choices || []).forEach((ch) => { if (/[А-Яа-яЁё]/.test(ch.name)) cyrBase.push(p + o.name + ':' + ch.name); }); (o.options || []).forEach((x) => walkBase(x, p + o.name + ' ')); };
+    bodies.forEach((b) => walkBase(b, ''));
+    assert.deepStrictEqual(cyrBase, [], 'no Russian left in the base texts');
+    assert(!JSON.stringify(bodies).includes('"en-US"'), 'English is the base, not a locale');
     assert.strictEqual(bodies.find((b) => b.name === 'level').options.find((o) => o.name === 'add').options.find((o) => o.name === 'amount').name_localizations.ru, 'количество');
     assert.strictEqual(bodies.find((b) => b.name === 'Profile').name_localizations.ru, 'Профиль', 'menus too');
     // every command, subcommand and option has its Russian name

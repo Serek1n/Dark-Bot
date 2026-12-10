@@ -166,6 +166,30 @@ function englishBase(json) {
   return out;
 }
 
+/**
+ * The «auto» set (and the DM set): English is the base, Russian is the ru locale. Discord shows the base to every locale
+ * without its own text, so a Ukrainian, German or Polish Discord sees English names with English descriptions, not
+ * English names with Russian descriptions. Takes what localizeNames(localizeCommand(json)) gives.
+ */
+function englishFirst(json) {
+  const out = JSON.parse(JSON.stringify(json));
+  const flip = (o, key, locKey) => {
+    const en = o[locKey]?.['en-US'];
+    if (!en) return;
+    const ru = o[key];
+    const rest = { ...o[locKey] }; delete rest['en-US']; delete rest['en-GB'];
+    o[key] = en;
+    o[locKey] = { ...rest, ru };
+  };
+  const walk = (o) => {
+    flip(o, 'description', 'description_localizations');
+    (o.choices || []).forEach((c) => flip(c, 'name', 'name_localizations'));
+    (o.options || []).forEach(walk);
+  };
+  walk(out);
+  return out;
+}
+
 /** Every name valid for Discord, unique on its level? The problems found (for the tests). */
 function problems(commands) {
   const out = [];
@@ -189,4 +213,4 @@ function problems(commands) {
   return out;
 }
 
-module.exports = { COMMANDS, SUBCOMMANDS, OPTIONS, CONTEXT_MENUS, russianCopy, localizeNames, localizeMenu, russianBase, englishBase, normalize, resetReverse, problems };
+module.exports = { COMMANDS, SUBCOMMANDS, OPTIONS, CONTEXT_MENUS, russianCopy, localizeNames, localizeMenu, russianBase, englishBase, englishFirst, normalize, resetReverse, problems };

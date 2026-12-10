@@ -7390,7 +7390,6 @@
  "не больше {0} входов": "at most {0} joins",
  "Показаны команды, которые доступны вам на этом сервере. Язык названий команд меняется в панели: Базовые настройки → Язык команд": "Showing the commands available to you on this server. The language of command names is set in the panel: Basic settings → Command language",
  "Язык команд": "Command language",
- "Как называются слэш-команды. «По языку Discord» — каждый участник видит названия на языке своего Discord: /баланс или /balance. «Русский» или «English» — все на сервере видят одни и те же названия. Discord обновляет список в течение пары минут": "What the slash commands are called. «By Discord language»: each member sees names in the language of their Discord, /баланс or /balance. «Русский» or «English»: everyone on the server sees the same names. Discord updates the list within a couple of minutes",
  "По языку Discord": "By Discord language",
  "Категорий для показа — не больше десяти.": "No more than ten categories to show.",
  "Категорий для показа — не больше шести (с Support Pack+ — до десяти).": "No more than six categories to show (up to ten with Support Pack+).",
@@ -7618,5 +7617,6 @@
  "Возврат ставки за SP-тег": "SP tag stake refund",
  "Реклама: вход": "Ad: join",
  "Возврат за рекламу": "Ad refund",
- "Сервер «": "Server «"
+ "Сервер «": "Server «",
+ "Как называются слэш-команды. «По языку Discord» — у кого Discord на русском, видят названия и описания по-русски (/баланс), у остальных — по-английски (/balance). «Русский» или «English» — все на сервере видят одни и те же названия. Discord обновляет список в течение пары минут": "What the slash commands are called. «By Discord language»: members whose Discord is in Russian see Russian names and descriptions (/баланс), everyone else sees English (/balance). «Русский» or «English»: everyone on the server sees the same names. Discord updates the list within a couple of minutes"
 }

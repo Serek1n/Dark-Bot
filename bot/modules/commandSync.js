@@ -1,7 +1,8 @@
 // Registers the slash commands, but only when a set has changed since the last registration: after an update with new
 // commands nobody has to remember `npm run deploy-commands`. The commands live on each server (guild commands), because
 // each server chooses its command language in the panel (GuildSettings.commandLang):
-//   auto — Russian names for members whose Discord is in Russian (/баланс), English ones for the rest (/balance);
+//   auto — Russian names and descriptions for members whose Discord is in Russian (/баланс), English for every other
+//          language (/balance): English is the base, Russian the ru locale;
 //   ru / en — everyone on the server sees the same names.
 // Only the commands that also work in the bot's DMs are global, and only for DMs (contexts: 1), so nothing is listed
 // twice on a server. The fingerprints of the registered sets are kept in data/commands.hash. The bot checks the
@@ -25,7 +26,7 @@ function bodyFor(json, lang) {
   delete base.contexts; delete base.integration_types; delete base.dm_permission; // fields of global commands only
   if (lang === 'ru') return names.russianBase(base);
   if (lang === 'en') return names.englishBase(localizeCommand(base));
-  return names.localizeNames(localizeCommand(base));
+  return names.englishFirst(names.localizeNames(localizeCommand(base)));
 }
 
 /** The commands of one server, in its language. */
@@ -35,7 +36,7 @@ const guildBodies = (commands, lang) => [...commands.values()].map((c) => bodyFo
 function globalBodies(commands) {
   const { localizeCommand } = require('../../i18n/discord');
   const names = require('../../i18n/commandNames');
-  return [...commands.values()].filter((c) => c.dmAllowed).map((c) => names.localizeNames(localizeCommand({ ...jsonOf(c), contexts: [1] })));
+  return [...commands.values()].filter((c) => c.dmAllowed).map((c) => names.englishFirst(names.localizeNames(localizeCommand({ ...jsonOf(c), contexts: [1] }))));
 }
 
 const fingerprint = (bodies) => crypto.createHash('sha256').update(JSON.stringify(bodies)).digest('hex');

@@ -21,7 +21,7 @@
           </select></div>
         </div>
         <div class="set-row">
-          <div class="set-text"><label for="commandLang">Язык команд</label><p class="set-help">Как называются слэш-команды. «По языку Discord» — каждый участник видит названия на языке своего Discord: /баланс или /balance. «Русский» или «English» — все на сервере видят одни и те же названия. Discord обновляет список в течение пары минут</p></div>
+          <div class="set-text"><label for="commandLang">Язык команд</label><p class="set-help">Как называются слэш-команды. «По языку Discord» — у кого Discord на русском, видят названия и описания по-русски (/баланс), у остальных — по-английски (/balance). «Русский» или «English» — все на сервере видят одни и те же названия. Discord обновляет список в течение пары минут</p></div>
           <div class="set-ctl"><select id="commandLang" name="commandLang">
             <option value="auto" <%= (settings.commandLang || 'auto') === 'auto' ? 'selected' : '' %>>По языку Discord</option>
             <option value="ru" <%= settings.commandLang === 'ru' ? 'selected' : '' %>>Русский</option>

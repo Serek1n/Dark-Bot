@@ -1,5 +1,28 @@
 [
  {
+  "bot": "3.59.0",
+  "panel": "3.84.3",
+  "date": "2026-12-10",
+  "botChanges": [
+   "Слэш-команды «по языку Discord»: английская основа, русский — локаль ru.",
+   "Украинский, немецкий и другие Discord видят английские описания, а не русские.",
+   "Русский Discord по-прежнему видит /баланс с русским описанием."
+  ],
+  "panelChanges": [
+   "«Язык команд»: подсказка объясняет, что по-русски видны и описания команд."
+  ],
+  "en": {
+   "botChanges": [
+    "Slash commands «by Discord language»: English base, Russian in the ru locale.",
+    "Ukrainian, German and other Discord languages see English descriptions, not Russian.",
+    "A Russian Discord still sees /баланс with a Russian description."
+   ],
+   "panelChanges": [
+    "«Command language»: the hint says that descriptions are in Russian too."
+   ]
+  }
+ },
+ {
   "bot": "3.58.2",
   "panel": "3.84.2",
   "date": "2026-12-10",
