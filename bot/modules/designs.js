@@ -81,35 +81,129 @@ function applyToServer(settings, data) {
 const PANEL_KEYS = { ink: 'Фон страницы', rail: 'Меню', panel: 'Карточки', raised: 'Поднятые блоки', hairline: 'Линии', paper: 'Текст', fog: 'Второстепенный текст', ember: 'Акцент' };
 const PANEL_DEFAULT = { ink: '#0e1016', rail: '#12151d', panel: '#161922', raised: '#1d2130', hairline: '#272b38', paper: '#eceef5', fog: '#a0a6ba', ember: '#9a93ff' };
 
-/** A panel theme with every colour checked; errors by field when a colour is missing or a text would not read. */
+// what else a panel theme may set (all optional — an older theme without them stays as it was):
+//   the colours of states (success / warning / danger), a light theme of its own (the same eight colours), the corners and
+//   the font of the whole panel. Only choices from these lists and checked colours: never a size or a font name typed in.
+const PANEL_STATES = { success: 'Успех', warning: 'Предупреждение', danger: 'Ошибка' };
+const PANEL_STATES_DEFAULT = { success: '#5cb98a', warning: '#e3a857', danger: '#ff8d93' };
+const LIGHT_DEFAULT = { ink: '#f4f5f8', rail: '#ffffff', panel: '#ffffff', raised: '#eef0f5', hairline: '#dfe2ea', paper: '#16181d', fog: '#565b6b', ember: '#4338ca' };
+const RADII = {
+  default: { title: 'Как в панели', v: null },
+  sharp: { title: 'Строгие', v: [3, 4, 6] },
+  soft: { title: 'Мягкие', v: [12, 16, 20] },
+  round: { title: 'Круглые', v: [18, 22, 26] }
+};
+const FONTS = {
+  manrope: { title: 'Manrope — как в панели', css: null },
+  system: { title: 'Системный', css: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif" },
+  serif: { title: 'С засечками', css: "Georgia, 'Times New Roman', Times, serif" },
+  mono: { title: 'Моноширинный', css: "ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, Consolas, monospace" }
+};
+
+/** The checks of one set of eight colours; `dark` — a dark theme (the page must be dark) or a light one. Errors by key. */
+function checkSet(c, dark, prefix = '') {
+  const C = ap().contrast; const errors = {};
+  if (C(c.paper, c.panel) < 7 || C(c.paper, c.ink) < 7) errors[prefix + 'paper'] = 'Текст плохо читается на фоне: нужна контрастность не меньше 7:1';
+  if (C(c.fog, c.panel) < 4.5) errors[prefix + 'fog'] = 'Второстепенный текст плохо читается на карточках: нужно не меньше 4,5:1';
+  if (C(c.ember, c.panel) < 3) errors[prefix + 'ember'] = 'Акцент почти не виден на карточках: нужно не меньше 3:1';
+  if (dark && C(c.ink, '#000000') > 3.5) errors[prefix + 'ink'] = 'Тема панели — тёмная: фон страницы должен быть тёмным';
+  if (!dark && C(c.ink, '#ffffff') > 1.6) errors[prefix + 'ink'] = 'Светлая тема: фон страницы должен быть светлым';
+  return errors;
+}
+
+/** A panel theme with every value checked; errors by field when a colour is missing or a text would not read. */
 function cleanPanel(raw = {}) {
-  const out = {}; const errors = {};
+  const out = {}; let errors = {};
   for (const k of Object.keys(PANEL_KEYS)) { const c = hex(raw[k]); if (c) out[k] = c; else errors[k] = 'Цвет в виде #rrggbb'; }
-  if (!Object.keys(errors).length) {
-    const C = ap().contrast;
-    // the text must read on the cards and on the page; the accent must be seen on a card (WCAG: 4.5 for text, 3 for parts)
-    if (C(out.paper, out.panel) < 7 || C(out.paper, out.ink) < 7) errors.paper = 'Текст плохо читается на фоне: нужна контрастность не меньше 7:1';
-    if (C(out.fog, out.panel) < 4.5) errors.fog = 'Второстепенный текст плохо читается на карточках: нужно не меньше 4,5:1';
-    if (C(out.ember, out.panel) < 3) errors.ember = 'Акцент почти не виден на карточках: нужно не меньше 3:1';
-    if (ap().contrast(out.ink, '#000000') > 3.5) errors.ink = 'Тема панели — тёмная: фон страницы должен быть тёмным';
+  if (!Object.keys(errors).length) errors = checkSet(out, true);
+  const C = ap().contrast;
+  for (const k of Object.keys(PANEL_STATES)) {
+    if (raw[k] === undefined || raw[k] === null || raw[k] === '') continue;
+    const c = hex(raw[k]);
+    if (!c) { errors[k] = 'Цвет в виде #rrggbb'; continue; }
+    out[k] = c;
+    if (out.panel && C(c, out.panel) < 3) errors[k] = 'Цвет почти не виден на карточках: нужно не меньше 3:1';
+  }
+  if (raw.radius && RADII[raw.radius] && raw.radius !== 'default') out.radius = raw.radius;
+  if (raw.font && FONTS[raw.font] && raw.font !== 'manrope') out.font = raw.font;
+  if (raw.light && typeof raw.light === 'object') {
+    const l = {}; const le = {};
+    for (const k of Object.keys(PANEL_KEYS)) { const c = hex(raw.light[k]); if (c) l[k] = c; else le['l_' + k] = 'Цвет в виде #rrggbb'; }
+    Object.assign(errors, Object.keys(le).length ? le : checkSet(l, false, 'l_'));
+    out.light = l;
   }
   return { data: out, errors };
 }
 
 const rgba = (c, a) => `rgba(${parseInt(c.slice(1, 3), 16)}, ${parseInt(c.slice(3, 5), 16)}, ${parseInt(c.slice(5, 7), 16)}, ${a})`;
-/** The CSS of a panel theme: only the dark theme's tokens, built from checked colours (nothing else can get in). */
-function panelCss(data) {
-  const { data: d, errors } = cleanPanel(data);
-  if (Object.keys(errors).length) return '';
+/** The panel's colour variables for one set of eight colours (the names of web/styles/00-tokens.css). */
+function setVars(d, dark) {
   const { mix, contrast } = ap();
-  const on = contrast('#0e1016', d.ember) >= contrast('#ffffff', d.ember) ? '#0e1016' : '#ffffff';
-  const v = {
+  const onEmber = contrast('#0e1016', d.ember) >= contrast('#ffffff', d.ember) ? '#0e1016' : '#ffffff';
+  return {
     '--ink': d.ink, '--rail': d.rail, '--panel': d.panel, '--panel-raised': d.raised, '--hairline': d.hairline,
-    '--hairline-soft': mix(d.hairline, d.panel, 0.45), '--field-border': mix(d.fog, d.panel, 0.4), '--paper': d.paper, '--fog': d.fog,
-    '--fog-dim': mix(d.fog, d.panel, 0.18), '--ember': d.ember, '--ember-hover': mix(d.ember, '#ffffff', 0.14),
-    '--ember-tint': rgba(d.ember, 0.16), '--ember-tint-strong': rgba(d.ember, 0.26), '--on-ember': on, '--bg-input': d.ink
+    '--hairline-soft': mix(d.hairline, d.panel, 0.45), '--field-border': mix(d.fog, d.panel, dark ? 0.4 : 0.1), '--paper': d.paper, '--fog': d.fog,
+    '--fog-dim': mix(d.fog, d.panel, dark ? 0.18 : 0.08), '--ember': d.ember, '--ember-hover': mix(d.ember, dark ? '#ffffff' : '#000000', 0.14),
+    '--ember-tint': rgba(d.ember, dark ? 0.16 : 0.12), '--ember-tint-strong': rgba(d.ember, dark ? 0.26 : 0.2), '--on-ember': onEmber, '--bg-input': dark ? d.ink : d.panel
   };
-  return `html[data-theme="dark"]:root{${Object.entries(v).map(([k, c]) => `${k}:${c}`).join(';')}}`;
+}
+/** Everything a theme sets, by where it applies: dark, light (when the theme has its own) and both (corners, font). */
+function panelVars(data) {
+  const { data: d, errors } = cleanPanel(data);
+  if (Object.keys(errors).length) return null;
+  const dark = setVars(d, true);
+  for (const k of Object.keys(PANEL_STATES)) if (d[k]) { dark['--' + k] = d[k]; dark[`--${k}-tint`] = rgba(d[k], 0.14); }
+  const both = {};
+  if (d.radius) { const [a, b, c] = RADII[d.radius].v; Object.assign(both, { '--r-control': a + 'px', '--r-container': b + 'px', '--r-modal': c + 'px' }); }
+  if (d.font) Object.assign(both, { '--font-ui': FONTS[d.font].css, '--font-display': FONTS[d.font].css });
+  return { dark, light: d.light ? setVars(d.light, false) : null, both };
+}
+const block = (sel, v) => (v && Object.keys(v).length ? `${sel}{${Object.entries(v).map(([k, c]) => `${k}:${c}`).join(';')}}` : '');
+/** The CSS of a panel theme: only the panel's variables, built from checked values (nothing else can get in). */
+function panelCss(data) {
+  const v = panelVars(data);
+  if (!v) return '';
+  return block('html[data-theme="dark"]:root', v.dark) + block('html[data-theme="light"]:root', v.light) + block('html:root', v.both);
+}
+
+// ---- a bot design from the fields of the form (web/views/designs/new.ejs) and back ----
+const on = (v) => v === true || v === '1' || v === 'on' || (Array.isArray(v) && v.includes('1'));
+function botFromForm(f = {}) {
+  const raw = { theme: f.theme, accent: hex(f.accent), palette: {}, headlines: {}, formats: {}, modColors: {} };
+  for (const k of ['bg', 'panel', 'paper', 'fog']) { const c = hex(f['p_' + k]); if (c) raw.palette[k] = c; }
+  raw.card = { radius: f.card_radius, avatarShape: f.card_avatarShape, barStyle: f.card_barStyle, bgImageUrl: String(f.card_bgImageUrl || '').trim() || null, bgDim: f.card_bgDim, bgBlur: f.card_bgBlur, watermark: on(f.card_watermark) };
+  for (const k of HEADLINE_KEYS()) raw.headlines[k] = f['h_' + k];
+  for (const k of FORMAT_KEYS()) raw.formats[k] = f['f_' + k];
+  for (const k of ['warn', 'mute', 'ban']) raw.modColors[k] = f['m_' + k];
+  return cleanBot(raw);
+}
+/** The fields of the form for a bot design (to start from a server, a design or the defaults). */
+function botToForm(data) {
+  const d = cleanBot(data); const f = { theme: d.theme, accent: d.accent || '' };
+  for (const k of ['bg', 'panel', 'paper', 'fog']) f['p_' + k] = d.palette[k] || '';
+  for (const [k, v] of Object.entries(d.card)) f['card_' + k] = v === null || v === undefined ? '' : v;
+  for (const k of HEADLINE_KEYS()) f['h_' + k] = d.headlines[k] || '';
+  for (const k of FORMAT_KEYS()) f['f_' + k] = d.formats[k] || '';
+  for (const k of ['warn', 'mute', 'ban']) f['m_' + k] = d.modColors[k] || '';
+  return f;
+}
+/** The fields of the form for a panel theme. */
+function panelToForm(data) {
+  const d = { ...PANEL_DEFAULT, ...(data || {}) }; const f = {};
+  for (const k of Object.keys(PANEL_KEYS)) f['c_' + k] = d[k];
+  for (const k of Object.keys(PANEL_STATES)) f['c_' + k] = d[k] || '';
+  f.radius = d.radius || 'default'; f.font = d.font || 'manrope';
+  f.light_on = d.light ? '1' : '';
+  for (const k of Object.keys(PANEL_KEYS)) f['l_' + k] = (d.light || LIGHT_DEFAULT)[k];
+  return f;
+}
+function panelFromForm(f = {}) {
+  const data = {};
+  for (const k of Object.keys(PANEL_KEYS)) data[k] = f['c_' + k];
+  for (const k of Object.keys(PANEL_STATES)) if (String(f['c_' + k] || '').trim()) data[k] = String(f['c_' + k]).trim();
+  data.radius = f.radius; data.font = f.font;
+  if (on(f.light_on)) { data.light = {}; for (const k of Object.keys(PANEL_KEYS)) data.light[k] = f['l_' + k]; }
+  return data;
 }
 
 // ---- the designs Dark makes itself: free for everyone, published from the start ----
@@ -339,6 +433,6 @@ async function installOnServer(userId, designId, settings) {
 
 module.exports = {
   DesignError, KINDS, STATUS, MAX_PRICE, AUTHOR_SHARE, PLUS_SHARE, MAX_PENDING, PLUS_MONTHLY, PANEL_KEYS, PANEL_DEFAULT, OFFICIAL,
-  cleanBot, fromServer, lookOf, applyToServer, cleanPanel, panelCss, ensureOfficial, dataOf, list, get, visibleTo, owns, library,
+  cleanBot, fromServer, lookOf, applyToServer, cleanPanel, panelCss, panelVars, botFromForm, botToForm, panelToForm, panelFromForm, PANEL_STATES, PANEL_STATES_DEFAULT, LIGHT_DEFAULT, RADII, FONTS, ensureOfficial, dataOf, list, get, visibleTo, owns, library,
   offerFor, acquire, submit, withdraw, moderate, pending, mine, earnings, panelCssOf, setPanelTheme, installOnServer
 };

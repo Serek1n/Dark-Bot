@@ -1,5 +1,36 @@
 [
  {
+  "bot": "3.61.0",
+  "panel": "3.86.0",
+  "date": "2026-12-10",
+  "botChanges": [
+   "Дизайн бота собирается вручную: тема, цвета, карточки, заголовки, модерация.",
+   "Тема панели: цвета состояний, своя светлая тема, углы и шрифт — только из списков.",
+   "Каждое поле проверяется: чужие значения отбрасываются, контраст проверяется."
+  ],
+  "panelChanges": [
+   "«Новый дизайн»: редактор всех частей с живым превью справа.",
+   "Карточки бота перерисовываются сами через полсекунды после правки.",
+   "Тема панели: живая мини-панель, тёмная и светлая, подсказки контраста сразу.",
+   "«Начать с»: сервер, дизайн Dark или взятый дизайн — дальше меняйте что угодно.",
+   "Сервер для дизайна бота больше не нужен; на странице дизайна — все его части."
+  ],
+  "en": {
+   "botChanges": [
+    "A bot design is built by hand: theme, colours, cards, headlines, moderation.",
+    "Panel theme: state colours, its own light theme, corners and font — from lists only.",
+    "Every field is checked: unknown values are dropped, contrast is checked."
+   ],
+   "panelChanges": [
+    "“New design”: an editor of every part with a live preview on the right.",
+    "The bot's cards redraw themselves half a second after an edit.",
+    "Panel theme: a live mini panel, dark and light, contrast hints at once.",
+    "“Start from”: a server, a Dark design or a taken one — then change anything.",
+    "A bot design no longer needs a server; the design page shows all its parts."
+   ]
+  }
+ },
+ {
   "bot": "3.60.0",
   "panel": "3.85.0",
   "date": "2026-12-10",

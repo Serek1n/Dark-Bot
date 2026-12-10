@@ -55,6 +55,32 @@ fs.mkdirSync('./data', { recursive: true });
     assert(/^html\[data-theme="dark"\]:root\{/.test(css), css.slice(0, 60));
     const values = css.replace(/^[^{]+\{|\}$/g, '').split(';').filter(Boolean).map((x) => x.split(':')[1]);
     assert(values.every((v) => /^#[0-9a-f]{6}$|^rgba\(\d+, ?\d+, ?\d+, ?0?\.\d+\)$/.test(v.trim())), 'colours only: ' + values.join(' '));
+    // the rest of a theme: states, a light theme, corners and a font — from lists only
+    r = D.cleanPanel({ ...panel(), success: '#3ddc84', danger: '#111111', radius: 'round', font: 'serif; } body { x', light: { ...D.LIGHT_DEFAULT, paper: '#dddddd' } });
+    assert(r.errors.danger && r.errors.l_paper && !r.errors.success, 'state and light checks: ' + JSON.stringify(r.errors));
+    eq(r.data.font, undefined, 'unknown font dropped'); eq(r.data.radius, 'round', 'corners');
+    r = D.cleanPanel({ ...panel(), success: '#3ddc84', radius: 'sharp', font: 'mono', light: { ...D.LIGHT_DEFAULT, ink: '#101010' } });
+    assert(r.errors.l_ink, 'a light theme must be light');
+    const full = { ...panel(), success: '#3ddc84', radius: 'sharp', font: 'mono', light: { ...D.LIGHT_DEFAULT, ember: '#2b6cb0' } };
+    eq(Object.keys(D.cleanPanel(full).errors).length, 0, 'full theme fine');
+    const css2 = D.panelCss(full);
+    assert(/html\[data-theme="light"\]:root\{[^}]*--ember:#2b6cb0/.test(css2), 'light block');
+    assert(/html:root\{--r-control:3px;--r-container:4px;--r-modal:6px;--font-ui:ui-monospace/.test(css2), 'corners and font: ' + css2.slice(-200));
+    assert(/--success:#3ddc84/.test(css2) && !/[<>@\\]|url\(|expression/i.test(css2), 'nothing but values');
+    // the form round trip
+    const back = D.panelFromForm(D.panelToForm(full));
+    eq(JSON.stringify(D.cleanPanel(back).data), JSON.stringify(D.cleanPanel(full).data), 'panel form round trip');
+  });
+
+  await test('a bot design by hand: every field of the form, checked; the form round trip', async () => {
+    const d = D.botFromForm({ theme: 'ocean', accent: '#FF8800', p_bg: '#000000', p_panel: 'nope', card_radius: 'pill', card_avatarShape: 'hexagon', card_barStyle: 'segmented', card_bgImageUrl: 'javascript:alert(1)', card_bgDim: '200', card_bgBlur: '3', card_watermark: '1', h_levelUp: 'ВПЕРЁД', h_profile: 'x', f_levelUp: 'wide', f_welcome: 'giant', m_ban: '#123456', m_warn: 'red' });
+    eq(d.theme, 'ocean', 'theme'); eq(d.accent, '#ff8800', 'accent'); eq(d.palette.bg, '#000000', 'bg'); assert(!d.palette.panel, 'bad colour dropped');
+    eq(d.card.radius, 'pill', 'radius'); eq(d.card.avatarShape, 'hexagon', 'avatar'); eq(d.card.barStyle, 'segmented', 'bar');
+    eq(d.card.bgImageUrl, null, 'only https pictures'); eq(d.card.bgDim, 85, 'dim capped'); eq(d.card.bgBlur, 3, 'blur'); eq(d.card.watermark, true, 'watermark');
+    eq(d.headlines.levelUp, 'ВПЕРЁД', 'headline'); assert(!('profile' in d.headlines), 'no headline for a card without one');
+    eq(d.formats.levelUp, 'wide', 'format'); assert(!d.formats.welcome, 'unknown format dropped');
+    eq(d.modColors.ban, '#123456', 'mod colour'); assert(!d.modColors.warn, 'bad mod colour dropped');
+    eq(JSON.stringify(D.botFromForm(D.botToForm(d))), JSON.stringify(d), 'bot form round trip');
   });
 
   await test('sending: a title, a price from 0 to 5000, five waiting at most; only the platform decides, a reason for a refusal', async () => {
@@ -196,8 +222,16 @@ fs.mkdirSync('./data', { recursive: true });
       assert(/name="c_ember"/.test(html), 'the form');
       r = await post('/designs/new', { kind: 'panel', title: 'Тусклая', price: '0', ...Object.fromEntries(Object.entries(panel({ paper: '#333333' })).map(([k, v]) => ['c_' + k, v])) });
       eq(r.status, 400, 'contrast error shown'); assert(/has-error/.test(await r.text()), 'the field is marked');
-      r = await post('/designs/new', { kind: 'bot', title: 'С чужого', price: '0', guildId: '800000000000000009' });
-      eq(r.status, 400, 'not my server');
+      html = await (await get(`/designs/new?kind=bot&from=g${G}`)).text();
+      assert(/name="theme" value="graphite" checked/.test(html) && /name="card_radius"/.test(html) && /data-draft="profile"/.test(html), 'the editor starts from the server');
+      html = await (await get(`/designs/new?kind=panel&from=d${paid.id}`)).text();
+      assert(/name="c_ember" value="#ff6fa8"/.test(html) && /name="light_on"/.test(html), 'the panel editor starts from a design');
+      r = await get('/designs/draft/levelup.png?theme=neon&h_levelUp=%D0%9F%D0%A0%D0%98%D0%92%D0%95%D0%A2&f_levelUp=compact');
+      eq(r.status, 200, 'draft card'); eq(r.headers.get('content-type'), 'image/png', 'draft png');
+      r = await post('/designs/new', { kind: 'bot', title: 'Своими руками', price: '10', theme: 'crimson', accent: '#ff3355', card_radius: 'sharp', h_welcome: 'ПРИВЕТ' });
+      assert(/^\/designs\/\d+\?done=sent$/.test(r.headers.get('location') || ''), 'a bot design without a server: ' + r.status);
+      const made = await db.Design.findOne({ where: { title: 'Своими руками' } });
+      eq(D.dataOf(made).headlines.welcome, 'ПРИВЕТ', 'saved from the fields'); eq(D.dataOf(made).theme, 'crimson', 'theme saved');
       html = await (await get('/designs/mine')).text();
       assert(/Розовый вечер/.test(html) && /Северное сияние/.test(html), 'mine: taken and made');
       r = await post(`/designs/${mid.id}/install`, { guildId: G, designId: String(mid.id), back: `/designs/${mid.id}` });

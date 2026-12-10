@@ -28,7 +28,13 @@
           <%- include('_swatch', { colors: data }) %>
           <ul class="dz-colors">
             <% Object.entries(D.PANEL_KEYS).forEach(([k, l]) => { %><li><i style="background:<%= data[k] %>"></i><span><%= l %></span><code><%= data[k] %></code></li><% }) %>
+            <% Object.entries(D.PANEL_STATES).filter(([k]) => /^#[0-9a-f]{6}$/i.test(data[k] || '')).forEach(([k, l]) => { %><li><i style="background:<%= data[k] %>"></i><span><%= l %></span><code><%= data[k] %></code></li><% }) %>
           </ul>
+          <p class="muted dz-small">Углы: <%= (D.RADII[data.radius] || D.RADII.default).title %> · шрифт: <%= (D.FONTS[data.font] || D.FONTS.manrope).title %> · светлая тема: <%= data.light ? 'своя' : 'как в панели' %></p>
+          <% if (data.light) { %>
+            <h3 class="dz-h">Светлая тема</h3>
+            <%- include('_swatch', { colors: data.light }) %>
+          <% } %>
         <% } %>
       </section>
 

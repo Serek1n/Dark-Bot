@@ -5,42 +5,195 @@
   <main class="cm-page dz-page">
     <%- include('../partials/page-tools') %>
     <a class="cm-back" href="/designs">← Галерея дизайнов</a>
-    <header class="cm-hero"><div><h1>Новый дизайн</h1><p class="page-intro">Поделитесь своим оформлением: бесплатно или за DARK Coins. Дизайн появится в галерее после проверки платформой.</p></div></header>
+    <header class="cm-hero"><div><h1>Новый дизайн</h1><p class="page-intro">Соберите оформление сами — каждую часть, с живым превью. Делитесь бесплатно или за DARK Coins; в галерее дизайн появится после проверки платформой.</p></div></header>
     <% if (error) { %><%- include('../partials/flash', { head: 'Не отправлено:', text: error, error: true }) %><% } %>
-    <% const fe = locals.fieldErrors || {}; const v = (k, def) => (form[k] !== undefined ? form[k] : def); %>
+    <% const fe = fieldErrors || {}; const v = (k, def) => (form[k] !== undefined && form[k] !== null ? String(form[k]) : def);
+       const isHex = (x) => /^#[0-9a-f]{6}$/i.test(String(x || ''));
+       const err = (k) => (fe[k] ? `<small class="dz-err" data-err-for="${k}">${fe[k]}</small>` : `<small class="dz-err" data-err-for="${k}" hidden></small>`); %>
     <nav class="chips" aria-label="Что это за дизайн">
       <a class="chip <%= kind === 'bot' ? 'active' : '' %>" href="/designs/new?kind=bot">Оформление бота</a>
       <a class="chip <%= kind === 'panel' ? 'active' : '' %>" href="/designs/new?kind=panel">Тема панели</a>
     </nav>
-    <form method="post" action="/designs/new" class="card dz-new" data-dz-new>
+
+    <form method="get" action="/designs/new" class="card dz-start">
       <input type="hidden" name="kind" value="<%= kind %>" />
-      <% if (kind === 'bot') { %>
-        <p class="set-help">Дизайн берётся с сервера целиком, как он настроен в «Оформлении» панели: тема и цвета, вид карточек (углы, аватар, полоса опыта, фон), заголовки карточек и их форматы, цвета дел модерации. Настройте сервер, посмотрите карточки — и отправьте.</p>
-        <label for="dz-guild">Сервер</label>
-        <% if (servers.length) { %>
-          <select id="dz-guild" name="guildId" required><% servers.forEach((s) => { %><option value="<%= s.id %>" <%= v('guildId') === s.id ? 'selected' : '' %>><%= s.name %></option><% }) %></select>
-        <% } else { %><p class="muted">Нет серверов с ботом, где вы владелец или администратор.</p><% } %>
-      <% } else { %>
-        <p class="set-help">Цвета тёмной темы панели и страниц платформы. Текст должен читаться: контрастность текста к фону — не меньше 7:1, второстепенного текста — 4,5:1, акцента — 3:1. Иначе форма подскажет, что поправить.</p>
-        <%- include('_swatch', { colors: Object.fromEntries(Object.keys(D.PANEL_KEYS).map((k) => [k, /^#[0-9a-f]{6}$/i.test(v('c_' + k, '')) ? v('c_' + k, '') : D.PANEL_DEFAULT[k]])) }) %>
-        <div class="dz-color-grid">
-          <% Object.entries(D.PANEL_KEYS).forEach(([k, l]) => { const val = v('c_' + k, D.PANEL_DEFAULT[k]); %>
-            <label class="dz-color<%= fe[k] ? ' has-error' : '' %>"><span><%= l %></span>
-              <span class="look-hex"><input type="color" value="<%= /^#[0-9a-f]{6}$/i.test(val) ? val : D.PANEL_DEFAULT[k] %>" data-hex-pick tabindex="-1" aria-hidden="true" /><input type="text" name="c_<%= k %>" value="<%= val %>" maxlength="7" pattern="#[0-9a-fA-F]{6}" required aria-label="<%= l %>" /></span>
-              <% if (fe[k]) { %><small class="dz-err"><%= fe[k] %></small><% } %>
+      <label for="dz-from">Начать с</label>
+      <span class="dz-start-row">
+        <select id="dz-from" name="from">
+          <option value="">Чистый лист — настройки по умолчанию</option>
+          <% if (kind === 'bot' && servers.length) { %><optgroup label="Оформление вашего сервера"><% servers.forEach((s) => { %><option value="g<%= s.id %>" <%= from === 'g' + s.id ? 'selected' : '' %>><%= s.name %></option><% }) %></optgroup><% } %>
+          <% if (starts.length) { %><optgroup label="Дизайн из галереи"><% starts.forEach((d) => { %><option value="d<%= d.id %>" <%= from === 'd' + d.id ? 'selected' : '' %>><%= d.title %><%= d.official ? ' — от Dark' : '' %></option><% }) %></optgroup><% } %>
+        </select>
+        <button class="btn btn-secondary" type="submit">Загрузить</button>
+      </span>
+      <small class="muted">Поля ниже заполнятся выбранным оформлением — дальше меняйте что угодно. Несохранённые правки при загрузке пропадут.</small>
+    </form>
+
+    <form method="post" action="/designs/new" class="dz-new" data-dz-new="<%= kind %>">
+      <input type="hidden" name="kind" value="<%= kind %>" />
+      <input type="hidden" name="from" value="<%= from %>" />
+      <div class="dz-editor">
+        <div class="dz-fields">
+<% if (kind === 'bot') { %>
+          <section class="card dz-sec">
+            <h2 class="dz-h">Тема и цвета</h2>
+            <p class="set-help">Основа карточек и сообщений. Цвета ниже можно оставить пустыми — тогда берутся цвета темы.</p>
+            <div class="dz-themes" role="radiogroup" aria-label="Тема">
+              <% Object.entries(A.THEMES).forEach(([k, t]) => { %>
+                <label class="dz-theme"><input type="radio" name="theme" value="<%= k %>" <%= v('theme', 'dark') === k ? 'checked' : '' %> data-theme-colors="<%= JSON.stringify({ accent: t.accent, bg: t.bg, panel: t.panel, paper: t.paper, fog: t.fog }) %>" />
+                  <span class="dz-theme-sw" style="background:<%= t.panel %>;border-color:<%= t.hairline %>"><i style="background:<%= t.accent %>"></i><b style="color:<%= t.paper %>">Аа</b></span>
+                  <span class="dz-theme-t"><b><%= t.title %></b><small class="muted"><%= t.desc %></small></span></label>
+              <% }) %>
+            </div>
+            <div class="dz-color-grid">
+              <% [['accent', 'Акцент'], ['p_bg', 'Фон'], ['p_panel', 'Плитки'], ['p_paper', 'Текст'], ['p_fog', 'Подписи']].forEach(([k, l]) => { const val = v(k, ''); %>
+                <label class="dz-color"><span><%= l %></span>
+                  <span class="look-hex"><input type="color" value="<%= isHex(val) ? val : '#808080' %>" data-hex-pick tabindex="-1" aria-hidden="true" /><input type="text" name="<%= k %>" value="<%= val %>" maxlength="7" pattern="#[0-9a-fA-F]{6}" placeholder="как в теме" aria-label="<%= l %>" data-optional /></span>
+                </label>
+              <% }) %>
+            </div>
+          </section>
+
+          <section class="card dz-sec">
+            <h2 class="dz-h">Карточки</h2>
+            <div class="dz-row3">
+              <% [['radius', 'Углы'], ['avatarShape', 'Аватар'], ['barStyle', 'Полоса опыта']].forEach(([k, l]) => { %>
+                <label class="dz-field"><span><%= l %></span>
+                  <select name="card_<%= k %>"><% Object.entries(A.CARD_TITLES[k]).forEach(([o, t]) => { %><option value="<%= o %>" <%= v('card_' + k, '') === o ? 'selected' : '' %>><%= t %></option><% }) %></select>
+                </label>
+              <% }) %>
+            </div>
+            <label class="dz-field"><span>Фоновая картинка (https-ссылка, необязательно)</span>
+              <input type="text" inputmode="url" name="card_bgImageUrl" maxlength="500" value="<%= v('card_bgImageUrl', '') %>" placeholder="https://i.imgur.com/....png" />
             </label>
-          <% }) %>
+            <div class="dz-row3">
+              <label class="dz-field"><span>Затемнение фона: <output data-out-for="card_bgDim"><%= v('card_bgDim', '45') %></output>%</span><input type="range" name="card_bgDim" min="0" max="85" step="5" value="<%= v('card_bgDim', '45') %>" /></label>
+              <label class="dz-field"><span>Размытие фона: <output data-out-for="card_bgBlur"><%= v('card_bgBlur', '0') %></output> px</span><input type="range" name="card_bgBlur" min="0" max="12" step="1" value="<%= v('card_bgBlur', '0') %>" /></label>
+              <label class="dz-check"><input type="checkbox" name="card_watermark" value="1" <%= ['1', 'true', 'on'].includes(v('card_watermark', '')) ? 'checked' : '' %> /><span>Название сервера на карточке</span></label>
+            </div>
+          </section>
+
+          <section class="card dz-sec">
+            <h2 class="dz-h">Заголовки и форматы</h2>
+            <p class="set-help">Большая строка на картинке. Пусто — заголовок по умолчанию.</p>
+            <% A.TARGETS.filter((t) => t.headline !== null).forEach((t) => { %>
+              <div class="dz-target">
+                <label class="dz-field"><span><%= t.title %></span><input type="text" name="h_<%= t.key %>" maxlength="60" value="<%= v('h_' + t.key, '') %>" placeholder="<%= t.headline %>" /></label>
+                <% if (t.formats) { %>
+                  <label class="dz-field"><span>Формат</span>
+                    <select name="f_<%= t.key %>"><option value="">Как на сервере</option><% Object.entries(t.formats).forEach(([o, size]) => { %><option value="<%= o %>" <%= v('f_' + t.key, '') === o ? 'selected' : '' %>><%= A.FORMATS[o].title %> · <%= size %></option><% }) %></select>
+                  </label>
+                <% } %>
+              </div>
+            <% }) %>
+          </section>
+
+          <section class="card dz-sec">
+            <h2 class="dz-h">Цвета модерации</h2>
+            <p class="set-help">Полоса дел в журнале модерации и личных сообщений о наказаниях. Пусто — как на сервере.</p>
+            <div class="dz-color-grid">
+              <% [['m_warn', 'Предупреждение', A.SEVERITY_DEFAULTS.warn], ['m_mute', 'Мьют', A.SEVERITY_DEFAULTS.mute], ['m_ban', 'Бан и кик', A.SEVERITY_DEFAULTS.ban]].forEach(([k, l, def]) => { const val = v(k, ''); %>
+                <label class="dz-color"><span><%= l %></span>
+                  <span class="look-hex"><input type="color" value="<%= isHex(val) ? val : def %>" data-hex-pick tabindex="-1" aria-hidden="true" /><input type="text" name="<%= k %>" value="<%= val %>" maxlength="7" pattern="#[0-9a-fA-F]{6}" placeholder="<%= def %>" aria-label="<%= l %>" data-optional /></span>
+                </label>
+              <% }) %>
+            </div>
+          </section>
+<% } else { %>
+          <section class="card dz-sec">
+            <h2 class="dz-h">Тёмная тема</h2>
+            <p class="set-help">Текст должен читаться: контрастность текста к фону — не меньше 7:1, второстепенного — 4,5:1, акцента — 3:1. Форма подсказывает сразу.</p>
+            <div class="dz-color-grid">
+              <% Object.entries(D.PANEL_KEYS).forEach(([k, l]) => { const val = v('c_' + k, D.PANEL_DEFAULT[k]); %>
+                <label class="dz-color<%= fe[k] ? ' has-error' : '' %>"><span><%= l %></span>
+                  <span class="look-hex"><input type="color" value="<%= isHex(val) ? val : D.PANEL_DEFAULT[k] %>" data-hex-pick tabindex="-1" aria-hidden="true" /><input type="text" name="c_<%= k %>" value="<%= val %>" maxlength="7" pattern="#[0-9a-fA-F]{6}" required aria-label="<%= l %>" /></span>
+                  <%- err(k) %>
+                </label>
+              <% }) %>
+            </div>
+          </section>
+
+          <section class="card dz-sec">
+            <h2 class="dz-h">Цвета состояний</h2>
+            <p class="set-help">Сообщения об успехе, предупреждения и ошибки. Пусто — как в панели.</p>
+            <div class="dz-color-grid">
+              <% Object.entries(D.PANEL_STATES).forEach(([k, l]) => { const val = v('c_' + k, ''); %>
+                <label class="dz-color<%= fe[k] ? ' has-error' : '' %>"><span><%= l %></span>
+                  <span class="look-hex"><input type="color" value="<%= isHex(val) ? val : D.PANEL_STATES_DEFAULT[k] %>" data-hex-pick tabindex="-1" aria-hidden="true" /><input type="text" name="c_<%= k %>" value="<%= val %>" maxlength="7" pattern="#[0-9a-fA-F]{6}" placeholder="<%= D.PANEL_STATES_DEFAULT[k] %>" aria-label="<%= l %>" data-optional /></span>
+                  <%- err(k) %>
+                </label>
+              <% }) %>
+            </div>
+          </section>
+
+          <section class="card dz-sec">
+            <h2 class="dz-h">Углы и шрифт</h2>
+            <p class="set-help">Для обеих тем — тёмной и светлой.</p>
+            <div class="dz-row3">
+              <label class="dz-field"><span>Углы</span>
+                <select name="radius"><% Object.entries(D.RADII).forEach(([k, r]) => { %><option value="<%= k %>" <%= v('radius', 'default') === k ? 'selected' : '' %>><%= r.title %></option><% }) %></select>
+              </label>
+              <label class="dz-field"><span>Шрифт</span>
+                <select name="font"><% Object.entries(D.FONTS).forEach(([k, f]) => { %><option value="<%= k %>" <%= v('font', 'manrope') === k ? 'selected' : '' %>><%= f.title %></option><% }) %></select>
+              </label>
+            </div>
+          </section>
+
+          <section class="card dz-sec">
+            <h2 class="dz-h">Светлая тема</h2>
+            <label class="dz-check"><input type="checkbox" name="light_on" value="1" <%= v('light_on', '') === '1' ? 'checked' : '' %> data-light-on /><span>Своя светлая тема — когда в панели включена светлая</span></label>
+            <div class="dz-color-grid" data-light-grid <%= v('light_on', '') === '1' ? '' : 'hidden' %>>
+              <% Object.entries(D.PANEL_KEYS).forEach(([k, l]) => { const val = v('l_' + k, D.LIGHT_DEFAULT[k]); %>
+                <label class="dz-color<%= fe['l_' + k] ? ' has-error' : '' %>"><span><%= l %></span>
+                  <span class="look-hex"><input type="color" value="<%= isHex(val) ? val : D.LIGHT_DEFAULT[k] %>" data-hex-pick tabindex="-1" aria-hidden="true" /><input type="text" name="l_<%= k %>" value="<%= val %>" maxlength="7" pattern="#[0-9a-fA-F]{6}" aria-label="Светлая тема: <%= l %>" /></span>
+                  <%- err('l_' + k) %>
+                </label>
+              <% }) %>
+            </div>
+          </section>
+<% } %>
+
+          <section class="card dz-sec">
+            <h2 class="dz-h">В галерее</h2>
+            <label class="dz-field"><span>Название</span><input type="text" name="title" minlength="3" maxlength="60" required value="<%= v('title', '') %>" placeholder="Например: Северное сияние" /></label>
+            <label class="dz-field"><span>Описание</span><textarea name="description" maxlength="500" rows="3" placeholder="Для каких серверов, что в нём особенного"><%= v('description', '') %></textarea></label>
+            <label class="dz-field"><span>Цена в DARK Coins</span><input name="price" type="number" min="0" max="<%= D.MAX_PRICE %>" step="1" value="<%= v('price', '0') %>" /></label>
+            <small class="muted">0 — бесплатно. С продажи вы получаете <%= Math.round(D.AUTHOR_SHARE * 100) %>% цены. Владельцы Support Pack+ берут дизайны бесплатно — за каждого такого платформа платит вам <%= Math.round(D.PLUS_SHARE * 100) %>% цены (до <%= D.PLUS_MONTHLY %> дизайнов в месяц от одного человека).</small>
+            <small class="muted">Отправляя дизайн, вы подтверждаете, что сделали его сами и картинки в нём можно использовать. Что нельзя: чужие логотипы и бренды, оскорбления, 18+, нечитаемый текст.</small>
+            <button class="btn" type="submit">Отправить на проверку</button>
+          </section>
         </div>
-      <% } %>
-      <label for="dz-title">Название</label>
-      <input type="text" id="dz-title" name="title" minlength="3" maxlength="60" required value="<%= v('title', '') %>" placeholder="Например: Северное сияние" />
-      <label for="dz-desc">Описание</label>
-      <textarea id="dz-desc" name="description" maxlength="500" rows="3" placeholder="Для каких серверов, что в нём особенного"><%= v('description', '') %></textarea>
-      <label for="dz-price">Цена в DARK Coins</label>
-      <input id="dz-price" name="price" type="number" min="0" max="<%= D.MAX_PRICE %>" step="1" value="<%= v('price', '0') %>" />
-      <small class="muted">0 — бесплатно. С продажи вы получаете <%= Math.round(D.AUTHOR_SHARE * 100) %>% цены. Владельцы Support Pack+ берут дизайны бесплатно — за каждого такого платформа платит вам <%= Math.round(D.PLUS_SHARE * 100) %>% цены (до <%= D.PLUS_MONTHLY %> дизайнов в месяц от одного человека).</small>
-      <small class="muted">Отправляя дизайн, вы подтверждаете, что сделали его сами и картинки в нём можно использовать. Что нельзя: чужие логотипы и бренды, оскорбления, 18+, нечитаемый текст.</small>
-      <button class="btn" type="submit"<%= kind === 'bot' && !servers.length ? ' disabled' : '' %>>Отправить на проверку</button>
+
+        <aside class="dz-preview" aria-label="Превью">
+<% if (kind === 'bot') { %>
+          <div class="card dz-preview-in">
+            <h2 class="dz-h">Превью</h2>
+            <p class="muted dz-small" data-draft-state>Карточки рисует сам бот — так они выглядят в Discord.</p>
+            <figure><img data-draft="profile" src="/designs/draft/profile.png" alt="Карточка /profile" width="900" height="516" /><figcaption>/profile</figcaption></figure>
+            <figure><img data-draft="levelup" src="/designs/draft/levelup.png" alt="Карточка нового уровня" /><figcaption>Новый уровень</figcaption></figure>
+            <figure><img data-draft="welcome" src="/designs/draft/welcome.png" alt="Карточка приветствия" /><figcaption>Приветствие</figcaption></figure>
+          </div>
+<% } else { %>
+          <div class="card dz-preview-in">
+            <div class="dz-gal-head"><h2 class="dz-h">Превью</h2>
+              <span class="dz-modes" role="group" aria-label="Какую тему показать"><button type="button" class="chip active" data-mode="dark">Тёмная</button><button type="button" class="chip" data-mode="light">Светлая</button></span></div>
+            <div class="dz-live" data-live>
+              <div class="dz-live-rail"><b>Dark</b><span class="on">Главная</span><span>Модули</span><span>Уровни</span></div>
+              <div class="dz-live-main">
+                <div class="dz-live-card">
+                  <h3>Уровни</h3>
+                  <p class="dz-live-fog">Опыт за сообщения и голос, награды за уровни.</p>
+                  <span class="dz-live-input">Поле ввода</span>
+                  <span class="dz-live-row"><a class="btn" tabindex="-1">Сохранить</a><a class="btn btn-secondary" tabindex="-1">Отмена</a></span>
+                  <span class="dz-live-row"><span class="chip active">Выбрано</span><span class="chip">Фильтр</span></span>
+                </div>
+                <div class="dz-live-states"><span class="s-ok">Сохранено</span><span class="s-warn">Внимание</span><span class="s-bad">Ошибка</span></div>
+              </div>
+            </div>
+          </div>
+<% } %>
+        </aside>
+      </div>
     </form>
     <%- include('../partials/site-footer') %>
   </main>

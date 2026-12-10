@@ -49,32 +49,72 @@ router.get('/', async (req, res) => {
   res.render('designs/index', { title: 'Галерея дизайнов', rows, count, page, perPage: 24, kind, price, sort, search, users, plus, mineIds, userId, D: D(), q });
 });
 
-// ---- making a design ----
+// the cards of a bot design, drawn by the bot's own code with sample data (kept ten minutes: a design does not change)
+const previews = new Map();
+const drawing = new Map(); // key → the drawing in progress
+async function draw(data, kind) {
+  const look = D().lookOf(data);
+  const colors = require('../../bot/modules/appearance').palette(look, { watermark: 'Ваш сервер' });
+  const sample = { username: 'Участник', avatarURL: null };
+  if (kind === 'profile') return require('../../bot/modules/rankCard').renderRankCard({ ...sample, level: 12, xpIntoLevel: 340, xpNeeded: 900, balance: 1520, crystals: 7, messageCount: 812, voiceSeconds: 41000, chatXp: 5040, voiceXp: 3010, rank: 3, totalMembers: 120, currencyName: 'монеты', crystalName: 'кристаллы', colors });
+  if (kind === 'levelup') return require('../../bot/modules/lookCards').renderLevelUpCard({ ...sample, level: 12, oldLevel: 11, reward: '+3 кристаллы · роль Актив', format: look.targets.levelUp.format, headline: look.targets.levelUp.headline, colors });
+  return require('../../bot/modules/welcomeCard').renderWelcomeCard({ ...sample, serverName: 'Ваш сервер', memberCount: 128, format: look.targets.welcome.format, headline: look.targets.welcome.headline, colors });
+}
+// ---- making a design: every part by hand, with a live preview; a server's look or a design can be the start ----
+const draftLimit = rateLimit({ windowMs: 60 * 1000, max: 90, message: 'Слишком много запросов. Подождите минуту.' });
+async function startOf(req, kind) {
+  const from = String(req.query.from || '');
+  const userId = req.user.id;
+  if (kind === 'bot') {
+    if (/^g\d{15,25}$/.test(from) && (await myServers(req)).some((s) => s.id === from.slice(1))) {
+      const settings = await db().GuildSettings.findOne({ where: { guildId: from.slice(1) } });
+      if (settings) return D().botToForm(D().fromServer(settings));
+    }
+  }
+  if (/^d\d{1,10}$/.test(from)) {
+    const d = await D().get(from.slice(1));
+    if (d && d.kind === kind && (D().visibleTo(d, userId) || (await D().owns(userId, d)))) return kind === 'bot' ? D().botToForm(D().dataOf(d)) : D().panelToForm(D().dataOf(d));
+  }
+  return kind === 'bot' ? D().botToForm({}) : D().panelToForm({});
+}
+async function newPage(req, res, { kind, form, error = null, fieldErrors = {}, status = 200 }) {
+  const [servers, starts] = await Promise.all([myServers(req), D().library(req.user.id, kind)]);
+  res.status(status).render('designs/new', { title: 'Новый дизайн', kind, servers, starts, from: String(req.query.from || req.body?.from || ''), D: D(), A: require('../../bot/modules/appearance'), error, fieldErrors, form });
+}
+
 router.get('/new', signedIn, async (req, res) => {
   const kind = req.query.kind === 'panel' ? 'panel' : 'bot';
-  res.render('designs/new', { title: 'Новый дизайн', kind, servers: await myServers(req), D: D(), error: req.query.err ? String(req.query.err).slice(0, 300) : null, form: {} });
+  await newPage(req, res, { kind, form: await startOf(req, kind), error: req.query.err ? String(req.query.err).slice(0, 300) : null });
 });
 
 router.post('/new', signedIn, limit, async (req, res) => {
   const kind = req.body.kind === 'panel' ? 'panel' : 'bot';
   const form = req.body || {};
   try {
-    let data;
-    if (kind === 'bot') {
-      const servers = await myServers(req);
-      const gid = String(form.guildId || '');
-      if (!servers.some((s) => s.id === gid)) throw new (D().DesignError)('Выберите сервер, оформление которого станет дизайном.');
-      const settings = await db().GuildSettings.findOne({ where: { guildId: gid } });
-      if (!settings) throw new (D().DesignError)('У этого сервера ещё нет своего оформления — настройте его в панели.');
-      data = D().fromServer(settings);
-    } else {
-      data = {}; for (const k of Object.keys(D().PANEL_KEYS)) data[k] = form[`c_${k}`];
-    }
+    const data = kind === 'bot' ? D().botFromForm(form) : D().panelFromForm(form);
     const d = await D().submit(req.user.id, { kind, title: form.title, description: form.description, price: form.price, data });
     res.redirect(`/designs/${d.id}?done=sent`);
   } catch (err) {
-    res.status(400).render('designs/new', { title: 'Новый дизайн', kind, servers: await myServers(req), D: D(), error: errText(err), fieldErrors: err.fieldErrors || {}, form });
+    await newPage(req, res, { kind, form, error: errText(err), fieldErrors: err.fieldErrors || {}, status: 400 });
   }
+});
+
+// the cards of the design being made, from the form's fields (the page asks again as they change)
+router.get('/draft/:kind.png', signedIn, draftLimit, async (req, res) => {
+  const kind = ['profile', 'levelup', 'welcome'].includes(req.params.kind) ? req.params.kind : null;
+  if (!kind) return res.status(404).end();
+  const data = D().botFromForm(req.query);
+  const key = `draft:${kind}:${JSON.stringify(data)}`;
+  let hit = previews.get(key);
+  if (!hit) {
+    if (!drawing.has(key)) drawing.set(key, draw(data, kind).finally(() => drawing.delete(key)));
+    const png = await drawing.get(key).catch(() => null);
+    if (!png) return res.status(500).end();
+    hit = { at: Date.now(), png };
+    previews.set(key, hit);
+    if (previews.size > 300) previews.delete(previews.keys().next().value);
+  }
+  res.set('Content-Type', 'image/png').set('Cache-Control', 'private, max-age=300').send(hit.png);
 });
 
 router.get('/mine', signedIn, async (req, res) => {
@@ -112,17 +152,6 @@ router.get('/:id', async (req, res, next) => {
   });
 });
 
-// the cards of a bot design, drawn by the bot's own code with sample data (kept ten minutes: a design does not change)
-const previews = new Map();
-const drawing = new Map(); // key → the drawing in progress
-async function draw(d, kind) {
-  const look = D().lookOf(D().dataOf(d));
-  const colors = require('../../bot/modules/appearance').palette(look, { watermark: 'Ваш сервер' });
-  const sample = { username: 'Участник', avatarURL: null };
-  if (kind === 'profile') return require('../../bot/modules/rankCard').renderRankCard({ ...sample, level: 12, xpIntoLevel: 340, xpNeeded: 900, balance: 1520, crystals: 7, messageCount: 812, voiceSeconds: 41000, chatXp: 5040, voiceXp: 3010, rank: 3, totalMembers: 120, currencyName: 'монеты', crystalName: 'кристаллы', colors });
-  if (kind === 'levelup') return require('../../bot/modules/lookCards').renderLevelUpCard({ ...sample, level: 12, oldLevel: 11, reward: '+3 кристаллы · роль Актив', format: look.targets.levelUp.format, headline: look.targets.levelUp.headline, colors });
-  return require('../../bot/modules/welcomeCard').renderWelcomeCard({ ...sample, serverName: 'Ваш сервер', memberCount: 128, format: look.targets.welcome.format, headline: look.targets.welcome.headline, colors });
-}
 router.get('/:id/preview/:kind.png', async (req, res, next) => {
   const d = await D().get(req.params.id);
   if (!d || d.kind !== 'bot' || !D().visibleTo(d, me(req))) return next();
@@ -132,7 +161,7 @@ router.get('/:id/preview/:kind.png', async (req, res, next) => {
   let hit = previews.get(key);
   if (!hit || Date.now() - hit.at > 600_000) {
     // the same picture asked for at once (a gallery page loads many) is drawn once: the others wait for that drawing
-    if (!drawing.has(key)) drawing.set(key, draw(d, kind).finally(() => drawing.delete(key)));
+    if (!drawing.has(key)) drawing.set(key, draw(D().dataOf(d), kind).finally(() => drawing.delete(key)));
     const png = await drawing.get(key).catch(() => null);
     if (!png) return res.status(500).end();
     hit = { at: Date.now(), png };
