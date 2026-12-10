@@ -31,27 +31,27 @@ async function renderWelcomeCard({ username, avatarURL, serverName, memberCount,
   ctx.textBaseline = 'alphabetic';
 
   ctx.fillStyle = C.ember;
-  ctx.font = '15px CardSansBold, CardFallbackBold';
-  mark(ctx, C, left, 90 + top, truncateToWidth(ctx, title, maxW - 14));
+  ctx.font = '20px CardSansBold, CardFallbackBold'; // the caption size of lookCards.mark: readable on a phone
+  mark(ctx, C, left, 84 + top, truncateToWidth(ctx, title, maxW - 16));
 
   ctx.fillStyle = C.paper;
-  let px = 44; ctx.font = `${px}px CardSansBold, CardFallbackBold`;
-  while (px > 28 && ctx.measureText(username).width > maxW) { px -= 2; ctx.font = `${px}px CardSansBold, CardFallbackBold`; }
-  ctx.fillText(truncateToWidth(ctx, username, maxW), left, 146 + top);
+  let px = 48; ctx.font = `${px}px CardSansBold, CardFallbackBold`;
+  while (px > 30 && ctx.measureText(username).width > maxW) { px -= 2; ctx.font = `${px}px CardSansBold, CardFallbackBold`; }
+  ctx.fillText(truncateToWidth(ctx, username, maxW), left, 140 + top);
 
   ctx.fillStyle = C.fog;
-  ctx.font = '20px CardSans, CardFallback';
-  ctx.fillText(truncateToWidth(ctx, line, maxW), left, 182 + top);
+  ctx.font = '26px CardSans, CardFallback';
+  ctx.fillText(truncateToWidth(ctx, line, maxW), left, 180 + top);
 
   if (memberCount) {
     const text = leave ? `Нас осталось: ${memberCount}` : `Вы наш участник № ${memberCount}`;
-    ctx.font = '15px CardSansBold, CardFallbackBold';
-    const w = Math.min(maxW, ctx.measureText(text).width + 30);
+    ctx.font = '21px CardSansBold, CardFallbackBold';
+    const w = Math.min(maxW, ctx.measureText(text).width + 36);
     ctx.fillStyle = C.raised;
-    ctx.beginPath(); ctx.roundRect(left, 204 + top, w, 34, 17); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(left, 200 + top, w, 42, 21); ctx.fill();
     ctx.fillStyle = C.emberLight;
     ctx.textBaseline = 'middle';
-    ctx.fillText(truncateToWidth(ctx, text, w - 30), left + 15, 221.5 + top);
+    ctx.fillText(truncateToWidth(ctx, text, w - 36), left + 18, 221.5 + top);
     ctx.textBaseline = 'alphabetic';
   }
   paintWatermark(ctx, W, H, C);

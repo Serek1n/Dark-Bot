@@ -138,6 +138,12 @@ const assert = require('assert');
     assert(!/border-radius:[^;}]*\d+px/.test(css), 'every corner is a token of the scale');
     assert(/--fs-14: 14px/.test(css) && /--r-pill: 999px/.test(css) && /--dc-blurple/.test(css));
     assert(!fs.existsSync(path.join(__dirname, '..', 'web', 'public', 'css', 'style.css')), 'no second copy that could drift');
+    // the top row of the public pages (language, theme, platform link) once lost its rules with an unrelated cleanup
+    const tools = fs.readFileSync(path.join(__dirname, '..', 'web', 'views', 'partials', 'page-tools.ejs'), 'utf8');
+    for (const cls of ['page-tools', 'pt-tool', 'theme-tool', 'pt-tool-text']) {
+      assert(tools.includes(cls), `page-tools still uses .${cls}`);
+      assert(new RegExp(`\\.${cls}[\\s{:.,]`).test(css), `.${cls} has rules in the stylesheet`);
+    }
   });
 
   await test('pages run no inline scripts (the policy forbids them) and ask with the panel\'s own window', async () => {

@@ -293,7 +293,7 @@ async function drawSquareAvatar(ctx, url, name, x, y, size, radius, frame = unde
 
 /**
  * The profile card as a PNG buffer: a framed square avatar with the name, level, place and XP bar beside it, and the
- * numbers below in three groups — economy, activity, experience — two figures each.
+ * figures below in a grid of tiles, one figure each (the metrics the server hides are left out).
  * @param {{ username: string, avatarURL?: string, level: number, xpIntoLevel: number, xpNeeded: number,
  *   balance: number, currencyName: string, crystals?: number, crystalName?: string, messageCount: number,
  *   voiceSeconds?: number, chatXp?: number, voiceXp?: number, rank?: number, totalMembers?: number, badge?: string }} data
@@ -304,8 +304,23 @@ async function drawRankCard(data) {
   ensureFonts();
   await prepareStyle(C);
   const show = { voice: true, coins: true, crystals: true, rank: true, ...(data.show || {}) }; // the metrics the server shows
+  // Discord on a phone shows the card about a third of its size: every caption is big enough to be read there, and each
+  // tile holds one figure (a 3 × 2 grid) instead of three groups of two small ones.
+  const metrics = [
+    show.coins && [data.balance, data.currencyName || 'монеты'],
+    show.crystals && [data.crystals || 0, data.crystalName || 'кристаллы'],
+    [data.messageCount, 'сообщений'],
+    show.voice && voiceStat(data.voiceSeconds),
+    [data.chatXp ?? 0, 'XP за чат'],
+    show.voice && [data.voiceXp ?? 0, 'XP за голос']
+  ].filter(Boolean);
+  const cols = metrics.length === 4 ? 2 : 3; // four figures: two rows of two, not three and one
+  const rows = Math.ceil(metrics.length / cols);
   const W = 900;
-  const H = 376;
+  const gy = 212; // the grid starts under the header
+  const th = 128; // a tile's height
+  const gap = 14;
+  const H = gy + rows * th + (rows - 1) * gap + 34;
   const { canvas, ctx } = makeCanvas(W, H);
 
   paintCard(ctx, W, H, C);
@@ -315,86 +330,65 @@ async function drawRankCard(data) {
     const g = ctx.createLinearGradient(0, 0, W, H);
     g.addColorStop(0, frame.from); g.addColorStop(1, frame.to);
     ctx.save();
-    ctx.strokeStyle = g; ctx.lineWidth = 6;
-    roundRect(ctx, 3, 3, W - 6, H - 6, Math.max(0, cardRadius(C) - 3));
+    ctx.strokeStyle = g; ctx.lineWidth = 8;
+    roundRect(ctx, 4, 4, W - 8, H - 8, Math.max(0, cardRadius(C) - 4));
     ctx.stroke();
     ctx.restore();
   }
 
-  await drawSquareAvatar(ctx, data.avatarURL, data.username, 40, 32, 132, 26, frame ? frame.from : undefined, 4, C);
+  await drawSquareAvatar(ctx, data.avatarURL, data.username, 34, 34, 148, 28, frame ? frame.from : undefined, 5, C);
 
-  const left = 200;
-  const right = W - 36;
+  const left = 210;
+  const right = W - 34;
   ctx.textBaseline = 'alphabetic';
 
-  // XP numbers on the right first, so the line beside them knows how much room it has
-  const xpText = `${fmt(data.xpIntoLevel)} / ${fmt(data.xpNeeded)} XP`;
-  ctx.font = '16px CardMonoBold, CardFallbackBold';
-  const xpW = ctx.measureText(xpText).width;
-  ctx.textAlign = 'right';
-  ctx.fillStyle = C.emberLight;
-  ctx.fillText(xpText, right, 120);
-  ctx.textAlign = 'left';
-
-  // a season badge ("Сезон 3 · #1") as a small pill at the top right; the name leaves room for it
+  // a season badge ("Сезон 3 · #1") as a pill at the top right; the name leaves room for it
   let badgeW = 0;
   if (data.badge) {
-    ctx.font = '13px CardSansBold, CardFallbackBold';
-    badgeW = ctx.measureText(data.badge).width + 24;
-    ctx.strokeStyle = C.ember; ctx.lineWidth = 1.5;
-    roundRect(ctx, right - badgeW, 40, badgeW, 26, 13); ctx.stroke();
+    ctx.font = '20px CardSansBold, CardFallbackBold';
+    badgeW = ctx.measureText(data.badge).width + 32;
+    ctx.strokeStyle = C.ember; ctx.lineWidth = 2;
+    roundRect(ctx, right - badgeW, 38, badgeW, 36, 18); ctx.stroke();
     ctx.fillStyle = C.emberLight; ctx.textAlign = 'right';
-    ctx.fillText(data.badge, right - 12, 58); ctx.textAlign = 'left';
+    ctx.fillText(data.badge, right - 16, 63); ctx.textAlign = 'left';
   }
   ctx.fillStyle = C.paper;
-  ctx.font = '36px CardSansBold, CardFallbackBold';
-  ctx.fillText(truncateToWidth(ctx, data.username, right - left - (badgeW ? badgeW + 16 : 0)), left, 88);
+  ctx.font = '48px CardSansBold, CardFallbackBold';
+  ctx.fillText(truncateToWidth(ctx, data.username, right - left - (badgeW ? badgeW + 16 : 0)), left, 86);
 
+  // the level and the place on the left, the XP on the right, the bar under them
   let place = '';
-  if (!show.rank) place = '';
-  else if (data.rank && data.totalMembers) place = `  ·  #${fmt(data.rank)} из ${fmt(data.totalMembers)}`;
-  else if (data.rank) place = `  ·  #${fmt(data.rank)}`;
-  ctx.fillStyle = C.paper; ctx.globalAlpha = 0.75;
-  ctx.font = '17px CardSans, CardFallback';
-  ctx.fillText(truncateToWidth(ctx, `${fmt(data.level)} уровень${place}`, right - left - xpW - 24), left, 120);
+  if (show.rank && data.rank && data.totalMembers) place = `  ·  #${fmt(data.rank)} из ${fmt(data.totalMembers)}`;
+  else if (show.rank && data.rank) place = `  ·  #${fmt(data.rank)}`;
+  const xpText = `${fmt(data.xpIntoLevel)} / ${fmt(data.xpNeeded)} XP`;
+  ctx.font = '26px CardMonoBold, CardFallbackBold';
+  const xpW = ctx.measureText(xpText).width;
+  ctx.textAlign = 'right'; ctx.fillStyle = C.emberLight;
+  ctx.fillText(xpText, right, 134);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = C.paper; ctx.globalAlpha = 0.85;
+  ctx.font = '28px CardSans, CardFallback';
+  ctx.fillText(truncateToWidth(ctx, `${fmt(data.level)} уровень${place}`, right - left - xpW - 20), left, 134);
   ctx.globalAlpha = 1;
 
-  // XP bar with a soft glow at its head
   const ratio = data.xpNeeded > 0 ? Math.max(0, Math.min(1, data.xpIntoLevel / data.xpNeeded)) : 0;
-  paintBar(ctx, left, 142, right - left, 10, ratio, null, null, true, C);
+  paintBar(ctx, left, 156, right - left, 16, ratio, null, null, true, C);
 
-  // Three groups of two numbers
-  // (a metric the server hides leaves its group; a group with nothing left is not drawn, the others widen)
-  const groups = [
-    ['ЭКОНОМИКА', [show.coins && [data.balance, data.currencyName || 'монеты'], show.crystals && [data.crystals || 0, data.crystalName || 'кристаллы']]],
-    ['АКТИВНОСТЬ', [[data.messageCount, 'сообщений'], show.voice && voiceStat(data.voiceSeconds)]],
-    ['ОПЫТ', [[data.chatXp ?? 0, 'XP за чат'], show.voice && [data.voiceXp ?? 0, 'XP за голос']]]
-  ].map(([t, items]) => [t, items.filter(Boolean)]).filter(([, items]) => items.length);
-  const gap = 12;
-  const gx0 = 36;
-  const gy = 198;
-  const gh = 142;
-  const gw = (W - gx0 * 2 - gap * (groups.length - 1)) / groups.length;
-  groups.forEach(([title, items], i) => {
-    const gx = gx0 + i * (gw + gap);
-    paintTile(ctx, gx, gy, gw, gh, null, null, C);
-
+  // the grid of figures
+  const gx0 = 34;
+  const tw = (W - gx0 * 2 - gap * (cols - 1)) / cols;
+  metrics.forEach(([value, label], i) => {
+    const tx = gx0 + (i % cols) * (tw + gap);
+    const ty = gy + Math.floor(i / cols) * (th + gap);
+    paintTile(ctx, tx, ty, tw, th, null, null, C);
+    ctx.fillStyle = C.paper;
+    ctx.fillText(fitNumber(ctx, value, tw - 44, 52, 30), tx + 22, ty + 66);
     ctx.fillStyle = C.ember;
-    roundRect(ctx, gx + 20, gy + 22, 4, 14, 2);
+    roundRect(ctx, tx + 22, ty + 86, 4, 24, 2);
     ctx.fill();
     ctx.fillStyle = C.fog;
-    ctx.font = '12px CardSansBold, CardFallbackBold';
-    ctx.fillText(title, gx + 32, gy + 34);
-
-    const colW = (gw - 40) / Math.max(2, items.length);
-    items.forEach(([value, label], j) => {
-      const sx = gx + 20 + j * colW;
-      ctx.fillStyle = C.paper;
-      ctx.fillText(fitNumber(ctx, value, colW - 18, 30, 16), sx, gy + 92);
-      ctx.fillStyle = C.fog;
-      ctx.font = '13px CardSans, CardFallback';
-      ctx.fillText(truncateToWidth(ctx, label, colW - 10), sx, gy + 118);
-    });
+    ctx.font = '24px CardSans, CardFallback';
+    ctx.fillText(truncateToWidth(ctx, label, tw - 56), tx + 36, ty + 106);
   });
 
   paintWatermark(ctx, W, H, C);
@@ -430,9 +424,10 @@ async function renderLeaderboard(data) {
   await prepareStyle(C);
   const rows = data.rows.slice(0, 10);
   const W = 900;
-  const HEADER = 112;
-  const ROW = 72;
-  const TILE = 62;
+  // sizes for a phone too: Discord shows the picture about a third of its width there
+  const HEADER = 128;
+  const ROW = 92;
+  const TILE = 80;
   const PAD_BOTTOM = 26;
   const H = HEADER + rows.length * ROW - (ROW - TILE) + PAD_BOTTOM;
   const { canvas, ctx } = makeCanvas(W, H);
@@ -446,28 +441,28 @@ async function renderLeaderboard(data) {
   let pillW = 0;
   if (data.pages > 1) {
     const text = `стр. ${data.page} / ${data.pages}`;
-    ctx.font = '15px CardSansBold, CardFallbackBold';
-    pillW = ctx.measureText(text).width + 28;
+    ctx.font = '20px CardSansBold, CardFallbackBold';
+    pillW = ctx.measureText(text).width + 32;
     ctx.fillStyle = C.raised;
-    roundRect(ctx, right - pillW, 38, pillW, 32, 16);
+    roundRect(ctx, right - pillW, 36, pillW, 38, 19);
     ctx.fill();
     ctx.fillStyle = C.paper;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, right - pillW / 2, 54.5);
+    ctx.fillText(text, right - pillW / 2, 55.5);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
   }
   const titleW = right - left - 20 - pillW - 20;
   ctx.fillStyle = C.ember;
-  roundRect(ctx, left, 36, 5, 50, 2.5);
+  roundRect(ctx, left, 34, 6, 64, 3);
   ctx.fill();
   ctx.fillStyle = C.paper;
-  ctx.font = '30px CardSansBold, CardFallbackBold';
-  ctx.fillText(truncateToWidth(ctx, data.heading || 'Таблица лидеров', titleW), left + 20, 62);
+  ctx.font = '36px CardSansBold, CardFallbackBold';
+  ctx.fillText(truncateToWidth(ctx, data.heading || 'Таблица лидеров', titleW), left + 22, 64);
   ctx.fillStyle = C.fog;
-  ctx.font = '15px CardSans, CardFallback';
-  ctx.fillText(truncateToWidth(ctx, data.title || '', titleW), left + 20, 85);
+  ctx.font = '22px CardSans, CardFallback';
+  ctx.fillText(truncateToWidth(ctx, data.title || '', titleW), left + 22, 96);
 
   const medal = [C.ember, C.silver, C.bronze];
   const maxXp = Math.max(1, Number(data.maxXp) || 0, ...rows.map((r) => Number(r.xp) || 0));
@@ -485,48 +480,48 @@ async function renderLeaderboard(data) {
     const bx = left + 16;
     if (place) {
       ctx.fillStyle = place;
-      roundRect(ctx, bx, mid - 16, 32, 32, 10);
+      roundRect(ctx, bx, mid - 20, 40, 40, 12);
       ctx.fill();
     }
     ctx.fillStyle = place ? C.bg : C.fog;
-    ctx.font = `${r.rank >= 100 ? 13 : 16}px CardSansBold, CardFallbackBold`;
+    ctx.font = `${r.rank >= 100 ? 17 : 22}px CardSansBold, CardFallbackBold`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(String(r.rank), bx + 16, mid + 1);
+    ctx.fillText(String(r.rank), bx + 20, mid + 1);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
 
     // Avatar: a square, framed in the medal colour for the first three
-    const ax = left + 66;
-    const as = 40;
-    await drawSquareAvatar(ctx, r.avatarURL, r.name, ax, mid - as / 2, as, 11, place, 3, C);
+    const ax = left + 72;
+    const as = 54;
+    await drawSquareAvatar(ctx, r.avatarURL, r.name, ax, mid - as / 2, as, 14, place, 3, C);
 
     // Level (or voice time) and XP on the right; measured first so the name and the line stop before them
     const big = r.sub || `ур. ${r.level}`;
     const small = r.small || `${fmt(r.xp)} XP`;
-    ctx.font = '22px CardSansBold, CardFallbackBold';
+    ctx.font = '30px CardSansBold, CardFallbackBold';
     const bigW = ctx.measureText(big).width;
-    ctx.font = '13px CardSans, CardFallback';
+    ctx.font = '20px CardSans, CardFallback';
     const smallW = ctx.measureText(small).width;
-    const sideW = Math.max(110, bigW, smallW);
+    const sideW = Math.max(130, bigW, smallW);
     ctx.textAlign = 'right';
     ctx.fillStyle = place || C.paper;
-    ctx.font = '22px CardSansBold, CardFallbackBold';
-    ctx.fillText(big, right - 20, mid + 2);
+    ctx.font = '30px CardSansBold, CardFallbackBold';
+    ctx.fillText(big, right - 20, mid + 4);
     ctx.fillStyle = C.fog;
-    ctx.font = '13px CardSans, CardFallback';
-    ctx.fillText(small, right - 20, mid + 20);
+    ctx.font = '20px CardSans, CardFallback';
+    ctx.fillText(small, right - 20, mid + 28);
     ctx.textAlign = 'left';
 
     // Name and progress line
-    const nx = ax + as + 20;
+    const nx = ax + as + 22;
     const nw = right - 20 - sideW - 28 - nx;
     ctx.fillStyle = C.paper;
-    ctx.font = '19px CardSansBold, CardFallbackBold';
-    ctx.fillText(truncateToWidth(ctx, r.name, nw), nx, mid - 3);
+    ctx.font = '26px CardSansBold, CardFallbackBold';
+    ctx.fillText(truncateToWidth(ctx, r.name, nw), nx, mid - 2);
     const from = place || C.emberDeep;
     const to = r.rank === 1 ? C.emberLight : place || C.ember;
-    paintBar(ctx, nx, mid + 9, nw, 6, (Number(r.xp) || 0) / maxXp, from, to, r.rank === 1, C);
+    paintBar(ctx, nx, mid + 14, nw, 8, (Number(r.xp) || 0) / maxXp, from, to, r.rank === 1, C);
   }
 
   paintWatermark(ctx, W, H, C);

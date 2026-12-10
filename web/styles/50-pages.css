@@ -192,6 +192,24 @@ tbody tr:hover { background: var(--soft); }
 .fab-row .theme-fab { position: static; }
 .lang-fab { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 14px; border: 1px solid var(--hairline); background: var(--panel); color: var(--fog); border-radius: var(--r-pill); font-size: var(--fs-14); text-decoration: none; }
 .lang-fab:hover { color: var(--paper); }
+/* phones: the corner buttons scroll away with the page and the first screen starts under them, so they never cover the logo */
+@media (max-width: 640px) {
+  .fab-row { position: absolute; }
+  .login-page { padding-top: 76px; }
+}
+
+/* Language, theme (and «Платформа DARK» for its owners) on the pages without the top bar: partials/page-tools.ejs.
+   These rules lived in the seasonal stylesheet and went away with it in 3.74.0; the row was unstyled since. */
+.page-tools { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.pt-tool { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; min-width: 38px; padding: 0 12px; border-radius: var(--r-pill); border: 1px solid var(--hairline); background: color-mix(in srgb, var(--panel) 85%, transparent); color: var(--fog); font: inherit; font-size: var(--fs-14); text-decoration: none; cursor: pointer; }
+.pt-tool:hover { color: var(--paper); border-color: var(--fog-dim); }
+.theme-tool { padding: 0; width: 38px; }
+.theme-tool .ic-moon { display: none; }
+html[data-theme="light"] .theme-tool .ic-sun { display: none; }
+html[data-theme="light"] .theme-tool .ic-moon { display: block; }
+.error-page .page-tools { position: fixed; top: 16px; right: 16px; margin: 0; }
+@media (pointer: coarse) { .pt-tool { min-height: 44px; min-width: 44px; } .theme-tool { width: 44px; } }
+@media (max-width: 640px) { .pt-tool-text { display: none; } }
 
 /* An avatar that failed to load: a round letter of the name, the same size as the picture */
 .avatar-initial { display: inline-grid; place-items: center; width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%; background: var(--panel-raised); color: var(--fog); font-size: var(--fs-11); font-weight: 600; line-height: 1; }

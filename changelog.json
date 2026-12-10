@@ -1,5 +1,42 @@
 [
  {
+  "bot": "3.58.1",
+  "panel": "3.84.1",
+  "date": "2026-12-10",
+  "botChanges": [
+   "Картинки-карточки читаются с телефона: шрифты и плашки вдвое крупнее.",
+   "/profile: цифры в сетке плиток — одна цифра на плитку, подпись под ней.",
+   "Топ, новый уровень, приветствие и мини-игры — крупнее подписи и имена.",
+   "Кубики: подпись «сумма · N × dN» больше не наезжает на пятый кубик."
+  ],
+  "panelChanges": [
+   "Вернулись стили верхней строки публичных страниц (язык, тема, платформа).",
+   "Главная на телефоне: кнопки языка и темы не наезжают на логотип.",
+   "Значок «Support Alumni» не переносится на телефоне.",
+   "Пустые звёзды в форме отзыва стали заметнее.",
+   "Журналы DARK Coins: понятные названия операций и «сервер ID» вместо g-ID.",
+   "«Мои данные»: русские названия оплат в рублях и почты для чеков.",
+   "Тест следит, чтобы стили верхней строки не пропали снова."
+  ],
+  "en": {
+   "botChanges": [
+    "Picture cards are readable on a phone: fonts and pills are twice as large.",
+    "/profile: figures in a grid of tiles, one per tile, label under it.",
+    "Top, level-up, welcome and mini-games: bigger captions and names.",
+    "Dice: the «sum · N × dN» caption no longer runs onto the fifth die."
+   ],
+   "panelChanges": [
+    "The top row of public pages (language, theme, platform) has its styles back.",
+    "Home page on a phone: language and theme buttons no longer cover the logo.",
+    "The «Support Alumni» badge no longer wraps on a phone.",
+    "Empty stars in the review form are easier to see.",
+    "DARK Coins logs: clear operation names and «server ID» instead of g-ID.",
+    "«My data»: plain names for ruble payments and the receipt email.",
+    "A test makes sure the top-row styles cannot disappear again."
+   ]
+  }
+ },
+ {
   "bot": "3.58.0",
   "panel": "3.84.0",
   "date": "2026-12-10",

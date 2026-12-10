@@ -32,9 +32,11 @@ function openCard(format, w, h, C, radius = null) {
   return { canvas, ctx, W, H };
 }
 
+// Sizes are picked for a phone too: Discord shows these pictures about a third of their width there.
+const MARK_FONT = '20px CardSansBold, CardFallbackBold';
 const mark = (ctx, C, x, y, text) => { // the small accent line with a caption: «НОВЫЙ УРОВЕНЬ»
-  ctx.fillStyle = C.ember; roundRect(ctx, x, y - 13, 4, 16, 2); ctx.fill();
-  ctx.font = '15px CardSansBold, CardFallbackBold'; ctx.fillText(text, x + 14, y);
+  ctx.fillStyle = C.ember; roundRect(ctx, x, y - 17, 5, 21, 2.5); ctx.fill();
+  ctx.font = MARK_FONT; ctx.fillText(text, x + 16, y);
 };
 
 /**
@@ -66,21 +68,21 @@ async function renderLevelUpCard(d) {
 
   const left = wide ? 246 : 232; const ringX = W - 140; const maxW = ringX - 100 - left;
   ctx.textBaseline = 'alphabetic';
-  ctx.font = '15px CardSansBold, CardFallbackBold';
-  ctx.fillStyle = C.ember; mark(ctx, C, left, 74, truncateToWidth(ctx, d.headline || 'НОВЫЙ УРОВЕНЬ', maxW));
-  ctx.fillStyle = C.paper; ctx.font = '40px CardSansBold, CardFallbackBold';
-  let px = 40;
-  while (px > 26 && ctx.measureText(d.username).width > maxW) { px -= 2; ctx.font = `${px}px CardSansBold, CardFallbackBold`; }
-  ctx.fillText(truncateToWidth(ctx, d.username, maxW), left, 126);
+  ctx.font = MARK_FONT;
+  ctx.fillStyle = C.ember; mark(ctx, C, left, 68, truncateToWidth(ctx, d.headline || 'НОВЫЙ УРОВЕНЬ', maxW - 16));
+  ctx.fillStyle = C.paper; ctx.font = '48px CardSansBold, CardFallbackBold';
+  let px = 48;
+  while (px > 30 && ctx.measureText(d.username).width > maxW) { px -= 2; ctx.font = `${px}px CardSansBold, CardFallbackBold`; }
+  ctx.fillText(truncateToWidth(ctx, d.username, maxW), left, 122);
   const from = Number.isFinite(Number(d.oldLevel)) ? Number(d.oldLevel) : Math.max(0, d.level - 1);
-  ctx.fillStyle = C.fog; ctx.font = '20px CardSans, CardFallback';
+  ctx.fillStyle = C.fog; ctx.font = '26px CardSans, CardFallback';
   ctx.fillText(truncateToWidth(ctx, `Уровень ${fmt(from)} → ${fmt(d.level)}${d.server ? ` · ${d.server}` : ''}`, maxW), left, 162);
   if (d.reward) {
-    ctx.font = '15px CardSansBold, CardFallbackBold';
-    const text = truncateToWidth(ctx, d.reward, maxW - 30);
-    const w = ctx.measureText(text).width + 30;
-    ctx.fillStyle = C.raised; roundRect(ctx, left, 184, w, 34, 17); ctx.fill();
-    ctx.fillStyle = C.emberLight; ctx.textBaseline = 'middle'; ctx.fillText(text, left + 15, 201.5); ctx.textBaseline = 'alphabetic';
+    ctx.font = '21px CardSansBold, CardFallbackBold';
+    const text = truncateToWidth(ctx, d.reward, maxW - 36);
+    const w = ctx.measureText(text).width + 36;
+    ctx.fillStyle = C.raised; roundRect(ctx, left, 180, w, 42, 21); ctx.fill();
+    ctx.fillStyle = C.emberLight; ctx.textBaseline = 'middle'; ctx.fillText(text, left + 18, 201.5); ctx.textBaseline = 'alphabetic';
   }
 
   // the ring with the level
@@ -92,7 +94,7 @@ async function renderLevelUpCard(d) {
   ctx.fillStyle = C.paper; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const lv = fmt(d.level); ctx.font = `${lv.length > 4 ? 34 : lv.length > 2 ? 46 : 58}px CardMonoBold, CardFallbackBold`;
   ctx.fillText(lv, ringX, H / 2 - 6);
-  ctx.fillStyle = C.fog; ctx.font = '14px CardSansBold, CardFallbackBold'; ctx.fillText('УРОВЕНЬ', ringX, H / 2 + 32);
+  ctx.fillStyle = C.fog; ctx.font = '19px CardSansBold, CardFallbackBold'; ctx.fillText('УРОВЕНЬ', ringX, H / 2 + 36);
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   paintWatermark(ctx, W, H, C);
   return canvas.encode('png');
@@ -115,19 +117,19 @@ async function renderCompactCard(d, C) {
   const figW = figure ? Math.max(90, ctx.measureText(figure).width) : 0;
   const left = 176; const right = W - 36; const maxW = right - left - (figW ? figW + 32 : 0);
   ctx.textBaseline = 'alphabetic';
-  ctx.font = '15px CardSansBold, CardFallbackBold';
-  ctx.fillStyle = C.ember; mark(ctx, C, left, 52, truncateToWidth(ctx, d.headline || 'НОВЫЙ УРОВЕНЬ', maxW - 14));
+  ctx.font = MARK_FONT;
+  ctx.fillStyle = C.ember; mark(ctx, C, left, 50, truncateToWidth(ctx, d.headline || 'НОВЫЙ УРОВЕНЬ', maxW - 16));
   ctx.fillStyle = C.paper; let px = 34; ctx.font = `${px}px CardSansBold, CardFallbackBold`;
   while (px > 22 && ctx.measureText(d.username).width > maxW) { px -= 2; ctx.font = `${px}px CardSansBold, CardFallbackBold`; }
   ctx.fillText(truncateToWidth(ctx, d.username, maxW), left, 98);
   const from = Number.isFinite(Number(d.oldLevel)) ? Number(d.oldLevel) : Math.max(0, (d.level || 1) - 1);
   const line = d.line !== undefined ? d.line : `Уровень ${fmt(from)} → ${fmt(d.level)}${d.reward ? ` · ${d.reward}` : ''}`;
-  ctx.fillStyle = C.fog; ctx.font = '18px CardSans, CardFallback';
-  ctx.fillText(truncateToWidth(ctx, line, maxW), left, 130);
+  ctx.fillStyle = C.fog; ctx.font = '24px CardSans, CardFallback';
+  ctx.fillText(truncateToWidth(ctx, line, maxW), left, 136);
   if (figure) {
     ctx.textAlign = 'right'; ctx.fillStyle = C.emberLight; ctx.font = '48px CardMonoBold, CardFallbackBold';
     ctx.fillText(figure, right, 100);
-    if (figureLabel) { ctx.fillStyle = C.fog; ctx.font = '13px CardSansBold, CardFallbackBold'; ctx.fillText(figureLabel, right, 126); }
+    if (figureLabel) { ctx.fillStyle = C.fog; ctx.font = '18px CardSansBold, CardFallbackBold'; ctx.fillText(figureLabel, right, 130); }
     ctx.textAlign = 'left';
   }
   paintWatermark(ctx, W, H, C);
@@ -184,8 +186,8 @@ async function renderGameCard(d) {
   const TITLES = { dice: 'КУБИК', coinflip: 'МОНЕТКА', '8ball': 'ШАР ПРЕДСКАЗАНИЙ', rps: 'КАМЕНЬ, НОЖНИЦЫ, БУМАГА' };
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = C.ember; mark(ctx, C, left, 58, TITLES[d.game] || 'МИНИ-ИГРА');
-  ctx.fillStyle = C.fog; ctx.font = '16px CardSans, CardFallback'; ctx.textAlign = 'right';
-  ctx.fillText(truncateToWidth(ctx, d.player || '', 360), right, 58); ctx.textAlign = 'left';
+  ctx.fillStyle = C.fog; ctx.font = '22px CardSans, CardFallback'; ctx.textAlign = 'right';
+  ctx.fillText(truncateToWidth(ctx, d.player || '', 300), right, 58); ctx.textAlign = 'left';
 
   if (d.game === 'dice') {
     const rolls = (d.rolls || []).slice(0, 10); const shown = rolls.slice(0, 5);
@@ -196,8 +198,10 @@ async function renderGameCard(d) {
     shown.forEach((v, i) => die(ctx, C, x0 + i * (s + gap), 92 + (128 - s) / 2 + 20, s, v, d.sides));
     ctx.textAlign = 'right'; ctx.fillStyle = C.paper; ctx.font = '72px CardMonoBold, CardFallbackBold';
     ctx.fillText(fmt(total), right, 196);
-    ctx.fillStyle = C.fog; ctx.font = '18px CardSans, CardFallback';
-    ctx.fillText(truncateToWidth(ctx, rolls.length > 1 ? `сумма ${rolls.length} кубиков d${d.sides}${rolls.length > 5 ? ` (показаны 5)` : ''}` : `из ${d.sides}`, sumW + 60), right, 230);
+    ctx.fillStyle = C.fog; ctx.font = '23px CardSans, CardFallback';
+    // short, so it never runs onto the dice: «сумма · 6 × d6», and under it «показаны 5» when not all are drawn
+    ctx.fillText(truncateToWidth(ctx, rolls.length > 1 ? `сумма · ${rolls.length} × d${d.sides}` : `из ${d.sides}`, sumW - 10), right, 230);
+    if (rolls.length > 5) ctx.fillText('показаны 5', right, 260);
     ctx.textAlign = 'left';
   } else if (d.game === 'coinflip') {
     const cx = W / 2 - 150; const cy = 172; const r = 86;
@@ -207,7 +211,7 @@ async function renderGameCard(d) {
     ctx.fillStyle = C.light ? '#ffffff' : C.bg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '78px CardSansBold, CardFallbackBold';
     ctx.fillText(d.heads ? 'О' : 'Р', cx, cy + 4); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
     ctx.fillStyle = C.paper; ctx.font = '64px CardSansBold, CardFallbackBold'; ctx.fillText(d.heads ? 'Орёл' : 'Решка', cx + r + 50, 190);
-    ctx.fillStyle = C.fog; ctx.font = '18px CardSans, CardFallback'; ctx.fillText('выпало на монетке', cx + r + 52, 224);
+    ctx.fillStyle = C.fog; ctx.font = '24px CardSans, CardFallback'; ctx.fillText('выпало на монетке', cx + r + 52, 228);
   } else if (d.game === '8ball') {
     const cx = left + 96; const cy = 176; const r = 88;
     const g = ctx.createRadialGradient(cx - 26, cy - 30, 6, cx, cy, r); g.addColorStop(0, '#4a4d57'); g.addColorStop(1, '#0b0c10');
@@ -216,7 +220,7 @@ async function renderGameCard(d) {
     ctx.fillStyle = `${mood}`; ctx.beginPath(); ctx.moveTo(cx, cy - 34); ctx.lineTo(cx + 32, cy + 22); ctx.lineTo(cx - 32, cy + 22); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#0b0c10'; ctx.font = '22px CardSansBold, CardFallbackBold'; ctx.textAlign = 'center'; ctx.fillText('8', cx, cy + 12); ctx.textAlign = 'left';
     const x = cx + r + 40; const w = right - x;
-    ctx.fillStyle = C.fog; ctx.font = '18px CardSans, CardFallback';
+    ctx.fillStyle = C.fog; ctx.font = '24px CardSans, CardFallback';
     ctx.fillText(truncateToWidth(ctx, `«${d.question || ''}»`, w), x, 132);
     ctx.fillStyle = C.paper; let px = 40; ctx.font = `${px}px CardSansBold, CardFallbackBold`;
     while (px > 24 && ctx.measureText(d.answer || '').width > w) { px -= 2; ctx.font = `${px}px CardSansBold, CardFallbackBold`; }
@@ -231,8 +235,8 @@ async function renderGameCard(d) {
     for (const [x, who, kind, col] of tiles) {
       paintTile(ctx, x, y, tw, th, null, `${col}88`, C);
       glyph(ctx, C, kind, x + 70, y + th / 2, 92, col);
-      ctx.fillStyle = C.fog; ctx.font = '15px CardSansBold, CardFallbackBold'; ctx.fillText(truncateToWidth(ctx, who.toUpperCase(), tw - 150), x + 136, y + 70);
-      ctx.fillStyle = C.paper; ctx.font = '26px CardSansBold, CardFallbackBold'; ctx.fillText(truncateToWidth(ctx, NAMES[kind] || kind, tw - 150), x + 136, y + 104);
+      ctx.fillStyle = C.fog; ctx.font = '20px CardSansBold, CardFallbackBold'; ctx.fillText(truncateToWidth(ctx, who.toUpperCase(), tw - 150), x + 136, y + 70);
+      ctx.fillStyle = C.paper; ctx.font = '30px CardSansBold, CardFallbackBold'; ctx.fillText(truncateToWidth(ctx, NAMES[kind] || kind, tw - 150), x + 136, y + 104);
     }
     // the word between the tiles: smaller when it would touch them
     const verdict = { win: 'Победа!', lose: 'Поражение', draw: 'Ничья' }[d.result] || '';
@@ -241,7 +245,7 @@ async function renderGameCard(d) {
     while (vpx > 22 && ctx.measureText(verdict).width > room) { vpx -= 2; ctx.font = `${vpx}px CardSansBold, CardFallbackBold`; }
     ctx.fillStyle = colorOf; ctx.textAlign = 'center';
     ctx.fillText(verdict, W / 2, y + th / 2 + 2);
-    ctx.fillStyle = C.fog; ctx.font = '16px CardSans, CardFallback'; ctx.fillText(d.opponent ? 'дуэль' : 'против бота', W / 2, y + th / 2 + 30);
+    ctx.fillStyle = C.fog; ctx.font = '21px CardSans, CardFallback'; ctx.fillText(d.opponent ? 'дуэль' : 'против бота', W / 2, y + th / 2 + 34);
     ctx.textAlign = 'left';
   }
   paintWatermark(ctx, W, H, C);
@@ -264,7 +268,7 @@ async function renderDuelCard(d) {
   const TITLES = { rps: 'ДУЭЛЬ · КАМЕНЬ, НОЖНИЦЫ, БУМАГА', coinflip: 'ДУЭЛЬ · МОНЕТКА', dice: 'ДУЭЛЬ · КУБИКИ', tictactoe: 'ДУЭЛЬ · КРЕСТИКИ-НОЛИКИ' };
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = C.ember; mark(ctx, C, left, 58, TITLES[d.game] || 'ДУЭЛЬ');
-  if (d.sub) { ctx.fillStyle = C.fog; ctx.font = '16px CardSans, CardFallback'; ctx.textAlign = 'right'; ctx.fillText(truncateToWidth(ctx, d.sub, 240), right, 58); ctx.textAlign = 'left'; }
+  if (d.sub) { ctx.fillStyle = C.fog; ctx.font = '22px CardSans, CardFallback'; ctx.textAlign = 'right'; ctx.fillText(truncateToWidth(ctx, d.sub, 240), right, 58); ctx.textAlign = 'left'; }
   const NAMES = { rock: 'Камень', scissors: 'Ножницы', paper: 'Бумага' };
   const tw = 330; const th = 170; const y = 84;
   const sides = [['a', left], ['b', right - tw]];
@@ -279,12 +283,12 @@ async function renderDuelCard(d) {
       tx = x + 126;
     }
     const w = x + tw - 18 - tx;
-    ctx.fillStyle = C.fog; ctx.font = '15px CardSansBold, CardFallbackBold'; ctx.fillText(truncateToWidth(ctx, String(p.name || '').toUpperCase(), w), tx, y + 66);
+    ctx.fillStyle = C.fog; ctx.font = '20px CardSansBold, CardFallbackBold'; ctx.fillText(truncateToWidth(ctx, String(p.name || '').toUpperCase(), w), tx, y + 64);
     ctx.fillStyle = C.paper; let px = 34; ctx.font = `${px}px CardSansBold, CardFallbackBold`;
     const value = NAMES[p.value] || String(p.value ?? '');
     while (px > 20 && ctx.measureText(value).width > w) { px -= 2; ctx.font = `${px}px CardSansBold, CardFallbackBold`; }
     ctx.fillText(truncateToWidth(ctx, value, w), tx, y + 108);
-    if (won) { ctx.fillStyle = GOOD; ctx.font = '14px CardSansBold, CardFallbackBold'; ctx.fillText('ПОБЕДА', tx, y + 138); }
+    if (won) { ctx.fillStyle = GOOD; ctx.font = '19px CardSansBold, CardFallbackBold'; ctx.fillText('ПОБЕДА', tx, y + 142); }
   }
   const verdict = d.winner ? 'VS' : 'Ничья';
   ctx.fillStyle = d.winner ? C.fog : C.ember; ctx.textAlign = 'center';
