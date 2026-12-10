@@ -62,6 +62,7 @@ module.exports = {
     // the bot's own icons, then the room panels already posted get the new look
     require('../modules/appEmojis').ensureAppEmojis(client).then(() => require('../modules/voiceRoom').refreshPanels(client)).catch((err) => logger.warn(`Icons/panels: ${err.message}`));
     require('../modules/darkCoins').startDarkCoinsScheduler(); // DARK Coins: waiting rewards, quests, the weekly top
+    require('../modules/automationRuns').start(); // the run history of custom command rules: written in batches
     require('../modules/communityAds').start(); // «Обмен рекламой»: showcases in the hosts' channels, payments for joins
     require('../modules/telegramShop').startTelegramShop(); // DARK Coins for Telegram Stars (only with TELEGRAM_BOT_TOKEN)
     require('../modules/commandSync').syncCommands(client).catch((err) => logger.warn(`Commands were not registered: ${err.message}`)); // new commands appear without a manual step

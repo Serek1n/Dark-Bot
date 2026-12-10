@@ -227,12 +227,15 @@ async function decide(actorId, tagId, action, intoName = null) {
     const n = normalize(intoName);
     const into = n ? await SpTag.findOne({ where: { name: n } }) : null;
     if (!into || into.id === tag.id) throw new TagError('Укажите другой существующий тег.');
-    if (into.status !== 'approved') await into.update({ status: 'approved', decidedBy: String(actorId), decidedAt: new Date() });
-    for (const l of await SpTagLink.findAll({ where: { tagId: tag.id } })) {
-      const dup = await SpTagLink.findOne({ where: { communityId: l.communityId, tagId: into.id } });
-      if (dup) { await dup.update({ stake: dup.stake + l.stake }); await l.destroy(); } else await l.update({ tagId: into.id });
-    }
-    await tag.update({ status: 'merged', mergedInto: into.id, decidedBy: String(actorId), decidedAt: new Date() });
+    // all or nothing: a failure halfway must not leave links split between the two tags
+    await db().inTransaction(async (transaction) => {
+      if (into.status !== 'approved') await into.update({ status: 'approved', decidedBy: String(actorId), decidedAt: new Date() }, { transaction });
+      for (const l of await SpTagLink.findAll({ where: { tagId: tag.id }, transaction })) {
+        const dup = await SpTagLink.findOne({ where: { communityId: l.communityId, tagId: into.id }, transaction });
+        if (dup) { await dup.update({ stake: dup.stake + l.stake }, { transaction }); await l.destroy({ transaction }); } else await l.update({ tagId: into.id }, { transaction });
+      }
+      await tag.update({ status: 'merged', mergedInto: into.id, decidedBy: String(actorId), decidedAt: new Date() }, { transaction });
+    });
     return tag;
   }
   throw new TagError('Неизвестное действие.');

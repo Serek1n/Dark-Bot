@@ -115,6 +115,38 @@ function fakeGuild() {
     assert(!(await cc.onMessage(msg('!правила', member('500000000000000006', { guild: g })), settings)), 'disabled rule');
   });
 
+  await test('run history: done, failed with the reason, skipped by a condition (once a minute); kept 14 days and 500 per server', async () => {
+    const runs = require('../bot/modules/automationRuns');
+    await runs.flush();
+    const all = await runs.list(G, { limit: 200 });
+    const ok = all.find((r) => r.outcome === 'ok' && r.ruleKey === 'правила');
+    assert(ok && ok.done.includes('reply') && ok.done.includes('reward') && ok.userId === U1 && ok.channelId === '300000000000000001', 'ok run: ' + JSON.stringify(ok));
+    const skip = all.filter((r) => r.outcome === 'skipped' && r.reason === 'roles');
+    assert(skip.length === 1 && skip[0].ruleKey === 'помогите', 'skipped by the role: ' + JSON.stringify(skip));
+    const failed = all.find((r) => r.outcome === 'failed' && r.ruleKind === 'join');
+    assert(failed && failed.errors[0].action === 'giveRole' && failed.errors[0].code === 'unsafe', 'the admin role refused is a failure: ' + JSON.stringify(failed));
+    assert(!all.some((r) => r.userId === '500000000000000006'), 'a switched off rule writes nothing');
+    assert((await runs.list(G, { outcome: 'problems' })).every((r) => ['partial', 'failed'].includes(r.outcome)), 'the problems filter');
+    const c = await runs.counts(G); assert(c.ok >= 3 && c.failed >= 1 && c.skipped === 1, JSON.stringify(c));
+    // a second skip by the same member and rule within a minute is not kept
+    const rule = { id: 999, kind: 'keyword', key: 'x' }; const t0 = Date.now();
+    assert(runs.record({ guildId: G, rule, userId: U1, outcome: 'skipped', reason: 'channel' }, t0) && !runs.record({ guildId: G, rule, userId: U1, outcome: 'skipped', reason: 'channel' }, t0 + 1000), 'skip once a minute');
+    assert(runs.record({ guildId: G, rule, userId: U1, outcome: 'skipped', reason: 'channel' }, t0 + 61_000), 'again after a minute');
+    // retention: older than 14 days and above 500 per server go
+    runs._reset();
+    for (let i = 0; i < runs.PER_GUILD + 20; i++) runs.record({ guildId: '900000000000000077', rule, userId: U1, outcome: 'ok', done: ['reply'] }, t0);
+    runs.record({ guildId: G, rule, userId: U1, outcome: 'ok' }, t0 - 15 * 86400_000);
+    await runs.flush();
+    await runs.prune(t0);
+    assert(await db.AutomationRun.count({ where: { guildId: '900000000000000077' } }) === runs.PER_GUILD, 'capped per server');
+    assert(await db.AutomationRun.count({ where: { guildId: G, ruleId: 999 } }) === 0, 'the old one is gone');
+    assert(await db.AutomationRun.count({ where: { guildId: G } }) > 0, 'the fresh ones stay');
+    // the buffer is capped: a flood drops the oldest unwritten runs, not the process' memory
+    for (let i = 0; i < runs.MAX_BUFFER + 50; i++) runs.record({ guildId: G, rule, userId: U1, outcome: 'ok' });
+    assert(runs._pending() === runs.MAX_BUFFER, 'buffer ' + runs._pending());
+    runs._reset();
+  });
+
   // ---- quests ----
   const quests = require('../bot/modules/quests');
   await test('quests: the same tasks for the same member and day; messages count once per 10 s; done pays once', async () => {
@@ -261,6 +293,9 @@ function fakeGuild() {
   await test('pages: custom commands v2, quests, the economy tab', async () => {
     const c = await (await fetch(`${base}/custom-commands`)).text();
     assert(/Что запускает правило/.test(c) && /Ключевое слово/.test(c) && /Выключить|Включить/.test(c), 'custom commands page');
+    assert(/История срабатываний/.test(c) && /badge-unban/.test(c) && /роль выше роли бота/.test(c), 'run history on the page');
+    const pr = await (await fetch(`${base}/custom-commands?runs=problems`)).text();
+    assert(/роль выше роли бота/.test(pr) && !/badge-unban">Выполнено/.test(pr), 'problems only');
     const e = await fetch(`${base}/custom-commands?edit=${(await CustomCommand.findOne({ where: { guildId: G, kind: 'keyword' } })).id}`);
     assert(e.status === 200 && /Изменить правило/.test(await e.text()), 'edit');
     const q = await (await fetch(`${base}/economy-quests`)).text();

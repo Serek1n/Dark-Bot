@@ -567,3 +567,8 @@ tr.cc-off td { opacity: .55; }
 .su-group legend { font-weight: 600; margin-bottom: 4px; padding: 0; }
 .su-step.is-same { opacity: .6; }
 .su-quick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+/* the run history of custom commands */
+.cc-runs td { overflow-wrap: anywhere; vertical-align: top; }
+.cc-runs code { white-space: normal; overflow-wrap: anywhere; }
+.cc-run-err { color: var(--danger); }
+.cc-run-err + .cc-run-err { margin-top: 2px; }

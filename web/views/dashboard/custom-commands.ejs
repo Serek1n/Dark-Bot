@@ -128,6 +128,48 @@
           </table></div>
         <% } %>
       </div>
+
+      <% const OUT = { ok: ['Выполнено', 'badge-unban'], partial: ['Частично', 'badge-warn'], failed: ['Ошибка', 'badge-ban'], skipped: ['Пропущено', 'badge-mute'] };
+         const ACT = { reply: 'ответ', giveRole: 'выдать роль', takeRole: 'снять роль', reward: 'опыт и монеты', thread: 'ветка' };
+         const ERR = { nochannel: 'канал для ответа не найден', send: 'Discord не дал отправить сообщение', norole: 'роль удалена', unsafe: 'роль выше роли бота или с опасными правами', discord: 'Discord отказал', error: 'ошибка начисления' };
+         const WHY = { roles: 'нет нужной роли', notRoles: 'есть исключённая роль', channel: 'другой канал', balance: 'мало монет' };
+         const ruleById = new Map(rules.map((r) => [r.id, r]));
+         const ruleLabel = (r) => { const live = ruleById.get(r.ruleId); const k = live || { kind: r.ruleKind, key: r.ruleKey };
+           if (k.kind === 'command') return p + (k.key || ''); if (k.kind === 'keyword') return '«' + (k.key || '') + '»'; if (k.kind === 'role') return roleName(k.key); return KIND[k.kind] || '—'; };
+         const runQ = (o) => { const q = new URLSearchParams(); const f = o.runs !== undefined ? o.runs : runFilter; const rl = o.rule !== undefined ? o.rule : runRule; if (f && f !== 'all') q.set('runs', f); if (rl) q.set('rule', rl); const t = q.toString(); return '/dashboard/' + guild.id + '/custom-commands' + (t ? '?' + t : '') + '#ccRuns'; }; %>
+      <div class="card" id="ccRuns">
+        <h2>История срабатываний <small class="muted">за <%= runKeepDays %> дней: выполнено <%= runCounts.ok %>, с ошибками <%= runCounts.partial + runCounts.failed %>, пропущено по условиям <%= runCounts.skipped %></small></h2>
+        <p class="set-help">Что сделало правило, какое действие не получилось и почему. «Пропущено» — условия правила не подошли; такая запись сохраняется не чаще раза в минуту на участника. Срабатывания в пределах задержки (кулдауна) не записываются.</p>
+        <div class="chips">
+          <a class="chip <%= runFilter === 'all' ? 'active' : '' %>" href="<%= runQ({ runs: 'all' }) %>">Все</a>
+          <a class="chip <%= runFilter === 'problems' ? 'active' : '' %>" href="<%= runQ({ runs: 'problems' }) %>">С ошибками</a>
+          <a class="chip <%= runFilter === 'skipped' ? 'active' : '' %>" href="<%= runQ({ runs: 'skipped' }) %>">Пропущено</a>
+          <a class="chip <%= runFilter === 'ok' ? 'active' : '' %>" href="<%= runQ({ runs: 'ok' }) %>">Выполнено</a>
+          <% if (runRule) { %><a class="chip active" href="<%= runQ({ rule: '' }) %>">Правило <%= ruleLabel({ ruleId: runRule }) %> ✕</a><% } %>
+        </div>
+        <% if (!runs.length) { %>
+          <%- include('../partials/empty-state', { icon: 'customCommands', text: runFilter === 'all' && !runRule ? 'Правила ещё не срабатывали. Здесь появится каждое срабатывание: что бот сделал и что не получилось.' : 'Таких срабатываний нет.' }) %>
+        <% } else { %>
+          <div class="table-scroll"><table class="cc-runs">
+            <thead><tr><th>Когда</th><th>Правило</th><th>Участник</th><th>Итог</th><th>Подробности</th></tr></thead>
+            <tbody>
+              <% runs.forEach((r) => { const u = r.userId ? runUsers[r.userId] : null; const o = OUT[r.outcome] || OUT.ok; %>
+                <tr>
+                  <td data-label="Когда"><%= fmtDate(r.createdAt, 'num', settings) %></td>
+                  <td data-label="Правило"><% if (r.ruleId && ruleById.has(r.ruleId)) { %><a href="<%= runQ({ rule: r.ruleId }) %>"><code><%= ruleLabel(r) %></code></a><% } else { %><div><code><%= ruleLabel(r) %></code> <small class="muted">удалено</small></div><% } %></td>
+                  <td data-label="Участник"><div><%= u ? u.name : (r.userId || '—') %><% if (r.channelId) { %> <small class="muted"><%= chName(r.channelId) %></small><% } %></div></td>
+                  <td data-label="Итог"><span class="badge <%= o[1] %>"><%= o[0] %></span></td>
+                  <td data-label="Подробности"><div class="cc-run-info">
+                    <% if (r.outcome === 'skipped') { %><%= WHY[r.reason] || r.reason %><% } %>
+                    <% if (r.done.length) { %><div>сделано: <%= r.done.map((d) => ACT[d] || d).join(', ') %></div><% } %>
+                    <% r.errors.forEach((e) => { %><div class="cc-run-err"><%= ACT[e.action] || e.action %>: <%= ERR[e.code] || e.code %><% if (e.detail) { %> <small class="muted mono"><%= e.detail %></small><% } %></div><% }) %>
+                  </div></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table></div>
+        <% } %>
+      </div>
     </main>
   </div>
 </body>

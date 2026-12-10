@@ -16,7 +16,18 @@ router.get('/:guildId/custom-commands', ensureGuildAccess, async (req, res) => {
     getSettings(req.params.guildId), getGuildChannels(req.params.guildId).catch(() => []), getGuildRoles(req.params.guildId).catch(() => [])]);
   const rules = rows.map((r) => cc().normalize(r));
   const edit = req.query.edit ? rules.find((r) => String(r.id) === String(req.query.edit)) || null : null;
-  res.render('dashboard/custom-commands', { guild, commands: rules, rules, edit, settings, channels, roles: roles.filter((r) => r.name !== '@everyone' && !r.managed), max: MAX_RULES, active: 'custom-commands' });
+  // the run history: what the rules did, what failed and why (bot/modules/automationRuns.js)
+  const history = require('../../../bot/modules/automationRuns');
+  const RUN_FILTERS = ['all', 'problems', 'skipped', 'ok'];
+  const runFilter = RUN_FILTERS.includes(req.query.runs) ? req.query.runs : 'all';
+  const runRule = rules.some((r) => String(r.id) === String(req.query.rule)) ? Number(req.query.rule) : null;
+  const [runs, runCounts] = await Promise.all([
+    history.list(req.params.guildId, { outcome: runFilter === 'all' ? null : runFilter, ruleId: runRule, limit: 50 }).catch(() => []),
+    history.counts(req.params.guildId).catch(() => ({ ok: 0, partial: 0, failed: 0, skipped: 0 }))
+  ]);
+  const runUsers = runs.length ? await require('../../discordApi').getUsers([...new Set(runs.map((r) => r.userId).filter(Boolean))]).catch(() => ({})) : {};
+  res.render('dashboard/custom-commands', { guild, commands: rules, rules, edit, settings, channels, roles: roles.filter((r) => r.name !== '@everyone' && !r.managed), max: MAX_RULES, active: 'custom-commands',
+    runs, runCounts, runUsers, runFilter, runRule, runKeepDays: history.KEEP_DAYS });
 });
 
 router.post('/:guildId/custom-commands/prefix', ensureGuildAccess, async (req, res) => {

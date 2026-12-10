@@ -472,6 +472,15 @@ WebhookClient.prototype.send = capture;
     const src = fs.readFileSync(path.join(__dirname, '..', 'bot', 'index.js'), 'utf8');
     for (const i of ['GuildExpressions', 'GuildScheduledEvents', 'GuildModeration', 'GuildInvites', 'GuildWebhooks', 'GuildIntegrations']) assert(src.includes(i), 'intent ' + i);
   });
+  await test('webhook clients: at most MAX_CLIENTS are kept, the one used longest ago goes first', async () => {
+    const cfgOf = (i) => ({ webhookId: String(990000000000000000n + BigInt(i)), token: 't' + i });
+    const first = S.clientFor(cfgOf(0));
+    for (let i = 1; i < S.MAX_CLIENTS; i++) S.clientFor(cfgOf(i));
+    assert(S.clientFor(cfgOf(0)) === first, 'the same client is reused');
+    S.clientFor(cfgOf(S.MAX_CLIENTS)); // one more: number 1 (not 0, just used) is dropped
+    assert(S._clientCount() <= S.MAX_CLIENTS, 'size ' + S._clientCount());
+    assert(S.clientFor(cfgOf(0)) === first, 'the recent one stays');
+  });
   results.forEach((r) => console.log(r.ok ? '✅' : '❌', r.l, r.ok ? '' : '\n   ' + r.e));
   console.log(`\nИтого: ${results.filter((r) => r.ok).length}/${results.length} прошли успешно`);
   process.exit(results.every((r) => r.ok) ? 0 : 1);

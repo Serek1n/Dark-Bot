@@ -10,7 +10,8 @@ const logger = require('../utils/logger');
 
 const CONFIG_TTL = 30_000; // the panel runs in another process, so changes arrive within this time
 const configs = new Map(); // guildId -> { at, cfg }
-const clients = new Map(); // webhookId:token -> WebhookClient
+const clients = new Map(); // webhookId:token -> WebhookClient, in the order of use
+const MAX_CLIENTS = 500;
 
 function parseJson(text, fallback) {
   try {
@@ -77,9 +78,14 @@ async function isOn(guildId, key) {
 function clientFor(cfg) {
   const id = `${cfg.webhookId}:${cfg.token}`;
   let c = clients.get(id);
-  if (!c) {
-    c = new WebhookClient({ id: cfg.webhookId, token: cfg.token });
-    clients.set(id, c);
+  if (c) { clients.delete(id); clients.set(id, c); return c; } // the most recent goes to the end
+  c = new WebhookClient({ id: cfg.webhookId, token: cfg.token });
+  clients.set(id, c);
+  // at most MAX_CLIENTS: the one not used longest is dropped (a changed or deleted webhook would otherwise stay forever)
+  while (clients.size > MAX_CLIENTS) {
+    const [oldId, old] = clients.entries().next().value;
+    clients.delete(oldId);
+    try { old.destroy(); } catch { /* already gone */ }
   }
   return c;
 }
@@ -144,4 +150,4 @@ function markReported(guildId, userId, action) {
 }
 const wasReported = (guildId, userId, action) => Date.now() - (reported.get(`${guildId}:${userId}:${action}`) || 0) < 15_000;
 
-module.exports = { setAvatar, getConfig, invalidate, skipped, isOn, sendLog, log, remember, recall, forget, markReported, wasReported };
+module.exports = { setAvatar, getConfig, invalidate, skipped, isOn, sendLog, log, remember, recall, forget, markReported, wasReported, clientFor, MAX_CLIENTS, _clientCount: () => clients.size };

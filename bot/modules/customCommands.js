@@ -109,10 +109,17 @@ function onCooldown(rule, userId, now = Date.now()) {
 
 /** Runs the actions of one rule. ctx: { guild, member, user, message?, channel?, settings }. Returns what was done. */
 async function runActions(rule, ctx) {
+  return (await runActionsDetailed(rule, ctx)).done;
+}
+
+/** The same, with what failed and why: { done: [action], errors: [{ action, code, detail }] } (for the run history). */
+async function runActionsDetailed(rule, ctx) {
   const { guild, member, message, settings } = ctx;
   const user = ctx.user || member?.user || message?.author;
   const a = rule.actions;
   const done = [];
+  const errors = [];
+  const fail = (action, code, err) => errors.push({ action, code, detail: err ? String(err.message || err) : null });
   // the answer: templates ({ member.* }, { guild.* }, { message.args.0 }, functions) — only worked out when the text has them
   if (a.reply && (rule.response || rule.embed)) {
     const { buildMessage, usesTemplates } = require('../utils/messageBuilder');
@@ -131,20 +138,23 @@ async function runActions(rule, ctx) {
       const payload = { ...built, allowedMentions: { parse: ['users'] } };
       let target = a.channelId ? guild.channels.cache.get(a.channelId) : message?.channel || ctx.channel;
       if (!target && (rule.kind === 'join' || rule.kind === 'role')) target = user;
-      if (target?.send) { await target.send(payload).then(() => done.push('reply')).catch(() => {}); }
+      if (target?.send) await target.send(payload).then(() => done.push('reply')).catch((err) => fail('reply', 'send', err));
+      else fail('reply', 'nochannel');
     }
   }
   if (member && (a.giveRole || a.takeRole)) {
     const { canSelfGive } = require('../utils/safeRole');
     if (a.giveRole && !member.roles.cache.has(a.giveRole)) {
       const role = guild.roles.cache.get(a.giveRole);
-      if (role && canSelfGive(role, guild)) {
+      if (!role) fail('giveRole', 'norole');
+      else if (!canSelfGive(role, guild)) fail('giveRole', 'unsafe');
+      else {
         givenByRule.set(`${guild.id}:${member.id}:${role.id}`, Date.now() + 10_000);
-        await member.roles.add(role, `Своя команда: ${rule.key || rule.kind}`).then(() => done.push('giveRole')).catch((err) => logger.warn(`Custom command role failed: ${err.message}`));
+        await member.roles.add(role, `Своя команда: ${rule.key || rule.kind}`).then(() => done.push('giveRole')).catch((err) => { logger.warn(`Custom command role failed: ${err.message}`); fail('giveRole', 'discord', err); });
       }
     }
     if (a.takeRole && member.roles.cache.has(a.takeRole)) {
-      await member.roles.remove(a.takeRole, `Своя команда: ${rule.key || rule.kind}`).then(() => done.push('takeRole')).catch(() => {});
+      await member.roles.remove(a.takeRole, `Своя команда: ${rule.key || rule.kind}`).then(() => done.push('takeRole')).catch((err) => fail('takeRole', 'discord', err));
     }
   }
   if (user && (a.xp > 0 || a.coins > 0)) {
@@ -152,7 +162,7 @@ async function runActions(rule, ctx) {
       if (a.xp > 0) await require('./leveling').grantBonusXp(guild.id, user.id, a.xp, settings);
       if (a.coins > 0) await require('./econ/ledger').give(guild.id, user.id, 'balance', a.coins, 'command', { note: rule.key || rule.kind });
       done.push('reward');
-    } catch (err) { logger.warn(`Custom command reward failed: ${err.message}`); }
+    } catch (err) { logger.warn(`Custom command reward failed: ${err.message}`); fail('reward', 'error', err); }
   }
   if (a.thread && message?.channel?.threads?.create) {
     const { ChannelType } = require('discord.js');
@@ -161,17 +171,23 @@ async function runActions(rule, ctx) {
       const th = await message.channel.threads.create({ name, type: ChannelType.PrivateThread, invitable: false, autoArchiveDuration: 1440, reason: `Своя команда: ${rule.key}` });
       await th.members.add(user.id).catch(() => {});
       done.push('thread');
-    } catch (err) { logger.warn(`Custom command thread failed: ${err.message}`); }
+    } catch (err) { logger.warn(`Custom command thread failed: ${err.message}`); fail('thread', 'discord', err); }
   }
-  return done;
+  return { done, errors };
 }
 
 async function tryRule(rule, ctx) {
   if (!rule.enabled) return null;
   const user = ctx.user || ctx.member?.user || ctx.message?.author;
-  if (await conditionFails(rule, { member: ctx.member, channelId: ctx.message?.channelId, parentId: ctx.message?.channel?.parentId, guildId: ctx.guild.id, userId: user.id })) return null;
+  const channelId = ctx.message?.channelId || null;
+  const history = require('./automationRuns');
+  const why = await conditionFails(rule, { member: ctx.member, channelId, parentId: ctx.message?.channel?.parentId, guildId: ctx.guild.id, userId: user.id });
+  if (why) { history.record({ guildId: ctx.guild.id, rule, userId: user.id, channelId, outcome: 'skipped', reason: why }); return null; }
   if (onCooldown(rule, user.id)) return null;
-  return runActions(rule, ctx);
+  const { done, errors } = await runActionsDetailed(rule, ctx);
+  const outcome = !errors.length ? 'ok' : done.length ? 'partial' : 'failed';
+  history.record({ guildId: ctx.guild.id, rule, userId: user.id, channelId, outcome, done, errors });
+  return done;
 }
 
 /** A message: the command after the prefix, then the keywords. Returns true when a rule ran. */
@@ -220,4 +236,4 @@ async function onRolesAdded(member, roleIds, settings) {
 
 const _reset = () => { cache.clear(); lastRun.clear(); givenByRule.clear(); };
 
-module.exports = { KINDS, findCustomResponse, findCustomCommand, rulesFor, normalize, conditionsOf, actionsOf, storedTrigger, keyOf, conditionFails, runActions, onMessage, onJoin, onRolesAdded, _reset };
+module.exports = { KINDS, findCustomResponse, findCustomCommand, rulesFor, normalize, conditionsOf, actionsOf, storedTrigger, keyOf, conditionFails, runActions, runActionsDetailed, onMessage, onJoin, onRolesAdded, _reset };

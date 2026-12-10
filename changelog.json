@@ -1,5 +1,34 @@
 [
  {
+  "bot": "3.56.0",
+  "panel": "3.82.0",
+  "date": "2026-12-10",
+  "botChanges": [
+   "Свои команды: история срабатываний — что сделано, что не вышло и почему, 14 дней.",
+   "«Пропущено по условиям» пишется не чаще раза в минуту на участника и правило.",
+   "Журнал логов держит не больше 500 вебхуков в памяти, старые закрываются.",
+   "Слияние SP-тегов выполняется одной транзакцией: всё или ничего.",
+   "Политика данных бота: добавлена история срабатываний своих команд."
+  ],
+  "panelChanges": [
+   "«Свои команды»: блок «История срабатываний» с фильтрами и счётчиками за 14 дней.",
+   "Для ошибки видно действие и причину: удалённая роль, роль выше бота, отказ Discord."
+  ],
+  "en": {
+   "botChanges": [
+    "Custom commands: run history — what was done, what failed and why, kept 14 days.",
+    "«Skipped by conditions» is kept at most once a minute per member and rule.",
+    "The server log keeps at most 500 webhook clients in memory; old ones are closed.",
+    "Merging SP-tags runs in one transaction: all or nothing.",
+    "Bot data policy: the run history of custom commands is listed."
+   ],
+   "panelChanges": [
+    "«Custom commands»: a «Run history» block with filters and 14-day counters.",
+    "An error shows the action and the reason: deleted role, role above the bot, Discord."
+   ]
+  }
+ },
+ {
   "bot": "3.55.1",
   "panel": "3.81.0",
   "date": "2026-12-10",
