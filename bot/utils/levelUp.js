@@ -97,11 +97,12 @@ async function announceLevelUp({ guild, user, displayName, level, oldLevel, chan
     }).catch(() => null); // a drawing that fails leaves the text
   }
   const textOn = shape.text || !card;
+  const cardName = card ? require('../modules/cardMotion').fileName(card, 'levelup') : 'levelup.png'; // .gif when animated
 
   const vars = { userId: user.id, name: displayName || user.username, level, oldLevel, server: guild.name, crystals, roleName };
   let payload;
   if (card && !textOn) {
-    payload = { files: [{ attachment: card, name: 'levelup.png' }], allowedMentions: { parse: [] } };
+    payload = { files: [{ attachment: card, name: cardName }], allowedMentions: { parse: [] } };
   } else if (ownEmbed) {
     const images = { avatar: user.displayAvatarURL?.({ extension: 'png', size: 256 }), icon: guild.iconURL?.({ extension: 'png', size: 256 }) };
     const built = buildMessage({ text: custom || '', embed: ownEmbed, fill: (t) => fillLevelUpText(t, vars, ctx), images });
@@ -115,12 +116,12 @@ async function announceLevelUp({ guild, user, displayName, level, oldLevel, chan
       .setDescription(text + (!custom && crystals > 0 ? `\n+${crystals} ${crystalName || 'кристаллы'}` : ''))
       .setFooter(guild.name ? { text: guild.name, iconURL: guild.iconURL?.() || undefined } : null)
       .setColor(appearance.embedColor(look));
-    if (card) embed.setImage('attachment://levelup.png');
+    if (card) embed.setImage(`attachment://${cardName}`);
     payload = { embeds: [embed], allowedMentions: { parse: [] } };
   } else {
     payload = { content: text, allowedMentions: { users: [user.id] } }; // the plain text may ping the member, nobody else
   }
-  if (card && textOn) payload.files = [...(payload.files || []), { attachment: card, name: 'levelup.png' }];
+  if (card && textOn) payload.files = [...(payload.files || []), { attachment: card, name: cardName }];
 
   if (settings?.levelUpDestination === 'dm') {
     const to = { id: user.id, send: (p) => (member?.send ? member.send(p) : user.send(p)) };

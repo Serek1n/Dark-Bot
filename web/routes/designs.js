@@ -114,21 +114,56 @@ router.get('/draft/:kind.png', signedIn, draftLimit, async (req, res) => {
     previews.set(key, hit);
     if (previews.size > 300) previews.delete(previews.keys().next().value);
   }
-  res.set('Content-Type', 'image/png').set('Cache-Control', 'private, max-age=300').send(hit.png);
+  res.set('Content-Type', require('../../bot/modules/cardMotion').mimeOf(hit.png)).set('Cache-Control', 'private, max-age=300').send(hit.png);
 });
 
 router.get('/mine', signedIn, async (req, res) => {
   const id = req.user.id;
-  const [made, earned, bot, panel, pref, balance] = await Promise.all([
+  const [made, earned, bot, panel, pref, balance, files, used] = await Promise.all([
     D().mine(id), D().earnings(id), D().library(id, 'bot'), D().library(id, 'panel'),
-    db().UserPref.findByPk(id, { attributes: ['userId', 'panelDesignId'] }), coins().balanceOf(id)
+    db().UserPref.findByPk(id, { attributes: ['userId', 'panelDesignId'] }), coins().balanceOf(id), M().list(id), M().usage(id)
   ]);
-  res.render('designs/mine', { title: 'Мои дизайны', made, earned, bot, panel, panelId: pref?.panelDesignId || null, balance, D: D(), done: req.query.done || null, error: req.query.err ? String(req.query.err).slice(0, 300) : null });
+  res.render('designs/mine', { title: 'Мои дизайны', made, earned, bot, panel, panelId: pref?.panelDesignId || null, balance, files, used, M: M(), D: D(), done: req.query.done || null, error: req.query.err ? String(req.query.err).slice(0, 300) : null });
 });
 
 router.post('/panel/off', signedIn, limit, async (req, res) => {
   await D().setPanelTheme(req.user.id, null);
   res.redirect('/designs/mine?done=paneloff');
+});
+
+// ---- files of the gallery (bot/modules/designMedia.js): pictures, GIFs, videos kept as GIF ----
+const M = () => require('../../bot/modules/designMedia');
+const uploadLimit = rateLimit({ windowMs: 10 * 60 * 1000, max: 30, message: 'Слишком много загрузок. Подождите несколько минут.' });
+// the file itself, by its hash: a WebP or a GIF made by the bot, kept for a month by browsers
+router.get('/media/:file([a-f0-9]{20}\\.(?:webp|gif))', (req, res) => {
+  const file = M().fileOf(`/designs/media/${req.params.file}`);
+  if (!file) return res.status(404).end();
+  res.set({ 'Content-Type': req.params.file.endsWith('.gif') ? 'image/gif' : 'image/webp', 'Cache-Control': 'public, max-age=2592000, immutable', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'" });
+  res.sendFile(file, (err) => { if (err && !res.headersSent) res.status(404).end(); });
+});
+// an upload sent as the file itself; answers { url, animated, width, height, frames } or { error }
+router.post('/media', signedIn, uploadLimit, express.raw({ type: () => true, limit: M().MAX_UPLOAD }), async (req, res) => {
+  try {
+    res.json(await M().store(req.user.id, req.body));
+  } catch (e) {
+    if (e instanceof M().MediaError) return res.status(400).json({ error: e.message });
+    if (e instanceof require('../../bot/utils/renderQueue').RenderBusy) return res.status(503).json({ error: e.message });
+    throw e;
+  }
+});
+// the person's files: for the picker of the editor
+router.get('/media', signedIn, async (req, res) => {
+  const [files, used] = await Promise.all([M().list(req.user.id), M().usage(req.user.id)]);
+  res.set('Cache-Control', 'no-store').json({ files, used, max: { files: M().MAX_FILES, bytes: M().MAX_TOTAL } });
+});
+router.post('/media/delete', signedIn, limit, async (req, res) => {
+  try {
+    await M().remove(req.user.id, String(req.body.url || ''));
+    res.redirect('/designs/mine?done=fileoff#files');
+  } catch (e) {
+    if (!(e instanceof M().MediaError)) throw e;
+    res.redirect(`/designs/mine?${q({ err: e.message })}#files`);
+  }
 });
 
 // ---- one design ----
@@ -168,7 +203,7 @@ router.get('/:id/preview/:kind.png', async (req, res, next) => {
     previews.set(key, hit);
     if (previews.size > 300) previews.delete(previews.keys().next().value);
   }
-  res.set('Content-Type', 'image/png').set('Cache-Control', 'public, max-age=600').send(hit.png);
+  res.set('Content-Type', require('../../bot/modules/cardMotion').mimeOf(hit.png)).set('Cache-Control', 'public, max-age=600').send(hit.png);
 });
 
 router.post('/:id/take', signedIn, limit, async (req, res) => {

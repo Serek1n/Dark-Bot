@@ -22,7 +22,7 @@ const FIELDS = {
   DarkWallet: ['userId'], DarkCoinTx: ['userId', 'actorId'], DarkCoinPending: ['wallet', 'userId'], DarkDaily: ['userId'], DarkCoinOrder: ['userId'], RubOrder: ['userId'], UserEmail: ['userId'], SupportPack: ['userId'],
   CustomCommand: ['createdBy'], Achievement: ['createdBy'], SavedMessage: ['createdBy'], ScheduledMessage: ['createdBy'], InteractiveMessage: ['createdBy'],
   UserPref: ['userId'], ImageModEvent: ['userId', 'decidedBy'], ImageModExample: ['addedBy'], ImageModVote: ['userId'], SpTag: ['createdBy', 'decidedBy'], SpTagVote: ['userId'], SpTagLink: ['addedBy'], AutomationRun: ['userId'], AutomationJob: ['userId'],
-  Design: ['authorId'], DesignPurchase: ['userId']
+  Design: ['authorId'], DesignPurchase: ['userId'], DesignMedia: ['ownerId']
 };
 // Deleted on request: rows where the field is his id.
 const ERASE = {
@@ -40,7 +40,7 @@ const KEPT = [
   'оплаченные заказы DARK Coins (в рублях — вместе с почтой, указанной при покупке) и журнал операций кошелька — это учёт платежей и возвратов',
   'то, что вы настроили для сервера (свои команды, достижения, сообщения) — это данные сервера',
   'кошелёк DARK Coins, если его заморозила модерация платформы',
-  'дизайны, которые вы взяли или купили в галерее, — это учёт покупок; ваши опубликованные дизайны скрываются из галереи и остаются без имени автора у тех, кто их уже взял',
+  'дизайны, которые вы взяли или купили в галерее, — это учёт покупок; ваши опубликованные дизайны скрываются из галереи и остаются без имени автора у тех, кто их уже взял; загруженные для дизайнов файлы, которые ещё используют дизайны или серверы, остаются без владельца, остальные удаляются',
   'ваши личные настройки (личные сообщения, язык, упоминания, напоминания, рамка профиля) — чтобы бот и дальше их соблюдал; изменить их можно здесь же'
 ];
 const LIMIT = 5000; // rows per table in one export
@@ -96,6 +96,9 @@ async function erase(userId) {
   // his designs leave the gallery and lose his name; people who took them keep them (their purchases)
   const designs = await inTransaction((t) => db().Design.update({ authorId: null, status: 'hidden', reason: 'Автор удалил свои данные' }, { where: { authorId: id }, transaction: t }));
   if (designs[0]) done.Design = designs[0];
+  // files for designs: the unused ones are deleted, the ones designs and servers still use stay without an owner
+  const files = await require('./designMedia').eraseOwner(id).catch(() => null);
+  if (files && files.deleted) done.DesignMedia = files.deleted;
   const coins = require('./darkCoins');
   if (!(await coins.isFrozen(id))) {
     const n = await inTransaction((t) => db().DarkWallet.destroy({ where: { userId: id }, transaction: t }));

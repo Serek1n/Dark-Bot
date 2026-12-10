@@ -6,7 +6,9 @@
 //           what each message is made of (card / text / frame) stay the server's own.
 //   panel — a personal colour theme of the panel and the platform's pages, seen only by the person who chose it.
 // A design is data only: colours #rrggbb, known choices, an https picture (fetched later through safeImage, like any card
-// background). Never CSS or code — so a design can't read a visitor's page, and moderation looks at what is drawn.
+// background) or a file uploaded to the gallery (a picture, a GIF, a video kept as GIF — bot/modules/designMedia.js; a
+// design may use only its author's own files). Never CSS or code — so a design can't read a visitor's page, and
+// moderation looks at what is drawn.
 // Money (DARK Coins, bot/modules/darkCoins.js): the buyer pays the price, the author gets AUTHOR_SHARE of it, the rest stays
 // with the platform. Support Pack+ takes any design free; the platform then pays the author PLUS_SHARE of the price, once
 // per person and design (the purchase row is unique, the coin operations have their own keys).
@@ -41,7 +43,14 @@ function cleanBot(raw = {}) {
   for (const k of FORMAT_KEYS()) if (A.formatsOf(k).includes(raw.formats?.[k])) formats[k] = raw.formats[k];
   const mod = {};
   for (const k of ['warn', 'mute', 'ban']) { const c = hex(raw.modColors?.[k]); if (c) mod[k] = c; }
-  return { theme: look.theme, accent: look.accent, palette: look.palette, card: look.card, headlines, formats, modColors: mod };
+  const welcomeBg = A.imageUrl(raw.welcomeBg); // the welcome card's own background (over the card's one)
+  return { theme: look.theme, accent: look.accent, palette: look.palette, card: look.card, headlines, formats, modColors: mod, ...(welcomeBg ? { welcomeBg } : {}) };
+}
+
+/** The pictures a design uses (links and gallery files): for the ownership check and for moderation. */
+function mediaOf(kind, data = {}) {
+  const list = kind === 'bot' ? [data.card?.bgImageUrl, data.card?.decorUrl, data.welcomeBg] : [data.media?.bg, data.media?.top];
+  return [...new Set(list.filter(Boolean))];
 }
 
 /** The bot design of a server as it is now (the author made it in «Оформление»). */
@@ -50,7 +59,7 @@ function fromServer(settings) {
   const headlines = {}; const formats = {};
   for (const k of HEADLINE_KEYS()) if (look.targets[k]?.headline) headlines[k] = look.targets[k].headline;
   for (const k of FORMAT_KEYS()) if (look.targets[k]?.format) formats[k] = look.targets[k].format;
-  return cleanBot({ theme: look.theme, accent: look.accent, palette: look.palette, card: look.card, headlines, formats, modColors: look.targets.mod?.colors });
+  return cleanBot({ theme: look.theme, accent: look.accent, palette: look.palette, card: look.card, headlines, formats, modColors: look.targets.mod?.colors, welcomeBg: look.targets.welcome?.bgImageUrl });
 }
 
 /** The look of the bot with this design on top of a server's settings (or the defaults): for previews. */
@@ -60,6 +69,7 @@ function lookOf(data, settings = null) {
   look.theme = d.theme; look.accent = d.accent; look.palette = { ...d.palette }; look.card = { ...d.card };
   for (const k of HEADLINE_KEYS()) if (look.targets[k]) look.targets[k] = { ...look.targets[k], headline: d.headlines[k] || null };
   for (const k of FORMAT_KEYS()) if (look.targets[k] && d.formats[k]) look.targets[k] = { ...look.targets[k], format: d.formats[k] };
+  if (d.welcomeBg && look.targets.welcome) look.targets.welcome = { ...look.targets.welcome, bgImageUrl: d.welcomeBg };
   return look;
 }
 
@@ -73,6 +83,8 @@ function applyToServer(settings, data) {
   for (const k of HEADLINE_KEYS()) raw.targets[k] = { ...cur.targets[k], ...(raw.targets[k] || {}), headline: d.headlines[k] || null };
   for (const k of FORMAT_KEYS()) if (d.formats[k]) raw.targets[k] = { ...cur.targets[k], ...(raw.targets[k] || {}), format: d.formats[k] };
   raw.targets.mod = { ...cur.targets.mod, ...(raw.targets.mod || {}), colors: { warn: d.modColors.warn || null, mute: d.modColors.mute || null, ban: d.modColors.ban || null } };
+  // the welcome card's own background comes with a design that has one; without it the server's own stays
+  if (d.welcomeBg) raw.targets.welcome = { ...cur.targets.welcome, ...(raw.targets.welcome || {}), bgImageUrl: d.welcomeBg };
   settings.appearance = JSON.stringify(raw);
   return settings;
 }
@@ -126,6 +138,18 @@ function cleanPanel(raw = {}) {
   }
   if (raw.radius && RADII[raw.radius] && raw.radius !== 'default') out.radius = raw.radius;
   if (raw.font && FONTS[raw.font] && raw.font !== 'manrope') out.font = raw.font;
+  if (raw.media && typeof raw.media === 'object') { // pictures of the panel: gallery files only (the page allows its own pictures)
+    const M = require('./designMedia'); const m = {};
+    const n = (v, max, def) => { const x = Math.round(Number(v)); return Number.isFinite(x) && v !== '' && v !== null ? Math.max(0, Math.min(max, x)) : def; };
+    for (const k of ['bg', 'top']) {
+      const u = String(raw.media[k] || '').trim();
+      if (!u) continue;
+      if (M.isLocal(u)) m[k] = u; else errors['media_' + k] = 'Выберите файл из загруженных';
+    }
+    if (m.bg) { m.dim = n(raw.media.dim, 90, 55); m.blur = n(raw.media.blur, 24, 0); m.glass = n(raw.media.glass, 60, 20); }
+    if (m.top) m.topDim = n(raw.media.topDim, 90, 60);
+    if (m.bg || m.top) out.media = m;
+  }
   if (raw.light && typeof raw.light === 'object') {
     const l = {}; const le = {};
     for (const k of Object.keys(PANEL_KEYS)) { const c = hex(raw.light[k]); if (c) l[k] = c; else le['l_' + k] = 'Цвет в виде #rrggbb'; }
@@ -156,14 +180,32 @@ function panelVars(data) {
   const both = {};
   if (d.radius) { const [a, b, c] = RADII[d.radius].v; Object.assign(both, { '--r-control': a + 'px', '--r-container': b + 'px', '--r-modal': c + 'px' }); }
   if (d.font) Object.assign(both, { '--font-ui': FONTS[d.font].css, '--font-display': FONTS[d.font].css });
-  return { dark, light: d.light ? setVars(d.light, false) : null, both };
+  return { dark, light: d.light ? setVars(d.light, false) : null, both, media: d.media || null };
+}
+// The pictures of a panel theme as CSS: the address is a checked gallery path (hex and fixed characters only), the numbers
+// are clamped — nothing typed by a person gets into the CSS. The page background is fixed behind everything, darkened by
+// the page colour (dim %) and blurred; cards become see-through (glass %); the top bar and the side menu get their picture.
+function mediaCss(m) {
+  if (!m) return '';
+  const M = require('./designMedia');
+  const url = (u) => (M.isLocal(u) ? `url("${u}")` : null);
+  let css = '';
+  const shade = (v, k) => `color-mix(in srgb, var(${v}) ${k}%, transparent)`;
+  if (url(m.bg)) {
+    const b = m.blur || 0;
+    css += 'html:root body{background:transparent}';
+    css += `html:root body::before{content:"";position:fixed;inset:${-b * 2}px;z-index:-1;pointer-events:none;background:linear-gradient(${shade('--ink', m.dim)},${shade('--ink', m.dim)}),${url(m.bg)} center/cover no-repeat${b ? `;filter:blur(${b}px)` : ''}}`;
+    if (m.glass) css += `html:root .card{background-color:${shade('--panel', 100 - m.glass)};-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}`;
+  }
+  if (url(m.top)) css += `html:root .topbar,html:root :is(.nd-panel,.with-nav>.nav-drawer .nd-panel){background-image:linear-gradient(${shade('--rail', m.topDim)},${shade('--rail', m.topDim)}),${url(m.top)};background-size:cover;background-position:center}`;
+  return css;
 }
 const block = (sel, v) => (v && Object.keys(v).length ? `${sel}{${Object.entries(v).map(([k, c]) => `${k}:${c}`).join(';')}}` : '');
 /** The CSS of a panel theme: only the panel's variables, built from checked values (nothing else can get in). */
 function panelCss(data) {
   const v = panelVars(data);
   if (!v) return '';
-  return block('html[data-theme="dark"]:root', v.dark) + block('html[data-theme="light"]:root', v.light) + block('html:root', v.both);
+  return block('html[data-theme="dark"]:root', v.dark) + block('html[data-theme="light"]:root', v.light) + block('html:root', v.both) + mediaCss(v.media);
 }
 
 // ---- a bot design from the fields of the form (web/views/designs/new.ejs) and back ----
@@ -171,7 +213,8 @@ const on = (v) => v === true || v === '1' || v === 'on' || (Array.isArray(v) && 
 function botFromForm(f = {}) {
   const raw = { theme: f.theme, accent: hex(f.accent), palette: {}, headlines: {}, formats: {}, modColors: {} };
   for (const k of ['bg', 'panel', 'paper', 'fog']) { const c = hex(f['p_' + k]); if (c) raw.palette[k] = c; }
-  raw.card = { radius: f.card_radius, avatarShape: f.card_avatarShape, barStyle: f.card_barStyle, bgImageUrl: String(f.card_bgImageUrl || '').trim() || null, bgDim: f.card_bgDim, bgBlur: f.card_bgBlur, watermark: on(f.card_watermark) };
+  raw.card = { radius: f.card_radius, avatarShape: f.card_avatarShape, barStyle: f.card_barStyle, bgImageUrl: String(f.card_bgImageUrl || '').trim() || null, bgDim: f.card_bgDim, bgBlur: f.card_bgBlur, watermark: on(f.card_watermark), decorUrl: String(f.card_decorUrl || '').trim() || null, decorOpacity: f.card_decorOpacity, decorKey: on(f.card_decorKey) };
+  raw.welcomeBg = String(f.welcomeBg || '').trim() || null;
   for (const k of HEADLINE_KEYS()) raw.headlines[k] = f['h_' + k];
   for (const k of FORMAT_KEYS()) raw.formats[k] = f['f_' + k];
   for (const k of ['warn', 'mute', 'ban']) raw.modColors[k] = f['m_' + k];
@@ -185,6 +228,7 @@ function botToForm(data) {
   for (const k of HEADLINE_KEYS()) f['h_' + k] = d.headlines[k] || '';
   for (const k of FORMAT_KEYS()) f['f_' + k] = d.formats[k] || '';
   for (const k of ['warn', 'mute', 'ban']) f['m_' + k] = d.modColors[k] || '';
+  f.welcomeBg = d.welcomeBg || '';
   return f;
 }
 /** The fields of the form for a panel theme. */
@@ -195,6 +239,8 @@ function panelToForm(data) {
   f.radius = d.radius || 'default'; f.font = d.font || 'manrope';
   f.light_on = d.light ? '1' : '';
   for (const k of Object.keys(PANEL_KEYS)) f['l_' + k] = (d.light || LIGHT_DEFAULT)[k];
+  const m = d.media || {};
+  Object.assign(f, { media_bg: m.bg || '', media_dim: m.dim ?? 55, media_blur: m.blur ?? 0, media_glass: m.glass ?? 20, media_top: m.top || '', media_topDim: m.topDim ?? 60 });
   return f;
 }
 function panelFromForm(f = {}) {
@@ -203,6 +249,7 @@ function panelFromForm(f = {}) {
   for (const k of Object.keys(PANEL_STATES)) if (String(f['c_' + k] || '').trim()) data[k] = String(f['c_' + k]).trim();
   data.radius = f.radius; data.font = f.font;
   if (on(f.light_on)) { data.light = {}; for (const k of Object.keys(PANEL_KEYS)) data.light[k] = f['l_' + k]; }
+  data.media = { bg: f.media_bg, dim: f.media_dim, blur: f.media_blur, glass: f.media_glass, top: f.media_top, topDim: f.media_topDim };
   return data;
 }
 
@@ -347,6 +394,9 @@ async function submit(authorId, { kind, title, description, price, data }) {
     if (Object.keys(r.errors).length) { const e = new DesignError(Object.values(r.errors)[0]); e.fieldErrors = r.errors; throw e; }
     clean = r.data;
   }
+  // a gallery file in a design must be the author's own upload (not one from a design they took)
+  const M = require('./designMedia');
+  for (const u of mediaOf(kind, clean)) if (M.isLocal(u) && !(await M.owns(id, u))) throw new DesignError('В дизайне можно использовать только свои загруженные файлы.');
   const waiting = await db().Design.count({ where: { authorId: id, status: 'pending' } });
   if (waiting >= MAX_PENDING) throw new DesignError(`На проверке уже ${MAX_PENDING} ваших дизайнов — дождитесь решения.`);
   return db().Design.create({ authorId: id, kind, title: t, description: text(description, 500) || null, price: p, data: JSON.stringify(clean), status: 'pending' });
@@ -433,6 +483,6 @@ async function installOnServer(userId, designId, settings) {
 
 module.exports = {
   DesignError, KINDS, STATUS, MAX_PRICE, AUTHOR_SHARE, PLUS_SHARE, MAX_PENDING, PLUS_MONTHLY, PANEL_KEYS, PANEL_DEFAULT, OFFICIAL,
-  cleanBot, fromServer, lookOf, applyToServer, cleanPanel, panelCss, panelVars, botFromForm, botToForm, panelToForm, panelFromForm, PANEL_STATES, PANEL_STATES_DEFAULT, LIGHT_DEFAULT, RADII, FONTS, ensureOfficial, dataOf, list, get, visibleTo, owns, library,
+  cleanBot, fromServer, lookOf, applyToServer, cleanPanel, panelCss, panelVars, mediaOf, mediaCss, botFromForm, botToForm, panelToForm, panelFromForm, PANEL_STATES, PANEL_STATES_DEFAULT, LIGHT_DEFAULT, RADII, FONTS, ensureOfficial, dataOf, list, get, visibleTo, owns, library,
   offerFor, acquire, submit, withdraw, moderate, pending, mine, earnings, panelCssOf, setPanelTheme, installOnServer
 };

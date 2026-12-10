@@ -58,7 +58,9 @@ module.exports = {
               format: shape.format, headline: shape.headline,
               colors: ap.palette(look, { watermark: member.guild.name, bgImageUrl: shape.bgImageUrl })
             });
-            payload.files = [new AttachmentBuilder(png, { name: 'welcome.png' })];
+            const motion = require('../modules/cardMotion'); // an animated card of the design gallery goes as welcome.gif
+            payload.files = [new AttachmentBuilder(png, { name: motion.fileName(png, 'welcome') })];
+            payload.embeds = motion.retarget(payload.embeds, 'welcome', png);
           } catch (err) {
             logger.warn('Welcome card failed:', err.message); // the text still goes out
           }

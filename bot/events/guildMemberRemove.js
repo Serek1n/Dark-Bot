@@ -32,7 +32,9 @@ module.exports = {
           username: name, avatarURL: images.avatar, serverName: member.guild.name, memberCount: member.guild.memberCount,
           format: shape.format, headline: shape.headline, leave: true, colors: ap.palette(look, { watermark: member.guild.name })
         });
-        payload.files = [new AttachmentBuilder(png, { name: 'leave.png' })];
+        const motion = require('../modules/cardMotion'); // an animated card goes as leave.gif
+        payload.files = [new AttachmentBuilder(png, { name: motion.fileName(png, 'leave') })];
+        payload.embeds = motion.retarget(payload.embeds, 'leave', png);
       } catch { /* the text still goes out */ }
     }
     if (payload.content || payload.embeds.length || payload.files) channel.send(payload).catch(() => {});

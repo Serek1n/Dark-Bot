@@ -2,7 +2,7 @@
 // (bot/modules/appearance.js → palette) with the same kit as the profile card, so all the bot's pictures look alike.
 const { cardKit } = require('./rankCard');
 
-const { ensureFonts, makeCanvas, paintCard, paintTile, paintWatermark, prepareStyle, cardRadius, drawSquareAvatar, truncateToWidth, roundRect, fmt, COLORS } = cardKit;
+const { finish, ensureFonts, makeCanvas, paintCard, paintTile, paintWatermark, prepareStyle, cardRadius, drawSquareAvatar, truncateToWidth, roundRect, fmt, COLORS } = cardKit;
 
 // «Широкий» format (appearance.js → FORMATS): the picture is 1140 × 302, the plate sits 16 px from the top and left and
 // 31 px from the bottom and right (MEE6's proportions); the empty space stays transparent and holds the soft shadow.
@@ -28,6 +28,11 @@ function openCard(format, w, h, C, radius = null) {
   ctx.shadowColor = C.light ? 'rgba(40,30,20,0.28)' : 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 16; ctx.shadowOffsetX = 5; ctx.shadowOffsetY = 7;
   ctx.fillStyle = C.bg; roundRect(ctx, 0, 0, W, H, radius); ctx.fill();
   ctx.restore();
+  if (C.style && C.style.animBg) { // an animated background: the plate itself stays clear, only its shadow is left
+    ctx.save(); ctx.globalCompositeOperation = 'destination-out';
+    roundRect(ctx, 0, 0, W, H, radius); ctx.fill();
+    ctx.restore();
+  }
   paintCard(ctx, W, H, C);
   return { canvas, ctx, W, H };
 }
@@ -97,7 +102,7 @@ async function renderLevelUpCard(d) {
   ctx.fillStyle = C.fog; ctx.font = '19px CardSansBold, CardFallbackBold'; ctx.fillText('УРОВЕНЬ', ringX, H / 2 + 36);
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   paintWatermark(ctx, W, H, C);
-  return canvas.encode('png');
+  return finish(canvas, C);
 }
 
 /**
@@ -133,7 +138,7 @@ async function renderCompactCard(d, C) {
     ctx.textAlign = 'left';
   }
   paintWatermark(ctx, W, H, C);
-  return canvas.encode('png');
+  return finish(canvas, C);
 }
 
 // ---- mini-games ----
@@ -249,7 +254,7 @@ async function renderGameCard(d) {
     ctx.textAlign = 'left';
   }
   paintWatermark(ctx, W, H, C);
-  return canvas.encode('png');
+  return finish(canvas, C, { still: true }); // a mini-game answers at once: never a GIF
 }
 
 /**
@@ -297,7 +302,7 @@ async function renderDuelCard(d) {
   ctx.fillText(verdict, W / 2, y + th / 2 + 12);
   ctx.textAlign = 'left';
   paintWatermark(ctx, W, H, C);
-  return canvas.encode('png');
+  return finish(canvas, C, { still: true }); // a mini-game answers at once: never a GIF
 }
 
 const { limited } = require('../utils/renderQueue'); // at most a few pictures drawn at once

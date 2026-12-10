@@ -303,7 +303,7 @@
                 <label class="look-field">Ссылка на картинку
                   <input type="text" inputmode="url" name="card_bgImageUrl" maxlength="500" value="<%= card.bgImageUrl || '' %>" placeholder="https://example.com/background.png" spellcheck="false" />
                 </label>
-                <p class="hint look-tight">Только https: PNG, JPG, GIF или WebP до 8 МБ. Бот скачивает картинку сам, адреса внутренних сетей не принимаются.</p>
+                <p class="hint look-tight">Только https: PNG, JPG, GIF или WebP до 8 МБ. Бот скачивает картинку сам, адреса внутренних сетей не принимаются. Свои файлы, анимированный фон и декорации — в <a href="/designs/new">редакторе дизайнов</a>: соберите дизайн и примените его здесь.</p>
                 <div class="look-range">
                   <span class="look-range-name">Затемнение</span>
                   <input type="range" name="card_bgDim" min="0" max="85" step="5" value="<%= card.bgDim %>" aria-label="Затемнение" data-range="%" />
@@ -315,6 +315,11 @@
                   <output data-range-out><%= card.bgBlur %> px</output>
                 </div>
               </div>
+              <% if (card.decorUrl) { %>
+              <label class="look-field">Декорация из дизайна
+                <select name="card_decorUrl"><option value="<%= card.decorUrl %>" selected>Оставить<%= /\.gif$/.test(card.decorUrl) ? ' — анимированная' : '' %></option><option value="">Убрать декорацию</option></select>
+              </label>
+              <% } %>
               <label class="rule">
                 <span class="rule-text"><b>Водяной знак сервера</b><span>Название сервера мелко в углу каждой карточки.</span></span>
                 <input type="checkbox" name="card_watermark" <%= card.watermark ? 'checked' : '' %> />

@@ -50,7 +50,9 @@ const formatsOf = (key) => Object.keys(BY_KEY.get(key)?.formats || {});
 
 // The style of every picture card. radius: the corners; avatarShape; barStyle: the XP line; bgImageUrl: a picture behind
 // the card (https, fetched through safeImage), darkened by bgDim % and blurred by bgBlur px; watermark: the server's name.
-const CARD_DEFAULTS = { radius: 'soft', avatarShape: 'rounded', barStyle: 'gradient', bgImageUrl: null, bgDim: 45, bgBlur: 0, watermark: false };
+// decorUrl: a picture over the card (a frame, stickers; a file of the design gallery — a GIF makes the card animated), seen
+// at decorOpacity %; decorKey: its black is see-through (effects on a black background: snow, sparks, light).
+const CARD_DEFAULTS = { radius: 'soft', avatarShape: 'rounded', barStyle: 'gradient', bgImageUrl: null, bgDim: 45, bgBlur: 0, watermark: false, decorUrl: null, decorOpacity: 100, decorKey: false };
 const CARD_ENUMS = { radius: ['sharp', 'soft', 'pill'], avatarShape: ['circle', 'rounded', 'hexagon'], barStyle: ['solid', 'segmented', 'gradient'] };
 const CARD_TITLES = {
   radius: { sharp: 'Строгие', soft: 'Мягкие', pill: 'Капсула' },
@@ -69,8 +71,18 @@ const clean = (s, max) => String(s ?? '').replace(/[\r\n]+/g, ' ').trim().slice(
 const int = (v, min, max, def) => { const n = Number(v); return v !== '' && v !== null && v !== undefined && Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : def; };
 const hexOr = (v, def = null) => (HEX.test(v || '') ? String(v).toLowerCase() : def);
 const bool = (v, def) => (typeof v === 'boolean' ? v : def);
-/** A link to a background picture: https only, no spaces, at most 500 characters (the address is checked again when it is fetched). */
-const imageUrl = (v) => { const s = String(v || '').trim(); if (!/^https:\/\/[^\s"'<>]{1,490}$/i.test(s)) return null; try { const u = new URL(s); return u.protocol === 'https:' && u.hostname ? u.href : null; } catch { return null; } };
+/**
+ * A link to a background picture: https only, no spaces, at most 500 characters (the address is checked again when it is
+ * fetched) — or a file of the design gallery (/designs/media/<hash>.webp|gif, bot/modules/designMedia.js).
+ */
+const imageUrl = (v) => {
+  const s = String(v || '').trim();
+  if (require('./designMedia').isLocal(s)) return s;
+  if (!/^https:\/\/[^\s"'<>]{1,490}$/i.test(s)) return null;
+  try { const u = new URL(s); return u.protocol === 'https:' && u.hostname ? u.href : null; } catch { return null; }
+};
+/** A decoration over the card: only a file of the design gallery (moderated with its design). */
+const decorUrl = (v) => (require('./designMedia').isLocal(String(v || '').trim()) ? String(v).trim() : null);
 // an older stage-0 shape: radius in pixels, «square» avatars, «rounded» / «flat» bars, background / dim / blur
 const legacyRadius = (n) => (n <= 8 ? 'sharp' : n >= 30 ? 'pill' : 'soft');
 
@@ -87,7 +99,10 @@ function cardStyleOf(raw) {
     bgImageUrl: imageUrl(cs.bgImageUrl ?? cs.background),
     bgDim: int(cs.bgDim ?? cs.dim, 0, 85, CARD_DEFAULTS.bgDim),
     bgBlur: int(cs.bgBlur ?? cs.blur, 0, 12, CARD_DEFAULTS.bgBlur),
-    watermark: bool(cs.watermark, CARD_DEFAULTS.watermark)
+    watermark: bool(cs.watermark, CARD_DEFAULTS.watermark),
+    decorUrl: decorUrl(cs.decorUrl),
+    decorOpacity: int(cs.decorOpacity, 10, 100, CARD_DEFAULTS.decorOpacity),
+    decorKey: bool(cs.decorKey, CARD_DEFAULTS.decorKey)
   };
 }
 
@@ -149,7 +164,7 @@ function applyForm(settings, body = {}, keys = null) {
   if ('card_radius' in body) {
     const url = String(body.card_bgImageUrl || '').trim();
     if (url && !imageUrl(url)) errors.card_bgImageUrl = 'Ссылка на картинку должна начинаться с https://';
-    out.cardStyle = cardStyleOf({ cardStyle: { radius: body.card_radius, avatarShape: body.card_avatarShape, barStyle: body.card_barStyle, bgImageUrl: body.card_bg === 'image' ? url : null, bgDim: body.card_bgDim, bgBlur: body.card_bgBlur, watermark: body.card_watermark === 'on' } });
+    out.cardStyle = cardStyleOf({ cardStyle: { radius: body.card_radius, avatarShape: body.card_avatarShape, barStyle: body.card_barStyle, bgImageUrl: body.card_bg === 'image' ? url : null, bgDim: body.card_bgDim, bgBlur: body.card_bgBlur, watermark: body.card_watermark === 'on', decorUrl: 'card_decorUrl' in body ? body.card_decorUrl : cur.card.decorUrl, decorOpacity: cur.card.decorOpacity, decorKey: cur.card.decorKey } });
     out.messageStyle.preferV2 = body.preferV2 === 'on';
   }
   for (const t of TARGETS) {
@@ -240,7 +255,7 @@ function palette(look, opts = {}) {
     style: {
       radius: cardR, tile: tileR, avatarK, avatarShape: card.avatarShape || 'rounded', barStyle: card.barStyle || 'gradient',
       bgImageUrl: opts.bgImageUrl || card.bgImageUrl || null, bgDim: card.bgDim ?? CARD_DEFAULTS.bgDim, bgBlur: card.bgBlur ?? 0,
-      watermark: card.watermark && opts.watermark ? clean(opts.watermark, 60) : null
+      watermark: card.watermark && opts.watermark ? clean(opts.watermark, 60) : null, decorUrl: card.decorUrl || null, decorOpacity: card.decorOpacity ?? 100, decorKey: Boolean(card.decorKey)
     }
   };
 }

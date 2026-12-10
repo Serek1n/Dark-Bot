@@ -140,7 +140,7 @@ router.get('/:guildId/appearance/preview/:kind.png', ensureGuildAccess, async (r
   } catch (err) {
     return res.status(500).end();
   }
-  res.set('Content-Type', 'image/png').set('Cache-Control', 'private, max-age=60').send(png);
+  res.set('Content-Type', require('../../../bot/modules/cardMotion').mimeOf(png)).set('Cache-Control', 'private, max-age=60').send(png);
 });
 
 module.exports = router;

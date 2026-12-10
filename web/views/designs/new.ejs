@@ -63,14 +63,23 @@
                 </label>
               <% }) %>
             </div>
-            <label class="dz-field"><span>Фоновая картинка (https-ссылка, необязательно)</span>
-              <input type="text" inputmode="url" name="card_bgImageUrl" maxlength="500" value="<%= v('card_bgImageUrl', '') %>" placeholder="https://i.imgur.com/....png" />
-            </label>
+            <label class="dz-check"><input type="checkbox" name="card_watermark" value="1" <%= ['1', 'true', 'on'].includes(v('card_watermark', '')) ? 'checked' : '' %> /><span>Название сервера на карточке</span></label>
+          </section>
+
+          <section class="card dz-sec">
+            <h2 class="dz-h">Картинки и анимация</h2>
+            <p class="set-help">Свои картинки, GIF и короткие видео. С анимированным фоном или декорацией бот отправляет карточку как GIF — она движется прямо в Discord. Мини-игры и /top остаются картинкой: с первым кадром.</p>
+            <%- include('media-field', { name: 'card_bgImageUrl', label: 'Фон карточек', value: v('card_bgImageUrl', ''), link: true, err: err('card_bgImageUrl') }) %>
             <div class="dz-row3">
               <label class="dz-field"><span>Затемнение фона: <output data-out-for="card_bgDim"><%= v('card_bgDim', '45') %></output>%</span><input type="range" name="card_bgDim" min="0" max="85" step="5" value="<%= v('card_bgDim', '45') %>" /></label>
               <label class="dz-field"><span>Размытие фона: <output data-out-for="card_bgBlur"><%= v('card_bgBlur', '0') %></output> px</span><input type="range" name="card_bgBlur" min="0" max="12" step="1" value="<%= v('card_bgBlur', '0') %>" /></label>
-              <label class="dz-check"><input type="checkbox" name="card_watermark" value="1" <%= ['1', 'true', 'on'].includes(v('card_watermark', '')) ? 'checked' : '' %> /><span>Название сервера на карточке</span></label>
             </div>
+            <%- include('media-field', { name: 'card_decorUrl', label: 'Декорация поверх карточки', value: v('card_decorUrl', ''), hint: 'Рамка, наклейки, снег, искры — растягивается на всю карточку. Прозрачные PNG и GIF ложатся как есть.', err: err('card_decorUrl') }) %>
+            <div class="dz-row3">
+              <label class="dz-field"><span>Непрозрачность декорации: <output data-out-for="card_decorOpacity"><%= v('card_decorOpacity', '100') %></output>%</span><input type="range" name="card_decorOpacity" min="10" max="100" step="5" value="<%= v('card_decorOpacity', '100') %>" /></label>
+              <label class="dz-check"><input type="checkbox" name="card_decorKey" value="1" <%= ['1', 'true', 'on'].includes(v('card_decorKey', '')) ? 'checked' : '' %> /><span>Убрать чёрный фон декорации — для эффектов, снятых на чёрном</span></label>
+            </div>
+            <%- include('media-field', { name: 'welcomeBg', label: 'Свой фон приветствия', value: v('welcomeBg', ''), link: true, hint: 'Только для карточки входа нового участника. Пусто — общий фон карточек.', err: err('welcomeBg') }) %>
           </section>
 
           <section class="card dz-sec">
@@ -140,6 +149,19 @@
           </section>
 
           <section class="card dz-sec">
+            <h2 class="dz-h">Картинки</h2>
+            <p class="set-help">Фон всей панели — картинка, GIF или видео (станет GIF). Карточки становятся полупрозрачными, сквозь них виден фон. Видите эту тему только вы.</p>
+            <%- include('media-field', { name: 'media_bg', label: 'Фон страницы', value: v('media_bg', ''), err: err('media_bg') }) %>
+            <div class="dz-row3">
+              <label class="dz-field"><span>Затемнение: <output data-out-for="media_dim"><%= v('media_dim', '55') %></output>%</span><input type="range" name="media_dim" min="0" max="90" step="5" value="<%= v('media_dim', '55') %>" /></label>
+              <label class="dz-field"><span>Размытие: <output data-out-for="media_blur"><%= v('media_blur', '0') %></output> px</span><input type="range" name="media_blur" min="0" max="24" step="1" value="<%= v('media_blur', '0') %>" /></label>
+              <label class="dz-field"><span>Прозрачность карточек: <output data-out-for="media_glass"><%= v('media_glass', '20') %></output>%</span><input type="range" name="media_glass" min="0" max="60" step="5" value="<%= v('media_glass', '20') %>" /></label>
+            </div>
+            <%- include('media-field', { name: 'media_top', label: 'Картинка верхней панели и меню', value: v('media_top', ''), err: err('media_top') }) %>
+            <label class="dz-field"><span>Затемнение верхней панели: <output data-out-for="media_topDim"><%= v('media_topDim', '60') %></output>%</span><input type="range" name="media_topDim" min="0" max="90" step="5" value="<%= v('media_topDim', '60') %>" /></label>
+          </section>
+
+          <section class="card dz-sec">
             <h2 class="dz-h">Светлая тема</h2>
             <label class="dz-check"><input type="checkbox" name="light_on" value="1" <%= v('light_on', '') === '1' ? 'checked' : '' %> data-light-on /><span>Своя светлая тема — когда в панели включена светлая</span></label>
             <div class="dz-color-grid" data-light-grid <%= v('light_on', '') === '1' ? '' : 'hidden' %>>
@@ -178,6 +200,7 @@
             <div class="dz-gal-head"><h2 class="dz-h">Превью</h2>
               <span class="dz-modes" role="group" aria-label="Какую тему показать"><button type="button" class="chip active" data-mode="dark">Тёмная</button><button type="button" class="chip" data-mode="light">Светлая</button></span></div>
             <div class="dz-live" data-live>
+              <span class="dz-live-bg" data-live-bg aria-hidden="true"></span>
               <div class="dz-live-rail"><b>Dark</b><span class="on">Главная</span><span>Модули</span><span>Уровни</span></div>
               <div class="dz-live-main">
                 <div class="dz-live-card">

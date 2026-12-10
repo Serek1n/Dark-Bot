@@ -1,5 +1,6 @@
 const path = require('path');
 const { createCanvas, loadImage, GlobalFonts } = require('@napi-rs/canvas');
+const fs = require('fs');
 
 // Fonts are bundled in the repo (not relying on whatever happens to be installed on the host) so cards
 // render identically on any VPS. Manrope draws everything — text and figures; it covers Latin, Cyrillic
@@ -97,17 +98,28 @@ function loadBackground(url) {
   const hit = bgCache.get(url);
   if (hit && hit.expires > Date.now()) return hit.promise;
   const entry = { expires: Date.now() + BG_TTL_MS };
-  entry.promise = require('../utils/safeImage').fetchAvatar(url).then((uri) => loadImage(uri)).catch(() => { entry.expires = Date.now() + AVATAR_FAIL_TTL_MS; return null; });
+  const media = require('./designMedia');
+  // a file of the design gallery is read from the disk (a GIF gives its first frame here; cardMotion animates it)
+  const get = media.isLocal(url) ? fs.promises.readFile(media.fileOf(url)).then((b) => loadImage(b)) : require('../utils/safeImage').fetchAvatar(url).then((uri) => loadImage(uri));
+  entry.promise = get.catch(() => { entry.expires = Date.now() + AVATAR_FAIL_TTL_MS; return null; });
   if (bgCache.size >= 100) bgCache.delete(bgCache.keys().next().value);
   bgCache.set(url, entry);
   return entry.promise;
 }
 /** Loads what the style needs before drawing (the background picture); the colours object then carries it. */
+// what prepareStyle adds to a style is not part of a cache key (not enumerable)
+const hidden = (o, k, value) => Object.defineProperty(o, k, { value, enumerable: false, configurable: true, writable: true });
 async function prepareStyle(C) {
   const st = C && C.style;
-  if (!st || !st.bgImageUrl || st.img !== undefined) return C;
-  const img = await loadBackground(st.bgImageUrl);
-  Object.defineProperty(st, 'img', { value: img, enumerable: false, configurable: true }); // not part of a cache key
+  if (!st || st.img !== undefined) return C;
+  const media = require('./designMedia');
+  const [img, decor] = await Promise.all([st.bgImageUrl ? loadBackground(st.bgImageUrl) : null, st.decorUrl ? loadBackground(st.decorUrl) : null]);
+  hidden(st, 'img', img);
+  hidden(st, 'decor', decor);
+  // a GIF of the gallery: the card goes out animated (cardMotion.js), the plate stays transparent under the scrim
+  const animFile = (u) => (u && media.isAnimated(u) && fs.existsSync(media.fileOf(u)) ? media.fileOf(u) : null);
+  hidden(st, 'animBg', img ? animFile(st.bgImageUrl) : null);
+  hidden(st, 'animDecor', decor ? animFile(st.decorUrl) : null);
   return C;
 }
 /** How strongly a background picture is covered by the card's colour: never less than 30 %, so the text stays readable. */
@@ -117,11 +129,23 @@ const cardRadius = (C, def = 24) => (C && C.style && Number.isFinite(C.style.rad
 /** The card itself: a flat rounded surface (or the server's picture under a scrim) with a 1px inner edge. */
 function paintCard(ctx, W, H, C = COLORS) {
   const r = cardRadius(C);
-  ctx.fillStyle = C.bg;
-  roundRect(ctx, 0, 0, W, H, r);
-  ctx.fill();
   const st = C.style || {};
-  if (st.img) {
+  if (C.style) { // the plate on the canvas, in its pixels: where finish() puts the decoration and cardMotion the GIF
+    const m = ctx.getTransform();
+    hidden(C.style, 'hole', { x: m.e, y: m.f, w: W * m.a, h: H * m.d, r: r * m.a });
+  }
+  if (st.animBg) { // an animated background: only the scrim here, the frames go under it later
+    ctx.save();
+    roundRect(ctx, 0, 0, W, H, r); ctx.clip();
+    ctx.globalAlpha = scrimOf(st.bgDim);
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = C.bg;
+    roundRect(ctx, 0, 0, W, H, r);
+    ctx.fill();
+  }
+  if (st.img && !st.animBg) {
     ctx.save();
     roundRect(ctx, 0, 0, W, H, r); ctx.clip();
     const k = Math.max(W / st.img.width, H / st.img.height); // cover
@@ -140,6 +164,47 @@ function paintCard(ctx, W, H, C = COLORS) {
   ctx.lineWidth = 1;
   roundRect(ctx, 0.5, 0.5, W - 1, H - 1, Math.max(0, r - 0.5));
   ctx.stroke();
+}
+
+/** Draws a picture over the plate as «cover», cut to its rounded shape (in the canvas's own pixels). */
+function coverInto(ctx, img, hole, filter = null, { alpha = 1, key = false } = {}) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  if (key) ctx.globalCompositeOperation = 'screen'; // black adds nothing: an effect on black lies over the card
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  roundRect(ctx, hole.x, hole.y, hole.w, hole.h, hole.r); ctx.clip();
+  const k = Math.max(hole.w / img.width, hole.h / img.height);
+  const w = img.width * k; const h = img.height * k;
+  if (filter) ctx.filter = filter;
+  ctx.drawImage(img, hole.x + (hole.w - w) / 2, hole.y + (hole.h - h) / 2, w, h);
+  ctx.restore();
+}
+
+/**
+ * The end of every card: the decoration on top, then the picture — a PNG, or a GIF when the style has an animated
+ * background or decoration (cardMotion.js). If the GIF can't be made (or `still` asks for a picture at once), the still
+ * card with the first frame under it.
+ */
+async function finish(canvas, C = COLORS, { still = false } = {}) {
+  const st = (C && C.style) || {};
+  const hole = st.hole;
+  const ctx = canvas.getContext('2d');
+  const decorLook = { alpha: (Number(st.decorOpacity) || 100) / 100, key: Boolean(st.decorKey) };
+  if (hole && st.decor && !st.animDecor) coverInto(ctx, st.decor, hole, null, decorLook);
+  const png = await canvas.encode('png');
+  if (!hole || (!st.animBg && !st.animDecor)) return png;
+  try {
+    if (still) throw new Error('a still card');
+    return await require('./cardMotion').compose(png, { width: canvas.width, height: canvas.height, scale: SCALE, hole, bg: st.animBg, decor: st.animDecor, blur: st.bgBlur, decorOpacity: st.decorOpacity, decorKey: st.decorKey });
+  } catch {
+    // the still card: the first frame of the background under it (and of the decoration on top)
+    const still = createCanvas(canvas.width, canvas.height);
+    const sc = still.getContext('2d');
+    if (st.img && st.animBg) coverInto(sc, st.img, hole, st.bgBlur ? `blur(${Math.round(st.bgBlur * SCALE)}px)` : null);
+    sc.drawImage(await loadImage(png), 0, 0);
+    if (st.decor && st.animDecor) coverInto(sc, st.decor, hole, null, decorLook);
+    return still.encode('png');
+  }
 }
 
 /** The server's name in the bottom right corner, quiet, when the style asks for it. Drawn last. */
@@ -396,7 +461,7 @@ async function drawRankCard(data) {
   });
 
   paintWatermark(ctx, W, H, C);
-  return canvas.encode('png');
+  return finish(canvas, C);
 }
 
 /**
@@ -529,8 +594,8 @@ async function renderLeaderboard(data) {
   }
 
   paintWatermark(ctx, W, H, C);
-  return canvas.encode('png');
+  return finish(canvas, C, { still: true }); // ten avatars and a tall card: the first frame only
 }
 
 const { limited } = require('../utils/renderQueue'); // at most a few pictures drawn at once
-module.exports = { renderRankCard: limited(renderRankCard), renderLeaderboard: limited(renderLeaderboard), cardKit: { ensureFonts, makeCanvas, paintCard, paintTile, paintBar, paintWatermark, prepareStyle, shapePath, cardRadius, scrimOf, drawSquareAvatar, truncateToWidth, roundRect, fmt, loadAvatar, COLORS } };
+module.exports = { renderRankCard: limited(renderRankCard), renderLeaderboard: limited(renderLeaderboard), cardKit: { finish, ensureFonts, makeCanvas, paintCard, paintTile, paintBar, paintWatermark, prepareStyle, shapePath, cardRadius, scrimOf, drawSquareAvatar, truncateToWidth, roundRect, fmt, loadAvatar, COLORS } };

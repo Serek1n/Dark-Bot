@@ -1,0 +1,22 @@
+<%# One picture of a design: upload a file (a picture, a GIF or a short video — the bot keeps it, bot/modules/designMedia.js),
+   pick one of «Мои файлы», or remove it. `link`: an https address may be typed instead. Driven by js/designs.js. %>
+<% const local = /^\/designs\/media\/[a-f0-9]{20}\.(webp|gif)$/.test(String(value || '')); %>
+<div class="dz-media" data-media-field>
+  <span class="dz-media-l"><%= label %></span>
+  <div class="dz-media-row">
+    <span class="dz-media-thumb" data-media-thumb><% if (local) { %><img src="<%= value %>" alt="" loading="lazy" /><% } else { %><span class="muted"><%= value ? 'ссылка' : 'нет' %></span><% } %></span>
+    <span class="dz-media-acts">
+      <label class="btn btn-secondary dz-media-up">Загрузить<input type="file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime" data-media-file /></label>
+      <button type="button" class="btn btn-secondary" data-media-pick aria-expanded="false">Мои файлы</button>
+      <button type="button" class="btn btn-secondary" data-media-clear <%= value ? '' : 'hidden' %>>Убрать</button>
+    </span>
+  </div>
+  <% if (locals.link) { %>
+  <input type="text" inputmode="url" name="<%= name %>" maxlength="500" value="<%= value || '' %>" placeholder="или https-ссылка на картинку" spellcheck="false" aria-label="<%= label %>: ссылка" data-media-input />
+  <% } else { %>
+  <input type="hidden" name="<%= name %>" value="<%= value || '' %>" data-media-input />
+  <% } %>
+  <small class="muted" data-media-state><%= locals.hint || 'PNG, JPEG, WebP, GIF или видео MP4 / WebM / MOV до 25 МБ. Видео станет GIF: до 8 секунд.' %></small>
+  <% if (locals.err) { %><%- err %><% } %>
+  <div class="dz-media-lib" data-media-lib hidden></div>
+</div>

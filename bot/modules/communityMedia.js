@@ -35,6 +35,17 @@ async function store(guildId, buf) {
   if (!Buffer.isBuffer(buf) || !buf.length) throw new MediaError('Пустой файл.');
   if (buf.length > MAX_BYTES) throw new MediaError('Картинка больше 8 МБ — уменьшите её.');
   if (!kindOf(buf)) throw new MediaError('Это не картинка: подойдут PNG, JPEG, WebP или GIF.');
+  const out = await toWebp(buf);
+  const name = crypto.createHash('sha256').update(out).digest('hex').slice(0, 20);
+  const dir = path.join(DIR, String(guildId));
+  await fs.promises.mkdir(dir, { recursive: true });
+  const file = path.join(dir, `${name}.webp`);
+  if (!fs.existsSync(file)) await fs.promises.writeFile(file, out);
+  return `/communities/media/${guildId}/${name}.webp`;
+}
+
+/** Decodes a picture and draws it anew as WebP, at most MAX_WIDTH × MAX_HEIGHT (the design gallery's pictures use it too). */
+async function toWebp(buf) {
   const { createCanvas, loadImage } = require('@napi-rs/canvas');
   let img;
   try { img = await loadImage(buf); } catch { throw new MediaError('Картинку не удалось прочитать — возможно, файл повреждён.'); }
@@ -43,13 +54,7 @@ async function store(guildId, buf) {
   const w = Math.max(1, Math.round(img.width * k)); const h = Math.max(1, Math.round(img.height * k));
   const canvas = createCanvas(w, h);
   canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-  const out = await canvas.encode('webp', 86);
-  const name = crypto.createHash('sha256').update(out).digest('hex').slice(0, 20);
-  const dir = path.join(DIR, String(guildId));
-  await fs.promises.mkdir(dir, { recursive: true });
-  const file = path.join(dir, `${name}.webp`);
-  if (!fs.existsSync(file)) await fs.promises.writeFile(file, out);
-  return `/communities/media/${guildId}/${name}.webp`;
+  return canvas.encode('webp', 86);
 }
 
 /** Downloads a picture by its link (Discord or Imgur only) and stores it. */
@@ -139,4 +144,4 @@ async function prune(guildId, used = [], was = null) {
   return n;
 }
 
-const api = module.exports = { DIR, LOCAL, REMOTE_HOSTS, MAX_BYTES, MediaError, isLocal, fileOf, kindOf, store: require('../utils/renderQueue').limited(store), importUrl, keep, prune };
+const api = module.exports = { DIR, LOCAL, REMOTE_HOSTS, MAX_BYTES, MediaError, isLocal, fileOf, kindOf, toWebp, store: require('../utils/renderQueue').limited(store), importUrl, keep, prune };

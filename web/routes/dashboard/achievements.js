@@ -133,7 +133,7 @@ router.get('/:guildId/achievements/card/:key.png', ensureGuildAccess, async (req
   if (!a) return res.status(404).end();
   const ap = require('../../../bot/modules/appearance'); const look = ap.read(settings);
   const png = await ach().renderCard({ achievement: a, userName: req.user?.username || 'Участник', avatarUrl: null, colors: ap.palette(look), headline: look.targets.achievement.headline, format: look.targets.achievement.format });
-  res.set('Content-Type', 'image/png').set('Cache-Control', 'private, max-age=30').send(png);
+  res.set('Content-Type', require('../../../bot/modules/cardMotion').mimeOf(png)).set('Cache-Control', 'private, max-age=30').send(png);
 });
 
 // ---- Участники ----

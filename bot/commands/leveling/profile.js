@@ -189,9 +189,10 @@ module.exports = {
           logger.error('Failed to render rank card, falling back to embed:', err);
         }
       }
-      if (png && !shape.text) return interaction.editReply({ files: [new AttachmentBuilder(png, { name: 'rank.png' })], components });
+      const fileName = png ? require('../../modules/cardMotion').fileName(png, 'rank') : 'rank.png'; // rank.gif when animated
+      if (png && !shape.text) return interaction.editReply({ files: [new AttachmentBuilder(png, { name: fileName })], components });
       const embed = textEmbed();
-      if (png) return interaction.editReply({ embeds: [embed.setImage('attachment://rank.png')], files: [new AttachmentBuilder(png, { name: 'rank.png' })], components });
+      if (png) return interaction.editReply({ embeds: [embed.setImage(`attachment://${fileName}`)], files: [new AttachmentBuilder(png, { name: fileName })], components });
       return interaction.editReply({ embeds: [embed.setThumbnail(target.displayAvatarURL())], components });
     }
 

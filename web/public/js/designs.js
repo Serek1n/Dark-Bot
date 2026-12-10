@@ -24,6 +24,77 @@
     r.addEventListener('input', function () { if (out) out.textContent = r.value; });
   });
 
+  // ---- pictures (web/views/designs/media-field.ejs): upload, «Мои файлы», remove ----
+  var LOCAL = /^\/designs\/media\/[a-f0-9]{20}\.(webp|gif)$/;
+  var library = null; // the person's files, asked once
+  var loadLibrary = function () {
+    library = library || fetch('/designs/media', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).catch(function () { return { files: [] }; });
+    return library;
+  };
+  Array.prototype.forEach.call(form.querySelectorAll('[data-media-field]'), function (box) {
+    var input = box.querySelector('[data-media-input]');
+    var thumb = box.querySelector('[data-media-thumb]');
+    var stateEl = box.querySelector('[data-media-state]');
+    var hint = stateEl ? stateEl.textContent : '';
+    var file = box.querySelector('[data-media-file]');
+    var pick = box.querySelector('[data-media-pick]');
+    var clear = box.querySelector('[data-media-clear]');
+    var lib = box.querySelector('[data-media-lib]');
+    var say = function (text, bad) { if (stateEl) { stateEl.textContent = text; stateEl.classList.toggle('dz-media-bad', Boolean(bad)); } };
+    var show = function () {
+      var u = input.value.trim();
+      thumb.textContent = '';
+      if (LOCAL.test(u)) { var img = document.createElement('img'); img.src = u; img.alt = ''; thumb.appendChild(img); } else {
+        var s = document.createElement('span'); s.className = 'muted'; s.textContent = u ? 'ссылка' : 'нет'; thumb.appendChild(s);
+      }
+      if (clear) clear.hidden = !u;
+    };
+    var set = function (u) {
+      input.value = u; show();
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    input.addEventListener('input', show);
+    if (clear) clear.addEventListener('click', function () { set(''); say(hint); });
+    if (file) {
+      file.addEventListener('change', function () {
+        var f = file.files && file.files[0];
+        if (!f) return;
+        if (f.size > 25 * 1024 * 1024) { say('Файл больше 25 МБ — возьмите ролик короче или картинку меньше.', true); file.value = ''; return; }
+        say(/^video\//.test(f.type) || /gif$/i.test(f.type) ? 'Загружаем и делаем GIF — это займёт несколько секунд…' : 'Загружаем…');
+        fetch('/designs/media', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/octet-stream' }, body: f })
+          .then(function (r) { return r.json().catch(function () { return { error: r.status === 413 ? 'Файл больше 25 МБ.' : 'Не удалось загрузить файл.' }; }); })
+          .then(function (j) {
+            if (!j.url) throw new Error(j.error || 'Не удалось загрузить файл.');
+            library = null; set(j.url);
+            say(j.animated ? 'Готово: анимация ' + j.width + ' × ' + j.height + ', кадров: ' + j.frames + '.' : 'Готово: картинка ' + j.width + ' × ' + j.height + '.');
+          })
+          .catch(function (e) { say(e.message, true); })
+          .then(function () { file.value = ''; });
+      });
+    }
+    if (pick && lib) {
+      pick.addEventListener('click', function () {
+        var open = lib.hidden;
+        lib.hidden = !open; pick.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (!open) return;
+        lib.textContent = 'Загружаем список…';
+        loadLibrary().then(function (j) {
+          lib.textContent = '';
+          if (!j.files || !j.files.length) { lib.textContent = 'Пока нет файлов — загрузите первый.'; return; }
+          j.files.forEach(function (it) {
+            var b = document.createElement('button'); b.type = 'button'; b.className = 'dz-media-item';
+            b.setAttribute('aria-label', (it.animated ? 'GIF ' : 'Картинка ') + it.width + ' × ' + it.height);
+            var img = document.createElement('img'); img.src = it.url; img.alt = ''; img.loading = 'lazy'; b.appendChild(img);
+            if (it.animated) { var t = document.createElement('i'); t.textContent = 'GIF'; b.appendChild(t); }
+            b.addEventListener('click', function () { set(it.url); lib.hidden = true; pick.setAttribute('aria-expanded', 'false'); say(hint); });
+            lib.appendChild(b);
+          });
+        });
+      });
+    }
+  });
+
   // ---- a bot design: the cards drawn by the bot ----
   if (kind === 'bot') {
     var imgs = form.querySelectorAll('[data-draft]');
@@ -142,6 +213,33 @@
     if (r) set({ '--r-control': r[0] + 'px', '--r-container': r[1] + 'px', '--r-modal': r[2] + 'px' });
     var f = FONTS[(field('font') || {}).value];
     if (f) set({ '--font-ui': f, '--font-display': f });
+    paintMedia();
+  };
+  // the pictures of the theme on the small panel: the page background (darkened, blurred), see-through cards, the menu
+  var liveBg = live && live.querySelector('[data-live-bg]');
+  var liveCard = live && live.querySelector('.dz-live-card');
+  var liveRail = live && live.querySelector('.dz-live-rail');
+  var num = function (name, def) { var i = field(name); var n = i ? Number(i.value) : NaN; return isFinite(n) ? n : def; };
+  var shade = function (v, k) { return 'color-mix(in srgb, var(' + v + ') ' + k + '%, transparent)'; };
+  var paintMedia = function () {
+    if (!live) return;
+    var bg = (field('media_bg') || {}).value || ''; var top = (field('media_top') || {}).value || '';
+    bg = LOCAL.test(bg) ? bg : ''; top = LOCAL.test(top) ? top : '';
+    if (liveBg) {
+      var dim = num('media_dim', 55); var blur = num('media_blur', 0);
+      liveBg.style.backgroundImage = bg ? 'linear-gradient(' + shade('--ink', dim) + ', ' + shade('--ink', dim) + '), url("' + bg + '")' : '';
+      liveBg.style.filter = bg && blur ? 'blur(' + blur + 'px)' : '';
+      liveBg.style.inset = bg && blur ? -blur * 2 + 'px' : '';
+    }
+    if (liveCard) {
+      var glass = bg ? num('media_glass', 20) : 0;
+      liveCard.style.backgroundColor = glass ? shade('--panel', 100 - glass) : '';
+      liveCard.style.backdropFilter = glass ? 'blur(14px)' : '';
+    }
+    if (liveRail) {
+      var td = num('media_topDim', 60);
+      liveRail.style.backgroundImage = top ? 'linear-gradient(' + shade('--rail', td) + ', ' + shade('--rail', td) + '), url("' + top + '")' : '';
+    }
   };
   changed = paint;
   form.addEventListener('input', paint);

@@ -8,7 +8,7 @@ const { cardKit } = require('./rankCard');
  *   format?: 'classic'|'wide'|'compact', headline?: string, leave?: boolean }} d
  */
 async function renderWelcomeCard({ username, avatarURL, serverName, memberCount, colors = null, format = 'classic', headline = null, leave = false }) {
-  const { ensureFonts, drawSquareAvatar, truncateToWidth, prepareStyle, paintWatermark, fmt, COLORS: BASE } = cardKit;
+  const { finish, ensureFonts, drawSquareAvatar, truncateToWidth, prepareStyle, paintWatermark, fmt, COLORS: BASE } = cardKit;
   const { openCard, renderCompactCard, mark } = require('./lookCards');
   const C = colors || BASE; // the server's theme (appearance.js)
   ensureFonts();
@@ -55,7 +55,7 @@ async function renderWelcomeCard({ username, avatarURL, serverName, memberCount,
     ctx.textBaseline = 'alphabetic';
   }
   paintWatermark(ctx, W, H, C);
-  return canvas.encode('png'); // encoded off the main thread: a join must not freeze the bot and the panel
+  return finish(canvas, C); // encoded off the main thread: a join must not freeze the bot and the panel
 }
 
 const { limited } = require('../utils/renderQueue'); // at most a few pictures drawn at once

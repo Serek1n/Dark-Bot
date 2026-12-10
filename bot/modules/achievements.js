@@ -480,7 +480,7 @@ async function cardMessage(guild, member, userId, fresh, settings = null) {
     const png = await module.exports.renderCard({ // through the drawing queue
       achievement: a, userName: name, avatarUrl: user?.displayAvatarURL?.({ extension: 'png', size: 128 }) || null, more: fresh.length - 1,
       colors: appearance.palette(look, { watermark: guild.name }), headline: shape.headline, format: shape.format }).catch(() => null);
-    if (png) file = new AttachmentBuilder(png, { name: 'achievement.png' });
+    if (png) file = new AttachmentBuilder(png, { name: require('./cardMotion').fileName(png, 'achievement') }); // .gif when animated
   }
   const textOn = shape.text || !file;
   const othersList = fresh.slice(1, 6).map((x) => `${x.emoji || CATEGORY[x.category].emoji} **${x.name}** — ${x.description}`);
@@ -514,13 +514,13 @@ async function cardMessage(guild, member, userId, fresh, settings = null) {
   if (textOn && ownFrame) { // the server's own frame: its text above it, the card inside it
     const { buildMessage } = require('../utils/messageBuilder');
     const images = { avatar: user?.displayAvatarURL?.({ extension: 'png', size: 256 }), icon: guild.iconURL?.({ extension: 'png', size: 256 }) };
-    const built = buildMessage({ text: '', embed: ownFrame, fill: (t) => fillText(t, vars, guild, who), images, attachmentImage: file ? 'attachment://achievement.png' : null, defaultColor: color });
+    const built = buildMessage({ text: '', embed: ownFrame, fill: (t) => fillText(t, vars, guild, who), images, attachmentImage: file ? `attachment://${file.name}` : null, defaultColor: color });
     out.embeds = built.embeds;
     out.content = text;
     if (opt.ping && !out.content.includes(mention)) out.content = `${mention} ${out.content}`.trim();
   } else if (textOn && shape.frame) {
     const embed = new EmbedBuilder().setColor(color).setDescription(text || '\u200b');
-    if (file) embed.setImage('attachment://achievement.png');
+    if (file) embed.setImage(`attachment://${file.name}`);
     out.embeds = [embed];
   } else if (textOn) {
     out.content = opt.ping && !text.includes(mention) ? `${mention} ${text}` : text;

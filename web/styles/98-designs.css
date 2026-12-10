@@ -169,3 +169,36 @@ form.dz-install .btn { flex: none; }
 .dz-color-grid[hidden], .dz-err[hidden] { display: none; }
 .dz-modes button.chip { margin: 0; background: transparent; color: var(--fog); border: 1px solid var(--hairline); font: inherit; font-size: var(--fs-13); }
 .dz-modes button.chip.active { background: var(--ember-tint); color: var(--paper); border-color: var(--ember-tint-strong); }
+
+/* ---------- pictures of a design (web/views/designs/media-field.ejs) ---------- */
+.dz-media { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-top: 1px solid var(--hairline-soft); }
+.dz-media:first-of-type { border-top: 0; }
+.dz-media-l { font-weight: 600; color: var(--paper); font-size: var(--fs-14); }
+.dz-media-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.dz-media-thumb { display: grid; place-items: center; width: 132px; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--r-control); background: var(--ink); font-size: var(--fs-12); }
+.dz-media-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dz-media-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.dz-media-acts .btn[hidden] { display: none; }
+.dz-media-up { position: relative; overflow: hidden; cursor: pointer; }
+.dz-media-up input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+.dz-media-up:focus-within { outline: 2px solid var(--ember); outline-offset: 2px; }
+.dz-media-bad { color: var(--danger); }
+.dz-media-lib { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; max-height: 260px; overflow: auto; padding: 8px; border: 1px solid var(--hairline); border-radius: var(--r-control); background: var(--ink); font-size: var(--fs-13); color: var(--fog); }
+.dz-media-lib[hidden] { display: none; }
+.dz-media-item { position: relative; padding: 0; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--r-control); background: var(--panel); cursor: pointer; }
+.dz-media-item:hover, .dz-media-item:focus-visible { border-color: var(--ember); }
+.dz-media-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dz-media-item i { position: absolute; right: 4px; bottom: 4px; padding: 1px 5px; border-radius: var(--r-pill); background: rgba(0, 0, 0, .65); color: #fff; font-style: normal; font-size: var(--fs-11); font-weight: 700; }
+/* the small panel of the preview: its page background under the rail and the content */
+.dz-live { position: relative; isolation: isolate; }
+.dz-live-bg { position: absolute; inset: 0; z-index: -1; background-size: cover; background-position: center; pointer-events: none; }
+.dz-live-rail { background-size: cover; background-position: center; }
+.dz-live-main { background: transparent; }
+/* the files of «Мои дизайны» */
+.dz-files { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.dz-file { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--hairline); border-radius: var(--r-control); background: var(--panel-raised); font-size: var(--fs-12); color: var(--fog); }
+.dz-file img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--r-control); background: var(--ink); display: block; }
+.dz-file form { margin: 0; }
+.dz-media-shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.dz-media-shots figure { margin: 0; display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-12); color: var(--fog); }
+.dz-media-shots img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--r-control); border: 1px solid var(--hairline); background: var(--ink); display: block; }

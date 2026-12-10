@@ -36,13 +36,26 @@
             <%- include('_swatch', { colors: data.light }) %>
           <% } %>
         <% } %>
+        <% const shots = d.kind === 'bot'
+             ? [['Фон карточек', data.card && data.card.bgImageUrl], ['Декорация', data.card && data.card.decorUrl], ['Фон приветствия', data.welcomeBg]]
+             : [['Фон страницы', data.media && data.media.bg], ['Верхняя панель и меню', data.media && data.media.top]];
+           const isFile = (u) => /^\/designs\/media\/[a-f0-9]{20}\.(webp|gif)$/.test(String(u || ''));
+           const used = shots.filter(([, u]) => u); %>
+        <% if (used.length) { %>
+          <h3 class="dz-h">Картинки дизайна</h3>
+          <div class="dz-media-shots">
+            <% used.forEach(([label, u]) => { %>
+              <figure><% if (isFile(u)) { %><img src="<%= u %>" alt="<%= label %>" loading="lazy" /><figcaption><%= label %><%= /\.gif$/.test(u) ? ' · анимация' : '' %></figcaption><% } else { %><figcaption><%= label %>: <a href="<%= u %>" rel="noopener noreferrer nofollow" target="_blank"><%= String(u).slice(0, 60) %></a></figcaption><% } %></figure>
+            <% }) %>
+          </div>
+        <% } %>
       </section>
 
       <aside class="dz-side">
         <div class="card" id="use">
           <% if (d.description) { %><p><%= d.description %></p><% } %>
-          <% if (d.kind === 'bot') { %><p class="muted dz-small">Меняет тему и цвета, вид карточек (углы, аватар, полоса опыта, фон), заголовки карточек и цвета дел модерации. Что включено на сервере — карточка, текст, рамка — остаётся как было.</p>
-          <% } else { %><p class="muted dz-small">Цвета тёмной темы панели и страниц платформы. Видите только вы; светлая тема не меняется.</p><% } %>
+          <% if (d.kind === 'bot') { %><p class="muted dz-small">Меняет тему и цвета, вид карточек (углы, аватар, полоса опыта, фон и декорация — бывают анимированными), заголовки карточек и цвета дел модерации. Что включено на сервере — карточка, текст, рамка — остаётся как было.</p>
+          <% } else { %><p class="muted dz-small">Цвета панели и страниц платформы<%= data.media ? ', её фон и картинки' : '' %>. Видите только вы<%= data.light ? '' : '; светлая тема не меняется' %>.</p><% } %>
 
           <% if (!has) { %>
             <% if (d.status !== 'published') { %>

@@ -1,5 +1,42 @@
 [
  {
+  "bot": "3.62.0",
+  "panel": "3.87.0",
+  "date": "2026-12-10",
+  "botChanges": [
+   "Свои картинки, GIF и видео в дизайнах: бот хранит их сам, перерисованными.",
+   "Видео (MP4, WebM, MOV) и GIF превращаются в GIF: до 8 секунд, до 10 МБ.",
+   "С GIF-фоном или декорацией карточка уходит в Discord анимированной (GIF).",
+   "Декорация поверх карточки: прозрачность и «убрать чёрный» для эффектов.",
+   "Свой фон приветствия в дизайне; мини-игры и /top остаются картинкой.",
+   "В дизайне — только свои файлы автора; занятый файл удалить нельзя."
+  ],
+  "panelChanges": [
+   "В редакторе — «Загрузить», «Мои файлы» и «Убрать» у каждой картинки.",
+   "Превью карточек сразу анимированное — так же, как в Discord.",
+   "Тема панели: фон-картинка или GIF, затемнение, размытие, стеклянные карточки.",
+   "Тема панели: своя картинка у верхней панели и бокового меню.",
+   "«Мои дизайны» → «Мои файлы»: место, кадры, удаление; лимиты 60 файлов, 150 МБ."
+  ],
+  "en": {
+   "botChanges": [
+    "Your own pictures, GIFs and videos in designs: the bot keeps them, redrawn.",
+    "Videos (MP4, WebM, MOV) and GIFs become GIFs: up to 8 seconds, up to 10 MB.",
+    "With a GIF background or decoration the card goes to Discord animated (GIF).",
+    "A decoration over the card: opacity and “remove black” for effects.",
+    "Own welcome background in a design; mini-games and /top stay a picture.",
+    "A design holds only its author's files; a used file can't be deleted."
+   ],
+   "panelChanges": [
+    "The editor has “Upload”, “My files” and “Remove” for every picture.",
+    "Card previews are animated at once — the same as in Discord.",
+    "Panel theme: a picture or GIF background, dimming, blur, glass cards.",
+    "Panel theme: its own picture for the top bar and the side menu.",
+    "“My designs” → “My files”: space, frames, deleting; limits 60 files, 150 MB."
+   ]
+  }
+ },
+ {
   "bot": "3.61.0",
   "panel": "3.86.0",
   "date": "2026-12-10",
