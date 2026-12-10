@@ -181,11 +181,58 @@ const { Collection } = require('discord.js');
   const server = app.listen(0);
   const base = `http://127.0.0.1:${server.address().port}/dashboard/${G}`;
 
+  await test('insights: the period against the one before (none when it was not counted); an unusual day found once; hours and channels', async () => {
+    const si = require('../bot/modules/statInsights');
+    const GI = '777000000000000044';
+    await GuildSettings.findOrCreate({ where: { guildId: GI } });
+    const day = (i) => ss.dayKey(new Date(Date.now() - i * 86400000), GI);
+    // 10 counted days only: the earlier half of a 7-day comparison is there, of a 30-day one it is not
+    for (let i = 1; i <= 10; i++) await GuildStatDay.create({ guildId: GI, day: day(i), members: 100, joins: 5, leaves: 2, messages: 300, voiceMinutes: 600 });
+    let h = await ss.history(GI, 14); let c = si.compare(h, 7);
+    assert(c.messages.before !== null && c.messages.now === 1800 && c.messages.before === 1200 && c.messages.change === 50, 'compare 7: ' + JSON.stringify(c.messages));
+    h = await ss.history(GI, 60); c = si.compare(h, 30);
+    assert(c.joins.before === null && c.joins.change === null, 'no made-up earlier period: ' + JSON.stringify(c.joins));
+    // too few days: nothing is called unusual
+    let y = await si.checkYesterday(GI);
+    assert(y.base < si.MIN_BASE && !y.found.length, 'not enough days: ' + JSON.stringify(y));
+    // 28 ordinary days, then yesterday 80 joins and 0 messages
+    for (let i = 11; i <= 29; i++) await GuildStatDay.create({ guildId: GI, day: day(i), members: 100, joins: 4 + (i % 3), leaves: 2, messages: 280 + (i % 5) * 10, voiceMinutes: 600 });
+    await GuildStatDay.update({ joins: 80, messages: 20 }, { where: { guildId: GI, day: day(1) } });
+    y = await si.checkYesterday(GI);
+    const kinds = y.found.map((a) => a.metric + ':' + a.direction).sort().join(',');
+    assert(kinds === 'joins:up,messages:down', 'unusual: ' + kinds);
+    const sent = []; const log = require('../bot/modules/serverLog'); const was = log.sendLog;
+    log.sendLog = async (g, key, e) => { sent.push([g, key, e.data.title]); return true; };
+    try {
+      assert((await si.checkAndAlert({ id: GI })).length === 2 && sent.length === 1 && sent[0][1] === 'server', 'posted once: ' + JSON.stringify(sent));
+      assert((await si.checkAndAlert({ id: GI })).length === 0 && sent.length === 1, 'not posted again');
+    } finally { log.sendLog = was; }
+    assert((await si.alerts(GI)).length === 2, 'stored');
+    // a small change is not news even if the days are very even
+    assert(!si.unusual({ joins: 7, messages: 300, leaves: 2, voiceMinutes: 600, members: 1 }, Array.from({ length: 20 }, () => ({ joins: 5, messages: 300, leaves: 2, voiceMinutes: 600, members: 1 }))).length, 'small changes ignored');
+    // hours and channels: a thread counts for its parent; bots are not counted
+    const g = { id: GI };
+    const chan = (id, parentId = null) => ({ id, parentId, isThread: () => Boolean(parentId) });
+    for (let i = 0; i < 4; i++) ss.onMessage({ guild: g, author: { bot: false }, channelId: '900000000000000001', channel: chan('900000000000000001') });
+    ss.onMessage({ guild: g, author: { bot: false }, channelId: '900000000000000009', channel: chan('900000000000000009', '900000000000000002') });
+    ss.onMessage({ guild: g, author: { bot: true }, channelId: '900000000000000002', channel: chan('900000000000000002') });
+    await new Promise((r) => setTimeout(r, 50)); await ss.flushAll();
+    ss.onMessage({ guild: g, author: { bot: false }, channelId: '900000000000000001', channel: chan('900000000000000001') }); await ss.flushAll();
+    const hc = await si.byHourAndChannel(GI, 7);
+    assert(hc.total === 6 && hc.byHour[ss.hourOf(new Date(), GI)] === 6, 'by hour: ' + JSON.stringify(hc.byHour));
+    assert(hc.channels.map((x) => x.channelId + ':' + x.messages).join() === '900000000000000001:5,900000000000000002:1', 'by channel: ' + JSON.stringify(hc.channels));
+    assert(hc.since === ss.dayKey(new Date(), GI), 'collected since today');
+    // older than 30 days goes
+    await db.GuildStatHour.create({ guildId: GI, day: '2000-01-01', hour: 3, channelId: '900000000000000001', messages: 9 });
+    await si.prune(); assert(!(await db.GuildStatHour.count({ where: { day: '2000-01-01' } })), 'pruned');
+  });
+
   await test('panel: «Статистика сервера» — overview (7/30/90 days, charts with tables), counters; the achievement text is saved', async () => {
     for (const p of ['server-stats', 'server-stats?days=7', 'server-stats?days=90', 'server-stats-channels', 'achievements-settings']) {
       const r = await fetch(`${base}/${p}`); const t = await r.text();
       assert(r.status === 200, p + ' ' + r.status + ' ' + t.slice(0, 300));
       if (p.startsWith('server-stats?')) assert(t.includes('class="sc-svg"') && t.includes('<summary>Таблица</summary>'), 'charts');
+      if (p === 'server-stats' || p.startsWith('server-stats?')) assert(/С прошлым периодом/.test(t) && /Необычные дни/.test(t) && /Сообщения по часам и каналам|Сообщения по часам/.test(t), 'insight blocks ' + p);
     }
     const M = require('../web/modules');
     assert(M.MODULES.find((m) => m.key === 'serverStats').group === 'server', 'module listed');

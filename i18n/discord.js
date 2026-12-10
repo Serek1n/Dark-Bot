@@ -17,7 +17,7 @@ function wrap(proto, name, langOf) {
   const orig = proto && Object.prototype.hasOwnProperty.call(proto, name) ? proto[name] : null;
   if (!orig || orig.__i18n) return;
   const fn = function (...args) {
-    const lang = langOf(this);
+    const lang = langOf(this, args, name);
     if (lang === 'en') {
       const at = name === 'edit' || name === 'editMessage' ? 1 : 0; // MessageManager.edit(message, options), Webhook.editMessage(id, options)
       args[at] = i18n.translatePayload(args[at], 'en');
@@ -29,7 +29,32 @@ function wrap(proto, name, langOf) {
 }
 
 const byGuild = (self) => i18n.langOf(self?.guildId || self?.guild?.id) || i18n.currentLang();
-const byInteraction = (self) => (self.guildId ? i18n.langOf(self.guildId) : (String(self.locale || '').startsWith('ru') ? 'ru' : 'en'));
+// Is this answer seen by the person alone? A hidden reply or follow-up, an edit of a hidden reply, a form, anything in DMs.
+const EPHEMERAL = 64;
+const hasEphemeral = (flags) => {
+  if (flags === undefined || flags === null) return false;
+  if (typeof flags === 'number' || typeof flags === 'bigint') return (Number(flags) & EPHEMERAL) === EPHEMERAL;
+  if (Array.isArray(flags)) return flags.some(hasEphemeral) || flags.includes('Ephemeral');
+  if (typeof flags.has === 'function') return flags.has(EPHEMERAL);
+  return flags === 'Ephemeral';
+};
+function seenAlone(self, args, name) {
+  if (!self.guildId || name === 'showModal') return true;
+  const o = args?.[0] && typeof args[0] === 'object' ? args[0] : null;
+  if (name === 'reply' || name === 'followUp') return Boolean(o && (o.ephemeral === true || hasEphemeral(o.flags)));
+  if (name === 'editReply') return Boolean(self.ephemeral);
+  if (name === 'update') return hasEphemeral(self.message?.flags);
+  return false;
+}
+// The language of an answer: the person's own (UserPref.lang) when he alone sees it; otherwise the server's; in DMs without
+// a choice of his own — his Discord language, as before.
+const byInteraction = (self, args, name) => {
+  const own = seenAlone(self, args, name) ? i18n.userLangOf(self.user?.id) : null;
+  if (own) return own;
+  return self.guildId ? i18n.langOf(self.guildId) : (String(self.locale || '').startsWith('ru') ? 'ru' : 'en');
+};
+// A DM: the person's own language when he chose one, otherwise the language of the server it is about
+const byDm = (self) => i18n.userLangOf(self?.recipientId) || byGuild(self);
 
 let installed = false;
 function install(client) {
@@ -48,7 +73,8 @@ function install(client) {
   for (const cls of [d.CommandInteraction, d.MessageComponentInteraction, d.ModalSubmitInteraction]) {
     for (const m of ['reply', 'editReply', 'followUp', 'update', 'showModal']) wrap(cls?.prototype, m, byInteraction);
   }
-  for (const cls of [d.BaseGuildTextChannel, d.BaseGuildVoiceChannel, d.ThreadChannel, d.DMChannel]) wrap(cls?.prototype, 'send', byGuild);
+  for (const cls of [d.BaseGuildTextChannel, d.BaseGuildVoiceChannel, d.ThreadChannel]) wrap(cls?.prototype, 'send', byGuild);
+  wrap(d.DMChannel?.prototype, 'send', byDm);
   wrap(d.MessageManager.prototype, 'edit', (self) => byGuild(self.channel));
   for (const cls of [d.Webhook, d.WebhookClient, d.InteractionWebhook]) { wrap(cls?.prototype, 'send', byGuild); wrap(cls?.prototype, 'editMessage', byGuild); }
   // A DM to a member: in the language of the member's server
@@ -101,4 +127,4 @@ function localizeCommand(json) {
   return walk(JSON.parse(JSON.stringify(json)));
 }
 
-module.exports = { install, localizeCommand, guildIdOf };
+module.exports = { install, localizeCommand, guildIdOf, byInteraction, byDm, seenAlone };

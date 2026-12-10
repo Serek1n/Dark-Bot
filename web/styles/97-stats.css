@@ -98,3 +98,10 @@
   .content .ss-refresh { flex-wrap: wrap; }
   .content .ss-refresh .hint { flex-basis: 100%; }
 }
+/* the period against the one before, unusual days */
+.ss-cmp { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.ss-cmp-item { padding: 12px; border: 1px solid var(--hairline); border-radius: var(--r-container); font-size: var(--fs-14); }
+.ss-cmp-label { color: var(--fog); }
+.ss-cmp-now { font-family: var(--font-num); font-size: var(--fs-20); color: var(--paper); margin: 2px 0; }
+@media (max-width: 720px) { .ss-cmp { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ss-alerts { margin: 0 0 8px; padding: 0; list-style: none; display: grid; gap: 6px; }

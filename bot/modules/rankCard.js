@@ -309,8 +309,19 @@ async function drawRankCard(data) {
   const { canvas, ctx } = makeCanvas(W, H);
 
   paintCard(ctx, W, H, C);
+  // a Support Pack frame (bot/modules/spCosmetics.js): a gradient edge of the card and the avatar's frame in its colour
+  const frame = data.frame && /^#[0-9a-f]{6}$/i.test(data.frame.from) && /^#[0-9a-f]{6}$/i.test(data.frame.to) ? data.frame : null;
+  if (frame) {
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, frame.from); g.addColorStop(1, frame.to);
+    ctx.save();
+    ctx.strokeStyle = g; ctx.lineWidth = 6;
+    roundRect(ctx, 3, 3, W - 6, H - 6, Math.max(0, cardRadius(C) - 3));
+    ctx.stroke();
+    ctx.restore();
+  }
 
-  await drawSquareAvatar(ctx, data.avatarURL, data.username, 40, 32, 132, 26, undefined, 4, C);
+  await drawSquareAvatar(ctx, data.avatarURL, data.username, 40, 32, 132, 26, frame ? frame.from : undefined, 4, C);
 
   const left = 200;
   const right = W - 36;

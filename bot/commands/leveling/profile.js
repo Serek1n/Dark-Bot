@@ -181,7 +181,8 @@ module.exports = {
             voiceSeconds,
             badge: await require('../../modules/econ/seasons').badgeText(interaction.guild.id, target.id).catch(() => null),
             show,
-            colors: appearance.palette(look, { watermark: interaction.guild.name })
+            colors: appearance.palette(look, { watermark: interaction.guild.name }),
+            frame: await require('../../modules/spCosmetics').frameFor(target.id).catch(() => null) // Support Pack, by the database
           });
         } catch (err) {
           // Canvas/network hiccup — the text instead of a dead command.

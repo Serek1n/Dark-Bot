@@ -7,7 +7,7 @@
     <header class="cm-hero">
       <div><h1>Мои данные</h1><p class="page-intro">Что бот Dark хранит о вас на всех серверах, файл со всеми этими данными и их удаление. Подробно — в <a href="/privacy">Политике конфиденциальности</a>.</p></div>
     </header>
-    <% const DONE = { dmoff: 'Необязательные личные сообщения выключены.', dmon: 'Необязательные личные сообщения снова включены.', deleted: 'Ваши данные удалены.' }; %>
+    <% const DONE = { dmoff: 'Необязательные личные сообщения выключены.', dmon: 'Необязательные личные сообщения снова включены.', deleted: 'Ваши данные удалены.', prefs: 'Личные настройки сохранены.' }; %>
     <% if (error) { %><%- include('../partials/flash', { text: error, error: true, param: 'err' }) %><% } %>
     <% if (DONE[done]) { %><%- include('../partials/flash', { text: DONE[done], param: 'done' }) %><% } %>
     <% const total = Object.values(counts).reduce((a, b) => a + b, 0); %>
@@ -30,6 +30,24 @@
           <span class="me-state"><%= dmOn ? 'Сейчас: присылаются' : 'Сейчас: выключены' %></span>
           <input type="hidden" name="dm" value="<%= dmOn ? 'off' : 'on' %>" />
           <button class="btn btn-secondary" type="submit"><%= dmOn ? 'Выключить' : 'Включить' %></button>
+        </form>
+      </div>
+      <div class="card">
+        <h2>Личные настройки</h2>
+        <p class="hint">Действуют на всех серверах. Общие сообщения в каналах остаются на языке сервера.</p>
+        <form method="post" action="/me/prefs" class="me-prefs">
+          <label class="me-pref">
+            <span>Язык ответов, которые видите только вы</span>
+            <select name="lang">
+              <option value="auto"<%= prefs.lang === 'auto' ? ' selected' : '' %>>Как на сервере</option>
+              <option value="ru"<%= prefs.lang === 'ru' ? ' selected' : '' %>>Русский</option>
+              <option value="en"<%= prefs.lang === 'en' ? ' selected' : '' %>>English</option>
+            </select>
+            <small class="hint">Скрытые ответы на ваши команды, формы и личные сообщения от бота.</small>
+          </label>
+          <label class="me-toggle"><input type="checkbox" class="switch" name="levelPing"<%= prefs.levelPing ? ' checked' : '' %> /><span>Упоминать меня при новом уровне</span></label>
+          <label class="me-toggle"><input type="checkbox" class="switch" name="quietReminders"<%= prefs.quietReminders ? ' checked' : '' %> /><span>Тихие напоминания — без звука и уведомления</span></label>
+          <button class="btn btn-secondary" type="submit">Сохранить</button>
         </form>
       </div>
       <div class="card me-danger">

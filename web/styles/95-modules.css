@@ -572,3 +572,15 @@ tr.cc-off td { opacity: .55; }
 .cc-runs code { white-space: normal; overflow-wrap: anywhere; }
 .cc-run-err { color: var(--danger); }
 .cc-run-err + .cc-run-err { margin-top: 2px; }
+/* the scheme of a custom command rule (js/cc-scheme.js) */
+.cc-scheme { display: grid; gap: 8px; padding: 12px; margin-bottom: 16px; border: 1px solid var(--hairline); border-radius: var(--r-container); background: var(--panel-raised); }
+.cc-flow { display: flex; align-items: stretch; gap: 8px; flex-wrap: wrap; }
+.cc-flow-else { padding-left: calc(33% + 8px); }
+.cc-node { flex: 1 1 160px; min-width: 0; padding: 8px 10px; border-radius: var(--r-control); border: 1px solid var(--hairline); background: var(--panel); font-size: var(--fs-14); }
+.cc-node ul { margin: 4px 0 0; padding-left: 16px; overflow-wrap: anywhere; }
+.cc-node-title { font-weight: 600; color: var(--paper); }
+.cc-when { border-color: var(--signal); }
+.cc-then { border-color: var(--success); }
+.cc-else { border-color: var(--ember); flex-grow: 0; flex-basis: 240px; }
+.cc-arrow { align-self: center; color: var(--fog); font-size: var(--fs-12); white-space: nowrap; }
+@media (max-width: 720px) { .cc-flow { flex-direction: column; } .cc-flow-else { padding-left: 0; } .cc-arrow { align-self: flex-start; } .cc-node, .cc-else { flex-basis: auto; } }

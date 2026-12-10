@@ -164,6 +164,7 @@ function fakeGuild() {
     assert(saved.actions.else && saved.actions.else.reply && /Только для участников/.test(saved.actions.else.response), 'else stored: ' + JSON.stringify(saved.actions.else));
     const page = await (await fetch(`${base}/custom-commands?edit=${saved.id}`)).text();
     assert(/4\. Иначе/.test(page) && /Только для участников, \{member\.mention\}/.test(page), 'the form shows «otherwise»');
+    assert(/class="cc-scheme" data-cc-scheme data-prefix="/.test(page) && /src="\/js\/cc-scheme\.js\?v=/.test(page), 'the live scheme of the rule (js/cc-scheme.js)');
     const outsider = member('500000000000000021', { guild: g });
     assert(await cc.onMessage(msg('дайте скидка', outsider), settings), 'the otherwise branch ran');
     assert(/Только для участников, <@500000000000000021>/.test(lastSent()?.content), 'the otherwise answer: ' + JSON.stringify(lastSent()));

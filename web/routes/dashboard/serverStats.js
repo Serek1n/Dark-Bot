@@ -15,7 +15,12 @@ router.get('/:guildId/server-stats', ensureGuildAccess, async (req, res) => {
   const days = PERIODS.includes(Number(req.query.days)) ? Number(req.query.days) : 30;
   const [guild, settings] = await Promise.all([getGuild(guildId), getSettings(guildId)]);
   const live = getClient()?.guilds?.cache?.get(guildId) || null;
-  const hist = await ss().history(guildId, days);
+  const si = require('../../../bot/modules/statInsights');
+  const hist2 = await ss().history(guildId, days * 2); // this period and the one before it
+  const hist = hist2.slice(-days);
+  const [insight, recentAlerts, live2] = await Promise.all([si.byHourAndChannel(guildId, days), si.alerts(guildId, 30), si.checkYesterday(guildId)]);
+  const compare = si.compare(hist2, days);
+  const channelsAll = insight.channels.length ? await getGuildChannels(guildId).catch(() => []) : [];
   const sum = (k) => hist.reduce((s, d) => s + (d[k] || 0), 0);
   const firstMembers = hist.find((d) => d.members)?.members || null;
   const { MemberProfile } = require('../../../db');
@@ -31,7 +36,8 @@ router.get('/:guildId/server-stats', ensureGuildAccess, async (req, res) => {
     guild, settings, active: 'server-stats', days, PERIODS, hist, chart: require('../../utils/statChart').forLang(req.lang), live, online, split, users,
     totals: { messages: sum('messages'), joins: sum('joins'), leaves: sum('leaves'), voiceHours: Math.round(sum('voiceMinutes') / 60), voicePeak: Math.max(0, ...hist.map((d) => d.voicePeak)) },
     members: live?.memberCount ?? guild?.approximate_member_count ?? null, firstMembers, busiest,
-    byMessages: byMessages.filter((r) => r.messageCount > 0), byVoice: byVoice.filter((r) => r.voiceSeconds > 0), inVoice: live ? ss().inVoice(live) : null, tz: ss().zoneOf(guildId)
+    byMessages: byMessages.filter((r) => r.messageCount > 0), byVoice: byVoice.filter((r) => r.voiceSeconds > 0), inVoice: live ? ss().inVoice(live) : null, tz: ss().zoneOf(guildId),
+    compare, insight, recentAlerts, yesterday: live2, minBase: si.MIN_BASE, channelName: (id) => channelsAll.find((c) => c.id === id)?.name || null
   });
 });
 

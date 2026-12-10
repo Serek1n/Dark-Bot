@@ -1,5 +1,42 @@
 [
  {
+  "bot": "3.58.0",
+  "panel": "3.84.0",
+  "date": "2026-12-10",
+  "botChanges": [
+   "Статистика: необычный день (приходы, уходы, сообщения, голос) — один раз в журнал логов.",
+   "Сообщения считаются по часам и каналам; ветки — вместе со своим каналом.",
+   "Личный язык для скрытых ответов, форм и личных сообщений бота.",
+   "Можно выключить упоминание при новом уровне и включить тихие напоминания.",
+   "Support Pack: рамка карточки /profile; рисуется, только пока статус действует.",
+   "Нагрузочный тест экономики: 1000 операций сразу, балансы сходятся с журналом."
+  ],
+  "panelChanges": [
+   "Статистика: сравнение с прошлым периодом и список необычных дней.",
+   "Графики: сообщения по часам и самые активные каналы.",
+   "Свои команды: живая схема правила «Когда → Если → Сделать / Иначе».",
+   "«Мои данные»: личные настройки — язык, упоминания, тихие напоминания.",
+   "Support Pack: выбор рамки карточки профиля."
+  ],
+  "en": {
+   "botChanges": [
+    "Stats: an unusual day (joins, leaves, messages, voice) is posted to the log once.",
+    "Messages are counted by hour and channel; threads count with their channel.",
+    "A personal language for hidden replies, forms and the bot's private messages.",
+    "You can turn off mentions on a new level and turn on quiet reminders.",
+    "Support Pack: a /profile card frame, drawn only while the status lasts.",
+    "Economy load test: 1000 operations at once, balances match the journal."
+   ],
+   "panelChanges": [
+    "Stats: comparison with the previous period and a list of unusual days.",
+    "Charts: messages by hour and the most active channels.",
+    "Custom commands: a live rule scheme «When → If → Do / Otherwise».",
+    "«My data»: personal settings — language, mentions, quiet reminders.",
+    "Support Pack: choosing the profile card frame."
+   ]
+  }
+ },
+ {
   "bot": "3.57.0",
   "panel": "3.83.0",
   "date": "2026-12-10",

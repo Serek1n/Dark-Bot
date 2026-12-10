@@ -33,6 +33,35 @@
         <div class="stat-box"><div class="value"><%= f(totals.voicePeak) %></div><div class="label">Больше всего в голосе сразу</div></div>
       </div>
 
+      <% const CMP = [['messages', 'Сообщения'], ['joins', 'Пришли'], ['leaves', 'Ушли'], ['voiceMinutes', 'Время в голосе']];
+         const MNAME = { joins: 'Пришли', leaves: 'Ушли', messages: 'Сообщения', voiceMinutes: 'Минут в голосе' }; %>
+      <div class="card" id="ssCompare">
+        <h2>С прошлым периодом<span class="sub">за <%= days %> дней против <%= days %> дней до них</span></h2>
+        <div class="ss-cmp">
+          <% CMP.forEach(([k, label]) => { const c = compare[k]; const v = k === 'voiceMinutes' ? (n) => f(Math.round(n / 60)) + ' ч' : f; %>
+            <div class="ss-cmp-item">
+              <div class="ss-cmp-label"><%= label %></div>
+              <div class="ss-cmp-now"><%= v(c.now) %></div>
+              <% if (c.before === null) { %><div class="hint">нет данных за прошлый период</div>
+              <% } else { %><div class="<%= c.change > 0 ? 'ss-up' : c.change < 0 ? 'ss-down' : 'muted' %>"><%= c.change === null ? 'было 0' : (c.change > 0 ? '+' : c.change < 0 ? '−' : '±') + Math.abs(c.change) + '%' %> <span class="muted">· было <%= v(c.before) %></span></div><% } %>
+            </div>
+          <% }) %>
+        </div>
+      </div>
+
+      <div class="card" id="ssAlerts">
+        <h2>Необычные дни<span class="sub">приходы, уходы, сообщения и голос против медианы 28 дней до них</span></h2>
+        <% if (!recentAlerts.length) { %>
+          <% if (yesterday.base < minBase) { %><p class="hint m-0">Нужно хотя бы <%= minBase %> дней статистики, чтобы понять, что для сервера обычно; сейчас — <%= yesterday.base %>. Пока необычные дни не ищутся.</p>
+          <% } else { %><p class="hint m-0">За последние 30 дней необычных дней не было.</p><% } %>
+        <% } else { %>
+          <ul class="ss-alerts">
+            <% recentAlerts.forEach((a) => { %><li><span class="<%= a.direction === 'up' ? 'ss-up' : 'ss-down' %>"><%= a.direction === 'up' ? '▲' : '▼' %></span> <strong><%= dayName(a.day) %></strong> · <%= MNAME[a.metric] %>: <%= f(a.value) %> <span class="muted">— обычно около <%= f(Math.round(a.median)) %></span></li><% }) %>
+          </ul>
+        <% } %>
+        <p class="hint">Найденный необычный день бот один раз присылает в журнал логов, в тему «События сервера», если журнал настроен.</p>
+      </div>
+
       <% if (counted < 2) { %>
         <div class="card ss-note"><p class="hint m-0">Статистика только начала собираться: графики заполнятся за несколько дней. Сообщения, приходы, уходы и время в голосе бот записывает раз в минуту.</p></div>
       <% } %>
@@ -41,6 +70,27 @@
       <div class="card"><%- chart.inOut({ id: 'ss-io', title: 'Пришли и ушли', days: hist }) %></div>
       <div class="card"><%- chart.bars({ id: 'ss-msg', title: 'Сообщения', sub: 'от участников, без ботов', days: hist, value: (d) => d.messages }) %></div>
       <div class="card"><%- chart.bars({ id: 'ss-v', title: 'Время в голосе', sub: 'часов за день', days: hist, value: (d) => Math.round(d.voiceMinutes / 6) / 10, unit: ' ч' }) %></div>
+
+      <div class="card" id="ssHours">
+        <% if (!insight.since) { %>
+          <h2>Сообщения по часам и каналам</h2>
+          <p class="hint m-0">Бот начал считать сообщения по часам и каналам с версии 3.58.0 — данные появятся в течение минуты после первых сообщений. За время до этого их нет.</p>
+        <% } else { %>
+          <%- chart.hourBars({ id: 'ss-h', title: 'Сообщения по часам', sub: 'за ' + insight.days + ' дней, время сервера (' + tz + ')', hours: insight.byHour }) %>
+          <% if (insight.since > hist[0].day || days > insight.days) { %><p class="hint">По часам и каналам — с <%= dayName(insight.since) %>, не больше <%= insight.days %> дней.</p><% } %>
+        <% } %>
+      </div>
+      <% if (insight.channels.length) { %>
+      <div class="card" id="ssChannels">
+        <h2>Самые активные каналы<span class="sub">сообщения за <%= insight.days %> дней, ветки — вместе со своим каналом</span></h2>
+        <div class="table-scroll"><table class="data-table">
+          <thead><tr><th>Канал</th><th class="num">Сообщений</th><th class="num">Доля</th></tr></thead>
+          <tbody><% insight.channels.forEach((c) => { const nm = c.channelId === 'other' ? null : channelName(c.channelId); %>
+            <tr><td><%= c.channelId === 'other' ? 'Прочие каналы' : nm ? '#' + nm : 'удалённый канал' %></td><td class="num"><%= f(c.messages) %></td><td class="num"><%= insight.total ? Math.round((c.messages / insight.total) * 100) : 0 %>%</td></tr>
+          <% }) %></tbody>
+        </table></div>
+      </div>
+      <% } %>
 
       <div class="card">
         <h2>Больше всех пишут<span class="sub">за всё время</span></h2>

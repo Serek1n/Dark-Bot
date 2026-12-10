@@ -8,16 +8,21 @@ const MAX_PENDING = 25;
 const MIN_MS = 10_000;
 const MAX_MS = 365 * 24 * 60 * 60 * 1000;
 
+const SILENT = 4096; // MessageFlags.SuppressNotifications: no sound and no notification
+
 async function deliver(client, reminder) {
   const text = `⏰ <@${reminder.userId}>, напоминание: ${reminder.text}`;
+  // «Тихие напоминания» of the person (/me): the same message, delivered silently
+  const quiet = Boolean((await require('./userData').prefsOf(reminder.userId).catch(() => null))?.quietReminders);
+  const flags = quiet ? SILENT : undefined;
   let sent = false;
   if (reminder.channelId) {
     const channel = await client.channels.fetch(reminder.channelId).catch(() => null);
-    if (channel) sent = Boolean(await channel.send({ content: text, allowedMentions: { users: [reminder.userId] }, nonce: `r${reminder.id}`, enforceNonce: true }).catch(() => null));
+    if (channel) sent = Boolean(await channel.send({ content: text, allowedMentions: { users: [reminder.userId] }, nonce: `r${reminder.id}`, enforceNonce: true, flags }).catch(() => null));
   }
   if (!sent) {
     const user = await client.users.fetch(reminder.userId).catch(() => null);
-    await user?.send?.(`⏰ Напоминание: ${reminder.text}`).catch(() => {});
+    await user?.send?.({ content: `⏰ Напоминание: ${reminder.text}`, flags }).catch(() => {});
   }
 }
 

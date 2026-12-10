@@ -5,7 +5,7 @@
 const { fmtNum } = require('../../shared/time');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // the words of the charts (each a string of its own, so the English panel translates them)
-const RU = { table: 'Таблица', day: 'День', came: 'пришли', left: 'ушли', cameKey: 'Пришли', leftKey: 'Ушли', empty: 'Данные появятся через минуту после включения модуля.' };
+const RU = { table: 'Таблица', day: 'День', hour: 'Час', came: 'пришли', left: 'ушли', cameKey: 'Пришли', leftKey: 'Ушли', empty: 'Данные появятся через минуту после включения модуля.' };
 let L = RU; // the words of the chart being drawn (forLang() sets them for one call)
 let LANG = 'ru';
 const fmt = (n) => fmtNum(Math.round(Number(n) || 0), LANG);
@@ -96,6 +96,21 @@ function line({ id, title, sub, days, value }) {
   return frame({ id, title, sub, svg, yTop: fmt(hi), yBottom: fmt(lo), labels: xLabels(days), table: tableOf(days, [[title, (d) => (value(d) ? fmt(value(d)) : '—')]]) });
 }
 
+/** Columns by hour of the day: `hours` — 24 numbers (0:00 … 23:00). */
+function hourBars({ id, title, sub, hours, unit = '' }) {
+  const top = niceMax(Math.max(...hours, 0));
+  const slot = W / 24; const bw = Math.max(2, Math.min(28, slot - 4));
+  const label = (h) => `${h}:00`;
+  const marks = hours.map((v, h) => {
+    const hh = (v / top) * H; const x = h * slot + (slot - bw) / 2;
+    const bar = v > 0 ? `<path class="sc-bar" d="${roundTop(x, H - hh, bw, hh)}"/>` : '';
+    return `<g>${bar}<rect class="sc-hit" x="${h * slot}" y="0" width="${slot}" height="${H}"><title>${label(h)}: ${fmt(v)}${unit}</title></rect></g>`;
+  }).join('');
+  const svg = `<svg class="sc-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(title)}"><line class="sc-grid" x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}"/><line class="sc-base" x1="0" x2="${W}" y1="${H}" y2="${H}"/>${marks}</svg>`;
+  const table = `<table class="data-table"><thead><tr><th>${L.hour}</th><th class="num">${esc(title)}</th></tr></thead><tbody>${hours.map((v, h) => `<tr><td>${label(h)}</td><td class="num">${fmt(v)}${esc(unit)}</td></tr>`).join('')}</tbody></table>`;
+  return frame({ id, title, sub, svg, yTop: fmt(top), labels: ['0:00', '6:00', '12:00', '18:00', '23:00'], table });
+}
+
 /** The charts in a language: the words, the numbers and the units of the labels follow the viewer's language. */
 function forLang(lang) {
   const en = lang === 'en';
@@ -106,7 +121,7 @@ function forLang(lang) {
     L = words; LANG = en ? 'en' : 'ru';
     try { return f(opts.unit ? { ...opts, unit: tr(opts.unit) } : opts); } finally { [L, LANG] = was; }
   };
-  return { bars: wrap(bars), inOut: wrap(inOut), line: wrap(line), niceMax };
+  return { bars: wrap(bars), inOut: wrap(inOut), line: wrap(line), hourBars: wrap(hourBars), niceMax };
 }
 
-module.exports = { bars, inOut, line, niceMax, forLang };
+module.exports = { bars, inOut, line, hourBars, niceMax, forLang };

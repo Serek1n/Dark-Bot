@@ -27,9 +27,9 @@ const NAMES = {
 };
 
 router.get('/', signedIn, async (req, res) => {
-  const [counts, dmOn] = await Promise.all([ud().summary(req.user.id), ud().dmAllowed(req.user.id)]);
+  const [counts, prefs] = await Promise.all([ud().summary(req.user.id), ud().prefsOf(req.user.id)]);
   res.render('me/index', {
-    title: 'Мои данные', counts, NAMES, ERASE: ud().ERASE, KEPT: ud().KEPT, dmOn,
+    title: 'Мои данные', counts, NAMES, ERASE: ud().ERASE, KEPT: ud().KEPT, dmOn: !prefs.dmOff, prefs,
     done: String(req.query.done || ''), error: req.query.err ? String(req.query.err).slice(0, 300) : null
   });
 });
@@ -45,6 +45,12 @@ router.get('/export', signedIn, limit, async (req, res) => {
 router.post('/dm', signedIn, limit, express.urlencoded({ extended: false }), async (req, res) => {
   await ud().setDmOff(req.user.id, req.body.dm === 'off');
   res.redirect(`/me?done=${req.body.dm === 'off' ? 'dmoff' : 'dmon'}`);
+});
+
+// «Личные настройки»: the language of what only the person sees, no ping on a new level, quiet reminders
+router.post('/prefs', signedIn, limit, express.urlencoded({ extended: false }), async (req, res) => {
+  await ud().setPrefs(req.user.id, { lang: String(req.body.lang || 'auto'), levelPing: req.body.levelPing === 'on', quietReminders: req.body.quietReminders === 'on' });
+  res.redirect('/me?done=prefs');
 });
 
 router.post('/delete', signedIn, limit, express.urlencoded({ extended: false }), async (req, res) => {

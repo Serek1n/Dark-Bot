@@ -27,6 +27,14 @@ function dayFmt(zone) {
 }
 /** A day as YYYY-MM-DD in the zone of a server (its id, or a zone name); the default zone when unknown. */
 const dayKey = (d = new Date(), guildOrZone = null) => dayFmt(zoneOf(guildOrZone)).format(d);
+const HOUR_FMTS = new Map();
+/** The hour (0–23) of a moment in the server's zone. */
+function hourOf(d = new Date(), guildOrZone = null) {
+  const zone = zoneOf(guildOrZone);
+  let f = HOUR_FMTS.get(zone);
+  if (!f) { f = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', hourCycle: 'h23' }); HOUR_FMTS.set(zone, f); }
+  return Number(f.format(d)) % 24;
+}
 
 // ---- the values a counter can show ----
 const VARS = [
@@ -50,6 +58,8 @@ const VAR_NAMES = VARS.map((v) => v[0]);
 // ---- counting by day (in memory, then written once a minute) ----
 const pending = new Map(); // guildId -> { day, joins, leaves, messages, voiceMinutes, voicePeak, onlinePeak, members }
 const enabledCache = new Map(); // guildId -> { at, on, zone }
+const pendingHours = new Map(); // `${guildId}|${day}|${hour}|${channelId}` -> messages (written with the days, once a minute)
+const MAX_PENDING_HOURS = 50000; // a cap for a flood of channels: past it the hour is not split by channel any more
 
 /** The statistics zone of a server: its own from the settings (read by counting()), else the default. */
 function zoneOf(guildOrZone) {
@@ -102,7 +112,15 @@ const waiting = new Set(); // events whose server's flag is being read: flushAll
 
 function onMessage(message) {
   if (!message.guild || message.author?.bot) return;
-  whenCounting(message.guild.id, () => { bucket(message.guild.id).messages += 1; });
+  whenCounting(message.guild.id, () => {
+    const b = bucket(message.guild.id);
+    b.messages += 1;
+    // by hour and channel (a thread counts for its parent)
+    const channelId = (message.channel?.isThread?.() ? message.channel.parentId : message.channelId) || message.channelId;
+    if (!channelId) return;
+    const key = `${message.guild.id}|${b.day}|${hourOf(new Date(), message.guild.id)}|${pendingHours.size >= MAX_PENDING_HOURS ? 'other' : channelId}`;
+    pendingHours.set(key, (pendingHours.get(key) || 0) + 1);
+  });
 }
 function onJoin(member) {
   if (member.user?.bot) return;
@@ -158,12 +176,24 @@ async function flushAll() {
     items.push([guildId, { ...b }]);
     b.joins = 0; b.leaves = 0; b.messages = 0; b.voiceMinutes = 0; // peaks stay: they are compared with the saved ones
   }
-  if (!items.length) return;
+  const hours = [...pendingHours]; pendingHours.clear();
+  if (!items.length && !hours.length) return;
   try {
-    await db().inTransaction(async (t) => { for (const [g, b] of items) await flushOne(g, b, t); });
+    await db().inTransaction(async (t) => {
+      for (const [g, b] of items) await flushOne(g, b, t);
+      for (let i = 0; i < hours.length; i += 200) { // one statement per 200 rows: added to what is there
+        const part = hours.slice(i, i + 200);
+        await db().sequelize.query(
+          `INSERT INTO guild_stat_hours (guildId, day, hour, channelId, messages) VALUES ${part.map(() => '(?, ?, ?, ?, ?)').join(', ')}
+           ON CONFLICT(guildId, day, hour, channelId) DO UPDATE SET messages = messages + excluded.messages`,
+          { replacements: part.flatMap(([k, n]) => { const [g, day, hour, ch] = k.split('|'); return [g, day, Number(hour), ch, n]; }), transaction: t }
+        );
+      }
+    });
   } catch (err) {
     // put the counts back: nothing is lost because the database was busy once
     for (const [g, b] of items) { const cur = bucket(g); if (cur.day === b.day) { cur.joins += b.joins; cur.leaves += b.leaves; cur.messages += b.messages; cur.voiceMinutes += b.voiceMinutes; } }
+    for (const [k, n] of hours) pendingHours.set(k, (pendingHours.get(k) || 0) + n);
     logger.warn(`server stats: ${err.message}`);
   }
 }
@@ -382,6 +412,6 @@ function startServerStats(client) {
 const stopServerStats = () => { timers.forEach(clearInterval); timers = []; return flushAll(); };
 
 module.exports = {
-  VARS, VAR_NAMES, MAX_COUNTERS, TZ, dayKey, zoneOf, onMessage, onJoin, onLeave, sampleVoice, flushAll, history, values, renderName, inVoice,
+  VARS, VAR_NAMES, MAX_COUNTERS, TZ, dayKey, hourOf, zoneOf, onMessage, onJoin, onLeave, sampleVoice, flushAll, history, values, renderName, inVoice,
   read, write, refreshGuild, refreshAll, createCounter, removeCounter, problems, startServerStats, stopServerStats, forget, counting, onlineNow, memberSplit, fmtNum
 };

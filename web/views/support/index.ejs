@@ -15,6 +15,8 @@
     <% if (error) { %><%- include('../partials/flash', { head: 'Не получилось:', text: error, error: true, param: 'err' }) %><% } %>
     <% if (done === 'coins') { %><%- include('../partials/flash', { text: 'Support Pack продлён на месяц за DARK Coins.', param: 'done' }) %><% } %>
     <% if (done === 'coinsplus') { %><%- include('../partials/flash', { text: 'Support Pack+ продлён на месяц за DARK Coins.', param: 'done' }) %><% } %>
+    <% if (done === 'frame') { %><%- include('../partials/flash', { text: 'Рамка выбрана — она уже на карточке /profile.', param: 'done' }) %><% } %>
+    <% if (done === 'noframe') { %><%- include('../partials/flash', { text: 'Рамка снята.', param: 'done' }) %><% } %>
     <% if (done === 'email') { %><%- include('../partials/flash', { text: 'Почта сохранена. Теперь можно оплатить.', param: 'done,pick' }) %><% } %>
     <% if (needEmail) { %><%- include('../partials/flash', { error: true, head: 'Нужна почта.', text: 'Укажите адрес для связи по покупке — потом снова нажмите «Оплатить».', param: 'need' }) %><% } %>
     <% if (paySoon) { %><%- include('../partials/flash', { error: true, head: 'Оплата пока недоступна.', text: 'Платёжная система подключается — скоро можно будет оплатить картой или по СБП. Попробуйте позже.', param: 'pay,pick' }) %><% } %>
@@ -46,6 +48,19 @@
         <% } %>
       </div>
     <% } %>
+    <% if (looks) { %>
+      <div class="card" id="looks">
+        <h2>Рамка карточки профиля</h2>
+        <p class="muted">Видна на картинке команды /profile на всех серверах. Только внешний вид: на уровни, модерацию и экономику серверов не влияет. Когда Support Pack закончится, рамка пропадёт, а при продлении вернётся.</p>
+        <form method="post" action="/support-pack/frame" class="sp-frames">
+          <label class="sp-frame"><input type="radio" name="frame" value=""<%= !looks.chosen ? ' checked' : '' %> /><span class="sp-frame-swatch sp-frame-none"></span><span>Без рамки</span></label>
+          <% looks.frames.forEach((f) => { %>
+            <label class="sp-frame<%= f.available ? '' : ' is-locked' %>"><input type="radio" name="frame" value="<%= f.key %>"<%= looks.chosen === f.key ? ' checked' : '' %><%= f.available ? '' : ' disabled' %> /><span class="sp-frame-swatch" data-frame="<%= f.key %>"></span><span><%= f.title %><% if (!f.available) { %> <small class="muted"><%= f.tier === 'plus' ? '· Support Pack+' : '· Support Pack' %></small><% } %></span></label>
+          <% }) %>
+          <button class="btn btn-secondary" type="submit">Сохранить</button>
+        </form>
+      </div>
+    <% } %>
     <div class="card">
       <h2>Что даёт</h2>
       <ul class="sp-gives">
@@ -53,6 +68,7 @@
         <li><b>Тарифы «<%= T.partner.label %>» и «<%= T.showcase.label %>»</b><span><%= T.partner.slots %> сервера каждые <%= T.partner.everyHours %> ч и <%= T.showcase.slots %> серверов каждые <%= T.showcase.everyHours %> ч в вашем канале — больше заработок кошелька сервера.</span></li>
         <li><b>До <%= A.MAX_CATS_SP %> категорий и тонкая настройка</b><span>Для каждой категории — свой рынок: только платные показы, только обмен или оба.</span></li>
         <li><b>Приоритет в подборках</b><span>Ваш сервер чуть чаще попадает в подборки на других серверах.</span></li>
+        <li><b>Рамка карточки профиля</b><span>Три рамки на выбор для картинки /profile — просто красиво, без влияния на уровни и экономику.</span></li>
         <li><b>Значок в каталоге</b><span>Support Pack у владельца — на карточке сервера. После окончания — Support Alumni навсегда.</span></li>
         <li><b>SP-теги</b><span>Свои проверенные теги сервера («аниме», «майнкрафт»): в каталоге по тегу ваш сервер выше. До <%= SPT.MAX_TAGS.active %> тегов, уровень до <%= SPT.MAX_LEVEL.active %>.</span></li>
       </ul>
@@ -62,6 +78,7 @@
         <li><b>До <%= A.MAX_CATS_PLUS %> категорий</b><span>Подборки в вашем канале — из большего числа категорий, у каждой свой рынок.</span></li>
         <li><b>Наценка на показы до <%= A.MAX_MARKUP %>%</b><span>Вход по платной рекламе в вашем канале стоит дороже — и ваша доля растёт вместе с ценой. Рекламодатели видят цену и сами решают, платить ли её.</span></li>
         <li><b>SP-теги выше и голос за новые</b><span>До <%= SPT.MAX_TAGS.plus %> тегов, уровень до <%= SPT.MAX_LEVEL.plus %>. Вы <a href="/support-pack/tags">голосуете</a>, принять ли новый тег в каталог.</span></li>
+        <li><b>Ещё две рамки профиля</b><span>«Призма» и «Золото» — только для Support Pack+.</span></li>
         <li><b>Больше приоритета и свой значок</b><span>Ваш сервер ещё чаще попадает в подборки; на карточке — значок Support Pack+.</span></li>
       </ul>
     </div>

@@ -127,6 +127,9 @@ async function announceLevelUp({ guild, user, displayName, level, oldLevel, chan
     await require('../modules/userData').sendOptionalDm(to, payload); // closed DMs or turned off: nothing to do
     return;
   }
+  // The member's own choice (/me → «Личные настройки»): named, but not pinged
+  const prefs = await require('../modules/userData').prefsOf(user.id).catch(() => null);
+  if (prefs && prefs.levelPing === false) payload.allowedMentions = { parse: [] };
   // Only the place chosen for it: if the bot can't write there, the congratulation is skipped, never sent somewhere else.
   const target = channel;
   if (!target?.send || !canPost(target, guild, Boolean(payload.embeds?.length), Boolean(payload.files?.length))) return;

@@ -32,6 +32,7 @@
       <form method="post" action="/dashboard/<%= guild.id %>/custom-commands" class="card cc-form" id="ccAdd"<% if (!edit) { %> data-drawer="Новое правило"<% } %>>
         <h2><%= edit ? 'Изменить правило' : 'Новое правило' %></h2>
         <% if (edit) { %><input type="hidden" name="id" value="<%= edit.id %>" /><% } %>
+        <div class="cc-scheme" data-cc-scheme data-prefix="<%= p %>" aria-live="polite" aria-label="Схема правила"></div>
         <fieldset class="cc-step">
           <legend>1. Когда</legend>
           <div class="fld">
@@ -191,5 +192,6 @@
       </div>
     </main>
   </div>
+  <script src="/js/cc-scheme.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script>
 </body>
 </html>

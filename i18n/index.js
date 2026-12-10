@@ -119,6 +119,10 @@ const guildLangs = new Map(); // guildId -> 'ru' | 'en' | 'auto'
 let clientRef = null;
 const setClient = (c) => { clientRef = c; };
 function setGuildLang(guildId, lang) { if (guildId) guildLangs.set(String(guildId), lang || 'auto'); }
+// A person's own language (UserPref.lang, bot/modules/userData.js) — for what only he sees: hidden replies, forms, DMs.
+const userLangs = new Map(); // userId -> 'ru' | 'en' (no entry: 'auto')
+function setUserLang(userId, lang) { if (!userId) return; if (lang === 'ru' || lang === 'en') userLangs.set(String(userId), lang); else userLangs.delete(String(userId)); }
+const userLangOf = (userId) => (userId ? userLangs.get(String(userId)) || null : null);
 /** The language the bot speaks on this server: the panel setting, or by the server's own language (Discord) when not chosen. */
 function langOf(guildId) {
   if (!guildId) return null;
@@ -168,4 +172,4 @@ function translatePayload(payload, lang) {
   try { return deep(payload, lang); } catch { return payload; }
 }
 
-module.exports = { toEnglish, t, translatePayload, langOf, setGuildLang, setClient, currentLang, runWith, current, LANGS, CYR, exact, guildLangs };
+module.exports = { toEnglish, t, translatePayload, langOf, setGuildLang, setUserLang, userLangOf, userLangs, setClient, currentLang, runWith, current, LANGS, CYR, exact, guildLangs };

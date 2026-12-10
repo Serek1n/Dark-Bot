@@ -38,7 +38,8 @@ const KEPT = [
   'Support Pack: срок и сколько месяцев оплачено — это учёт платежей (и статус Support Alumni)',
   'оплаченные заказы DARK Coins (в рублях — вместе с почтой, указанной при покупке) и журнал операций кошелька — это учёт платежей и возвратов',
   'то, что вы настроили для сервера (свои команды, достижения, сообщения) — это данные сервера',
-  'кошелёк DARK Coins, если его заморозила модерация платформы'
+  'кошелёк DARK Coins, если его заморозила модерация платформы',
+  'ваши личные настройки (личные сообщения, язык, упоминания, напоминания, рамка профиля) — чтобы бот и дальше их соблюдал; изменить их можно здесь же'
 ];
 const LIMIT = 5000; // rows per table in one export
 
@@ -98,22 +99,43 @@ async function erase(userId) {
   return done;
 }
 
-// ---- no optional private messages ----
-const cache = new Map(); // userId → dmOff, for the hot paths (level-ups)
-async function dmAllowed(userId) {
+// ---- personal settings (db/models/UserPref.js) ----
+const PREF_DEFAULTS = { dmOff: false, lang: 'auto', levelPing: true, quietReminders: false, cardFrame: null };
+const LANGS = ['auto', 'ru', 'en'];
+const cache = new Map(); // userId → the person's settings, for the hot paths (level-ups, reminders)
+async function prefsOf(userId) {
   const id = String(userId);
-  if (cache.has(id)) return !cache.get(id);
+  if (cache.has(id)) return cache.get(id);
   const row = await db().UserPref.findByPk(id).catch(() => null);
-  cache.set(id, Boolean(row?.dmOff));
+  const p = { ...PREF_DEFAULTS };
+  if (row) for (const k of Object.keys(PREF_DEFAULTS)) if (row[k] !== undefined && row[k] !== null) p[k] = k === 'lang' ? row[k] : (typeof PREF_DEFAULTS[k] === 'boolean' ? Boolean(row[k]) : row[k]);
+  cache.set(id, p);
   if (cache.size > 5000) cache.delete(cache.keys().next().value);
-  return !row?.dmOff;
+  return p;
 }
-async function setDmOff(userId, off) {
+/** Changes some of the person's settings; unknown keys and wrong values are dropped. Returns all of them. */
+async function setPrefs(userId, values = {}) {
   const id = String(userId);
-  await db().UserPref.upsert({ userId: id, dmOff: Boolean(off) });
-  cache.set(id, Boolean(off));
-  return Boolean(off);
+  const next = { ...(await prefsOf(id)) };
+  for (const k of ['dmOff', 'levelPing', 'quietReminders']) if (values[k] !== undefined) next[k] = Boolean(values[k]);
+  if (values.lang !== undefined) next.lang = LANGS.includes(values.lang) ? values.lang : 'auto';
+  if (values.cardFrame !== undefined) next.cardFrame = values.cardFrame ? String(values.cardFrame).slice(0, 16) : null;
+  await db().UserPref.upsert({ userId: id, ...next });
+  cache.set(id, next);
+  require('../../i18n').setUserLang(id, next.lang);
+  return next;
 }
+/** The personal languages into memory, for the translator that has to decide at once (i18n/index.js userLangOf). */
+async function loadLangs() {
+  const rows = await db().UserPref.findAll({ where: { lang: ['ru', 'en'] }, attributes: ['userId', 'lang'], raw: true }).catch(() => []);
+  const i18n = require('../../i18n');
+  for (const r of rows) i18n.setUserLang(r.userId, r.lang);
+  return rows.length;
+}
+
+// ---- no optional private messages ----
+async function dmAllowed(userId) { return !(await prefsOf(userId)).dmOff; }
+async function setDmOff(userId, off) { return (await setPrefs(userId, { dmOff: Boolean(off) })).dmOff; }
 
 /** The button under an optional private message: «don't send me such messages». */
 function dmOffRow() {
@@ -142,4 +164,4 @@ async function handleDmPrefButton(i) {
   });
 }
 
-module.exports = { FIELDS, ERASE, KEPT, summary, exportData, erase, dmAllowed, setDmOff, dmOffRow, sendOptionalDm, isDmPrefButton, handleDmPrefButton };
+module.exports = { FIELDS, ERASE, KEPT, summary, exportData, erase, PREF_DEFAULTS, prefsOf, setPrefs, loadLangs, dmAllowed, setDmOff, dmOffRow, sendOptionalDm, isDmPrefButton, handleDmPrefButton };
