@@ -63,7 +63,9 @@ function ruleFromBody(body, prefix) {
   const conditions = cc().conditionsOf({ roles: list(body.cond_roles), notRoles: list(body.cond_notRoles), channels: list(body.cond_channels), minBalance: Number(body.cond_minBalance || 0) });
   const actions = cc().actionsOf({ reply: body.act_reply === 'on' || !('kind' in body), // a form without «kind» (the old one) always replies
     channelId: body.act_channelId, giveRole: body.act_giveRole, takeRole: body.act_takeRole,
-    xp: Number(body.act_xp || 0), coins: Number(body.act_coins || 0), thread: body.act_thread === 'on', threadName: body.act_threadName }, kind);
+    xp: Number(body.act_xp || 0), coins: Number(body.act_coins || 0), thread: body.act_thread === 'on', threadName: body.act_threadName,
+    delayMin: Math.max(0, Math.min(cc().MAX_DELAY_MIN, Math.trunc(Number(body.act_delayMin)) || 0)),
+    else: { response: body.else_response, giveRole: body.else_giveRole, takeRole: body.else_takeRole } }, kind);
   const hasReply = actions.reply && (response || hasBody(parseEmbed(embed)));
   if (!hasReply && !actions.giveRole && !actions.takeRole && !actions.xp && !actions.coins && !actions.thread) return { error: 'action' };
   const cooldownSec = Math.max(0, Math.min(86400, Math.trunc(Number(body.cooldownSec)) || 0)) || (kind === 'keyword' ? 30 : 3);

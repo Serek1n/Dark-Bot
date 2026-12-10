@@ -20,7 +20,8 @@
         <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
       </form>
 
-      <% const E = edit || { kind: 'command', key: '', response: '', embed: null, conditions: { roles: [], notRoles: [], channels: [], minBalance: 0 }, actions: { reply: true, channelId: null, giveRole: null, takeRole: null, xp: 0, coins: 0, thread: false, threadName: '' }, cooldownSec: 3, enabled: true };
+      <% const E = edit || { kind: 'command', key: '', response: '', embed: null, conditions: { roles: [], notRoles: [], channels: [], minBalance: 0 }, actions: { reply: true, channelId: null, giveRole: null, takeRole: null, xp: 0, coins: 0, thread: false, threadName: '', delayMin: 0, else: null }, cooldownSec: 3, enabled: true };
+         const EL = E.actions.else || { response: '', giveRole: null, takeRole: null };
          const KIND = { command: 'Команда', keyword: 'Ключевое слово', join: 'Вход на сервер', role: 'Выдана роль' };
          const roleName = (id) => { const r = roles.find((x) => x.id === id); return r ? '@' + r.name : 'удалённая роль'; };
          const chName = (id) => { const c = channels.find((x) => x.id === id); return c ? '#' + c.name : 'удалённый канал'; };
@@ -85,7 +86,21 @@
             <label class="checkbox-row"><input type="checkbox" name="act_thread" <%= E.actions.thread ? 'checked' : '' %> /><span>Открыть приватную ветку с участником</span></label>
             <div class="fld" data-depends="act_thread"><label for="ccThread">Название ветки</label><input type="text" id="ccThread" name="act_threadName" maxlength="80" value="<%= E.actions.threadName %>" placeholder="Слово · имя участника" /></div>
           </div>
+          <div class="fld"><label for="ccDelay">Выполнить через, минут</label><input type="number" id="ccDelay" name="act_delayMin" min="0" max="<%= 7 * 24 * 60 %>" value="<%= E.actions.delayMin || 0 %>" /><small class="hint">0 — сразу. До 7 дней; ожидание переживает перезапуск бота. С задержкой нельзя открыть ветку, а ответ уходит в тот же канал или в личные сообщения.</small></div>
           <div class="fld"><label for="ccCd">Перезарядка для участника, сек</label><input type="number" id="ccCd" name="cooldownSec" min="0" max="86400" value="<%= E.cooldownSec %>" /><small class="hint">Пока она идёт, правило этому участнику не отвечает и наград не даёт.</small></div>
+        </fieldset>
+        <fieldset class="cc-step">
+          <legend>4. Иначе <small class="muted">— если условия не выполнены, необязательно</small></legend>
+          <div class="fld">
+            <label for="ccElse">Ответить</label>
+            <textarea name="else_response" id="ccElse" maxlength="2000" placeholder="Эта команда только для участников с ролью «Участник»."><%= EL.response %></textarea>
+            <small class="hint">Пусто — промолчать. Работают те же переменные, что и в ответе; ответ уходит туда же.</small>
+          </div>
+          <div class="fld-pair">
+            <div class="fld"><label for="ccElseGive">Выдать роль</label><select id="ccElseGive" name="else_giveRole"><option value="">—</option><% roles.forEach((r) => { %><option value="<%= r.id %>"<%= EL.giveRole === r.id ? ' selected' : '' %>>@<%= r.name %></option><% }) %></select></div>
+            <div class="fld"><label for="ccElseTake">Снять роль</label><select id="ccElseTake" name="else_takeRole"><option value="">—</option><% roles.forEach((r) => { %><option value="<%= r.id %>"<%= EL.takeRole === r.id ? ' selected' : '' %>>@<%= r.name %></option><% }) %></select></div>
+          </div>
+          <small class="hint">Ветка «иначе» тоже ждёт перезарядку. Опыт и монеты в ней не начисляются.</small>
         </fieldset>
         <div class="set-actions">
           <button class="btn" type="submit"><%= edit ? 'Сохранить правило' : 'Добавить правило' %></button>
@@ -112,11 +127,14 @@
                    if (c.actions.takeRole) act.push('− ' + roleName(c.actions.takeRole));
                    if (c.actions.xp) act.push('+' + c.actions.xp + ' опыта');
                    if (c.actions.coins) act.push('+' + c.actions.coins + ' монет');
-                   if (c.actions.thread) act.push('приватная ветка'); %>
+                   if (c.actions.thread) act.push('приватная ветка');
+                   if (c.actions.delayMin) act.unshift('через ' + c.actions.delayMin + ' мин:');
+                   const els = []; const ce = c.actions.else;
+                   if (ce) { if (ce.reply) els.push('ответ'); if (ce.giveRole) els.push('+ ' + roleName(ce.giveRole)); if (ce.takeRole) els.push('− ' + roleName(ce.takeRole)); } %>
                 <tr<%= c.enabled ? '' : ' class="cc-off"' %>>
                   <td><span class="badge badge-mute"><%= KIND[c.kind] %></span> <% if (c.kind === 'command') { %><code><%= p %><%= c.key %></code><% } else if (c.kind === 'keyword') { %><code><%= c.key %></code><% } else if (c.kind === 'role') { %><%= roleName(c.key) %><% } %></td>
                   <td><%= cond.length ? cond.join('; ') : '—' %></td>
-                  <td><%= act.join(', ') %><% if (c.cooldownSec > 3) { %> <small class="muted">· раз в <%= c.cooldownSec %> с</small><% } %></td>
+                  <td><%= act.join(', ') %><% if (els.length) { %><br /><small class="muted">иначе: <%= els.join(', ') %></small><% } %><% if (c.cooldownSec > 3) { %> <small class="muted">· раз в <%= c.cooldownSec %> с</small><% } %></td>
                   <td class="cc-row-act">
                     <form method="post" action="/dashboard/<%= guild.id %>/custom-commands/toggle/<%= c.id %>"><button class="btn btn-sm btn-secondary" type="submit" aria-pressed="<%= c.enabled ? 'true' : 'false' %>"><%= c.enabled ? 'Выключить' : 'Включить' %></button></form>
                     <a class="btn btn-sm btn-secondary" href="/dashboard/<%= guild.id %>/custom-commands?edit=<%= c.id %>#ccAdd">Изменить</a>
@@ -129,10 +147,11 @@
         <% } %>
       </div>
 
-      <% const OUT = { ok: ['Выполнено', 'badge-unban'], partial: ['Частично', 'badge-warn'], failed: ['Ошибка', 'badge-ban'], skipped: ['Пропущено', 'badge-mute'] };
-         const ACT = { reply: 'ответ', giveRole: 'выдать роль', takeRole: 'снять роль', reward: 'опыт и монеты', thread: 'ветка' };
-         const ERR = { nochannel: 'канал для ответа не найден', send: 'Discord не дал отправить сообщение', norole: 'роль удалена', unsafe: 'роль выше роли бота или с опасными правами', discord: 'Discord отказал', error: 'ошибка начисления' };
-         const WHY = { roles: 'нет нужной роли', notRoles: 'есть исключённая роль', channel: 'другой канал', balance: 'мало монет' };
+      <% const OUT = { ok: ['Выполнено', 'badge-unban'], partial: ['Частично', 'badge-warn'], failed: ['Ошибка', 'badge-ban'], skipped: ['Пропущено', 'badge-mute'], delayed: ['Отложено', 'badge-automod'] };
+         const ACT = { all: 'всё правило', reply: 'ответ', giveRole: 'выдать роль', takeRole: 'снять роль', reward: 'опыт и монеты', thread: 'ветка' };
+         const ERR = { nochannel: 'канал для ответа не найден', send: 'Discord не дал отправить сообщение', norole: 'роль удалена', unsafe: 'роль выше роли бота или с опасными правами', discord: 'Discord отказал', error: 'ошибка начисления', nomember: 'участник ушёл с сервера' };
+         const WHY = { roles: 'нет нужной роли', notRoles: 'есть исключённая роль', channel: 'другой канал', balance: 'мало монет', ratelimit: 'больше 60 срабатываний в минуту на сервер', queuefull: 'слишком много отложенных срабатываний', ruleoff: 'правило выключено или удалено' };
+         const whyText = (r) => { const x = String(r.reason || ''); if (x.startsWith('else:')) return 'ветка «иначе»: ' + (WHY[x.slice(5)] || x.slice(5)); if (x.startsWith('delay:')) return 'выполнится через ' + x.slice(6) + ' мин'; if (x === 'delay') return 'после задержки'; return WHY[x] || x; };
          const ruleById = new Map(rules.map((r) => [r.id, r]));
          const ruleLabel = (r) => { const live = ruleById.get(r.ruleId); const k = live || { kind: r.ruleKind, key: r.ruleKey };
            if (k.kind === 'command') return p + (k.key || ''); if (k.kind === 'keyword') return '«' + (k.key || '') + '»'; if (k.kind === 'role') return roleName(k.key); return KIND[k.kind] || '—'; };
@@ -160,7 +179,7 @@
                   <td data-label="Участник"><div><%= u ? u.name : (r.userId || '—') %><% if (r.channelId) { %> <small class="muted"><%= chName(r.channelId) %></small><% } %></div></td>
                   <td data-label="Итог"><span class="badge <%= o[1] %>"><%= o[0] %></span></td>
                   <td data-label="Подробности"><div class="cc-run-info">
-                    <% if (r.outcome === 'skipped') { %><%= WHY[r.reason] || r.reason %><% } %>
+                    <% if (r.reason) { %><div><%= whyText(r) %></div><% } %>
                     <% if (r.done.length) { %><div>сделано: <%= r.done.map((d) => ACT[d] || d).join(', ') %></div><% } %>
                     <% r.errors.forEach((e) => { %><div class="cc-run-err"><%= ACT[e.action] || e.action %>: <%= ERR[e.code] || e.code %><% if (e.detail) { %> <small class="muted mono"><%= e.detail %></small><% } %></div><% }) %>
                   </div></td>

@@ -147,6 +147,63 @@ function fakeGuild() {
     runs._reset();
   });
 
+  await test('otherwise, delays, the rate limit: «иначе» answers when the conditions fail; a delay survives in the database and pays once', async () => {
+    cc._reset();
+    const runs = require('../bot/modules/automationRuns'); runs._reset();
+    const g = fakeGuild();
+    const people = new Map();
+    g.members.fetch = async (id) => { if (!people.has(id)) throw new Error('Unknown Member'); return people.get(id); };
+    const client = { guilds: { cache: new Map([[G, g]]) } };
+    const channel = g.channels.cache.get('300000000000000001');
+    const msg = (content, m) => ({ guild: g, member: m, author: m.user, channelId: channel.id, channel, content });
+    const lastSent = () => (g.sent || []).slice(-1)[0]?.[1];
+    // «otherwise»: a keyword for the role «Участник»; without it the member is told so, and gets no coins
+    let r = await post('/custom-commands', { kind: 'keyword', trigger: 'скидка', response: 'Ваша скидка 10%', act_reply: 'on', act_coins: '3', cond_roles: '400000000000000002', else_response: 'Только для участников, {member.mention}', cooldownSec: '5' });
+    assert(!/invalid/.test(r.headers.get('location')), 'saved');
+    const saved = cc.normalize((await CustomCommand.findOne({ where: { guildId: G, trigger: 'kw:скидка' } })).get({ plain: true }));
+    assert(saved.actions.else && saved.actions.else.reply && /Только для участников/.test(saved.actions.else.response), 'else stored: ' + JSON.stringify(saved.actions.else));
+    const page = await (await fetch(`${base}/custom-commands?edit=${saved.id}`)).text();
+    assert(/4\. Иначе/.test(page) && /Только для участников, \{member\.mention\}/.test(page), 'the form shows «otherwise»');
+    const outsider = member('500000000000000021', { guild: g });
+    assert(await cc.onMessage(msg('дайте скидка', outsider), settings), 'the otherwise branch ran');
+    assert(/Только для участников, <@500000000000000021>/.test(lastSent()?.content), 'the otherwise answer: ' + JSON.stringify(lastSent()));
+    assert(await balance('500000000000000021') === 0, 'no coins in «otherwise»');
+    assert(!(await cc.onMessage(msg('скидка?', outsider), settings)), 'the cooldown holds for «otherwise» too');
+    // a delay: nothing now, a job in the database; when due it runs once, for a member still on the server
+    await post('/custom-commands', { kind: 'command', trigger: 'позже', response: 'Готово, {member.mention}', act_reply: 'on', act_coins: '7', act_delayMin: '5', act_thread: 'on', cooldownSec: '5' });
+    const later = cc.normalize((await CustomCommand.findOne({ where: { guildId: G, trigger: 'позже' } })).get({ plain: true }));
+    assert(later.actions.delayMin === 5 && later.actions.thread === false, 'a delayed rule opens no thread');
+    const waiter = member('500000000000000022', { guild: g }); people.set(waiter.id, waiter);
+    const gone = member('500000000000000023', { guild: g });
+    g.sent = [];
+    assert(await cc.onMessage(msg('!позже', waiter), settings) && await cc.onMessage(msg('!позже', gone), settings), 'accepted');
+    assert(!lastSent() && await balance(waiter.id) === 0, 'nothing yet');
+    assert(await db.AutomationJob.count({ where: { guildId: G } }) === 2, 'two jobs waiting');
+    assert(await cc.runDueJobs(client, new Date(Date.now() + 60_000)) === 0, 'not due yet');
+    const at = new Date(Date.now() + 6 * 60_000);
+    const both = await Promise.all([cc.runDueJobs(client, at), cc.runDueJobs(client, at)]);
+    assert(both[0] + both[1] === 2, 'each job taken once: ' + both);
+    assert(await balance(waiter.id) === 7 && /Готово, <@500000000000000022>/.test(lastSent()?.content), 'paid and answered after the delay');
+    assert(await balance(gone.id) === 0, 'the one who left gets nothing');
+    assert(await db.AutomationJob.count({ where: { guildId: G } }) === 0, 'jobs gone');
+    // the rate limit: at most RATE_PER_MIN runs a minute on a server
+    await post('/custom-commands', { kind: 'command', trigger: 'правила2', response: 'ok', act_reply: 'on' });
+    cc._reset(); let ran = 0;
+    for (let i = 0; i < cc.RATE_PER_MIN + 5; i++) if (await cc.onMessage(msg('!правила2', member(String(600000000000000000n + BigInt(i)), { guild: g })), settings)) ran++;
+    assert(ran === cc.RATE_PER_MIN, 'limited: ' + ran);
+    await runs.flush();
+    const all = await runs.list(G, { limit: 200 });
+    assert(all.some((x) => x.reason === 'else:roles' && x.outcome === 'ok'), 'otherwise in the history');
+    assert(all.filter((x) => x.outcome === 'delayed').length === 2, 'delayed in the history');
+    assert(all.some((x) => x.reason === 'delay' && x.outcome === 'ok' && x.userId === waiter.id), 'the delayed run in the history');
+    assert(all.some((x) => x.reason === 'delay' && x.outcome === 'failed' && x.errors[0].code === 'nomember'), 'the member who left');
+    assert(all.some((x) => x.reason === 'ratelimit'), 'the rate limit in the history');
+    await db.AutomationRun.destroy({ where: { guildId: G, ruleKey: 'правила2' } }); // the flood would push the rest off the page's 50
+    const hist = await (await fetch(`${base}/custom-commands`)).text();
+    assert(/Отложено/.test(hist) && /ветка «иначе»: нет нужной роли/.test(hist) && /участник ушёл с сервера/.test(hist) && /иначе: ответ/.test(hist), 'history and list texts');
+    runs._reset(); cc._reset();
+  });
+
   // ---- quests ----
   const quests = require('../bot/modules/quests');
   await test('quests: the same tasks for the same member and day; messages count once per 10 s; done pays once', async () => {

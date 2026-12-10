@@ -3,13 +3,22 @@
 //               role (a member got a role).
 //   Conditions: has any of the roles, has none of the roles, in one of the channels, has at least N coins.
 //   Actions:    the answer (text and embed from the message editor), give / take a role, XP and coins, a private thread.
-// Each rule has its own cooldown per member. The list of a server is kept in memory and reloaded when it changes (the panel
+//   Otherwise:  what to do when the conditions do not hold (an answer, give / take a role) — instead of staying silent.
+//   Delay:      the actions run N minutes later; the wait is kept in the database (automation_jobs) and survives a restart.
+// Each rule has its own cooldown per member; a server runs at most RATE_PER_MIN rules a minute (a flood or a loop of
+// bots cannot make the bot spam). Rules do not start each other: a role a rule gave does not start «role» rules (givenByRule),
+// and the bot's own messages are not read — so there are no chains and no loops. The list of a server is kept in memory and reloaded when it changes (the panel
 // runs in this same process, so its saves clear the cache at once).
+const { Op } = require('sequelize');
 const { CustomCommand } = require('../../db');
 const logger = require('../utils/logger');
 
 const TTL_MS = 60_000; // a safety net, in case the panel is run as a separate process
 const KINDS = ['command', 'keyword', 'join', 'role'];
+const MAX_DELAY_MIN = 7 * 24 * 60; // a week
+const MAX_JOBS = 1000; // waiting delayed runs per server
+const RATE_PER_MIN = 60; // rule runs per server per minute
+const rate = new Map(); // guildId -> { n, reset }
 const cache = new Map(); // guildId -> { rules, expires }
 const lastRun = new Map(); // `${rule}:${user}` -> time
 const givenByRule = new Map(); // `${guild}:${user}:${role}` -> time: a role a rule gave does not start role rules again
@@ -25,8 +34,19 @@ function conditionsOf(raw) {
   const c = parse(raw);
   return { roles: ids(c.roles), notRoles: ids(c.notRoles), channels: ids(c.channels, 50), minBalance: int(c.minBalance, 0, 1e12, 0) };
 }
+function elseOf(raw) {
+  const e = parse(raw);
+  const out = {
+    response: String(e.response || '').trim().slice(0, 2000),
+    giveRole: SNOW.test(String(e.giveRole || '')) ? String(e.giveRole) : null,
+    takeRole: SNOW.test(String(e.takeRole || '')) ? String(e.takeRole) : null
+  };
+  out.reply = Boolean(out.response);
+  return out.reply || out.giveRole || out.takeRole ? out : null;
+}
 function actionsOf(raw, kind) {
   const a = parse(raw);
+  const delayMin = int(a.delayMin, 0, MAX_DELAY_MIN, 0);
   return {
     reply: a.reply === undefined ? true : a.reply === true,
     channelId: SNOW.test(String(a.channelId || '')) ? String(a.channelId) : null, // join / role: where the answer goes (none — a DM)
@@ -34,8 +54,10 @@ function actionsOf(raw, kind) {
     takeRole: SNOW.test(String(a.takeRole || '')) ? String(a.takeRole) : null,
     xp: int(a.xp, 0, 100000, 0),
     coins: int(a.coins, 0, 10000000, 0),
-    thread: kind !== 'join' && kind !== 'role' && a.thread === true,
-    threadName: String(a.threadName || '').slice(0, 80)
+    thread: kind !== 'join' && kind !== 'role' && a.thread === true && !delayMin, // a thread needs the message: not after a delay
+    threadName: String(a.threadName || '').slice(0, 80),
+    delayMin,
+    else: elseOf(a.else)
   };
 }
 
@@ -176,18 +198,85 @@ async function runActionsDetailed(rule, ctx) {
   return { done, errors };
 }
 
+/** True when the server already ran RATE_PER_MIN rules this minute. */
+function overRate(guildId, now = Date.now()) {
+  let w = rate.get(guildId);
+  if (!w || w.reset <= now) {
+    if (rate.size > 5000) for (const [k, v] of rate) if (v.reset <= now) rate.delete(k);
+    w = { n: 0, reset: now + 60_000 }; rate.set(guildId, w);
+  }
+  return ++w.n > RATE_PER_MIN;
+}
+
+/** The «otherwise» branch as a rule of its own: a plain answer and roles, no rewards. */
+function elseRule(rule) {
+  const e = rule.actions.else;
+  return { ...rule, response: e.response, embed: null, actions: { reply: e.reply, channelId: rule.actions.channelId, giveRole: e.giveRole, takeRole: e.takeRole, xp: 0, coins: 0, thread: false, threadName: '', delayMin: 0, else: null } };
+}
+
+const outcomeOf = ({ done, errors }) => (!errors.length ? 'ok' : done.length ? 'partial' : 'failed');
+
 async function tryRule(rule, ctx) {
   if (!rule.enabled) return null;
   const user = ctx.user || ctx.member?.user || ctx.message?.author;
   const channelId = ctx.message?.channelId || null;
   const history = require('./automationRuns');
+  const base = { guildId: ctx.guild.id, rule, userId: user.id, channelId };
   const why = await conditionFails(rule, { member: ctx.member, channelId, parentId: ctx.message?.channel?.parentId, guildId: ctx.guild.id, userId: user.id });
-  if (why) { history.record({ guildId: ctx.guild.id, rule, userId: user.id, channelId, outcome: 'skipped', reason: why }); return null; }
+  if (why && !rule.actions.else) { history.record({ ...base, outcome: 'skipped', reason: why }); return null; }
   if (onCooldown(rule, user.id)) return null;
-  const { done, errors } = await runActionsDetailed(rule, ctx);
-  const outcome = !errors.length ? 'ok' : done.length ? 'partial' : 'failed';
-  history.record({ guildId: ctx.guild.id, rule, userId: user.id, channelId, outcome, done, errors });
-  return done;
+  if (overRate(ctx.guild.id)) { history.record({ ...base, outcome: 'skipped', reason: 'ratelimit' }); return null; }
+  if (why) { // the conditions did not hold: the «otherwise» branch
+    const res = await runActionsDetailed(elseRule(rule), ctx);
+    history.record({ ...base, outcome: outcomeOf(res), reason: `else:${why}`, ...res });
+    return res.done;
+  }
+  if (rule.actions.delayMin > 0) { // later: the wait is kept in the database
+    const { AutomationJob } = require('../../db');
+    if ((await AutomationJob.count({ where: { guildId: ctx.guild.id } })) >= MAX_JOBS) { history.record({ ...base, outcome: 'skipped', reason: 'queuefull' }); return null; }
+    await AutomationJob.create({ guildId: ctx.guild.id, ruleId: rule.id, userId: user.id, channelId, runAt: new Date(Date.now() + rule.actions.delayMin * 60_000) });
+    require('../utils/scheduler').poke('automationJobs');
+    history.record({ ...base, outcome: 'delayed', reason: `delay:${rule.actions.delayMin}` });
+    return [];
+  }
+  const res = await runActionsDetailed(rule, ctx);
+  history.record({ ...base, outcome: outcomeOf(res), ...res });
+  return res.done;
+}
+
+/** A delayed run whose time has come: the rule as it is now, for the member if he is still on the server. */
+async function runJob(client, job) {
+  const history = require('./automationRuns');
+  const guild = client?.guilds?.cache?.get(job.guildId);
+  if (!guild) return null;
+  const rule = (await rulesFor(job.guildId)).find((r) => r.id === job.ruleId);
+  const base = { guildId: job.guildId, rule: rule || { id: job.ruleId }, userId: job.userId, channelId: job.channelId };
+  const settings = await require('./leveling').getOrCreateSettings(job.guildId);
+  if (!rule || !rule.enabled || !settings?.customCommandsEnabled) { history.record({ ...base, outcome: 'skipped', reason: 'ruleoff' }); return null; }
+  const member = await guild.members.fetch(job.userId).catch(() => null);
+  if (!member) { history.record({ ...base, outcome: 'failed', reason: 'delay', errors: [{ action: 'all', code: 'nomember' }] }); return null; }
+  const channel = job.channelId ? guild.channels.cache.get(job.channelId) || null : null;
+  const res = await runActionsDetailed(rule, { guild, member, user: member.user, channel, settings, delayed: true });
+  history.record({ ...base, outcome: outcomeOf(res), reason: 'delay', ...res });
+  return res.done;
+}
+
+/** Runs the delayed jobs that are due. Each is removed before it runs: a restart in between loses it, never pays it twice. */
+async function runDueJobs(client, now = new Date()) {
+  const { AutomationJob } = require('../../db');
+  const due = await AutomationJob.findAll({ where: { runAt: { [Op.lte]: now } }, order: [['runAt', 'ASC']], limit: 50, raw: true });
+  let n = 0;
+  for (const job of due) {
+    if (!(await AutomationJob.destroy({ where: { id: job.id } }))) continue;
+    try { await runJob(client, job); n++; } catch (err) { logger.warn(`Delayed custom command failed: ${err.message}`); }
+  }
+  return n;
+}
+let jobScheduler = null;
+function startJobs(client) {
+  if (jobScheduler) jobScheduler.stop();
+  const { AutomationJob } = require('../../db');
+  jobScheduler = require('../utils/scheduler').createScheduler({ name: 'automationJobs', nextDue: () => AutomationJob.min('runAt'), run: () => runDueJobs(client) }).start();
 }
 
 /** A message: the command after the prefix, then the keywords. Returns true when a rule ran. */
@@ -234,6 +323,6 @@ async function onRolesAdded(member, roleIds, settings) {
   return n;
 }
 
-const _reset = () => { cache.clear(); lastRun.clear(); givenByRule.clear(); };
+const _reset = () => { cache.clear(); lastRun.clear(); givenByRule.clear(); rate.clear(); };
 
-module.exports = { KINDS, findCustomResponse, findCustomCommand, rulesFor, normalize, conditionsOf, actionsOf, storedTrigger, keyOf, conditionFails, runActions, runActionsDetailed, onMessage, onJoin, onRolesAdded, _reset };
+module.exports = { KINDS, MAX_DELAY_MIN, MAX_JOBS, RATE_PER_MIN, elseOf, runJob, runDueJobs, startJobs, findCustomResponse, findCustomCommand, rulesFor, normalize, conditionsOf, actionsOf, storedTrigger, keyOf, conditionFails, runActions, runActionsDetailed, onMessage, onJoin, onRolesAdded, _reset };

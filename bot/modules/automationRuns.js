@@ -13,7 +13,7 @@ const MAX_BUFFER = 2000;
 const KEEP_DAYS = 14;
 const PER_GUILD = 500;
 const SKIP_EVERY_MS = 60_000;
-const OUTCOMES = ['ok', 'partial', 'failed', 'skipped'];
+const OUTCOMES = ['ok', 'partial', 'failed', 'skipped', 'delayed'];
 
 let buffer = [];
 let dropped = 0;
@@ -77,11 +77,11 @@ async function list(guildId, { outcome = null, ruleId = null, limit = 50 } = {})
 }
 function parseErrors(s) { try { const v = JSON.parse(s || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } }
 
-/** Per outcome, for the last `days` days: { ok, partial, failed, skipped }. */
+/** Per outcome, for the last `days` days: { ok, partial, failed, skipped, delayed }. */
 async function counts(guildId, days = 14, now = Date.now()) {
   const { AutomationRun, sequelize } = db();
   const rows = await AutomationRun.findAll({ where: { guildId: String(guildId), createdAt: { [Op.gte]: new Date(now - days * 86400_000) } }, attributes: ['outcome', [sequelize.fn('COUNT', sequelize.col('id')), 'n']], group: ['outcome'], raw: true });
-  const out = { ok: 0, partial: 0, failed: 0, skipped: 0 };
+  const out = { ok: 0, partial: 0, failed: 0, skipped: 0, delayed: 0 };
   for (const r of rows) if (r.outcome in out) out[r.outcome] = Number(r.n);
   return out;
 }

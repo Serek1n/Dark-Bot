@@ -12,9 +12,12 @@ module.exports = (sequelize) => {
       ruleKind: { type: DataTypes.STRING(12), allowNull: true },
       userId: { type: DataTypes.STRING, allowNull: true },
       channelId: { type: DataTypes.STRING, allowNull: true },
-      // ok — everything it should do was done; partial — some actions failed; failed — none; skipped — the conditions said no
+      // ok — everything it should do was done; partial — some actions failed; failed — none; skipped — not run;
+      // delayed — put off for later (a run with the reason «delay» follows)
       outcome: { type: DataTypes.STRING(10), allowNull: false },
-      reason: { type: DataTypes.STRING(20), allowNull: true }, // skipped: roles | notRoles | channel | balance
+      // skipped: roles | notRoles | channel | balance | ratelimit | queuefull | ruleoff; the «otherwise» branch: else:<why>;
+      // delayed: delay:<minutes>; the delayed run itself: delay
+      reason: { type: DataTypes.STRING(20), allowNull: true },
       done: { type: DataTypes.STRING(100), allowNull: true }, // the actions done, comma separated
       errors: { type: DataTypes.TEXT, allowNull: true } // JSON [{ action, code, detail }]
     },

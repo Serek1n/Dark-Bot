@@ -1,5 +1,36 @@
 [
  {
+  "bot": "3.57.0",
+  "panel": "3.83.0",
+  "date": "2026-12-10",
+  "botChanges": [
+   "Свои команды: ветка «иначе» — ответ или роль, если условия правила не выполнены.",
+   "Задержка действий до 7 дней; ожидание хранится в базе и переживает перезапуск.",
+   "Отложенное срабатывание выполняется один раз и только если участник ещё на сервере.",
+   "Лимит: не больше 60 срабатываний своих команд в минуту на сервер.",
+   "Правила по-прежнему не запускают друг друга: цепочек и петель нет."
+  ],
+  "panelChanges": [
+   "Форма правила: поле «Выполнить через, минут» и шаг «4. Иначе».",
+   "Список правил показывает задержку и ветку «иначе».",
+   "История: «Отложено», «после задержки», «ветка «иначе»», лимит и ушедший участник."
+  ],
+  "en": {
+   "botChanges": [
+    "Custom commands: an «otherwise» branch — a reply or a role when conditions fail.",
+    "Actions can wait up to 7 days; the wait is kept in the database across restarts.",
+    "A delayed run happens once, and only if the member is still on the server.",
+    "Limit: at most 60 custom command runs per minute per server.",
+    "Rules still never start each other: no chains and no loops."
+   ],
+   "panelChanges": [
+    "Rule form: a «Run after, minutes» field and a «4. Otherwise» step.",
+    "The rule list shows the delay and the «otherwise» branch.",
+    "History: «Delayed», «after the delay», «otherwise», the limit, a member who left."
+   ]
+  }
+ },
+ {
   "bot": "3.56.0",
   "panel": "3.82.0",
   "date": "2026-12-10",
