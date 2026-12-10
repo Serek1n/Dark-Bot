@@ -1,0 +1,19 @@
+<%# One design in the gallery. Locals: d, users, plus, mine (Set of taken ids), userId, D. %>
+<% const data = D.dataOf(d); const author = d.official ? 'Dark' : (d.authorId ? ((users[d.authorId] || {}).name || 'Автор') : 'Автор удалил данные');
+   const taken = mine && mine.has(d.id); const free = d.official || !d.price; %>
+<article class="dz-card<%= d.official ? ' official' : '' %>">
+  <a class="dz-thumb" href="/designs/<%= d.id %>" aria-label="<%= d.title %>">
+    <% if (d.kind === 'bot') { %><img src="/designs/<%= d.id %>/preview/profile.png" alt="" loading="lazy" width="900" height="516" /><% } else { %><%- include('_swatch', { colors: data }) %><% } %>
+  </a>
+  <div class="dz-body">
+    <h3><a href="/designs/<%= d.id %>"><%= d.title %></a></h3>
+    <p class="dz-meta"><span><%= D.KINDS[d.kind] %></span><span>·</span><span><%= d.official ? 'от Dark' : author %></span></p>
+    <p class="dz-foot">
+      <% if (taken || (userId && String(d.authorId) === String(userId))) { %><span class="dz-price have">Уже у вас</span>
+      <% } else if (free) { %><span class="dz-price">Бесплатно</span>
+      <% } else if (plus) { %><span class="dz-price plus"><s><%= fmtNum(d.price) %></s> Бесплатно с SP+</span>
+      <% } else { %><span class="dz-price"><b><%= fmtNum(d.price) %></b> DARK Coins</span><% } %>
+      <span class="muted" title="Взяли"><%= fmtNum(d.installs || 0) %> взяли</span>
+    </p>
+  </div>
+</article>

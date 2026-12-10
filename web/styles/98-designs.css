@@ -1,0 +1,103 @@
+/* The design gallery (/designs): cards of designs, a design's page, the form for a new design, «Мои дизайны» and the
+   «Дизайны из галереи» block of a server's «Оформление». Built on the catalog page (.cm-page, .cm-hero, .cm-search). */
+.dz-page .chips { margin-bottom: 16px; }
+.dz-plus-note { margin: 0 0 16px; padding: 10px 14px; border-radius: var(--r-container); background: var(--ember-tint); color: var(--paper); font-size: var(--fs-14); }
+
+/* the grid of designs */
+.dz-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.dz-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border-radius: var(--r-container); background: var(--panel); border: 1px solid var(--hairline); transition: border-color .15s, transform .15s; }
+.dz-card:hover { border-color: var(--fog-dim); transform: translateY(-2px); }
+.dz-card.official { border-color: var(--ember-tint-strong); }
+.dz-thumb { display: block; aspect-ratio: 900 / 516; background: var(--ink); border-bottom: 1px solid var(--hairline); }
+.dz-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.dz-thumb .dz-swatch { width: 100%; height: 100%; border: 0; border-radius: 0; }
+.dz-body { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 14px; min-width: 0; }
+.dz-body h3 { margin: 0; font-size: var(--fs-16); overflow-wrap: anywhere; }
+.dz-body h3 a { color: var(--paper); text-decoration: none; }
+.dz-body h3 a:hover { color: var(--ember); }
+.dz-meta { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; color: var(--fog); font-size: var(--fs-13); }
+.dz-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 0; font-size: var(--fs-13); }
+.dz-price { color: var(--paper); }
+.dz-price b { font-family: var(--font-num); }
+.dz-price.have { color: var(--success); }
+.dz-price.plus { color: var(--ember); }
+.dz-price.plus s { color: var(--fog-dim); margin-right: 4px; }
+
+/* a panel theme drawn with its own colours */
+.dz-swatch { display: flex; gap: 10px; padding: 12px; min-height: 120px; border: 1px solid var(--hairline); border-radius: var(--r-container); }
+.dz-sw-rail { display: flex; flex-direction: column; gap: 6px; flex: 0 0 22%; padding: 8px 6px; border-radius: var(--r-control); }
+.dz-sw-rail i { display: block; height: 6px; border-radius: var(--r-pill); }
+.dz-sw-rail i:first-child { width: 70%; }
+.dz-sw-card { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid; border-radius: var(--r-control); }
+.dz-sw-card b { font-size: var(--fs-20); line-height: 1; }
+.dz-sw-card small { font-size: var(--fs-12); }
+.dz-sw-row { display: block; height: 10px; border-radius: var(--r-4); }
+.dz-sw-btn { display: block; width: 46%; height: 14px; margin-top: auto; border-radius: var(--r-4); }
+
+/* a design's page */
+.dz-show { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; margin-bottom: 24px; }
+.dz-previews { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.dz-previews figure { margin: 0; }
+.dz-previews img { display: block; max-width: 100%; height: auto; border-radius: var(--r-container); }
+.dz-previews figcaption { margin-top: 6px; color: var(--fog); font-size: var(--fs-13); }
+.dz-previews .dz-swatch { min-height: 240px; }
+.dz-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.dz-side .card { margin: 0; }
+.dz-colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.dz-colors li { display: flex; align-items: center; gap: 8px; font-size: var(--fs-13); }
+.dz-colors i { flex: none; width: 20px; height: 20px; border: 1px solid var(--hairline); border-radius: var(--r-4); }
+.dz-colors span { flex: 1; min-width: 0; }
+.dz-colors code { color: var(--fog); }
+.dz-h { margin: 0 0 10px; font-size: var(--fs-18); }
+.dz-small { font-size: var(--fs-13); }
+.dz-status { display: inline-block; margin: 8px 0 0; padding: 3px 10px; border-radius: var(--r-pill); font-size: var(--fs-13); background: var(--soft); color: var(--fog); }
+.dz-status.st-pending { background: var(--warning-tint); color: var(--warning); }
+.dz-status.st-published { background: var(--success-tint); color: var(--success); }
+.dz-status.st-rejected { background: var(--danger-tint); color: var(--danger); }
+.dz-status.st-hidden { background: var(--soft); color: var(--fog-dim); }
+.dz-take { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+form.dz-install { display: flex; flex-direction: row; gap: 8px; margin-bottom: 8px; }
+form.dz-install select { flex: 1; min-width: 0; margin: 0; }
+form.dz-install .btn { flex: none; }
+.dz-mod-form { display: flex; flex-direction: column; gap: 8px; }
+.dz-mod-form input { margin: 0; }
+.dz-mod-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.dz-mod-btns:empty { display: none; }
+
+/* the form for a new design */
+.dz-new { gap: 12px; }
+.dz-color-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.dz-color { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-13); color: var(--fog); }
+.dz-color .look-hex input[type=text] { width: 110px; margin: 0; font-family: var(--font-mono); }
+.dz-color.has-error .look-hex input[type=text] { border-color: var(--danger); }
+.dz-err { color: var(--danger); font-size: var(--fs-12); }
+
+/* «Мои дизайны» */
+.dz-lib, .dz-mine { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.dz-lib li, .dz-mine li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--hairline); border-radius: var(--r-container); min-width: 0; }
+.dz-lib li.on { border-color: var(--ember); background: var(--ember-tint); }
+.dz-lib li > span, .dz-mine li > span:first-of-type { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.dz-lib li .dz-swatch { flex: 0 0 96px; min-height: 56px; padding: 6px; gap: 4px; }
+.dz-lib li img, .dz-mine li img { flex: none; width: 96px; height: auto; border-radius: var(--r-control); }
+.dz-lib form, .dz-mine form { flex: none; }
+.dz-mine .dz-status { margin: 0; flex: none; }
+
+/* «Оформление» → «Дизайны из галереи» */
+.dz-gal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.dz-gal-head h2 { margin: 0; }
+.dz-gal-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin: 12px 0 0; padding: 0; list-style: none; }
+.dz-gal-list li { display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px solid var(--hairline); border-radius: var(--r-container); min-width: 0; }
+.dz-gal-list img { display: block; width: 100%; height: auto; border-radius: var(--r-control); }
+.dz-gal-list li > span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: break-word; }
+.dz-gal-list form { margin: 0; margin-top: auto; }
+.dz-gal-list form .btn { width: 100%; justify-content: center; }
+
+@media (max-width: 900px) {
+  .dz-show { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .dz-grid { grid-template-columns: minmax(0, 1fr); }
+  .dz-mine li { flex-wrap: wrap; }
+  form.dz-install { flex-direction: column; }
+}
+@media (prefers-reduced-motion: reduce) { .dz-card { transition: none; } .dz-card:hover { transform: none; } }

@@ -1,0 +1,10 @@
+<%# A panel theme drawn with its own colours (checked #rrggbb only): a tiny page with a menu, a card, a text and a button. %>
+<% const c = locals.colors || {}; %>
+<div class="dz-swatch" style="background:<%= c.ink %>;border-color:<%= c.hairline %>" aria-hidden="true">
+  <span class="dz-sw-rail" style="background:<%= c.rail %>"><i style="background:<%= c.ember %>"></i><i style="background:<%= c.fog %>"></i><i style="background:<%= c.fog %>"></i></span>
+  <span class="dz-sw-card" style="background:<%= c.panel %>;border-color:<%= c.hairline %>">
+    <b style="color:<%= c.paper %>">Аа</b><small style="color:<%= c.fog %>">текст</small>
+    <span class="dz-sw-row" style="background:<%= c.raised %>"></span>
+    <span class="dz-sw-btn" style="background:<%= c.ember %>"></span>
+  </span>
+</div>

@@ -1,5 +1,44 @@
 [
  {
+  "bot": "3.60.0",
+  "panel": "3.85.0",
+  "date": "2026-12-10",
+  "botChanges": [
+   "Галерея дизайнов: оформление бота и темы панели от Dark и от людей.",
+   "Четыре дизайна от Dark: «Полночь», «Аркада», «Бумага», «Монолит».",
+   "Платный дизайн — за DARK Coins: автору 80 %, платформе 20 %.",
+   "Support Pack+ берёт всё бесплатно, автору платит платформа 50 % цены.",
+   "Дизайны проходят проверку владельца платформы, отказ — с причиной.",
+   "Удаление данных скрывает дизайны автора, у купивших они остаются."
+  ],
+  "panelChanges": [
+   "Страница /designs: поиск, фильтры, превью карточек на телефоне и ПК.",
+   "«Оформление» → «Дизайны из галереи»: поставить дизайн одним нажатием.",
+   "Личная тема панели: «Хвоя», «Угли» или своя, видна только вам.",
+   "Своя тема проверяется на контраст: текст должен читаться.",
+   "«Мои дизайны»: что вы сделали, что взяли и сколько заработали.",
+   "/platform: очередь «Дизайны на проверке»; в кошельке — виды операций."
+  ],
+  "en": {
+   "botChanges": [
+    "Design gallery: bot looks and panel themes by Dark and by people.",
+    "Four designs by Dark: Midnight, Arcade, Paper, Monolith.",
+    "A paid design costs DARK Coins: 80 % to the author, 20 % to the platform.",
+    "Support Pack+ takes everything free; the platform pays the author 50 %.",
+    "Designs are reviewed by the platform owner; a refusal comes with a reason.",
+    "Deleting data hides the author's designs; buyers keep them."
+   ],
+   "panelChanges": [
+    "The /designs page: search, filters, card previews on phone and desktop.",
+    "“Appearance” → “Designs from the gallery”: apply a design in one click.",
+    "A personal panel theme: Pine, Embers or your own, seen only by you.",
+    "Your own theme is checked for contrast: text must be readable.",
+    "“My designs”: what you made, what you took and what you earned.",
+    "/platform: a «Designs on review» queue; new kinds in the wallet log."
+   ]
+  }
+ },
+ {
   "bot": "3.59.0",
   "panel": "3.84.3",
   "date": "2026-12-10",

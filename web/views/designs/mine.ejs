@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: 'Мои дизайны' }) %></head>
+<body>
+  <main class="cm-page dz-page">
+    <%- include('../partials/page-tools') %>
+    <a class="cm-back" href="/designs">← Галерея дизайнов</a>
+    <header class="cm-hero">
+      <div><h1>Мои дизайны</h1><p class="page-intro">Что вы сделали и что взяли в галерее. На кошельке: <b><%= fmtNum(balance) %></b> DARK Coins.</p></div>
+      <span class="cm-hero-act"><a class="btn" href="/designs/new">Предложить дизайн</a></span>
+    </header>
+    <% if (error) { %><%- include('../partials/flash', { head: 'Не получилось:', text: error, error: true, param: 'err' }) %><% } %>
+    <% if (done === 'withdrawn') { %><%- include('../partials/flash', { text: 'Дизайн снят из галереи. У тех, кто его взял, он остался.', param: 'done' }) %><% } %>
+    <% if (done === 'paneloff') { %><%- include('../partials/flash', { text: 'Вернулась обычная тема панели.', param: 'done' }) %><% } %>
+
+    <section class="card">
+      <h2 class="dz-h">Тема панели</h2>
+      <% if (!panel.length) { %><p class="muted">Тем пока нет.</p><% } else { %>
+        <ul class="dz-lib">
+          <% panel.forEach((d) => { const on = panelId === d.id; %>
+            <li class="<%= on ? 'on' : '' %>">
+              <a href="/designs/<%= d.id %>"><%- include('_swatch', { colors: D.dataOf(d) }) %></a>
+              <span><b><a href="/designs/<%= d.id %>"><%= d.title %></a></b><small class="muted"><%= d.official ? 'от Dark' : (d.status === 'published' ? 'из галереи' : D.STATUS[d.status]) %></small></span>
+              <% if (on) { %><form method="post" action="/designs/panel/off"><button class="btn btn-secondary" type="submit">Выключить</button></form>
+              <% } else if (d.status !== 'rejected') { %><form method="post" action="/designs/<%= d.id %>/panel"><button class="btn btn-secondary" type="submit">Включить</button></form><% } %>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </section>
+
+    <section class="card">
+      <h2 class="dz-h">Оформление бота</h2>
+      <p class="set-help">Поставить на сервер — на странице дизайна или в панели сервера: «Оформление» → «Дизайны из галереи».</p>
+      <ul class="dz-lib">
+        <% bot.forEach((d) => { %>
+          <li><a href="/designs/<%= d.id %>"><img src="/designs/<%= d.id %>/preview/profile.png" alt="" width="180" height="103" loading="lazy" /></a>
+            <span><b><a href="/designs/<%= d.id %>"><%= d.title %></a></b><small class="muted"><%= d.official ? 'от Dark' : (d.status === 'published' ? 'из галереи' : D.STATUS[d.status]) %></small></span></li>
+        <% }) %>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2 class="dz-h">Сделано вами</h2>
+      <p class="muted">Заработано: <b><%= fmtNum(earned.coins) %></b> DARK Coins · продаж: <%= fmtNum(earned.sales) %> · взяли с Support Pack+: <%= fmtNum(earned.plus) %></p>
+      <% if (!made.length) { %><p class="muted">Вы ещё ничего не предлагали. <a href="/designs/new">Предложить дизайн</a></p><% } else { %>
+        <ul class="dz-mine">
+          <% made.forEach((d) => { %>
+            <li>
+              <span><b><a href="/designs/<%= d.id %>"><%= d.title %></a></b><small class="muted"><%= D.KINDS[d.kind] %> · <%= d.price ? fmtNum(d.price) + ' DARK Coins' : 'бесплатно' %> · взяли <%= fmtNum(d.installs || 0) %></small></span>
+              <span class="dz-status st-<%= d.status %>"><%= D.STATUS[d.status] %><% if (d.reason) { %>: <%= d.reason %><% } %></span>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </section>
+    <%- include('../partials/site-footer') %>
+  </main>
+</body>
+</html>

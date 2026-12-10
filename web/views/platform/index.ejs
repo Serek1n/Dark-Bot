@@ -8,12 +8,12 @@
     <% const fmt = (n) => fmtNum(Number(n || 0)); const name = (id) => (id ? (users[id] || { name: id }).name : '—');
        const who = (id) => { const k = String(id || ''); return k.startsWith('g') ? (serverNames[k] ? 'Сервер «' + serverNames[k] + '»' : 'Сервер ' + k.slice(1)) : name(id); };
        const when = (d) => fmtDate(d, 'numYear');
-       const KIND = { grant: 'Начисление', revoke: 'Списание', promo: 'Продвижение', daily: 'Ежедневный бонус', vote: 'Голос', join: 'Вход из каталога', quest: 'Задание', top: 'Топ недели', purchase: 'Покупка', refund: 'Возврат', sp: 'Support Pack', sptag: 'Ставка на SP-тег', sptagback: 'Возврат ставки за SP-тег', adbuy: 'Реклама: вход', adhost: 'Обмен рекламой', adrefund: 'Возврат за рекламу' };
+       const KIND = { grant: 'Начисление', revoke: 'Списание', promo: 'Продвижение', daily: 'Ежедневный бонус', vote: 'Голос', join: 'Вход из каталога', quest: 'Задание', top: 'Топ недели', purchase: 'Покупка', refund: 'Возврат', sp: 'Support Pack', sptag: 'Ставка на SP-тег', sptagback: 'Возврат ставки за SP-тег', adbuy: 'Реклама: вход', adhost: 'Обмен рекламой', adrefund: 'Возврат за рекламу', design: 'Покупка дизайна', designsale: 'Продажа дизайна', designplus: 'Дизайн с Support Pack+' };
        const DONE = { 'paycheck-paid': 'Platega подтвердила оплату — монеты зачислены.', paycheck: 'Статус заказа сверен с Platega.', review: 'Решение по отзыву применено.', coins: 'Операция проведена.', dup: 'Эта операция уже была проведена — повтор ничего не изменил.', settings: 'Настройки сохранены.', pending: 'Решение по начислению принято.', frozen: 'Состояние кошелька изменено.', sp: 'Support Pack продлён.', sptag: 'Решение по SP-тегу сохранено.', moderated: 'Решение сохранено.', report: 'Жалоба закрыта.' };
        const STATE = { published: 'Опубликовано', pending: 'Ждёт проверки', hidden: 'Скрыто', blocked: 'Заблокировано' };
        const openReviews = badReviews.filter((r) => r.status !== 'hidden');
        const hiddenReviews = badReviews.filter((r) => r.status === 'hidden');
-       const queueN = pending.length + reports.length + openReviews.length + spPending.length;
+       const queueN = pending.length + reports.length + openReviews.length + spPending.length + designPending.length;
        const inbox = queueN + held.length;
        const limit = Number(earn.emissionPerDay) || 0;
        const pct = limit ? Math.min(100, Math.round((Number(emitted) || 0) / limit * 100)) : 0;
@@ -101,6 +101,19 @@
                 <input type="text" name="into" maxlength="24" placeholder="Объединить с тегом" aria-label="Объединить с тегом" />
                 <span class="pf-btns"><button class="btn" type="submit" name="action" value="approve">Принять</button><button class="btn btn-secondary" type="submit" name="action" value="merge">Объединить</button><button class="btn btn-secondary pf-danger" type="submit" name="action" value="reject">Отклонить</button></span>
               </form>
+            </div>
+          <% }) %></div>
+        </div>
+      <% } %>
+
+      <% if (designPending.length) { %>
+        <div class="card pf-sec" id="designs">
+          <h2>Дизайны на проверке <span class="pf-count"><%= designPending.length %></span></h2>
+          <p class="hint pf-note">Галерея дизайнов: откройте дизайн, посмотрите карточки или цвета и решите там. Нельзя: чужие бренды и логотипы, оскорбления, 18+, нечитаемый текст.</p>
+          <div class="pf-rows"><% designPending.forEach((d) => { %>
+            <div class="pf-row">
+              <div class="pf-row-main"><b><%= d.title %></b><span><%= d.kind === 'bot' ? 'Оформление бота' : 'Тема панели' %> · <%= d.price ? fmt(d.price) + ' DARK Coins' : 'бесплатно' %></span><small class="muted">Автор: <%= name(d.authorId) %> · отправлен <%= when(d.createdAt) %></small></div>
+              <a class="btn btn-secondary" href="/designs/<%= d.id %>#moderation">Проверить</a>
             </div>
           <% }) %></div>
         </div>

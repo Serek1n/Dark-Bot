@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: 'Галерея дизайнов' }) %></head>
+<body>
+  <main class="cm-page dz-page">
+    <%- include('../partials/page-tools') %>
+    <header class="cm-hero">
+      <div>
+        <h1>Галерея дизайнов</h1>
+        <p class="page-intro">Готовое оформление бота для сервера — цвета, карточки, заголовки — и темы самой панели. Делают Dark и участники платформы; каждый дизайн проходит проверку. С Support Pack+ все дизайны бесплатны.</p>
+      </div>
+      <span class="cm-hero-act">
+        <% if (userId) { %><a class="btn" href="/designs/new">Предложить дизайн</a><a class="btn btn-secondary" href="/designs/mine">Мои дизайны</a><% } else { %><a class="btn" href="/auth/login?returnTo=%2Fdesigns">Войти, чтобы брать и делиться</a><% } %>
+      </span>
+    </header>
+    <% const link = (patch) => { const o = Object.assign({ kind, price, sort, q: search }, patch); const p = Object.keys(o).filter((k) => o[k] && o[k] !== 'all' && !(k === 'sort' && o[k] === 'popular')).map((k) => k + '=' + encodeURIComponent(o[k])).join('&'); return '/designs' + (p ? '?' + p : ''); }; %>
+    <form class="cm-search dz-search" method="get" action="/designs" role="search">
+      <input type="text" inputmode="search" name="q" value="<%= search %>" placeholder="Название дизайна" aria-label="Поиск дизайнов" />
+      <% if (kind !== 'all') { %><input type="hidden" name="kind" value="<%= kind %>" /><% } %>
+      <select name="price" aria-label="Цена"><option value="all">Любая цена</option><option value="free" <%= price === 'free' ? 'selected' : '' %>>Бесплатные</option><option value="paid" <%= price === 'paid' ? 'selected' : '' %>>Платные</option></select>
+      <select name="sort" aria-label="Сортировка"><option value="popular">Популярные</option><option value="new" <%= sort === 'new' ? 'selected' : '' %>>Новые</option></select>
+      <button class="btn" type="submit">Найти</button>
+    </form>
+    <nav class="chips" aria-label="Вид дизайна">
+      <a class="chip <%= kind === 'all' ? 'active' : '' %>" href="<%= link({ kind: 'all' }) %>">Все</a>
+      <% Object.entries(D.KINDS).forEach(([k, l]) => { %><a class="chip <%= kind === k ? 'active' : '' %>" href="<%= link({ kind: k }) %>"><%= l %></a><% }) %>
+    </nav>
+    <% if (plus) { %><p class="dz-plus-note">У вас Support Pack+ — любой дизайн можно взять бесплатно.</p><% } %>
+    <% if (!rows.length) { %>
+      <div class="card"><%- include('../partials/empty-state', { text: 'Ничего не нашлось. Попробуйте другой запрос или вид.', compact: true }) %></div>
+    <% } else { %>
+      <div class="dz-grid">
+        <% rows.forEach((d) => { %><%- include('_card', { d, users, plus, mine: mineIds, userId, D }) %><% }) %>
+      </div>
+      <% const pages = Math.ceil(count / perPage); if (pages > 1) { %>
+        <nav class="cm-pager" aria-label="Страницы">
+          <% if (page > 0) { %><a class="btn btn-secondary" href="<%= link({ page: page - 1 > 0 ? page - 1 : '' }) %>">Назад</a><% } %>
+          <span class="muted"><%= page + 1 %> из <%= pages %></span>
+          <% if (page + 1 < pages) { %><a class="btn btn-secondary" href="<%= link({ page: page + 1 }) %>">Дальше</a><% } %>
+        </nav>
+      <% } %>
+    <% } %>
+    <%- include('../partials/site-footer') %>
+  </main>
+</body>
+</html>

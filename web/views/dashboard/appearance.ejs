@@ -198,6 +198,26 @@
                 </div>
 <% }; %>
 
+<% if (tab === 'appearance' && locals.gallery) { %>
+      <% if (locals.query && query.design) { %><%- include('../partials/flash', { text: 'Дизайн из галереи поставлен. Бот уже рисует карточки по-новому.', param: 'design' }) %><% } %>
+      <% if (locals.query && query.err) { %><%- include('../partials/flash', { head: 'Не получилось:', text: String(query.err).slice(0, 300), error: true, param: 'err' }) %><% } %>
+      <section class="card dz-from-gallery" aria-labelledby="dz-gal-h">
+        <div class="dz-gal-head"><h2 id="dz-gal-h">Дизайны из галереи</h2><a class="btn btn-secondary" href="/designs?kind=bot">Открыть галерею</a></div>
+        <p class="set-help">Готовое оформление одним нажатием: тема и цвета, вид карточек, заголовки, цвета модерации. Что включено — карточка, текст, рамка — останется как есть. Здесь дизайны Dark и те, что вы взяли в галерее.</p>
+        <ul class="dz-gal-list">
+          <% gallery.forEach((g) => { %>
+            <li>
+              <img src="/designs/<%= g.id %>/preview/profile.png" alt="" width="900" height="516" loading="lazy" />
+              <span><b><%= g.title %></b><small class="muted"><%= g.official ? 'от Dark' : 'из галереи' %></small></span>
+              <form method="post" action="/dashboard/<%= guild.id %>/appearance/design">
+                <input type="hidden" name="designId" value="<%= g.id %>" />
+                <button class="btn btn-secondary" type="submit">Применить</button>
+              </form>
+            </li>
+          <% }) %>
+        </ul>
+      </section>
+<% } %>
       <form method="post" class="look-form" data-look-form data-base="<%= base %>" data-themes="<%= themesJson %>">
 <% if (tab === 'appearance') { %>
         <div class="look-studio">

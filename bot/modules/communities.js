@@ -651,14 +651,15 @@ async function notifyReview(c, review) {
 // ---- the moderation queue of the platform ----
 /** What waits for the platform owners: communities to check, open complaints, published reviews with complaints. */
 async function queue() {
-  const { Community, CommunityReport, CommunityReview, SpTag } = db();
-  const [pending, reports, reviews, tags] = await Promise.all([
+  const { Community, CommunityReport, CommunityReview, SpTag, Design } = db();
+  const [pending, reports, reviews, tags, designs] = await Promise.all([
     Community.count({ where: { status: 'pending' } }),
     CommunityReport.count({ where: { status: 'open' } }),
     CommunityReview.count({ where: { status: 'published', reports: { [Op.gt]: 0 } } }),
-    SpTag.count({ where: { status: 'pending' } })
+    SpTag.count({ where: { status: 'pending' } }),
+    Design ? Design.count({ where: { status: 'pending' } }) : 0 // the design gallery (bot/modules/designs.js)
   ]);
-  return { pending, reports, reviews, tags, total: pending + reports + reviews + tags };
+  return { pending, reports, reviews, tags, designs, total: pending + reports + reviews + tags + designs };
 }
 /** A community sent for checking: a direct message to every platform owner with a link to the queue. */
 async function notifyPending(c) {

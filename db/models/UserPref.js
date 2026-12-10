@@ -9,6 +9,7 @@ const { DataTypes, Model } = require('sequelize');
 // - quietReminders: his reminders come without a sound or a notification (Discord's silent message).
 // - cardFrame: the frame of his profile card, a Support Pack cosmetic (bot/modules/spCosmetics.js); drawn only while the
 //   status in support_packs allows it.
+// - panelDesignId: his colour theme of the panel from the design gallery (bot/modules/designs.js); used while he has it.
 module.exports = (sequelize) => {
   class UserPref extends Model {}
   UserPref.init(
@@ -18,7 +19,8 @@ module.exports = (sequelize) => {
       lang: { type: DataTypes.STRING(4), allowNull: false, defaultValue: 'auto' },
       levelPing: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
       quietReminders: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
-      cardFrame: { type: DataTypes.STRING(16), allowNull: true }
+      cardFrame: { type: DataTypes.STRING(16), allowNull: true },
+      panelDesignId: { type: DataTypes.INTEGER, allowNull: true }
     },
     { sequelize, modelName: 'UserPref', tableName: 'user_prefs' }
   );

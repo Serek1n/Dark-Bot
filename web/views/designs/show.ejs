@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: d.title + ' — галерея дизайнов' }) %></head>
+<body>
+  <main class="cm-page dz-page">
+    <%- include('../partials/page-tools') %>
+    <a class="cm-back" href="/designs">← Галерея дизайнов</a>
+    <% const author = d.official ? 'Dark' : (d.authorId ? ((users[d.authorId] || {}).name || 'Автор') : 'Автор удалил данные');
+       const T = { sent: 'Дизайн отправлен на проверку. Он появится в галерее, когда его одобрят.', free: 'Дизайн ваш — его можно поставить.', coins: 'Куплено. Дизайн ваш — его можно поставить.', plus: 'Взято с Support Pack+. Дизайн ваш — его можно поставить.', author: 'Это ваш дизайн — его можно поставить.', had: 'Этот дизайн уже у вас.', panel: 'Тема панели включена — она уже на всех страницах.', published: 'Дизайн опубликован.', rejected: 'Дизайн отклонён, автор увидит причину.', hidden: 'Дизайн скрыт из галереи.' }; %>
+    <% if (error) { %><%- include('../partials/flash', { head: 'Не получилось:', text: error, error: true, param: 'err' }) %><% } %>
+    <% if (done && T[done]) { %><%- include('../partials/flash', { text: T[done], param: 'done' }) %><% } %>
+    <% if (installed) { %><%- include('../partials/flash', { text: 'Дизайн поставлен на сервер. Бот рисует карточки по-новому уже сейчас.', param: 'installed' }) %><% } %>
+    <header class="cm-hero">
+      <div>
+        <h1><%= d.title %></h1>
+        <p class="dz-meta"><span><%= D.KINDS[d.kind] %></span><span>·</span><span><%= d.official ? 'от Dark' : 'автор: ' + author %></span><span>·</span><span><%= fmtNum(d.installs || 0) %> взяли</span></p>
+        <% if (d.status !== 'published') { %><p class="dz-status st-<%= d.status %>"><%= D.STATUS[d.status] %><% if (d.reason) { %>: <%= d.reason %><% } %></p><% } %>
+      </div>
+    </header>
+
+    <div class="dz-show">
+      <section class="dz-previews" aria-label="Как это выглядит">
+        <% if (d.kind === 'bot') { %>
+          <figure><img src="/designs/<%= d.id %>/preview/profile.png" alt="Карточка /profile в этом дизайне" width="900" height="516" /><figcaption>/profile</figcaption></figure>
+          <figure><img src="/designs/<%= d.id %>/preview/levelup.png" alt="Карточка нового уровня в этом дизайне" loading="lazy" /><figcaption>Новый уровень</figcaption></figure>
+          <figure><img src="/designs/<%= d.id %>/preview/welcome.png" alt="Карточка приветствия в этом дизайне" loading="lazy" /><figcaption>Приветствие</figcaption></figure>
+        <% } else { %>
+          <%- include('_swatch', { colors: data }) %>
+          <ul class="dz-colors">
+            <% Object.entries(D.PANEL_KEYS).forEach(([k, l]) => { %><li><i style="background:<%= data[k] %>"></i><span><%= l %></span><code><%= data[k] %></code></li><% }) %>
+          </ul>
+        <% } %>
+      </section>
+
+      <aside class="dz-side">
+        <div class="card" id="use">
+          <% if (d.description) { %><p><%= d.description %></p><% } %>
+          <% if (d.kind === 'bot') { %><p class="muted dz-small">Меняет тему и цвета, вид карточек (углы, аватар, полоса опыта, фон), заголовки карточек и цвета дел модерации. Что включено на сервере — карточка, текст, рамка — остаётся как было.</p>
+          <% } else { %><p class="muted dz-small">Цвета тёмной темы панели и страниц платформы. Видите только вы; светлая тема не меняется.</p><% } %>
+
+          <% if (!has) { %>
+            <% if (d.status !== 'published') { %>
+              <p class="muted">Взять можно после проверки.</p>
+            <% } else if (!userId) { %>
+              <a class="btn" href="/auth/login?returnTo=<%= encodeURIComponent('/designs/' + d.id) %>">Войти, чтобы взять</a>
+            <% } else { %>
+              <form method="post" action="/designs/<%= d.id %>/take" class="dz-take">
+                <% if (offer.via === 'free') { %><button class="btn" type="submit">Взять бесплатно</button>
+                <% } else if (offer.via === 'plus') { %><button class="btn" type="submit">Взять с Support Pack+</button><small class="muted">Для вас бесплатно.<% if (offer.authorShare) { %> Автор всё равно получит <%= fmtNum(offer.authorShare) %> DARK Coins — их платит платформа.<% } %></small>
+                <% } else { %><button class="btn" type="submit"<%= balance < offer.price ? ' disabled' : '' %>>Купить за <%= fmtNum(offer.price) %> DARK Coins</button>
+                  <small class="muted">На кошельке: <%= fmtNum(balance) %>. <%= Math.round(D.AUTHOR_SHARE * 100) %>% цены получает автор. С <a href="/support-pack">Support Pack+</a> все дизайны бесплатны.</small>
+                  <% if (balance < offer.price) { %><small><a href="/wallet">Пополнить кошелёк</a></small><% } %>
+                <% } %>
+              </form>
+            <% } %>
+          <% } else if (d.kind === 'bot') { %>
+            <h2 class="dz-h">Поставить на сервер</h2>
+            <% if (servers.length) { %>
+              <form method="post" action="/designs/<%= d.id %>/install" class="dz-install">
+                <select name="guildId" aria-label="Сервер" required>
+                  <% servers.forEach((s) => { %><option value="<%= s.id %>" <%= installed === s.id ? 'selected' : '' %>><%= s.name %></option><% }) %>
+                </select>
+                <input type="hidden" name="designId" value="<%= d.id %>" />
+                <input type="hidden" name="back" value="/designs/<%= d.id %>" />
+                <button class="btn" type="submit">Применить</button>
+              </form>
+              <small class="muted">Текущее оформление сервера заменится. Вернуть его можно в журнале изменений панели или настроить заново в «Оформлении».</small>
+            <% } else { %>
+              <p class="muted">Нет серверов, где вы владелец или администратор. Если вам выдали доступ к «Оформлению» сервера, дизайн можно поставить там: «Оформление» → «Дизайны из галереи».</p>
+            <% } %>
+          <% } else { %>
+            <% if (panelOn) { %>
+              <p>Эта тема у вас включена.</p>
+              <form method="post" action="/designs/panel/off"><button class="btn btn-secondary" type="submit">Вернуть обычную тему</button></form>
+            <% } else { %>
+              <form method="post" action="/designs/<%= d.id %>/panel"><button class="btn" type="submit">Включить тему панели</button></form>
+            <% } %>
+          <% } %>
+        </div>
+
+        <% if (isAuthor && d.status !== 'hidden') { %>
+          <div class="card">
+            <p class="muted dz-small">Это ваш дизайн<%= d.price ? " за " + fmtNum(d.price) + " DARK Coins" : ', бесплатный' %>. Снять его из галереи можно в любой момент — у тех, кто его уже взял, он останется.</p>
+            <form method="post" action="/designs/<%= d.id %>/withdraw"><button class="btn btn-secondary" type="submit">Снять из галереи</button></form>
+          </div>
+        <% } %>
+
+        <% if (isOwner && !d.official) { %>
+          <div class="card dz-mod" id="moderation">
+            <h2 class="dz-h">Проверка</h2>
+            <p class="muted dz-small">Цена: <%= d.price ? fmtNum(d.price) + ' DARK Coins' : 'бесплатно' %>. Отправлен <%= fmtDate(d.createdAt, 'num') %>.<% if (d.kind === 'bot' && data.card && data.card.bgImageUrl) { %> Фоновая картинка: <a href="<%= data.card.bgImageUrl %>" rel="noopener noreferrer nofollow" target="_blank"><%= data.card.bgImageUrl.slice(0, 60) %></a>.<% } %></p>
+            <form method="post" action="/designs/<%= d.id %>/moderate" class="dz-mod-form">
+              <% if (d.status !== 'published') { %><button class="btn" type="submit" name="decision" value="publish">Опубликовать</button><% } %>
+              <label class="dz-small" for="dz-reason">Причина (для отказа или скрытия — её увидит автор)</label>
+              <input type="text" id="dz-reason" name="reason" maxlength="300" placeholder="Например: текст на карточке не читается" />
+              <span class="dz-mod-btns">
+                <% if (d.status === 'pending') { %><button class="btn btn-danger" type="submit" name="decision" value="reject">Отклонить</button><% } %>
+                <% if (d.status === 'published') { %><button class="btn btn-danger" type="submit" name="decision" value="hide">Скрыть</button><% } %>
+              </span>
+            </form>
+          </div>
+        <% } %>
+      </aside>
+    </div>
+    <%- include('../partials/site-footer') %>
+  </main>
+</body>
+</html>

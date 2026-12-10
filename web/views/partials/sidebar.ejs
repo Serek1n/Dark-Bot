@@ -114,6 +114,7 @@
         <% if (seeMods) { %><a href="/dashboard/<%= gid %>/features" class="<%= active === 'features' ? 'active' : '' %>" title="Модули — что включено на сервере"><%- M.icon('modules', 17) %><span class="nl"><b>Модули</b><small>Что включено на сервере</small></span></a><% } %>
         <% if (seeHome) { %><a href="/dashboard/<%= gid %>/changelog" class="<%= active === 'changelog' ? 'active' : '' %>" title="Обновления — что нового в боте и панели"><%- M.icon('changelog', 17) %><span class="nl"><b>Обновления</b><small>Что нового в боте и панели</small></span></a><% } %>
         <a href="/communities" title="Сообщества — публичный каталог серверов"><%- M.icon('listing', 17) %><span class="nl"><b>Сообщества</b><small>Публичный каталог серверов</small></span></a>
+        <a href="/designs" title="Дизайны — готовое оформление бота и темы панели"><%- M.icon('appearance', 17) %><span class="nl"><b>Дизайны</b><small>Готовое оформление и темы панели</small></span></a>
       </div>
       <% mods.groups.forEach((g) => { %>
         <div class="nd-group">

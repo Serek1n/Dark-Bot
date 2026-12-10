@@ -21,7 +21,8 @@ const FIELDS = {
   CommunityFavorite: ['userId'], CommunityReport: ['userId'], CommunityJoin: ['userId'], CommunityPromotion: ['buyerId'], PromoJoin: ['userId'], PromoPlan: ['updatedBy'],
   DarkWallet: ['userId'], DarkCoinTx: ['userId', 'actorId'], DarkCoinPending: ['wallet', 'userId'], DarkDaily: ['userId'], DarkCoinOrder: ['userId'], RubOrder: ['userId'], UserEmail: ['userId'], SupportPack: ['userId'],
   CustomCommand: ['createdBy'], Achievement: ['createdBy'], SavedMessage: ['createdBy'], ScheduledMessage: ['createdBy'], InteractiveMessage: ['createdBy'],
-  UserPref: ['userId'], ImageModEvent: ['userId', 'decidedBy'], ImageModExample: ['addedBy'], ImageModVote: ['userId'], SpTag: ['createdBy', 'decidedBy'], SpTagVote: ['userId'], SpTagLink: ['addedBy'], AutomationRun: ['userId'], AutomationJob: ['userId']
+  UserPref: ['userId'], ImageModEvent: ['userId', 'decidedBy'], ImageModExample: ['addedBy'], ImageModVote: ['userId'], SpTag: ['createdBy', 'decidedBy'], SpTagVote: ['userId'], SpTagLink: ['addedBy'], AutomationRun: ['userId'], AutomationJob: ['userId'],
+  Design: ['authorId'], DesignPurchase: ['userId']
 };
 // Deleted on request: rows where the field is his id.
 const ERASE = {
@@ -39,6 +40,7 @@ const KEPT = [
   'оплаченные заказы DARK Coins (в рублях — вместе с почтой, указанной при покупке) и журнал операций кошелька — это учёт платежей и возвратов',
   'то, что вы настроили для сервера (свои команды, достижения, сообщения) — это данные сервера',
   'кошелёк DARK Coins, если его заморозила модерация платформы',
+  'дизайны, которые вы взяли или купили в галерее, — это учёт покупок; ваши опубликованные дизайны скрываются из галереи и остаются без имени автора у тех, кто их уже взял',
   'ваши личные настройки (личные сообщения, язык, упоминания, напоминания, рамка профиля) — чтобы бот и дальше их соблюдал; изменить их можно здесь же'
 ];
 const LIMIT = 5000; // rows per table in one export
@@ -91,6 +93,9 @@ async function erase(userId) {
       done.Playlist = await db().Playlist.destroy({ where: { ownerId: id }, transaction: t });
     });
   }
+  // his designs leave the gallery and lose his name; people who took them keep them (their purchases)
+  const designs = await inTransaction((t) => db().Design.update({ authorId: null, status: 'hidden', reason: 'Автор удалил свои данные' }, { where: { authorId: id }, transaction: t }));
+  if (designs[0]) done.Design = designs[0];
   const coins = require('./darkCoins');
   if (!(await coins.isFrozen(id))) {
     const n = await inTransaction((t) => db().DarkWallet.destroy({ where: { userId: id }, transaction: t }));

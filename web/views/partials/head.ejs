@@ -26,3 +26,4 @@
 <link rel="preload" href="/fonts/manrope-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="/css/fonts.css?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" />
 <link rel="stylesheet" href="/css/style.css?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" />
+<% if (locals.panelCss) { %><style id="my-panel-theme"><%- panelCss %></style><% } %>

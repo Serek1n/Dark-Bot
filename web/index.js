@@ -135,6 +135,13 @@ app.use((req, res, next) => {
   res.locals.sysLine = buildLine(res.locals.sys);
   next();
 });
+// the person's own colour theme of the panel from the design gallery (bot/modules/designs.js): checked colours only
+app.use(async (req, res, next) => {
+  res.locals.panelCss = '';
+  if (req.user && (req.method === 'GET' || req.method === 'HEAD')) res.locals.panelCss = await require('../bot/modules/designs').panelCssOf(req.user.id).catch(() => '');
+  next();
+});
+app.use('/designs', require('./routes/designs')); // the design gallery: looks of the bot and themes of the panel
 app.get('/platform/view-as', require('./middleware/viewAs').setViewAs); // «Смотреть как» on/off (owners only)
 app.use(require('./middleware/viewAs').viewAs); // … and the pages shown that way (GET only)
 app.use(require('./middleware/platformQueue')); // «Платформа DARK» with the moderation queue for its owners
@@ -147,7 +154,7 @@ app.get('/', async (req, res) => {
   res.render('login', { offer: plat ? { C: cm, plat, tariffs: Object.values(tariffs).filter((t) => t.on), sp, R: rub, contact: process.env.CONTACT_INFO || '' } : null });
 });
 // For search engines: what may be crawled, the public pages, and the logo of the site (Google's «site name» card)
-const PUBLIC_PAGES = ['/', '/communities', '/communities/promote', '/terms', '/privacy', '/terms/bot', '/privacy/bot', '/support', '/support-pack'];
+const PUBLIC_PAGES = ['/', '/communities', '/communities/promote', '/designs', '/terms', '/privacy', '/terms/bot', '/privacy/bot', '/support', '/support-pack'];
 const siteBase = (req) => (process.env.WEB_BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
 app.get('/robots.txt', (req, res) => {
   res.type('text/plain').set('Cache-Control', 'public, max-age=86400')

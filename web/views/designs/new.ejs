@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: 'Новый дизайн' }) %></head>
+<body>
+  <main class="cm-page dz-page">
+    <%- include('../partials/page-tools') %>
+    <a class="cm-back" href="/designs">← Галерея дизайнов</a>
+    <header class="cm-hero"><div><h1>Новый дизайн</h1><p class="page-intro">Поделитесь своим оформлением: бесплатно или за DARK Coins. Дизайн появится в галерее после проверки платформой.</p></div></header>
+    <% if (error) { %><%- include('../partials/flash', { head: 'Не отправлено:', text: error, error: true }) %><% } %>
+    <% const fe = locals.fieldErrors || {}; const v = (k, def) => (form[k] !== undefined ? form[k] : def); %>
+    <nav class="chips" aria-label="Что это за дизайн">
+      <a class="chip <%= kind === 'bot' ? 'active' : '' %>" href="/designs/new?kind=bot">Оформление бота</a>
+      <a class="chip <%= kind === 'panel' ? 'active' : '' %>" href="/designs/new?kind=panel">Тема панели</a>
+    </nav>
+    <form method="post" action="/designs/new" class="card dz-new" data-dz-new>
+      <input type="hidden" name="kind" value="<%= kind %>" />
+      <% if (kind === 'bot') { %>
+        <p class="set-help">Дизайн берётся с сервера целиком, как он настроен в «Оформлении» панели: тема и цвета, вид карточек (углы, аватар, полоса опыта, фон), заголовки карточек и их форматы, цвета дел модерации. Настройте сервер, посмотрите карточки — и отправьте.</p>
+        <label for="dz-guild">Сервер</label>
+        <% if (servers.length) { %>
+          <select id="dz-guild" name="guildId" required><% servers.forEach((s) => { %><option value="<%= s.id %>" <%= v('guildId') === s.id ? 'selected' : '' %>><%= s.name %></option><% }) %></select>
+        <% } else { %><p class="muted">Нет серверов с ботом, где вы владелец или администратор.</p><% } %>
+      <% } else { %>
+        <p class="set-help">Цвета тёмной темы панели и страниц платформы. Текст должен читаться: контрастность текста к фону — не меньше 7:1, второстепенного текста — 4,5:1, акцента — 3:1. Иначе форма подскажет, что поправить.</p>
+        <%- include('_swatch', { colors: Object.fromEntries(Object.keys(D.PANEL_KEYS).map((k) => [k, /^#[0-9a-f]{6}$/i.test(v('c_' + k, '')) ? v('c_' + k, '') : D.PANEL_DEFAULT[k]])) }) %>
+        <div class="dz-color-grid">
+          <% Object.entries(D.PANEL_KEYS).forEach(([k, l]) => { const val = v('c_' + k, D.PANEL_DEFAULT[k]); %>
+            <label class="dz-color<%= fe[k] ? ' has-error' : '' %>"><span><%= l %></span>
+              <span class="look-hex"><input type="color" value="<%= /^#[0-9a-f]{6}$/i.test(val) ? val : D.PANEL_DEFAULT[k] %>" data-hex-pick tabindex="-1" aria-hidden="true" /><input type="text" name="c_<%= k %>" value="<%= val %>" maxlength="7" pattern="#[0-9a-fA-F]{6}" required aria-label="<%= l %>" /></span>
+              <% if (fe[k]) { %><small class="dz-err"><%= fe[k] %></small><% } %>
+            </label>
+          <% }) %>
+        </div>
+      <% } %>
+      <label for="dz-title">Название</label>
+      <input type="text" id="dz-title" name="title" minlength="3" maxlength="60" required value="<%= v('title', '') %>" placeholder="Например: Северное сияние" />
+      <label for="dz-desc">Описание</label>
+      <textarea id="dz-desc" name="description" maxlength="500" rows="3" placeholder="Для каких серверов, что в нём особенного"><%= v('description', '') %></textarea>
+      <label for="dz-price">Цена в DARK Coins</label>
+      <input id="dz-price" name="price" type="number" min="0" max="<%= D.MAX_PRICE %>" step="1" value="<%= v('price', '0') %>" />
+      <small class="muted">0 — бесплатно. С продажи вы получаете <%= Math.round(D.AUTHOR_SHARE * 100) %>% цены. Владельцы Support Pack+ берут дизайны бесплатно — за каждого такого платформа платит вам <%= Math.round(D.PLUS_SHARE * 100) %>% цены (до <%= D.PLUS_MONTHLY %> дизайнов в месяц от одного человека).</small>
+      <small class="muted">Отправляя дизайн, вы подтверждаете, что сделали его сами и картинки в нём можно использовать. Что нельзя: чужие логотипы и бренды, оскорбления, 18+, нечитаемый текст.</small>
+      <button class="btn" type="submit"<%= kind === 'bot' && !servers.length ? ' disabled' : '' %>>Отправить на проверку</button>
+    </form>
+    <%- include('../partials/site-footer') %>
+  </main>
+  <script src="/js/designs.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script>
+</body>
+</html>

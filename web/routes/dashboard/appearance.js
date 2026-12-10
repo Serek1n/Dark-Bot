@@ -25,7 +25,10 @@ for (const [page, part] of Object.entries(TABS)) {
       guild, settings, look: ap().read(settings), v2: ap().v2(settings), AP: ap(), keys: keys(), page, part, active: page,
       brand: mc.read(settings, 'brand'), polls: mc.read(settings, 'polls'),
       features: require('../../../bot/utils/features'),
-      voiceSections: part === 'community' ? require('../../../bot/modules/voiceRoom').SECTIONS : null
+      voiceSections: part === 'community' ? require('../../../bot/modules/voiceRoom').SECTIONS : null,
+      // the bot designs of the gallery this person has (bot/modules/designs.js): put on the server in one click
+      gallery: part === 'palette' ? await require('../../../bot/modules/designs').library(req.user?.id, 'bot').catch(() => []) : null,
+      query: { design: req.query.design === '1', err: req.query.err ? String(req.query.err) : '' }
     });
   });
 
@@ -53,6 +56,25 @@ for (const [page, part] of Object.entries(TABS)) {
     res.redirect(saved(guildId, page, flag));
   });
 }
+// a design of the gallery (bot/modules/designs.js) put on this server: from the design's page or from «Дизайны из галереи»
+router.post('/:guildId/appearance/design', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const D = require('../../../bot/modules/designs');
+  const back = /^\/designs\/\d{1,10}$/.test(String(req.body.back || '')) ? String(req.body.back) : `/dashboard/${guildId}/appearance`;
+  const sep = back.includes('?') ? '&' : '?';
+  try {
+    const settings = await getSettings(guildId);
+    await D.installOnServer(req.user.id, req.body.designId, settings);
+    try { require('../../../bot/modules/branding').forget(guildId); } catch { /* the bot is not in this process */ }
+    if (wantsJson(req)) return res.json({ ok: true });
+    res.redirect(back.startsWith('/designs/') ? `${back}?installed=${guildId}#use` : saved(guildId, 'appearance', 'design'));
+  } catch (err) {
+    const msg = err instanceof D.DesignError ? err.message : 'Не получилось поставить дизайн.';
+    if (wantsJson(req)) return res.status(400).json({ ok: false, error: msg });
+    res.redirect(`${back}${sep}err=${encodeURIComponent(msg)}`);
+  }
+});
+
 for (const [old, to] of Object.entries(OLD)) {
   router.get(`/:guildId/${old}`, ensureGuildAccess, (req, res) => res.redirect(301, `/dashboard/${req.params.guildId}/${to}`));
 }

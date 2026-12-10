@@ -10,7 +10,7 @@
     </header>
     <% const fmt = (n) => fmtNum(Number(n || 0));
        const when = (d) => fmtDate(d, 'num');
-       const KIND = { grant: 'Начисление', revoke: 'Списание', promo: 'Продвижение', daily: 'Ежедневный бонус', vote: 'Голос в каталоге', join: 'Вход из каталога', quest: 'Задание', top: 'Топ недели', purchase: 'Покупка', refund: 'Возврат', sp: 'Support Pack', sptag: 'Ставка на SP-тег', sptagback: 'Возврат ставки за SP-тег', adbuy: 'Реклама: вход', adhost: 'Обмен рекламой', adrefund: 'Возврат за рекламу' };
+       const KIND = { grant: 'Начисление', revoke: 'Списание', promo: 'Продвижение', daily: 'Ежедневный бонус', vote: 'Голос в каталоге', join: 'Вход из каталога', quest: 'Задание', top: 'Топ недели', purchase: 'Покупка', refund: 'Возврат', sp: 'Support Pack', sptag: 'Ставка на SP-тег', sptagback: 'Возврат ставки за SP-тег', adbuy: 'Реклама: вход', adhost: 'Обмен рекламой', adrefund: 'Возврат за рекламу', design: 'Покупка дизайна', designsale: 'Продажа дизайна', designplus: 'Дизайн с Support Pack+' };
        const PST = { pending: 'ожидает', paid: 'зачислено', cancelled: 'отменено', held: 'на проверке' };
        const OST = { created: 'не оплачен', paid: 'оплачен', refunded: 'возвращён' }; %>
     <% if (error) { %><%- include('../partials/flash', { head: 'Не получилось:', text: error, error: true, param: 'err' }) %><% } %>
