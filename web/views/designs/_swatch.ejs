@@ -1,6 +1,8 @@
-<%# A panel theme drawn with its own colours (checked #rrggbb only): a tiny page with a menu, a card, a text and a button. %>
-<% const c = locals.colors || {}; %>
-<div class="dz-swatch" style="background:<%= c.ink %>;border-color:<%= c.hairline %>" aria-hidden="true">
+<%# A panel theme drawn with its own colours (checked #rrggbb only): a tiny page with a menu, a card, a text and a button; its background picture (gallery files only) behind them. %>
+<% const c = locals.colors || {};
+   const m = c.media || {}; const pic = (u) => (typeof u === 'string' && /^\/designs\/media\/[a-f0-9]{20}\.(webp|gif)$/.test(u)) ? u : null;
+   const bg = pic(m.bg); const dim = Math.min(90, Math.max(0, Number(m.dim) || 0)); %>
+<div class="dz-swatch<%= bg ? ' dz-sw-pic' : '' %>" style="background:<%= c.ink %>;border-color:<%= c.hairline %><% if (bg) { %>;background-image:linear-gradient(color-mix(in srgb, <%= c.ink %> <%= dim %>%, transparent), color-mix(in srgb, <%= c.ink %> <%= dim %>%, transparent)),url(<%= bg %>)<% } %>" aria-hidden="true">
   <span class="dz-sw-rail" style="background:<%= c.rail %>"><i style="background:<%= c.ember %>"></i><i style="background:<%= c.fog %>"></i><i style="background:<%= c.fog %>"></i></span>
   <span class="dz-sw-card" style="background:<%= c.panel %>;border-color:<%= c.hairline %>">
     <b style="color:<%= c.paper %>">Аа</b><small style="color:<%= c.fog %>">текст</small>

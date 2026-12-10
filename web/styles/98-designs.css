@@ -25,6 +25,8 @@
 
 /* a panel theme drawn with its own colours */
 .dz-swatch { display: flex; gap: 10px; padding: 12px; min-height: 120px; border: 1px solid var(--hairline); border-radius: var(--r-container); }
+.dz-sw-pic { background-size: cover; background-position: center; }
+.dz-sw-pic .dz-sw-rail, .dz-sw-pic .dz-sw-card { opacity: .8; }
 .dz-sw-rail { display: flex; flex-direction: column; gap: 6px; flex: 0 0 22%; padding: 8px 6px; border-radius: var(--r-control); }
 .dz-sw-rail i { display: block; height: 6px; border-radius: var(--r-pill); }
 .dz-sw-rail i:first-child { width: 70%; }

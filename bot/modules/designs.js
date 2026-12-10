@@ -270,8 +270,41 @@ const OFFICIAL = [
   { slug: 'dark-panel-forest', kind: 'panel', title: 'Хвоя', description: 'Тёмно-зелёная панель с мятным акцентом — мягче для глаз ночью.',
     data: { ink: '#0b120e', rail: '#0f1813', panel: '#131d17', raised: '#1a271f', hairline: '#25372c', paper: '#e9f2ec', fog: '#9fb5a7', ember: '#5cc98f' } },
   { slug: 'dark-panel-ember', kind: 'panel', title: 'Угли', description: 'Почти чёрная панель с тёплым янтарным акцентом.',
-    data: { ink: '#100d0b', rail: '#15110e', panel: '#1b1612', raised: '#241d18', hairline: '#352a22', paper: '#f4ece4', fog: '#b9a99b', ember: '#f0a35e' } }
+    data: { ink: '#100d0b', rail: '#15110e', panel: '#1b1612', raised: '#241d18', hairline: '#352a22', paper: '#f4ece4', fog: '#b9a99b', ember: '#f0a35e' } },
+  // examples with pictures and animation (assets/designs, drawn by scripts/design-assets.js)
+  { slug: 'dark-aurora', kind: 'bot', title: 'Северное сияние', description: 'Живое сияние переливается за карточками — они приходят в Discord анимированными. Мятный акцент и круглые аватары.',
+    data: { theme: 'ocean', accent: '#5ce0b8', palette: {}, card: { radius: 'soft', avatarShape: 'circle', barStyle: 'gradient', bgImageUrl: 'asset:aurora.gif', bgDim: 30, bgBlur: 0, watermark: false },
+      headlines: { levelUp: 'НОВАЯ ВЫСОТА', welcome: 'ПОД СЕВЕРНЫМ НЕБОМ', leave: 'ДО НОВЫХ СИЯНИЙ' }, formats: { levelUp: 'classic', welcome: 'classic' }, modColors: {} } },
+  { slug: 'dark-synthwave', kind: 'bot', title: 'Синтвейв', description: 'Неоновая сетка бежит к полосатому солнцу. Анимированные широкие карточки — для игровых и музыкальных серверов.',
+    data: { theme: 'neon', accent: '#ff5fae', palette: {}, card: { radius: 'sharp', avatarShape: 'hexagon', barStyle: 'segmented', bgImageUrl: 'asset:synth.gif', bgDim: 25, bgBlur: 0, watermark: false },
+      headlines: { levelUp: 'LEVEL UP', welcome: 'НОВЫЙ ИГРОК', leave: 'GAME OVER' }, formats: { levelUp: 'wide', welcome: 'wide', leave: 'compact' }, modColors: { warn: '#ffcf5c', mute: '#3fd4c4', ban: '#ff4d6d' } } },
+  { slug: 'dark-cosmos', kind: 'bot', title: 'Космос', description: 'Мерцающие звёзды и туманность за карточками. Капсулы, круглые аватары, сиреневый акцент.',
+    data: { theme: 'violet', accent: '#b59cff', palette: {}, card: { radius: 'pill', avatarShape: 'circle', barStyle: 'gradient', bgImageUrl: 'asset:cosmos.gif', bgDim: 25, bgBlur: 0, watermark: false },
+      headlines: { levelUp: 'ЕЩЁ ОДНА ОРБИТА', welcome: 'НОВАЯ ЗВЕЗДА', leave: 'УЛЕТЕЛ К ДРУГИМ ЗВЁЗДАМ' }, formats: { levelUp: 'classic', welcome: 'classic' }, modColors: {} } },
+  { slug: 'dark-snowfall', kind: 'bot', title: 'Снегопад', description: 'Морозные узоры на фоне и снег, который идёт поверх карточки — пример декорации с «убрать чёрный фон».',
+    data: { theme: 'ocean', accent: '#9fd8ff', palette: {}, card: { radius: 'soft', avatarShape: 'rounded', barStyle: 'solid', bgImageUrl: 'asset:frost.webp', bgDim: 35, bgBlur: 0, watermark: false, decorUrl: 'asset:snow.gif', decorOpacity: 90, decorKey: true },
+      headlines: { levelUp: 'НОВЫЙ УРОВЕНЬ', welcome: 'ЗАХОДИ ГРЕТЬСЯ', leave: 'ДО ВЕСНЫ' }, formats: { levelUp: 'classic', welcome: 'classic' }, modColors: {} } },
+  { slug: 'dark-campfire', kind: 'bot', title: 'Костёр', description: 'Искры поднимаются над тёмной карточкой. Тёплый оранжевый акцент — для уютных и ламповых серверов.',
+    data: { theme: 'crimson', accent: '#ff8a3d', palette: {}, card: { radius: 'soft', avatarShape: 'rounded', barStyle: 'gradient', bgDim: 45, bgBlur: 0, watermark: false, decorUrl: 'asset:embers.gif', decorOpacity: 100, decorKey: true },
+      headlines: { levelUp: 'РАЗГОРАЕТСЯ!', welcome: 'К КОСТРУ!', leave: 'ОГОНЁК ПОГАС' }, formats: { levelUp: 'classic', welcome: 'compact', leave: 'compact' }, modColors: { warn: '#ffb347', mute: '#c9a0ff', ban: '#ff5a4f' } } },
+  { slug: 'dark-panel-cosmos', kind: 'panel', title: 'Космос', description: 'Вся панель — на фоне мерцающих звёзд, карточки полупрозрачные. В верхней панели и меню — тоже космос.',
+    data: { ink: '#07061a', rail: '#0d0b24', panel: '#13102e', raised: '#1b1740', hairline: '#2a2552', paper: '#eeeaff', fog: '#aaa3d0', ember: '#b59cff',
+      media: { bg: 'asset:cosmos.gif', dim: 35, blur: 0, glass: 30, top: 'asset:cosmos.gif', topDim: 55 } } },
+  { slug: 'dark-panel-aurora', kind: 'panel', title: 'Северное сияние', description: 'Сияние переливается за панелью, слегка размытое; стеклянные карточки и мятный акцент.',
+    data: { ink: '#06101a', rail: '#0a1722', panel: '#0f1e2b', raised: '#15293a', hairline: '#21384b', paper: '#e8f4f6', fog: '#9db8c2', ember: '#5ce0b8',
+      media: { bg: 'asset:aurora.gif', dim: 45, blur: 2, glass: 35 } } },
+  { slug: 'dark-panel-dusk', kind: 'panel', title: 'Сумерки', description: 'Закат над холмами за панелью и в меню. Тёплый персиковый акцент, спокойная картинка без анимации.',
+    data: { ink: '#120a14', rail: '#180e1b', panel: '#1f1322', raised: '#2a1a2e', hairline: '#3a2640', paper: '#f7ece8', fog: '#c3a9b4', ember: '#ff9c6b',
+      media: { bg: 'asset:dusk.webp', dim: 40, blur: 0, glass: 30, top: 'asset:dusk.webp', topDim: 60 } } }
 ];
+
+// 'asset:<file>' in the data of an official design: a picture of assets/designs, put into the gallery's storage
+async function withAssets(v) {
+  if (typeof v === 'string' && v.startsWith('asset:')) return require('./designMedia').importAsset(v.slice(6));
+  if (Array.isArray(v)) return Promise.all(v.map(withAssets));
+  if (v && typeof v === 'object') { const o = {}; for (const [k, x] of Object.entries(v)) o[k] = await withAssets(x); return o; }
+  return v;
+}
 
 let seeded = null;
 /** Makes sure the designs of Dark are in the table (once per process; a changed one in the code is updated). */
@@ -279,7 +312,8 @@ function ensureOfficial() {
   seeded = seeded || (async () => {
     const { Design } = db();
     for (const o of OFFICIAL) {
-      const data = JSON.stringify(o.kind === 'bot' ? cleanBot(o.data) : cleanPanel(o.data).data);
+      const raw = await withAssets(o.data);
+      const data = JSON.stringify(o.kind === 'bot' ? cleanBot(raw) : cleanPanel(raw).data);
       const row = await Design.findOne({ where: { slug: o.slug } });
       if (!row) await Design.create({ slug: o.slug, official: true, authorId: null, kind: o.kind, title: o.title, description: o.description, data, price: 0, status: 'published', reviewedAt: new Date() });
       else if (row.data !== data || row.title !== o.title || row.description !== o.description) await row.update({ data, title: o.title, description: o.description });
@@ -394,9 +428,9 @@ async function submit(authorId, { kind, title, description, price, data }) {
     if (Object.keys(r.errors).length) { const e = new DesignError(Object.values(r.errors)[0]); e.fieldErrors = r.errors; throw e; }
     clean = r.data;
   }
-  // a gallery file in a design must be the author's own upload (not one from a design they took)
+  // a gallery file in a design must be the author's own upload or a picture of Dark's designs (not one from a design they took)
   const M = require('./designMedia');
-  for (const u of mediaOf(kind, clean)) if (M.isLocal(u) && !(await M.owns(id, u))) throw new DesignError('В дизайне можно использовать только свои загруженные файлы.');
+  for (const u of mediaOf(kind, clean)) if (M.isLocal(u) && !(await M.owns(id, u)) && !(await M.isDark(u))) throw new DesignError('В дизайне можно использовать только свои загруженные файлы или картинки дизайнов Dark.');
   const waiting = await db().Design.count({ where: { authorId: id, status: 'pending' } });
   if (waiting >= MAX_PENDING) throw new DesignError(`На проверке уже ${MAX_PENDING} ваших дизайнов — дождитесь решения.`);
   return db().Design.create({ authorId: id, kind, title: t, description: text(description, 500) || null, price: p, data: JSON.stringify(clean), status: 'pending' });

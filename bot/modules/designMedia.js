@@ -185,6 +185,33 @@ async function dropFileIfOrphan(hash, ext) {
   if (!left) await fs.promises.unlink(path.join(DIR, `${hash}.${ext}`)).catch(() => {});
 }
 
+// ---- the pictures of Dark's own designs (assets/designs, drawn by scripts/design-assets.js) ----
+const ASSETS = path.join(__dirname, '..', '..', 'assets', 'designs');
+/** Puts an asset into the storage (once) and returns its address; the row has no owner and source «dark». */
+async function importAsset(name) {
+  if (!/^[a-z0-9-]+\.(gif|webp)$/.test(name)) throw new Error('bad asset name ' + name);
+  const buf = await fs.promises.readFile(path.join(ASSETS, name));
+  const ext = name.endsWith('.gif') ? 'gif' : 'webp';
+  const hash = crypto.createHash('sha256').update(buf).digest('hex').slice(0, 20);
+  await fs.promises.mkdir(DIR, { recursive: true });
+  const file = path.join(DIR, `${hash}.${ext}`);
+  if (!fs.existsSync(file)) await fs.promises.writeFile(file, buf);
+  const row = await db().DesignMedia.findOne({ where: { hash, ownerId: null, source: 'dark' } });
+  if (!row) {
+    let width = 0; let height = 0; let frames = 1;
+    if (ext === 'gif') { ({ width, height } = gifSize(buf)); frames = Math.max(2, Math.round(require('./cardMotion').gifDuration(buf) * 12)); } else {
+      const img = await require('@napi-rs/canvas').loadImage(buf); width = img.width; height = img.height;
+    }
+    await db().DesignMedia.create({ hash, ext, ownerId: null, bytes: buf.length, width, height, frames, source: 'dark' });
+  }
+  return `/designs/media/${hash}.${ext}`;
+}
+/** A file of Dark's designs: anyone may use it in their own design. */
+async function isDark(url) {
+  const hash = hashOf(url);
+  return Boolean(hash && (await db().DesignMedia.findOne({ where: { hash, ownerId: null, source: 'dark' }, attributes: ['id'] })));
+}
+
 /** «Мои данные» → delete: files nobody uses are deleted; the used ones stay without an owner. Returns { deleted, kept }. */
 async function eraseOwner(userId) {
   const rows = await db().DesignMedia.findAll({ where: { ownerId: String(userId) } });
@@ -192,8 +219,9 @@ async function eraseOwner(userId) {
   for (const r of rows) {
     const used = await usedBy(r.hash);
     if (used.designs.length || used.servers) {
-      await db().DesignMedia.destroy({ where: { hash: r.hash, ownerId: null } }); // one ownerless row per file
-      await r.update({ ownerId: null }); kept++;
+      // one ownerless row per file is enough (it may be Dark's own): the file stays
+      if (await db().DesignMedia.findOne({ where: { hash: r.hash, ownerId: null }, attributes: ['id'] })) await r.destroy(); else await r.update({ ownerId: null });
+      kept++;
     } else { await r.destroy(); await dropFileIfOrphan(r.hash, r.ext); deleted++; }
   }
   return { deleted, kept };
@@ -201,6 +229,6 @@ async function eraseOwner(userId) {
 
 module.exports = {
   DIR, LOCAL, MAX_UPLOAD, MAX_GIF, MAX_FILES, MAX_TOTAL, MAX_SECONDS, MediaError,
-  isLocal, fileOf, isAnimated, hashOf, urlOf, sniff, ffmpeg, toGif, usage, list, owns, usedBy, remove, eraseOwner,
+  isLocal, fileOf, isAnimated, hashOf, urlOf, sniff, ffmpeg, toGif, usage, list, owns, usedBy, remove, eraseOwner, importAsset, isDark,
   store: (...a) => require('../utils/renderQueue').run(() => store(...a))
 };

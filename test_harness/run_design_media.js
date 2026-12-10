@@ -97,6 +97,26 @@ const ONE = make('one.gif', ['-f', 'lavfi', '-i', 'color=c=red:size=64x64', '-fr
     eq(A.imageUrl(anim.url), anim.url, 'a gallery file is a picture address'); eq(A.imageUrl('/designs/media/../../etc/passwd'), null, 'nothing else local');
   });
 
+  await test('Dark\'s designs: their pictures come from assets/designs once, without an owner; anyone may reuse them', async () => {
+    await fails(() => M.importAsset('../secret.gif'), /bad asset/);
+    const url = await M.importAsset('frost.webp'); const again = await M.importAsset('frost.webp');
+    eq(again, url, 'one address'); assert(M.isLocal(url), 'a gallery file');
+    eq(await db.DesignMedia.count({ where: { hash: M.hashOf(url) } }), 1, 'one row');
+    assert(await M.isDark(url), 'Dark\'s'); assert(!(await M.isDark(pic.url)), 'a person\'s file is not');
+    const gif = await M.importAsset('snow.gif'); assert(M.isAnimated(gif), 'animated');
+    const data = D.botFromForm({ theme: 'frost', card_bgImageUrl: url, card_decorUrl: gif, card_decorKey: '1' });
+    const d = await D.submit(OTHER, { kind: 'bot', title: 'Мой снегопад', price: 0, data });
+    eq(D.dataOf(d).card.decorUrl, gif, 'reused in a person\'s design');
+    await D.ensureOfficial();
+    const snow = await db.Design.findOne({ where: { slug: 'dark-snowfall' } });
+    eq(D.dataOf(snow).card.bgImageUrl, url, 'the official design holds the same file');
+    for (const s of ['dark-aurora', 'dark-synthwave', 'dark-cosmos', 'dark-campfire', 'dark-panel-cosmos', 'dark-panel-aurora', 'dark-panel-dusk']) {
+      const r = await db.Design.findOne({ where: { slug: s } }); assert(r, s);
+      for (const u of D.mediaOf(r.kind, D.dataOf(r))) assert(await M.isDark(u), s + ' ' + u);
+      assert(D.mediaOf(r.kind, D.dataOf(r)).length > 0, s + ' has pictures');
+    }
+  });
+
   await test('cards: a GIF background or decoration makes a GIF (rounded, at 1×); the mini-games and /top stay a picture', async () => {
     const look = A.read({ appearance: JSON.stringify({ theme: 'neon', cardStyle: { bgImageUrl: anim.url, bgDim: 30, bgBlur: 2 } }) });
     const C = A.palette(look);

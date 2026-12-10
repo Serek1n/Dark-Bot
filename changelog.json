@@ -1,5 +1,34 @@
 [
  {
+  "bot": "3.63.0",
+  "panel": "3.88.0",
+  "date": "2026-12-10",
+  "botChanges": [
+   "8 новых готовых дизайнов Dark, все бесплатные и с картинками.",
+   "Анимированные: «Северное сияние», «Синтвейв», «Космос», «Костёр».",
+   "«Снегопад»: морозный фон и снег поверх карточки — пример декорации.",
+   "Картинки дизайнов Dark можно брать в свои дизайны."
+  ],
+  "panelChanges": [
+   "Темы панели с фоном: «Космос», «Северное сияние», «Сумерки».",
+   "В галерее превью темы показывает её фоновую картинку.",
+   "Готовые дизайны — образцы: откройте, возьмите или повторите в редакторе."
+  ],
+  "en": {
+   "botChanges": [
+    "8 new ready designs by Dark, all free and with pictures.",
+    "Animated: “Northern lights”, “Synthwave”, “Cosmos”, “Campfire”.",
+    "“Snowfall”: a frosty background and snow over the card — a decoration example.",
+    "Pictures of Dark's designs can be used in your own designs."
+   ],
+   "panelChanges": [
+    "Panel themes with a background: “Cosmos”, “Northern lights”, “Dusk”.",
+    "In the gallery a theme's preview shows its background picture.",
+    "Ready designs are samples: open, take or repeat them in the editor."
+   ]
+  }
+ },
+ {
   "bot": "3.62.0",
   "panel": "3.87.0",
   "date": "2026-12-10",

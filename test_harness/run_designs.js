@@ -37,7 +37,7 @@ fs.mkdirSync('./data', { recursive: true });
   await test('Dark\'s designs: four looks of the bot and two panel themes, published, free, seeded once', async () => {
     await D.ensureOfficial(); await D.ensureOfficial();
     const rows = await db.Design.findAll({ where: { official: true } });
-    eq(rows.length, 6, 'six'); eq(rows.filter((r) => r.kind === 'bot').length, 4, 'four bot looks');
+    eq(rows.length, 14, 'fourteen'); eq(rows.filter((r) => r.kind === 'bot').length, 9, 'nine bot looks');
     assert(rows.every((r) => r.status === 'published' && r.price === 0 && !r.authorId), 'published and free');
     for (const r of rows.filter((x) => x.kind === 'panel')) eq(Object.keys(D.cleanPanel(D.dataOf(r)).errors).length, 0, 'readable ' + r.slug);
   });
@@ -191,7 +191,7 @@ fs.mkdirSync('./data', { recursive: true });
   });
 
   await test('pages: the gallery, a design, its pictures, «Мои дизайны», the new form, the queue, the 307 install, rights', async () => {
-    const pub = await D.submit(BUYER, { kind: 'panel', title: 'Северное сияние', price: 120, data: panel({ ember: '#6fd3ff' }) });
+    const pub = await D.submit(BUYER, { kind: 'panel', title: 'Полярная ночь', price: 120, data: panel({ ember: '#6fd3ff' }) });
     const express = require('express'); const app = express();
     app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views'));
     app.use(express.urlencoded({ extended: true }));
@@ -207,7 +207,7 @@ fs.mkdirSync('./data', { recursive: true });
     try {
       let r = await get('/designs'); let html = await r.text();
       eq(r.status, 200, 'gallery for a guest');
-      assert(/Галерея дизайнов/.test(html) && /Полночь/.test(html) && !/Северное сияние/.test(html), 'published only');
+      assert(/Галерея дизайнов/.test(html) && /Полночь/.test(html) && !/Полярная ночь/.test(html), 'published only');
       html = await (await get('/designs?kind=panel&price=free')).text();
       assert(/Хвоя/.test(html) && !/Полночь/.test(html), 'filters');
       const mid = await db.Design.findOne({ where: { slug: 'dark-midnight' } });
@@ -233,7 +233,7 @@ fs.mkdirSync('./data', { recursive: true });
       const made = await db.Design.findOne({ where: { title: 'Своими руками' } });
       eq(D.dataOf(made).headlines.welcome, 'ПРИВЕТ', 'saved from the fields'); eq(D.dataOf(made).theme, 'crimson', 'theme saved');
       html = await (await get('/designs/mine')).text();
-      assert(/Розовый вечер/.test(html) && /Северное сияние/.test(html), 'mine: taken and made');
+      assert(/Розовый вечер/.test(html) && /Полярная ночь/.test(html), 'mine: taken and made');
       r = await post(`/designs/${mid.id}/install`, { guildId: G, designId: String(mid.id), back: `/designs/${mid.id}` });
       eq(r.status, 307, '307'); eq(r.headers.get('location'), `/dashboard/${G}/appearance/design`, 'to the server\'s panel');
       r = await post(`/dashboard/${G}/appearance/design`, { designId: String(mid.id), back: `/designs/${mid.id}` });
