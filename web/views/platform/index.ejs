@@ -6,6 +6,7 @@
     <%- include('../partials/page-tools') %>
     <header class="cm-hero"><div><h1>Платформа DARK</h1><p class="page-intro">Только для владельцев платформы: модерация каталога, DARK Coins, платежи и цены.</p></div><a class="btn btn-secondary" href="/communities">Каталог</a></header>
     <% const fmt = (n) => fmtNum(Number(n || 0)); const name = (id) => (id ? (users[id] || { name: id }).name : '—');
+       const who = (id) => { const k = String(id || ''); return k.startsWith('g') ? (serverNames[k] ? 'Сервер «' + serverNames[k] + '»' : 'Сервер ' + k.slice(1)) : name(id); };
        const when = (d) => fmtDate(d, 'numYear');
        const KIND = { grant: 'Начисление', revoke: 'Списание', promo: 'Продвижение', daily: 'Ежедневный бонус', vote: 'Голос', join: 'Вход из каталога', quest: 'Задание', top: 'Топ недели', purchase: 'Покупка', refund: 'Возврат', sp: 'Support Pack', sptag: 'Ставка на SP-тег', sptagback: 'Возврат ставки за SP-тег', adbuy: 'Реклама: вход', adhost: 'Обмен рекламой', adrefund: 'Возврат за рекламу' };
        const DONE = { 'paycheck-paid': 'Platega подтвердила оплату — монеты зачислены.', paycheck: 'Статус заказа сверен с Platega.', review: 'Решение по отзыву применено.', coins: 'Операция проведена.', dup: 'Эта операция уже была проведена — повтор ничего не изменил.', settings: 'Настройки сохранены.', pending: 'Решение по начислению принято.', frozen: 'Состояние кошелька изменено.', sp: 'Support Pack продлён.', sptag: 'Решение по SP-тегу сохранено.', moderated: 'Решение сохранено.', report: 'Жалоба закрыта.' };
@@ -110,7 +111,7 @@
           <h2>Начисления на проверке <span class="pf-count"><%= held.length %></span></h2>
           <div class="pf-rows"><% held.forEach((p) => { %>
             <div class="pf-row">
-              <div class="pf-row-main"><b><span class="pf-plus">+<%= fmt(p.amount) %></span> · <%= KIND[p.kind] || p.kind %></b><small class="muted"><%= p.wallet.startsWith('g') ? 'сервер ' + p.wallet.slice(1) : name(p.wallet) %> · <%= p.status === 'held' ? 'на проверке: ' + (p.reason || '') : 'ожидает до ' + when(p.payAt) %></small></div>
+              <div class="pf-row-main"><b><span class="pf-plus">+<%= fmt(p.amount) %></span> · <%= KIND[p.kind] || p.kind %></b><small class="muted"><%= who(p.wallet) %> · <%= p.status === 'held' ? 'на проверке: ' + (p.reason || '') : 'ожидает до ' + when(p.payAt) %></small></div>
               <span class="pf-btns"><form method="post" action="/platform/pending/<%= p.id %>"><input type="hidden" name="approve" value="1" /><button class="btn" type="submit">Выдать</button></form><form method="post" action="/platform/pending/<%= p.id %>"><input type="hidden" name="approve" value="0" /><button class="btn btn-secondary pf-danger" type="submit">Отменить</button></form></span>
             </div>
           <% }) %></div>
@@ -184,7 +185,7 @@
           </form>
           <% if (userId) { %>
             <div class="pf-wallet<%= frozen ? ' frozen' : '' %>">
-              <span class="pf-wallet-who"><%= userId.startsWith('g') ? 'Сервер ' + userId.slice(1) : name(userId) %><% if (frozen) { %> · <span class="pf-frozen">заморожен</span><% } %></span>
+              <span class="pf-wallet-who"><%= who(userId) %><% if (frozen) { %> · <span class="pf-frozen">заморожен</span><% } %></span>
               <b class="pf-wallet-sum"><%= fmt(balance) %></b>
               <span class="muted">DARK Coins</span>
             </div>
@@ -203,11 +204,12 @@
               <span class="muted"><%= frozen ? 'Кошелёк заморожен: награды отменяются, тратить нельзя.' : 'Заморозка: награды отменяются, тратить нельзя.' %></span>
               <button class="btn <%= frozen ? 'btn-secondary' : 'btn-danger' %>" type="submit"><%= frozen ? 'Разморозить' : 'Заморозить' %></button>
             </form>
-            <% if (spStatus) { const spDay = (d) => fmtDate(d, 'date'); %>
+            <% if (spStatus) { const spDay = (d) => fmtDate(d, 'date');
+               const spText = 'Support Pack: ' + (spStatus.active ? 'действует до ' + spDay(spStatus.until) : (spStatus.alumni ? 'Support Alumni, закончился ' + spDay(spStatus.until) : 'нет')) + (spStatus.plus ? '; Support Pack+ до ' + spDay(spStatus.plusUntil) : ''); %>
               <form method="post" action="/platform/support" class="pf-freeze pf-sp">
                 <input type="hidden" name="userId" value="<%= userId %>" />
-                <span class="muted">Support Pack: <%= spStatus.active ? 'действует до ' + spDay(spStatus.until) : (spStatus.alumni ? 'Support Alumni, закончился ' + spDay(spStatus.until) : 'нет') %><%= spStatus.plus ? '; Support Pack+ до ' + spDay(spStatus.plusUntil) : '' %>.</span>
-                <span class="pf-find-row"><input type="number" name="months" min="1" max="24" value="1" aria-label="Месяцев" /><select name="plus" aria-label="Уровень"><option value="0">Support Pack</option><option value="1">Support Pack+</option></select><button class="btn btn-secondary" type="submit">Подарить месяцы</button></span>
+                <span class="muted"><%= spText.endsWith('.') ? spText : spText + '.' %></span>
+                <span class="pf-find-row pf-sp-row"><input type="number" name="months" min="1" max="24" value="1" aria-label="Месяцев" /><select name="plus" aria-label="Уровень"><option value="0">Support Pack</option><option value="1">Support Pack+</option></select><button class="btn btn-secondary" type="submit">Подарить месяцы</button></span>
               </form>
             <% } %>
           <% } else { %>
@@ -217,16 +219,16 @@
         <div class="card">
           <h2>Самые большие балансы</h2>
           <% if (!top.length) { %><%- include('../partials/empty-state', { text: 'Пока ни у кого нет DARK Coins.', compact: true }) %><% } else { const max = Math.max(1, ...top.map((w) => Number(w.balance) || 0)); %>
-            <ol class="pf-top"><% top.forEach((w, i) => { %><li><a href="/platform?tab=coins&amp;user=<%= w.userId %>"><span class="pf-top-n"><%= i + 1 %></span><span class="pf-top-who"><%= String(w.userId).startsWith('g') ? 'Сервер ' + String(w.userId).slice(1) : name(w.userId) %></span><b><%= fmt(w.balance) %></b><span class="pf-top-bar" aria-hidden="true"><i style="width:<%= Math.max(2, Math.round((Number(w.balance) || 0) / max * 100)) %>%"></i></span></a></li><% }) %></ol>
+            <ol class="pf-top"><% top.forEach((w, i) => { %><li><a href="/platform?tab=coins&amp;user=<%= w.userId %>"><span class="pf-top-n"><%= i + 1 %></span><span class="pf-top-who"><%= who(w.userId) %></span><b><%= fmt(w.balance) %></b><span class="pf-top-bar" aria-hidden="true"><i style="width:<%= Math.max(2, Math.round((Number(w.balance) || 0) / max * 100)) %>%"></i></span></a></li><% }) %></ol>
           <% } %>
         </div>
       </div>
       <div class="card">
-        <h2>Журнал DARK Coins<%= userId ? ' · ' + name(userId) : '' %></h2>
+        <h2>Журнал DARK Coins<%= userId ? ' · ' + who(userId) : '' %></h2>
         <% if (!log.length) { %><%- include('../partials/empty-state', { text: 'Операций ещё не было.', compact: true }) %><% } else { %>
           <div class="table-scroll"><table class="pf-table">
             <thead><tr><th>№</th><th>Когда</th><th>Кому</th><th>Что</th><th class="num">Сумма</th><th class="num">Баланс после</th><th>Кто</th><th>Причина</th></tr></thead>
-            <tbody><% log.forEach((t) => { %><tr><td class="muted">#<%= t.id %></td><td class="nowrap"><%= when(t.createdAt) %></td><td class="nowrap"><%= String(t.userId || '').startsWith('g') ? 'сервер ' + t.userId.slice(1) : name(t.userId) %></td><td class="nowrap"><%= KIND[t.kind] || t.kind %></td><td class="num nowrap <%= t.amount > 0 ? 'pf-in' : 'pf-out' %>"><%= t.amount > 0 ? '+' : '' %><%= fmt(t.amount) %></td><td class="num nowrap"><%= fmt(t.balanceAfter) %></td><td class="nowrap"><%= name(t.actorId) %></td><td class="muted"><%= t.note || '' %></td></tr><% }) %></tbody>
+            <tbody><% log.forEach((t) => { %><tr><td class="muted">#<%= t.id %></td><td class="nowrap"><%= when(t.createdAt) %></td><td class="nowrap"><%= who(t.userId) %></td><td class="nowrap"><%= KIND[t.kind] || t.kind %></td><td class="num nowrap <%= t.amount > 0 ? 'pf-in' : 'pf-out' %>"><%= t.amount > 0 ? '+' : '' %><%= fmt(t.amount) %></td><td class="num nowrap"><%= fmt(t.balanceAfter) %></td><td class="nowrap"><%= name(t.actorId) %></td><td class="muted"><%= t.note || '' %></td></tr><% }) %></tbody>
           </table></div>
         <% } %>
       </div>

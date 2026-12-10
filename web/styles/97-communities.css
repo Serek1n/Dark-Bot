@@ -468,6 +468,11 @@ html.lb-lock { overflow: hidden; }
 .pf-find-row { display: flex; gap: 8px; }
 .pf-find-row input { flex: 1; min-width: 0; margin: 0; }
 .pf-find small { font-size: var(--fs-12); }
+/* gift months: a short number box, the tier list takes the rest, the button keeps one line; wraps on a phone */
+.pf-sp-row { flex: 1 1 100%; flex-wrap: wrap; align-items: stretch; }
+.pf-sp-row input { flex: 0 0 88px; }
+.pf-sp-row select { flex: 1 1 160px; min-width: 0; margin: 0; }
+.pf-sp-row .btn { white-space: nowrap; }
 .pf-bad { color: var(--danger); font-size: var(--fs-13); }
 .pf-seg { display: inline-flex; align-self: flex-start; padding: 2px; border-radius: var(--r-10); background: var(--panel-raised); border: 1px solid var(--hairline); }
 .pf-seg label { position: relative; margin: 0; cursor: pointer; }

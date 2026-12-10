@@ -1,6 +1,25 @@
 [
  {
   "bot": "3.58.1",
+  "panel": "3.84.2",
+  "date": "2026-12-10",
+  "botChanges": [],
+  "panelChanges": [
+   "«Платформа DARK» → DARK Coins: «Подарить месяцы» в один ряд, поле месяцев видно.",
+   "Кошельки серверов подписаны названием из каталога, а не только ID.",
+   "Строка Support Pack больше не кончается двумя точками («г..»)."
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "«DARK Platform» → DARK Coins: «Gift months» in one row, the months box is visible.",
+    "Server wallets are labelled with the catalog name, not only the ID.",
+    "The Support Pack line no longer ends with two dots."
+   ]
+  }
+ },
+ {
+  "bot": "3.58.1",
   "panel": "3.84.1",
   "date": "2026-12-10",
   "botChanges": [
