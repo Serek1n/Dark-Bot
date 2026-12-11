@@ -203,6 +203,17 @@ const isPng = (b) => Buffer.isBuffer(b) && b.slice(1, 4).toString() === 'PNG';
     eq(D.cleanPanel({ ...base, ember2: '#2a3cff', shape: { buttons: 'gradient' } }).errors.ember2 !== undefined, true, 'the text of gradient buttons must read');
     eq(D.cleanPanel({ ...base, fontHead: 'manrope' }).data.fontHead, undefined, 'the same font as the text — no font of its own');
     eq(JSON.stringify(D.cleanPanel(D.panelFromForm(D.panelToForm(t.data))).data), JSON.stringify(t.data), 'the form and back');
+    // settings as tiles: rows by default, tiles or tiles for switches only, the tile choices are variables
+    eq(S.DEFAULTS.tiles, 'rows', 'rows unless chosen'); eq(S.clean({ tiles: 'rows', tileCols: 'auto' }), null, 'rows and auto are the panel');
+    const tiles = S.css({ tiles: 'tiles' }); const mixed = S.css({ tiles: 'mixed' });
+    assert(tiles.includes('.set-section{display:grid') && tiles.includes('.set-row:not(.stacked):not(.set-row-stack){grid-column:auto'), 'tiles: every row but the big ones');
+    assert(mixed.includes(':has(>.set-ctl :is(.mod-sw,input[type=checkbox])){grid-column:auto'), '«Вместе»: only switch rows become tiles');
+    assert(/@media \(max-width:560px\)/.test(tiles), 'one column on a phone');
+    assert(S.css({ tileCols: 'c4' }).includes('(100% - 3 * var(--tile-gap,12px)) / 4') && S.css({ tileLook: 'lit' }).includes('--tile-on-bd:var(--ember)'), 'columns and look are variables');
+    eq(S.css({ tileCols: 'c3', tileLook: 'accent', tileSize: 'large' }).includes('display:grid'), false, 'the tile choices alone leave rows as rows');
+    const tt = D.cleanPanel({ ...base, shape: { tiles: 'mixed', tileCols: 'c3', tileLook: 'lit', tileSize: 'compact' } });
+    eq(JSON.stringify(tt.data.shape), '{"tiles":"mixed","tileCols":"c3","tileLook":"lit","tileSize":"compact"}', 'a theme keeps the tile choices');
+    eq(JSON.stringify(D.cleanPanel(D.panelFromForm(D.panelToForm(tt.data))).data.shape), JSON.stringify(tt.data.shape), 'tiles: the form and back');
   });
 
   await test('examples of Dark: the new panel themes are valid and change the build, the new bot designs draw every card by a layout', async () => {

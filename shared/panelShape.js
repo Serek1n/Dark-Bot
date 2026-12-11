@@ -10,6 +10,31 @@ const WIDE = '@media (min-width: 1024px)';
 const BTN = `${P} .btn:not(.btn-secondary):not(.btn-danger):not(.btn-ghost)`;
 const H = `${P} :is(.page-header h1, .content > h1)`;
 
+// Settings as tiles. Every settings card of a page is `.set-section` with its `.set-row` straight inside (web/styles/99-layout.css):
+// the card becomes a grid, a row a tile; titles, notes, buttons, tables and rows with a big editor («stacked») stay across the
+// whole width. «Вместе» makes tiles only of the rows with a switch, the rest stay rows. The look of a tile comes from variables
+// the other choices («Колонки плиток», «Вид плиток», «Размер плиток») set, so they work in either mode.
+const SEC = `${P} .set-section`;
+const ROW = '.set-row:not(.stacked):not(.set-row-stack)';
+const SW = ':has(>.set-ctl :is(.mod-sw,input[type=checkbox]))';
+const tilesCss = (tile) => `${SEC}{display:grid;grid-template-columns:var(--tile-track,repeat(auto-fill,minmax(min(100%,240px),1fr)));column-gap:var(--tile-gap,12px);row-gap:0;align-items:stretch;padding-bottom:20px}` +
+  `${SEC}>*{grid-column:1/-1}` +
+  `${SEC}>.set-actions{margin-top:4px}` +
+  `${SEC}>${tile}{grid-column:auto;display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;gap:12px;min-height:var(--tile-h,0px);margin:calc(var(--tile-gap,12px) / 2) 0;padding:var(--tile-pad,16px);border:1px solid var(--tile-bd,var(--hairline));border-left:var(--tile-bl,1px solid var(--tile-bd,var(--hairline)));border-radius:var(--r-10);background:var(--tile-bg,color-mix(in srgb,var(--paper) 3%,transparent));box-shadow:var(--tile-shadow,none);transition:border-color .15s ease,background-color .15s ease}` +
+  `${SEC}>${tile} .set-ctl{justify-content:flex-start;flex-wrap:wrap}` +
+  `${SEC}>${tile} .set-ctl>:is(input[type=text],input[type=number],select,.fs,textarea){flex:1 1 100%;width:100%;text-align:left}` +
+  `${SEC}>${tile} .field-error{justify-self:start;text-align:left}` +
+  // a switch tile: the name on the left, the switch in the corner
+  `${SEC}>${tile}${SW}{flex-direction:row;align-items:flex-start}` +
+  `${SEC}>${tile}${SW} .set-text{flex:1}` +
+  `${SEC}>${tile}${SW} .set-ctl{flex:none;flex-wrap:nowrap}` +
+  `${SEC}>${tile}:has(input[type=checkbox]:checked){border-color:var(--tile-on-bd,var(--tile-bd,var(--hairline)));background:var(--tile-on-bg,var(--tile-bg,color-mix(in srgb,var(--paper) 3%,transparent)))}` +
+  // a row between tiles («Вместе») keeps its line on top only when a row stands above it
+  `${SEC}>${ROW}:not(${tile}){border-top:0}${SEC}>${ROW}:not(${tile})+${ROW}:not(${tile}){border-top:1px solid var(--hairline-soft)}` +
+  `@media (max-width:560px){${SEC}{grid-template-columns:minmax(0,1fr)}}`;
+// at most n columns, fewer where a tile would be narrower than 240px (a narrow page, the side menu open)
+const cols = (n) => `${P}{--tile-track:repeat(auto-fill,minmax(max(min(100%,240px),calc((100% - ${n - 1} * var(--tile-gap,12px)) / ${n})),1fr))}`;
+
 const OPTIONS = {
   nav: {
     title: 'Меню',
@@ -76,6 +101,41 @@ const OPTIONS = {
     options: {
       normal: { title: 'Как в панели', css: '' },
       wide: { title: 'На весь экран', css: `${P} .app-layout>.content,${P} .app-layout>.content.layout-form,${P} .app-layout>.content.layout-form.has-wide-card{max-width:1600px}` }
+    }
+  },
+  tiles: {
+    title: 'Настройки на страницах',
+    options: {
+      rows: { title: 'Строками — как в панели', css: '' },
+      tiles: { title: 'Плитками — каждая настройка отдельно', css: tilesCss(ROW) },
+      mixed: { title: 'Вместе — переключатели плитками, поля строками', css: tilesCss(ROW + SW) }
+    }
+  },
+  tileCols: {
+    title: 'Колонки плиток',
+    options: {
+      auto: { title: 'Сколько поместится', css: '' },
+      c2: { title: 'Две', css: cols(2) },
+      c3: { title: 'Три', css: cols(3) },
+      c4: { title: 'Четыре', css: cols(4) }
+    }
+  },
+  tileLook: {
+    title: 'Вид плиток',
+    options: {
+      default: { title: 'С тонкой рамкой', css: '' },
+      filled: { title: 'Залитые, без рамки', css: `${P}{--tile-bd:transparent;--tile-bg:color-mix(in srgb,var(--paper) 7%,transparent)}` },
+      accent: { title: 'Полоса акцента слева', css: `${P}{--tile-bl:3px solid var(--ember)}` },
+      lit: { title: 'Включённые подсвечены акцентом', css: `${P}{--tile-on-bd:var(--ember);--tile-on-bg:var(--ember-tint)}` },
+      brutal: { title: 'Жирная рамка и тень', css: `${P}{--tile-bd:var(--paper);--tile-shadow:4px 4px 0 var(--ember)}` }
+    }
+  },
+  tileSize: {
+    title: 'Размер плиток',
+    options: {
+      normal: { title: 'Обычные', css: '' },
+      compact: { title: 'Плотные — больше на экране', css: `${P}{--tile-pad:10px 12px;--tile-gap:8px}` },
+      large: { title: 'Крупные', css: `${P}{--tile-pad:22px;--tile-gap:16px;--tile-h:132px}` }
     }
   },
   pattern: {

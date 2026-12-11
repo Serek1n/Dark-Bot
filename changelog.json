@@ -1,6 +1,27 @@
 [
  {
   "bot": "3.67.0",
+  "panel": "3.93.0",
+  "date": "2026-12-11",
+  "botChanges": [],
+  "panelChanges": [
+   "Тема панели: настройки модулей строками, плитками или вместе — переключатели плитками.",
+   "Плитки настраиваются: колонки (2, 3, 4 или сколько влезет), вид и размер.",
+   "Вид плиток: рамка, заливка, полоса акцента, подсветка включённых, жирная рамка с тенью.",
+   "Мини-превью темы показывает настройки строками или плитками."
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "Panel theme: module settings in rows, as tiles, or together — switches as tiles.",
+    "Tiles are adjustable: columns (2, 3, 4 or as many as fit), look and size.",
+    "Tile look: border, fill, accent stripe, switched-on lit, bold border with a shadow.",
+    "The theme's mini preview shows settings in rows or as tiles."
+   ]
+  }
+ },
+ {
+  "bot": "3.67.0",
   "panel": "3.92.0",
   "date": "2026-12-11",
   "botChanges": [

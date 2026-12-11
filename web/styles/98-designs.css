@@ -244,6 +244,28 @@ form.dz-install .btn { flex: none; }
 .dz-live[data-shape-pattern="lines"] .dz-live-main { background-image: repeating-linear-gradient(135deg, transparent 0 10px, var(--hairline-soft) 10px 11px); }
 .dz-live[data-shape-pattern="glow"] .dz-live-main { background-image: radial-gradient(260px 180px at 0% 0%, color-mix(in srgb, var(--ember) 24%, transparent), transparent 70%), radial-gradient(260px 180px at 100% 100%, color-mix(in srgb, var(--ember-2) 22%, transparent), transparent 70%); }
 .dz-live[data-shape-pattern="stripes"] .dz-live-main { background-image: linear-gradient(180deg, color-mix(in srgb, var(--ember) 24%, transparent), transparent 120px); background-repeat: no-repeat; }
+/* the settings of the small panel: rows, or tiles («Настройки на страницах» and the tile choices of shared/panelShape.js) */
+.dz-live-set { display: flex; flex-direction: column; padding: 4px 12px; background: var(--panel); border: 1px solid var(--hairline); border-radius: var(--r-container); font-size: var(--fs-12); }
+.dz-live-opt { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 0; color: var(--paper); }
+.dz-live-opt + .dz-live-opt { border-top: 1px solid var(--hairline-soft); }
+.dz-live-opt b { font-weight: 500; }
+.dz-live-opt em { font-style: normal; color: var(--fog); padding: 2px 8px; border: 1px solid var(--hairline); border-radius: var(--r-control); }
+.dz-live-opt i { flex: none; width: 26px; height: 14px; border-radius: var(--r-pill); background: var(--hairline); position: relative; }
+.dz-live-opt i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--paper); }
+.dz-live-opt.is-on i { background: var(--ember); }
+.dz-live-opt.is-on i::after { left: 14px; background: var(--on-ember); }
+.dz-live:is([data-shape-tiles="tiles"], [data-shape-tiles="mixed"]) .dz-live-set { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 8px; }
+.dz-live[data-shape-tileCols="c3"] .dz-live-set, .dz-live[data-shape-tileCols="c4"] .dz-live-set { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dz-live:is([data-shape-tiles="tiles"], [data-shape-tiles="mixed"]) .dz-live-opt { flex-direction: column; align-items: flex-start; padding: 8px; border: 1px solid var(--hairline); border-radius: var(--r-8); background: color-mix(in srgb, var(--paper) 3%, transparent); }
+.dz-live:is([data-shape-tiles="tiles"], [data-shape-tiles="mixed"]) .dz-live-opt.is-sw { flex-direction: row; align-items: flex-start; }
+.dz-live[data-shape-tiles="mixed"] .dz-live-opt:not(.is-sw) { grid-column: 1 / -1; flex-direction: row; align-items: center; border: 0; border-radius: 0; background: none; padding: 6px 2px 2px; }
+.dz-live[data-shape-tileLook="filled"][data-shape-tiles="tiles"] .dz-live-opt, .dz-live[data-shape-tileLook="filled"][data-shape-tiles="mixed"] .dz-live-opt.is-sw { border-color: transparent; background: color-mix(in srgb, var(--paper) 7%, transparent); }
+.dz-live[data-shape-tileLook="accent"][data-shape-tiles="tiles"] .dz-live-opt, .dz-live[data-shape-tileLook="accent"][data-shape-tiles="mixed"] .dz-live-opt.is-sw { border-left: 3px solid var(--ember); }
+.dz-live[data-shape-tileLook="lit"][data-shape-tiles="tiles"] .dz-live-opt.is-on, .dz-live[data-shape-tileLook="lit"][data-shape-tiles="mixed"] .dz-live-opt.is-sw.is-on { border-color: var(--ember); background: var(--ember-tint); }
+.dz-live[data-shape-tileLook="brutal"][data-shape-tiles="tiles"] .dz-live-opt, .dz-live[data-shape-tileLook="brutal"][data-shape-tiles="mixed"] .dz-live-opt.is-sw { border-color: var(--paper); box-shadow: 3px 3px 0 var(--ember); }
+.dz-live[data-shape-tileSize="compact"]:is([data-shape-tiles="tiles"], [data-shape-tiles="mixed"]) .dz-live-set { gap: 4px; }
+.dz-live[data-shape-tileSize="compact"]:is([data-shape-tiles="tiles"], [data-shape-tiles="mixed"]) .dz-live-opt { padding: 5px 7px; }
+.dz-live[data-shape-tileSize="large"][data-shape-tiles="tiles"] .dz-live-opt, .dz-live[data-shape-tileSize="large"][data-shape-tiles="mixed"] .dz-live-opt.is-sw { min-height: 52px; padding: 10px; }
 .dz-live-show { margin-bottom: 14px; min-height: 240px; }
 
 /* «Оформление → Для участников»: the bot's profile on the server, as Discord shows it (bot/modules/memberLook.js) */
