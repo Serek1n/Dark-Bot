@@ -7,9 +7,9 @@
    "ИИ проверяет все файлы сообщения, видео, ссылки на GIF и чужие эмодзи сервера.",
    "GIF и видео проверяются по кадрам, а не только по первому кадру.",
    "CLIP видит длинную картинку целиком и по частям: символ у края баннера найдётся.",
-   "Меньше ложных «нацистских» срабатываний на старых групповых фото.",
+   "Меньше ложных срабатываний на старых групповых фото.",
    "Текст на картинках: жёлтые субтитры и подписи без обводки теперь читаются.",
-   "Проверка 18+ работает в ~9 раз быстрее, ответы модели те же.",
+   "Проверка картинок быстрее: основная модель — в ~9 раз, ответы те же.",
    "Если часть картинок не проверена (лимит или наплыв), это пишется в лог сервера."
   ],
   "panelChanges": [],
@@ -17,10 +17,10 @@
    "botChanges": [
     "AI checks every file of a message, videos, GIF links and other servers' emoji.",
     "GIFs and videos are checked frame by frame, not only by the first frame.",
-    "CLIP sees a long picture whole and in parts: a symbol at a banner's edge is found.",
-    "Fewer false «nazi» hits on old group photos.",
+    "CLIP sees a long picture whole and in parts: a small detail at its edge is found.",
+    "Fewer false hits on old group photos.",
     "Text on pictures: yellow subtitles and captions without an outline are read now.",
-    "The 18+ check is ~9× faster, with the same answers.",
+    "Picture checks are faster: the main model is ~9× faster, same answers.",
     "When some pictures were not checked (limit or a flood), the server log says so."
    ],
    "panelChanges": []
@@ -676,7 +676,7 @@
    "«Партнёр» и «Витрина»: от трёх претендентов платные места идут через аукцион.",
    "SP-теги: проверенные теги каталога для серверов владельцев с Support Pack.",
    "Новый тег принимает платформа или голосование владельцев с Support Pack+.",
-   "Уровень SP-тега 1–5: меньшее из заслуженного сервером и ставки DARK Coins."
+   "Уровень SP-тега 1–5: меньшее из заслуженного сервером и вложенных DARK Coins."
   ],
   "panelChanges": [
    "/support-pack: два уровня, тарифы Support Pack+ и что он даёт.",
@@ -846,7 +846,7 @@
   "date": "2026-12-09",
   "botChanges": [
    "Канал обучения ИИ: картинки участников больше не удаляются — их видят все",
-   "Тихо удаляется только 18+, если канал не отмечен в Discord как 18+"
+   "Часть нарушений удаляется тихо — с учётом возрастной отметки канала в Discord"
   ],
   "panelChanges": [
    "«Канал обучения ИИ»: описание — картинки остаются видны всем"
@@ -854,7 +854,7 @@
   "en": {
    "botChanges": [
     "AI learning channel: members' pictures are no longer removed — everyone sees them",
-    "Only 18+ is removed quietly, if the channel is not marked 18+ in Discord"
+    "Some violations are removed quietly, depending on the channel's age mark in Discord"
    ],
    "panelChanges": [
     "«AI learning channel»: description — pictures stay visible to everyone"
@@ -868,7 +868,7 @@
   "botChanges": [
    "Канал обучения ИИ — для картинок участников: без предупреждений и наказаний",
    "На каждую картинку бот отвечает, нарушение это по мнению ИИ или нет",
-   "Нарушение бот тихо удаляет (в канале 18+ оставляет), посмотреть можно кнопкой",
+   "Нарушение бот тихо удаляет, посмотреть можно кнопкой",
    "Пропущенное нарушение, утверждённое модератором, снижает порог категории",
    "Удалённые в других каналах картинки снова проверяют только модераторы"
   ],
@@ -880,7 +880,7 @@
    "botChanges": [
     "AI learning channel is for members' pictures: no warnings or punishments",
     "The bot answers every picture with whether the AI thinks it is a violation",
-    "A violation is removed quietly (kept in an 18+ channel), viewable with a button",
+    "A violation is removed quietly, viewable with a button",
     "A missed violation approved by a moderator lowers the category's threshold",
     "Pictures removed in other channels are again reviewed by moderators only"
    ],
@@ -898,8 +898,7 @@
    "Канал обучения ИИ: удалённые картинки приходят туда, а не в журнал модерации",
    "Участники канала голосуют «Верно» или «Ошибка» и могут посмотреть картинку",
    "Порог меняется, только когда модератор утвердит ответ; голоса видны в карточке",
-   "Журнал обучения ИИ: голоса, утверждённые ответы, запреты и память примеров",
-   "Картинки 18+ участникам видны только в канале с отметкой 18+"
+   "Журнал обучения ИИ: голоса, утверждённые ответы, запреты и память примеров"
   ],
   "panelChanges": [
    "«Картинки (ИИ)»: выбор канала обучения ИИ и журнала обучения",
@@ -911,8 +910,7 @@
     "AI learning channel: removed pictures go there instead of the mod log",
     "Channel members vote «Right» or «Mistake» and can view the picture",
     "The threshold changes only when a moderator approves; votes show on the card",
-    "AI learning log: votes, approved answers, bans and example memory",
-    "Members see 18+ pictures only in a channel marked 18+"
+    "AI learning log: votes, approved answers, bans and example memory"
    ],
    "panelChanges": [
     "«Pictures (AI)»: choose the AI learning channel and the learning log",
@@ -1303,33 +1301,29 @@
   "panel": "3.64.0",
   "date": "2026-12-06",
   "botChanges": [
-   "18+: срабатывания NSFWJS подтверждает вторая нейросеть ViT — обычные фото не удаляются",
-   "Проверка на 500 обычных фото: ложных удалений 18+ было ~8 % (39 фото), стало 0",
-   "Скриншот со стримом и глубоким вырезом по-прежнему удаляется",
-   "Без ViT (не скачана или IMAGE_MOD_VIT=off) 18+ ищется только по картинке целиком",
-   "Модель ViT (~90 МБ) скачивается при включении 18+, сверка по SHA-256",
+   "Срабатывания основной модели подтверждает вторая нейросеть ViT — обычные фото остаются",
+   "Проверка на 500 обычных фото: ложных удалений было ~8 % (39 фото), стало 0",
+   "Без ViT (не скачана или IMAGE_MOD_VIT=off) проверяется только картинка целиком",
+   "Модель ViT (~90 МБ) скачивается при включении проверки, сверка по SHA-256",
    "Проверяются стикеры сервера (кроме анимированных Lottie)",
-   "Неудачное скачивание модели повторяется не чаще раза в 10 минут",
-   "Сквозная проверка на настоящих моделях: кровь 14 из 15, свастика 1 из 1"
+   "Неудачное скачивание модели повторяется не чаще раза в 10 минут"
   ],
   "panelChanges": [
    "«Картинки (ИИ)»: состояние второй нейросети ViT (скачивается, ошибка)",
-   "При сохранении 18+ модель ViT начинает скачиваться сразу"
+   "При сохранении настроек модель ViT начинает скачиваться сразу"
   ],
   "en": {
    "botChanges": [
-    "18+: a second network, ViT, confirms what NSFWJS flags — ordinary photos stay",
-    "Tested on 500 ordinary photos: false 18+ removals were ~8 % (39 photos), now 0",
-    "A stream screenshot with deep cleavage is still removed",
-    "Without the ViT (not downloaded or IMAGE_MOD_VIT=off) 18+ uses the whole picture only",
-    "The ViT model (~90 MB) is downloaded when 18+ is on, checked by SHA-256",
+    "A second network, ViT, confirms what the main model flags — ordinary photos stay",
+    "Tested on 500 ordinary photos: false removals were ~8 % (39 photos), now 0",
+    "Without the ViT (not downloaded or IMAGE_MOD_VIT=off) only the whole picture is checked",
+    "The ViT model (~90 MB) is downloaded when the check is on, checked by SHA-256",
     "Server stickers are checked (except animated Lottie ones)",
-    "A failed model download is retried at most once in 10 minutes",
-    "End-to-end check on the real models: blood 14 of 15, swastika 1 of 1"
+    "A failed model download is retried at most once in 10 minutes"
    ],
    "panelChanges": [
     "«Pictures (AI)»: the state of the second network, ViT (downloading, error)",
-    "Saving with 18+ on starts the ViT model download at once"
+    "Saving the settings starts the ViT model download at once"
    ]
   }
  },
@@ -1340,34 +1334,30 @@
   "botChanges": [
    "Проверка картинок больше не использует OpenAI: обе нейросети работают на сервере бота",
    "Без ключей и бесплатно; картинки никуда не отправляются",
-   "«Жестокость и кровь» теперь работает без ключа — нейросеть CLIP",
-   "Проверка на 101 картинке с кровью: при обычной чувствительности ловит 95",
+   "Ещё одна категория работает без ключа — нейросеть CLIP",
    "Ложных срабатываний на 500 обычных фото нет: еда с кетчупом, ножи, спорт",
-   "«Самоповреждение» тоже через CLIP: порезы и шрамы на руках; ловит слабее",
-   "Одна проверка CLIP даёт сразу три оценки: символика, кровь, самоповреждение",
+   "Одна проверка CLIP даёт сразу оценки всех своих категорий",
    "Модель CLIP скачивается, как только сервер включит одну из трёх проверок",
    "Удалены настройки OPENAI_API_KEY, OPENAI_BASE_URL, IMAGE_MOD_ENGINE, IMAGE_MOD_PARALLEL"
   ],
   "panelChanges": [
    "«Картинки (ИИ)»: убраны упоминания ключа OpenAI, общий статус двух нейросетей",
-   "Жестокость и самоповреждение включаются без ключа, с понятным описанием",
+   "Категории CLIP включаются без ключа, с понятным описанием",
    "Политика конфиденциальности бота: убран пункт о передаче картинок в OpenAI"
   ],
   "en": {
    "botChanges": [
     "Picture checks no longer use OpenAI: both neural networks run on the bot's server",
     "No keys and free of charge; pictures are not sent anywhere",
-    "«Violence and blood» now works without a key — the CLIP network",
-    "Tested on 101 bloody pictures: at normal sensitivity it catches 95",
+    "One more category works without a key — the CLIP network",
     "No false hits on 500 ordinary photos: food with ketchup, knives, sports",
-    "«Self-harm» also goes through CLIP: cuts and scars on arms; it catches less",
-    "One CLIP look gives all three scores: symbols, blood, self-harm",
+    "One CLIP look gives the scores of all its categories",
     "The CLIP model is downloaded as soon as a server turns on one of the three checks",
     "Removed OPENAI_API_KEY, OPENAI_BASE_URL, IMAGE_MOD_ENGINE, IMAGE_MOD_PARALLEL"
    ],
    "panelChanges": [
     "«Pictures (AI)»: no more OpenAI key notes, one status for both networks",
-    "Violence and self-harm switch on without a key, with clear descriptions",
+    "CLIP categories switch on without a key, with clear descriptions",
     "Bot privacy policy: removed the item on sending pictures to OpenAI"
    ]
   }
@@ -1408,21 +1398,19 @@
   "panel": "3.59.0",
   "date": "2026-12-05",
   "botChanges": [
-   "Новая категория «Откровенные картинки»: вырез, бельё, купальники — без обнажёнки",
-   "Картинка от 300 px проверяется целиком и по 4 частям: мелкое на скриншоте не теряется",
-   "18+ в канале с возрастным ограничением разрешает и откровенные картинки"
+   "Новая категория проверки картинок со своим порогом",
+   "Картинка от 300 px проверяется целиком и по 4 частям: мелкое на скриншоте не теряется"
   ],
   "panelChanges": [
-   "«Картинки (ИИ)»: переключатель «Откровенные картинки» (по умолчанию выключен)"
+   "«Картинки (ИИ)»: переключатель новой категории (по умолчанию выключен)"
   ],
   "en": {
    "botChanges": [
-    "New «Revealing pictures» category: cleavage, underwear, swimsuits — no nudity",
-    "A picture from 300 px is checked whole and in 4 parts: small things on screenshots count",
-    "18+ allowed in an age-restricted channel also allows revealing pictures"
+    "A new picture category with its own threshold",
+    "A picture from 300 px is checked whole and in 4 parts: small things on screenshots count"
    ],
    "panelChanges": [
-    "«Pictures (AI)»: a «Revealing pictures» switch (off by default)"
+    "«Pictures (AI)»: a switch for the new category (off by default)"
    ]
   }
  },
@@ -1431,10 +1419,10 @@
   "panel": "3.58.1",
   "date": "2026-12-05",
   "botChanges": [
-   "Картинки 18+ теперь проверяет встроенная нейросеть: бесплатно, без ключей и интернета",
+   "Картинки теперь проверяет встроенная нейросеть: бесплатно, без ключей и интернета",
    "Картинки не покидают сервер бота; ~0,1 с на картинку, работа идёт в отдельном потоке",
    "Нейросеть грузится с первой картинкой и выгружается через 30 минут без картинок",
-   "С ключом OPENAI_API_KEY — как раньше: ещё жестокость и самоповреждение",
+   "С ключом OPENAI_API_KEY — как раньше: ещё две категории",
    "IMAGE_MOD_ENGINE выбирает нейросеть: local — встроенная, openai — OpenAI"
   ],
   "panelChanges": [
@@ -1443,10 +1431,10 @@
   ],
   "en": {
    "botChanges": [
-    "18+ pictures are now checked by a built-in network: free, no keys, no internet",
+    "Pictures are now checked by a built-in network: free, no keys, no internet",
     "Pictures never leave the bot's server; ~0.1 s a picture, the work runs in its own thread",
     "The network loads with the first picture and unloads after 30 minutes without pictures",
-    "With OPENAI_API_KEY — as before: violence and self-harm as well",
+    "With OPENAI_API_KEY — as before: two more categories",
     "IMAGE_MOD_ENGINE picks the network: local — built-in, openai — OpenAI"
    ],
    "panelChanges": [
@@ -1460,7 +1448,7 @@
   "panel": "3.58.0",
   "date": "2026-12-05",
   "botChanges": [
-   "Автомодерация картинок нейросетью: 18+, жестокость и кровь, самоповреждение",
+   "Автомодерация картинок нейросетью",
    "Плохая картинка удаляется вместе с сообщением, автору — наказание, как за другие правила",
    "Модель модерации OpenAI (бесплатная), ключ OPENAI_API_KEY; отправляется только картинка",
    "Картинка уменьшается до 512 px; одна и та же проверяется один раз, итог помнится сутки",
@@ -1469,13 +1457,13 @@
   ],
   "panelChanges": [
    "«Автомодерация» → «Картинки (ИИ)»: категории, чувствительность, состояние проверки",
-   "18+ можно разрешить в каналах с возрастным ограничением; превью ссылок — по желанию",
+   "Проверку можно смягчить в каналах с возрастным ограничением; превью ссылок — по желанию",
    "Для картинок — своё наказание и свои каналы-исключения в «Особом наказании»",
    "Политика данных бота: что получает OpenAI при проверке картинок"
   ],
   "en": {
    "botChanges": [
-    "AI picture moderation: 18+, violence and blood, self-harm",
+    "AI picture moderation",
     "A bad picture is removed with its message, the author is punished as for other rules",
     "OpenAI's moderation model (free), needs OPENAI_API_KEY; only the picture is sent",
     "A picture is reduced to 512 px; the same one is checked once, the result kept a day",
@@ -1484,7 +1472,7 @@
    ],
    "panelChanges": [
     "«Automod» → «Pictures (AI)»: categories, sensitivity, the state of the check",
-    "18+ can be allowed in age-restricted channels; link previews optional",
+    "The check can be relaxed in age-restricted channels; link previews optional",
     "Pictures get their own punishment and excluded channels in «Special punishment»",
     "Bot privacy policy: what OpenAI receives when pictures are checked"
    ]
@@ -1748,18 +1736,15 @@
   "botChanges": [
    "Дуэли: /rps, /coinflip и /dice с соперником — вызов с кнопками «Принять» и «Отклонить»",
    "Принять вызов может только соперник, отменить — только тот, кто вызвал",
-   "Ставки обоих замораживаются разом при принятии; победителю — 2 ставки минус налог",
-   "Ничья, отказ, таймаут или перезапуск бота — ставки возвращаются обоим",
    "Ходы в «камень, ножницы, бумага» скрыты; ход можно сменить, пока соперник не походил",
-   "Новая игра /tictactoe: против бота или дуэль с участником, со ставкой",
-   "Новая игра /blackjack против дилера: «Взять» и «Хватит», со ставкой",
+   "Новая игра /tictactoe: против бота или дуэль с участником",
    "Картинка дуэли с аватарами и именами обоих игроков, кнопка «Реванш»",
    "/rps без хода — три кнопки; /gamestats — победы, винрейт и дуэли",
    "В /profile — строка о мини-играх: игры, винрейт, счёт дуэлей"
   ],
   "panelChanges": [
    "«Мини-игры»: раздел «Дуэли» — включение, время на ответ и на ход, правило таймаута",
-   "Переключатели крестиков-ноликов и блэкджека, выплата за победу в блэкджеке",
+   "Переключатель крестиков-ноликов",
    "Таблица «Лучшие игроки» сервера: дуэли, победы, винрейт, серия",
    "«Оформление → Игры»: переключатель аватаров на картинке дуэли"
   ],
@@ -1767,18 +1752,15 @@
    "botChanges": [
     "Duels: /rps, /coinflip and /dice with an opponent — a challenge with Accept and Decline",
     "Only the opponent can accept, only the challenger can cancel",
-    "Both bets are held at once on acceptance; the winner gets 2 bets minus the tax",
-    "A draw, decline, timeout or bot restart returns both bets",
     "Rock-paper-scissors moves are hidden; a move can change until the opponent moves",
-    "New game /tictactoe: against the bot or a duel with a member, with a bet",
-    "New game /blackjack against the dealer: Hit and Stand, with a bet",
+    "New game /tictactoe: against the bot or a duel with a member",
     "A duel picture with both players' avatars and names, and a Rematch button",
     "/rps without a move shows three buttons; /gamestats — wins, winrate and duels",
     "/profile shows a mini-games line: games, winrate, duel score"
    ],
    "panelChanges": [
     "Mini-games: a Duels section — on/off, time to answer and to move, the timeout rule",
-    "Toggles for tic-tac-toe and blackjack, the blackjack win payout",
+    "A toggle for tic-tac-toe",
     "The server's Top players table: duels, wins, winrate, streak",
     "Appearance → Games: a toggle for avatars on the duel picture"
    ]
@@ -2388,7 +2370,7 @@
    "Тихие тикеты закрываются сами с предупреждением; переписка — текстом или HTML",
    "После закрытия тикета автор может поставить оценку от 1 до 5",
    "/poll: один ответ, анонимно кнопками, ветка для обсуждения, вид итогов сервера",
-   "Мини-игры: ставки монетами в /coinflip и /rps с налогом в казну и дневным пределом",
+   "Мини-игры /coinflip и /rps: пауза между играми и дневной предел",
    "Свои ответы шара /8ball, пауза между играми, ответ только игроку",
    "/remind понимает время: 18:30 или 25.12 18:30 по часовому поясу сервера",
    "Команды работают только в разрешённых каналах и не для исключённых ролей",
@@ -2409,7 +2391,7 @@
     "Quiet tickets close by themselves with a warning; the transcript as text or HTML",
     "After a ticket is closed its author can rate it from 1 to 5",
     "/poll: one answer, anonymous by buttons, a discussion thread, the server's results look",
-    "Mini-games: coin bets in /coinflip and /rps with a treasury tax and a daily limit",
+    "Mini-games /coinflip and /rps: a pause between games and a daily limit",
     "Own /8ball answers, a pause between games, a reply only the player sees",
     "/remind understands times: 18:30 or 25.12 18:30 in the server's time zone",
     "Commands work only in allowed channels and not for excluded roles",
@@ -2870,7 +2852,7 @@
   "date": "2026-11-20",
   "botChanges": [
    "Кнопка «Не присылать такие сообщения» под уровнями, достижениями и напоминаниями в личке",
-   "Серверы с отметкой 18+ не принимаются в каталог и скрываются из него",
+   "Серверы с возрастной отметкой не принимаются в каталог и скрываются из него",
    "Через 14 дней после удаления бота стираются и карточка в каталоге, отзывы и картинки",
    "Копия сообщения из жалобы стирается через 90 дней после решения",
    "Роли ушедшего участника хранятся не дольше года"
@@ -2884,7 +2866,7 @@
   "en": {
    "botChanges": [
     "A «Don't send such messages» button under level-up, achievement and reminder DMs",
-    "Servers marked 18+ are not accepted in the catalog and are hidden from it",
+    "Age-restricted servers are not accepted in the catalog and are hidden from it",
     "14 days after the bot is removed, the catalog card, its reviews and pictures go too",
     "The copy of a reported message is erased 90 days after the decision",
     "Roles of a member who left are kept a year at most"
