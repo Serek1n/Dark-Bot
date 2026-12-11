@@ -63,7 +63,7 @@
         if (f.size > 25 * 1024 * 1024) { say('Файл больше 25 МБ — возьмите ролик короче или картинку меньше.', true); file.value = ''; return; }
         say(/^video\//.test(f.type) || /gif$/i.test(f.type) ? 'Загружаем и делаем GIF — это займёт несколько секунд…' : 'Загружаем…');
         fetch('/designs/media', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/octet-stream' }, body: f })
-          .then(function (r) { return r.json().catch(function () { return { error: r.status === 413 ? 'Файл больше 25 МБ.' : 'Не удалось загрузить файл.' }; }); })
+          .then(function (r) { return r.json().catch(function () { return { error: r.status === 413 ? 'Сервер не принял файл такого размера.' : r.status === 429 ? 'Слишком много загрузок — подождите минуту.' : 'Не удалось загрузить файл.' }; }); })
           .then(function (j) {
             if (!j.url) throw new Error(j.error || 'Не удалось загрузить файл.');
             library = null; set(j.url);

@@ -7841,7 +7841,6 @@
  "Этот файл не подходит: нужны PNG, JPEG, WebP, GIF или видео MP4 / WebM / MOV.": "This file won't do: PNG, JPEG, WebP, GIF or an MP4 / WebM / MOV video is needed.",
  "Анимированный WebP не поддерживается — сохраните его как GIF или MP4.": "Animated WebP isn't supported — save it as GIF or MP4.",
  "У вас уже {0} файлов — удалите ненужные в «Мои файлы».": "You already have {0} files — delete the ones you don't need in «My files».",
- "Анимация получилась тяжелее 10 МБ — обрежьте ролик или уменьшите его.": "The animation came out heavier than 10 MB — trim the clip or make it smaller.",
  "Место для ваших файлов закончилось (150 МБ) — удалите ненужные в «Мои файлы».": "Your file space is full (150 MB) — delete the ones you don't need in «My files».",
  "Файл не найден.": "File not found.",
  "дизайны: {0}": "designs: {0}",
@@ -7892,7 +7891,6 @@
  ", её фон и картинки": ", its background and pictures",
  "; светлая тема не меняется": "; the light theme doesn't change",
  "галерея дизайнов: дизайны, которые вы отправили (название, описание, цена, цвета и настройки оформления, решение проверки), и учёт того, кто какой дизайн взял или купил и сколько DARK Coins получил автор. Картинки, GIF и видео, которые вы загрузили для дизайнов, бот хранит перерисованными (WebP или GIF, без исходного файла и его метаданных) под именем по содержимому — без вашего ID в адресе; видео становится GIF без звука. Если вы удалите свои данные, ваши дизайны скроются из галереи и останутся без имени автора у тех, кто их уже взял; ваши файлы, которые ещё используют дизайны или серверы, останутся без владельца, остальные удалятся;": "the design gallery: the designs you sent (title, description, price, colours and look settings, the review decision), and the record of who took or bought which design and how many DARK Coins the author got. Pictures, GIFs and videos you uploaded for designs are kept redrawn by the bot (WebP or GIF, without the original file and its metadata) under a name made from their content — without your ID in the address; a video becomes a GIF without sound. If you delete your data, your designs are hidden from the gallery and stay without the author's name for those who already took them; your files that designs or servers still use stay without an owner, the rest are deleted;",
- "Файл больше 25 МБ.": "The file is larger than 25 MB.",
  "Не удалось загрузить файл.": "Couldn't upload the file.",
  "Готово: анимация ": "Done: animation ",
  ", кадров: ": ", frames: ",
@@ -7924,5 +7922,8 @@
  "Сияние переливается за панелью, слегка размытое; стеклянные карточки и мятный акцент.": "Aurora shimmers behind the panel, slightly blurred; glass cards and a mint accent.",
  "Сумерки": "Dusk",
  "Закат над холмами за панелью и в меню. Тёплый персиковый акцент, спокойная картинка без анимации.": "Sunset over hills behind the panel and in the menu. A warm peach accent, a calm still picture.",
- "В дизайне можно использовать только свои загруженные файлы или картинки дизайнов Dark.": "A design may use only your own uploaded files or pictures from Dark's designs."
+ "В дизайне можно использовать только свои загруженные файлы или картинки дизайнов Dark.": "A design may use only your own uploaded files or pictures from Dark's designs.",
+ "Даже уменьшенная анимация тяжелее 10 МБ — обрежьте ролик или уменьшите его.": "Even made smaller, the animation is over 10 MB — trim the clip or make it smaller.",
+ "Сервер не принял файл такого размера.": "The server didn't accept a file this large.",
+ "Слишком много загрузок — подождите минуту.": "Too many uploads — wait a minute."
 }

@@ -73,6 +73,15 @@ const ONE = make('one.gif', ['-f', 'lavfi', '-i', 'color=c=red:size=64x64', '-fr
     assert(dur > 1 && dur < 2, 'duration ' + dur);
   });
 
+  await test('a lively 720p video whose GIF would be over 10 MB is made smaller step by step and fits', async () => {
+    const heavy = make('life.mp4', ['-t', '8', '-f', 'lavfi', '-i', 'life=s=640x360:r=25:mold=10:ratio=0.3:death_color=#101030:life_color=#80c0ff,scale=1280:720', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-b:v', '3M']);
+    const first = await M.toGif(heavy);
+    assert(first.out.length > M.MAX_GIF, 'the plain GIF is too heavy: ' + first.out.length);
+    const r = await M.store(AUTHOR, heavy);
+    assert(r.animated && r.bytes <= M.MAX_GIF && r.width < 720, JSON.stringify(r));
+    await M.remove(AUTHOR, r.url);
+  });
+
   await test('a design may hold only its author\'s own files; the editor keeps them through the form', async () => {
     const data = D.botFromForm({ theme: 'neon', card_bgImageUrl: anim.url, card_decorUrl: pic.url, card_decorOpacity: '60', card_decorKey: '1', welcomeBg: video.url });
     eq(data.card.bgImageUrl, anim.url, 'bg'); eq(data.card.decorUrl, pic.url, 'decor'); eq(data.card.decorOpacity, 60, 'opacity'); eq(data.card.decorKey, true, 'key');

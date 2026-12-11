@@ -1,5 +1,30 @@
 [
  {
+  "bot": "3.63.3",
+  "panel": "3.88.3",
+  "date": "2026-12-11",
+  "botChanges": [
+   "Тяжёлое видео не отклоняется: GIF уменьшается по шагам, пока не станет ≤10 МБ.",
+   "Шаги: 720 px → 640 px и 12 к/с → 480 px, 6 с → 360 px, 5 с; без дизеринга."
+  ],
+  "panelChanges": [
+   "Загрузка в дизайн больше не падает на файлах больше 1 МБ: nginx пропускает 26 МБ.",
+   "Файлы дизайнов раздаются nginx как статика, с лимитом для файлов.",
+   "Ошибка загрузки пишет настоящую причину, а не «больше 25 МБ»."
+  ],
+  "en": {
+   "botChanges": [
+    "A heavy video isn't refused: its GIF is made smaller step by step until ≤10 MB.",
+    "Steps: 720 px → 640 px at 12 fps → 480 px, 6 s → 360 px, 5 s; no dithering."
+   ],
+   "panelChanges": [
+    "Uploading to a design no longer fails on files over 1 MB: nginx lets 26 MB through.",
+    "Design files are served by nginx as static files, with the files limit.",
+    "An upload error tells the real reason instead of “over 25 MB”."
+   ]
+  }
+ },
+ {
   "bot": "3.63.2",
   "panel": "3.88.2",
   "date": "2026-12-11",

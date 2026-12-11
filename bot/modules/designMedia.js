@@ -27,6 +27,13 @@ const MAX_SECONDS = 8;
 const FPS = 15;
 const MAX_SIDE = 720;
 const FFMPEG_TIMEOUT_MS = 60_000;
+/** How an animation is made smaller when its GIF is heavier than MAX_GIF: each step lighter than the one before. */
+const GIF_STEPS = [
+  {},
+  { side: 640, fps: 12, dither: 'none', colors: 160 },
+  { side: 480, fps: 10, seconds: 6, dither: 'none', colors: 128 },
+  { side: 360, fps: 10, seconds: 5, dither: 'none', colors: 128 }
+];
 
 class MediaError extends Error {}
 
@@ -78,13 +85,13 @@ const gifSize = (b) => ({ width: b.readUInt16LE(6), height: b.readUInt16LE(8) })
  * An animation (GIF, APNG or video) encoded anew as a GIF: two passes (a palette of the whole clip, then the frames with
  * it), so nothing is held in memory but one frame at a time. Returns { out, frames, width, height }.
  */
-async function toGif(buf, { side = MAX_SIDE, fps = FPS, seconds = MAX_SECONDS } = {}) {
+async function toGif(buf, { side = MAX_SIDE, fps = FPS, seconds = MAX_SECONDS, dither = 'bayer:bayer_scale=4', colors = 192 } = {}) {
   const src = tmpName('bin'); const pal = tmpName('png'); const out = tmpName('gif');
   const scale = `fps=${fps},scale=w='min(${side},iw)':h='min(${side},ih)':force_original_aspect_ratio=decrease:flags=lanczos`;
   try {
     await fs.promises.writeFile(src, buf);
-    await ffmpeg(['-t', String(seconds), '-i', src, '-an', '-vf', `${scale},palettegen=max_colors=192:stats_mode=diff`, '-frames:v', '1', '-y', pal]);
-    const { frames } = await ffmpeg(['-t', String(seconds), '-i', src, '-i', pal, '-an', '-lavfi', `${scale}[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle`, '-loop', '0', '-y', out]);
+    await ffmpeg(['-t', String(seconds), '-i', src, '-an', '-vf', `${scale},palettegen=max_colors=${colors}:stats_mode=diff`, '-frames:v', '1', '-y', pal]);
+    const { frames } = await ffmpeg(['-t', String(seconds), '-i', src, '-i', pal, '-an', '-lavfi', `${scale}[x];[x][1:v]paletteuse=dither=${dither}:diff_mode=rectangle`, '-loop', '0', '-y', out]);
     const gif = await fs.promises.readFile(out);
     if (gif.slice(0, 4).toString('latin1') !== 'GIF8') throw new MediaError('Файл не удалось прочитать — возможно, он повреждён.');
     return { out: gif, frames, ...gifSize(gif) };
@@ -115,13 +122,15 @@ async function store(userId, buf) {
   let out; let ext; let frames = 1; let width = 0; let height = 0;
   const source = kind === 'video' ? 'video' : kind === 'gif' || kind === 'apng' ? 'gif' : 'image';
   if (source !== 'image') {
-    const g = await toGif(buf);
+    let g = null;
+    // a lively video easily makes a GIF of 15–30 MB: smaller, fewer frames, shorter — until it fits (cards are ≤ 640 px)
+    for (const o of GIF_STEPS) { g = await toGif(buf, o); if (g.frames <= 1 || g.out.length <= MAX_GIF) break; }
     if (g.frames <= 1) { // one frame: a still picture after all
       out = await cm().toWebp(buf).catch(() => null);
       if (!out) throw new MediaError('Файл не удалось прочитать — возможно, он повреждён.');
       ext = 'webp';
     } else {
-      if (g.out.length > MAX_GIF) throw new MediaError('Анимация получилась тяжелее 10 МБ — обрежьте ролик или уменьшите его.');
+      if (g.out.length > MAX_GIF) throw new MediaError('Даже уменьшенная анимация тяжелее 10 МБ — обрежьте ролик или уменьшите его.');
       out = g.out; ext = 'gif'; frames = g.frames; width = g.width; height = g.height;
     }
   } else {
