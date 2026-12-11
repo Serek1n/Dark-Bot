@@ -3,7 +3,7 @@
 <head><%- include('../partials/head', { title: d.title + ' — галерея дизайнов' }) %></head>
 <body>
   <main class="cm-page dz-page">
-    <%- include('../partials/page-tools') %>
+    <%- include('../partials/page-tools', { home: true }) %>
     <a class="cm-back" href="/designs">← Галерея дизайнов</a>
     <% const author = d.official ? 'Dark' : (d.authorId ? ((users[d.authorId] || {}).name || 'Автор') : 'Автор удалил данные');
        const T = { sent: 'Дизайн отправлен на проверку. Он появится в галерее, когда его одобрят.', free: 'Дизайн ваш — его можно поставить.', coins: 'Куплено. Дизайн ваш — его можно поставить.', plus: 'Взято с Support Pack+. Дизайн ваш — его можно поставить.', author: 'Это ваш дизайн — его можно поставить.', had: 'Этот дизайн уже у вас.', panel: 'Тема панели включена — она уже на всех страницах.', published: 'Дизайн опубликован.', rejected: 'Дизайн отклонён, автор увидит причину.', hidden: 'Дизайн скрыт из галереи.' }; %>

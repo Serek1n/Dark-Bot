@@ -3,7 +3,7 @@
 <head><%- include('../partials/head', { title: c.name }) %></head>
 <body>
   <main class="cm-page">
-    <%- include('../partials/page-tools') %>
+    <%- include('../partials/page-tools', { home: true }) %>
     <p class="cm-back"><a href="/communities">← Все сообщества</a></p>
     <% const fmt = (n) => fmtNum(Number(n || 0));
        const MSG = { voted: 'Спасибо, ваш голос учтён! Проголосовать снова можно через 12 часов.', reported: 'Жалоба отправлена модерации платформы.', reviewed: 'Отзыв сохранён — спасибо!', unreviewed: 'Ваш отзыв удалён.', rreported: 'Жалоба на отзыв отправлена модерации платформы.', faved: 'Сообщество добавлено в избранное.', unfaved: 'Сообщество убрано из избранного.' };

@@ -203,6 +203,7 @@ tbody tr:hover { background: var(--soft); }
 .page-tools { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
 .pt-tool { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; min-width: 38px; padding: 0 12px; border-radius: var(--r-pill); border: 1px solid var(--hairline); background: color-mix(in srgb, var(--panel) 85%, transparent); color: var(--fog); font: inherit; font-size: var(--fs-14); text-decoration: none; cursor: pointer; }
 .pt-tool:hover { color: var(--paper); border-color: var(--fog-dim); }
+.pt-home { margin-right: auto; color: var(--paper); }
 .theme-tool { padding: 0; width: 38px; }
 .theme-tool .ic-moon { display: none; }
 html[data-theme="light"] .theme-tool .ic-sun { display: none; }

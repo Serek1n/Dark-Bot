@@ -3,7 +3,7 @@
 <head><%- include('../partials/head', { title: 'Мои дизайны' }) %></head>
 <body>
   <main class="cm-page dz-page">
-    <%- include('../partials/page-tools') %>
+    <%- include('../partials/page-tools', { home: true }) %>
     <a class="cm-back" href="/designs">← Галерея дизайнов</a>
     <header class="cm-hero">
       <div><h1>Мои дизайны</h1><p class="page-intro">Что вы сделали и что взяли в галерее. На кошельке: <b><%= fmtNum(balance) %></b> DARK Coins.</p></div>

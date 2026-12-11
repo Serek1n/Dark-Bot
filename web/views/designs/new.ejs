@@ -3,7 +3,7 @@
 <head><%- include('../partials/head', { title: 'Новый дизайн' }) %></head>
 <body>
   <main class="cm-page dz-page">
-    <%- include('../partials/page-tools') %>
+    <%- include('../partials/page-tools', { home: true }) %>
     <a class="cm-back" href="/designs">← Галерея дизайнов</a>
     <header class="cm-hero"><div><h1>Новый дизайн</h1><p class="page-intro">Соберите оформление сами — каждую часть, с живым превью. Делитесь бесплатно или за DARK Coins; в галерее дизайн появится после проверки платформой.</p></div></header>
     <% if (error) { %><%- include('../partials/flash', { head: 'Не отправлено:', text: error, error: true }) %><% } %>

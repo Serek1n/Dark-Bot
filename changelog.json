@@ -1,6 +1,21 @@
 [
  {
   "bot": "3.68.1",
+  "panel": "3.94.2",
+  "date": "2026-12-11",
+  "botChanges": [],
+  "panelChanges": [
+   "В галерее дизайнов и в сообществах слева вверху — «Панель управления»."
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "Designs and communities pages have «Dashboard» at the top left."
+   ]
+  }
+ },
+ {
+  "bot": "3.68.1",
   "panel": "3.94.1",
   "date": "2026-12-11",
   "botChanges": [

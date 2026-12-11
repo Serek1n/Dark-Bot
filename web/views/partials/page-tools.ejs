@@ -1,5 +1,7 @@
-<%# Language and colour theme for the pages without the panel's top bar (catalog, wallet, appeals...). %>
+<%# Language and colour theme for the pages without the panel's top bar (catalog, wallet, appeals...).
+    home: true adds «Панель управления» (the list of servers; «На главную» before signing in) on the left. %>
 <div class="page-tools">
+  <% if (locals.home) { %><a class="pt-tool pt-home" href="<%= locals.user ? '/dashboard/' : '/' %>"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15l-5-5 5-5"/></svg><%= locals.user ? 'Панель управления' : 'На главную' %></a><% } %>
   <%- include('platform-link', { cls: 'pt-tool' }) %>
   <%- include('lang-switch', { cls: 'pt-tool', labelCls: 'pt-tool-text' }) %>
   <button type="button" class="pt-tool theme-tool" data-theme-toggle aria-label="Сменить тему" title="Сменить тему">
