@@ -10,6 +10,8 @@ const { DataTypes, Model } = require('sequelize');
 // - cardFrame: the frame of his profile card, a Support Pack cosmetic (bot/modules/spCosmetics.js); drawn only while the
 //   status in support_packs allows it.
 // - panelDesignId: his colour theme of the panel from the design gallery (bot/modules/designs.js); used while he has it.
+// - panelTheme: his own theme made in «Оформление → Тема панели» (JSON { on, data }, data as a panel design's); a gallery
+//   theme chosen later takes its place, the own one stays kept.
 module.exports = (sequelize) => {
   class UserPref extends Model {}
   UserPref.init(
@@ -20,7 +22,8 @@ module.exports = (sequelize) => {
       levelPing: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
       quietReminders: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
       cardFrame: { type: DataTypes.STRING(16), allowNull: true },
-      panelDesignId: { type: DataTypes.INTEGER, allowNull: true }
+      panelDesignId: { type: DataTypes.INTEGER, allowNull: true },
+      panelTheme: { type: DataTypes.TEXT, allowNull: true }
     },
     { sequelize, modelName: 'UserPref', tableName: 'user_prefs' }
   );

@@ -1,0 +1,79 @@
+<%# The fields of a panel theme (bot/modules/designs.js → cleanPanel): the gallery's form of a new design and «Оформление →
+   Тема панели» of the dashboard. Locals: v (a field's value), fe (errors by field), err (an error's markup), D (designs),
+   CF (shared/cardFonts). Driven by js/designs.js. %>
+<% const isHex = (x) => /^#[0-9a-f]{6}$/i.test(String(x || '')); %>
+          <section class="card dz-sec">
+            <h2 class="dz-h">Тёмная тема</h2>
+            <p class="set-help">Текст должен читаться: контрастность текста к фону — не меньше 7:1, второстепенного — 4,5:1, акцента — 3:1. Форма подсказывает сразу.</p>
+            <div class="dz-color-grid">
+              <% Object.entries(D.PANEL_KEYS).forEach(([k, l]) => { const val = v('c_' + k, D.PANEL_DEFAULT[k]); %>
+                <label class="dz-color<%= fe[k] ? ' has-error' : '' %>"><span><%= l %></span>
+                  <span class="look-hex"><input type="color" value="<%= isHex(val) ? val : D.PANEL_DEFAULT[k] %>" data-hex-pick tabindex="-1" aria-hidden="true" /><input type="text" name="c_<%= k %>" value="<%= val %>" maxlength="7" pattern="#[0-9a-fA-F]{6}" required aria-label="<%= l %>" /></span>
+                  <%- err(k) %>
+                </label>
+              <% }) %>
+            </div>
+          </section>
+
+          <section class="card dz-sec">
+            <h2 class="dz-h">Цвета состояний</h2>
+            <p class="set-help">Сообщения об успехе, предупреждения и ошибки. Пусто — как в панели.</p>
+            <div class="dz-color-grid">
+              <% Object.entries(D.PANEL_STATES).forEach(([k, l]) => { const val = v('c_' + k, ''); %>
+                <label class="dz-color<%= fe[k] ? ' has-error' : '' %>"><span><%= l %></span>
+                  <span class="look-hex"><input type="color" value="<%= isHex(val) ? val : D.PANEL_STATES_DEFAULT[k] %>" data-hex-pick tabindex="-1" aria-hidden="true" /><input type="text" name="c_<%= k %>" value="<%= val %>" maxlength="7" pattern="#[0-9a-fA-F]{6}" placeholder="<%= D.PANEL_STATES_DEFAULT[k] %>" aria-label="<%= l %>" data-optional /></span>
+                  <%- err(k) %>
+                </label>
+              <% }) %>
+            </div>
+          </section>
+
+          <section class="card dz-sec">
+            <h2 class="dz-h">Углы и шрифт</h2>
+            <p class="set-help">Для обеих тем — тёмной и светлой.</p>
+            <div class="dz-row3">
+              <label class="dz-field"><span>Углы</span>
+                <select name="radius"><% Object.entries(D.RADII).forEach(([k, r]) => { %><option value="<%= k %>" <%= v('radius', 'default') === k ? 'selected' : '' %>><%= r.title %></option><% }) %></select>
+              </label>
+              <label class="dz-field"><span>Шрифт</span>
+                <select name="font"><% Object.entries(D.FONTS).forEach(([k, f]) => { %><option value="<%= k %>" data-css="<%= f.css || '' %>" <%= v('font', 'manrope') === k ? 'selected' : '' %>><%= f.title %></option><% }) %></select>
+              </label>
+            </div>
+            <style><%- CF.fontFaceCss() %></style>
+          </section>
+
+          <section class="card dz-sec">
+            <h2 class="dz-h">Свой CSS</h2>
+            <p class="set-help">Для тех, кому мало настроек выше: любые правила оформления панели — отступы, тени, рамки, анимации, вид кнопок и меню. Переменные темы доступны как <code>var(--ember)</code>, <code>var(--panel)</code> и другие. Нельзя: @import и свои шрифты, адреса кроме файлов из «Мои файлы» (<code>url(/designs/media/…)</code>), свой текст через content, знаки <code>&lt;</code> и <code>\</code>. Модерация видит этот CSS целиком.</p>
+            <label class="dz-field<%= fe.css ? ' has-error' : '' %>"><span>CSS</span>
+              <textarea name="css" rows="8" maxlength="<%= D.CSS_MAX %>" spellcheck="false" class="dz-code" placeholder=".card { box-shadow: 0 8px 30px rgba(0, 0, 0, .35); }"><%= v('css', '') %></textarea>
+              <%- err('css') %>
+            </label>
+            <small class="muted">Свой CSS работает на всех страницах, кроме галереи дизайнов и «Моего профиля» — там тему всегда можно выключить. Если что-то сломалось, откройте любую страницу с ?theme=off в адресе.</small>
+          </section>
+
+          <section class="card dz-sec">
+            <h2 class="dz-h">Картинки</h2>
+            <p class="set-help">Фон всей панели — картинка, GIF или видео (станет GIF). Карточки становятся полупрозрачными, сквозь них виден фон. Видите эту тему только вы.</p>
+            <%- include('media-field', { name: 'media_bg', label: 'Фон страницы', value: v('media_bg', ''), err: err('media_bg') }) %>
+            <div class="dz-row3">
+              <label class="dz-field"><span>Затемнение: <output data-out-for="media_dim"><%= v('media_dim', '55') %></output>%</span><input type="range" name="media_dim" min="0" max="90" step="5" value="<%= v('media_dim', '55') %>" /></label>
+              <label class="dz-field"><span>Размытие: <output data-out-for="media_blur"><%= v('media_blur', '0') %></output> px</span><input type="range" name="media_blur" min="0" max="24" step="1" value="<%= v('media_blur', '0') %>" /></label>
+              <label class="dz-field"><span>Прозрачность карточек: <output data-out-for="media_glass"><%= v('media_glass', '20') %></output>%</span><input type="range" name="media_glass" min="0" max="60" step="5" value="<%= v('media_glass', '20') %>" /></label>
+            </div>
+            <%- include('media-field', { name: 'media_top', label: 'Картинка верхней панели и меню', value: v('media_top', ''), err: err('media_top') }) %>
+            <label class="dz-field"><span>Затемнение верхней панели: <output data-out-for="media_topDim"><%= v('media_topDim', '60') %></output>%</span><input type="range" name="media_topDim" min="0" max="90" step="5" value="<%= v('media_topDim', '60') %>" /></label>
+          </section>
+
+          <section class="card dz-sec">
+            <h2 class="dz-h">Светлая тема</h2>
+            <label class="dz-check"><input type="checkbox" name="light_on" value="1" <%= v('light_on', '') === '1' ? 'checked' : '' %> data-light-on /><span>Своя светлая тема — когда в панели включена светлая</span></label>
+            <div class="dz-color-grid" data-light-grid <%= v('light_on', '') === '1' ? '' : 'hidden' %>>
+              <% Object.entries(D.PANEL_KEYS).forEach(([k, l]) => { const val = v('l_' + k, D.LIGHT_DEFAULT[k]); %>
+                <label class="dz-color<%= fe['l_' + k] ? ' has-error' : '' %>"><span><%= l %></span>
+                  <span class="look-hex"><input type="color" value="<%= isHex(val) ? val : D.LIGHT_DEFAULT[k] %>" data-hex-pick tabindex="-1" aria-hidden="true" /><input type="text" name="l_<%= k %>" value="<%= val %>" maxlength="7" pattern="#[0-9a-fA-F]{6}" aria-label="Светлая тема: <%= l %>" /></span>
+                  <%- err('l_' + k) %>
+                </label>
+              <% }) %>
+            </div>
+          </section>

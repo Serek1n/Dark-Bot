@@ -208,3 +208,8 @@ form.dz-install .btn { flex: none; }
 .dz-code { font-family: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace; font-size: var(--fs-13); line-height: 1.5; tab-size: 2; }
 .dz-css summary { cursor: pointer; color: var(--paper); font-size: var(--fs-14); }
 .dz-css pre { max-height: 360px; overflow: auto; margin: 8px 0 0; padding: 10px; border: 1px solid var(--hairline); border-radius: var(--r-control); background: var(--ink); font-size: var(--fs-12); white-space: pre-wrap; word-break: break-word; }
+/* «Оформление → Тема панели»: what stands now and what can be done with the own theme */
+.dz-own-state { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; }
+.dz-own-state p { margin: 4px 0 0; font-size: var(--fs-13); }
+.dz-own-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.dz-own-acts form { margin: 0; }

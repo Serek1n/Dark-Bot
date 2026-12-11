@@ -220,6 +220,31 @@
     var f = opt && opt.getAttribute('data-css');
     if (f) set({ '--font-ui': f, '--font-display': f });
     paintMedia();
+    paintPage(dark, light, r, f);
+  };
+  // «Оформление → Тема панели»: the whole page takes the theme at once (its own variables, the page's dark or light
+  // version), and the CSS of the field — on this page only, for the person who types it; the saved theme steps aside meanwhile
+  var pageLive = form.hasAttribute('data-live-page');
+  var root = document.documentElement; var onPage = [];
+  var cssLive = null;
+  var paintPage = function (dark, light, r, f) {
+    if (!pageLive) return;
+    var saved = document.getElementById('my-panel-theme'); if (saved) saved.media = 'not all';
+    onPage.forEach(function (k) { root.style.removeProperty(k); }); onPage = [];
+    var put = function (vars) { Object.keys(vars).forEach(function (k) { root.style.setProperty(k, vars[k]); onPage.push(k); }); };
+    var isLight = root.getAttribute('data-theme') === 'light';
+    if (!isLight && dark) {
+      put(varsOf(dark, true));
+      STATES.forEach(function (k) { var c = hexOf('c_' + k); if (c) { var o = {}; o['--' + k] = c; o['--' + k + '-tint'] = rgba(c, 0.14); put(o); } });
+    }
+    if (isLight && light) put(varsOf(light, false));
+    if (r) put({ '--r-control': r[0] + 'px', '--r-container': r[1] + 'px', '--r-modal': r[2] + 'px' });
+    if (f) put({ '--font-ui': f, '--font-display': f });
+    var css = field('css');
+    if (css) {
+      if (!cssLive) { cssLive = document.createElement('style'); cssLive.id = 'dz-css-live'; document.head.appendChild(cssLive); }
+      cssLive.textContent = /</.test(css.value) ? '' : css.value; // the server checks it again when it is saved
+    }
   };
   // the pictures of the theme on the small panel: the page background (darkened, blurred), see-through cards, the menu
   var liveBg = live && live.querySelector('[data-live-bg]');

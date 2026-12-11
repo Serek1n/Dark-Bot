@@ -533,17 +533,47 @@ async function panelCssOf(userId, { custom = true } = {}) {
   if (!hit || Date.now() - hit.at >= 60_000) {
     let data = null;
     try {
-      const pref = await db().UserPref.findByPk(id, { attributes: ['userId', 'panelDesignId'] });
-      if (pref?.panelDesignId) {
+      const pref = await db().UserPref.findByPk(id, { attributes: ['userId', 'panelDesignId', 'panelTheme'] });
+      if (pref?.panelDesignId) { // a theme of the gallery the person chose
         const d = await get(pref.panelDesignId);
         if (d && d.kind === 'panel' && d.status !== 'rejected' && (await owns(id, d))) data = dataOf(d);
       }
+      if (!data) { const own = ownOf(pref); if (own.on) data = own.data; } // else their own theme of «Оформление»
     } catch { data = null; }
     hit = { at: Date.now(), css: data ? panelCss(data) : '', base: data ? panelCss(data, { custom: false }) : '' };
     panelCache.set(id, hit);
     if (panelCache.size > 5000) panelCache.delete(panelCache.keys().next().value);
   }
   return custom ? hit.css : hit.base;
+}
+
+// ---- the person's own panel theme, made in «Оформление → Тема панели»: no gallery, no moderation — only they see it ----
+function ownOf(pref) {
+  let v = null; try { v = JSON.parse(pref?.panelTheme || 'null'); } catch { v = null; }
+  if (!v || typeof v !== 'object' || !v.data) return { on: false, data: null };
+  const { data, errors } = cleanPanel(v.data);
+  return Object.keys(errors).length ? { on: false, data: null } : { on: v.on === true, data };
+}
+/** The own theme of a person: { on, data } (data null when they have none). */
+async function ownPanel(userId) {
+  const pref = await db().UserPref.findByPk(String(userId), { attributes: ['userId', 'panelDesignId', 'panelTheme'] });
+  return { ...ownOf(pref), designId: pref?.panelDesignId || null };
+}
+/** Saves and turns on the own theme (a gallery theme chosen before steps aside). Throws with fieldErrors when a value is wrong. */
+async function saveOwnPanel(userId, raw) {
+  const { data, errors } = cleanPanel(raw);
+  if (Object.keys(errors).length) { const e = new DesignError('Проверьте отмеченные поля темы.'); e.fieldErrors = errors; throw e; }
+  const id = String(userId);
+  await db().UserPref.upsert({ userId: id, panelTheme: JSON.stringify({ on: true, data }), panelDesignId: null });
+  panelCache.delete(id);
+  return data;
+}
+/** Turns the own theme off (it stays kept, to turn on again) or removes it. */
+async function ownPanelOff(userId, { remove = false } = {}) {
+  const id = String(userId);
+  const own = await ownPanel(id);
+  await db().UserPref.upsert({ userId: id, panelTheme: remove || !own.data ? null : JSON.stringify({ on: false, data: own.data }) });
+  panelCache.delete(id);
 }
 
 /** Chooses the person's panel theme (null — the panel's own). They must have the design. */
@@ -556,6 +586,8 @@ async function setPanelTheme(userId, designId) {
     value = d.id;
   }
   await db().UserPref.upsert({ userId: id, panelDesignId: value });
+  // «Вернуть обычную тему» means the panel's own look: an own theme of «Оформление» is turned off too (it stays kept)
+  if (!value) { const own = await ownPanel(id); if (own.on) await db().UserPref.upsert({ userId: id, panelTheme: JSON.stringify({ on: false, data: own.data }) }); }
   panelCache.delete(id);
   return value;
 }
@@ -574,5 +606,5 @@ async function installOnServer(userId, designId, settings) {
 module.exports = {
   DesignError, KINDS, STATUS, MAX_PRICE, AUTHOR_SHARE, PLUS_SHARE, MAX_PENDING, PLUS_MONTHLY, PANEL_KEYS, PANEL_DEFAULT, OFFICIAL,
   cleanBot, fromServer, lookOf, applyToServer, cleanPanel, cleanCss, CSS_MAX, panelCss, panelVars, mediaOf, mediaCss, botFromForm, botToForm, panelToForm, panelFromForm, PANEL_STATES, PANEL_STATES_DEFAULT, LIGHT_DEFAULT, RADII, FONTS, ensureOfficial, dataOf, list, get, visibleTo, owns, library,
-  offerFor, acquire, submit, withdraw, moderate, pending, mine, earnings, panelCssOf, setPanelTheme, installOnServer
+  offerFor, acquire, submit, withdraw, moderate, pending, mine, earnings, panelCssOf, setPanelTheme, installOnServer, ownPanel, saveOwnPanel, ownPanelOff
 };

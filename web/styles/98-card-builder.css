@@ -80,3 +80,8 @@
 .cb-var { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 8px; border: 1px solid var(--hairline); border-radius: var(--r-6); background: var(--panel); color: var(--fog); font: inherit; font-size: var(--fs-12); cursor: pointer; text-align: left; }
 .cb-var:hover { border-color: var(--ember); }
 .cb-var code { color: var(--paper); font-size: var(--fs-13); }
+.cb-tpls, .cb-code-acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cb-code summary { cursor: pointer; color: var(--paper); font-size: var(--fs-14); }
+.cb-code[open] { display: flex; flex-direction: column; gap: 8px; }
+.cb-code textarea { width: 100%; box-sizing: border-box; font-family: var(--font-mono); font-size: var(--fs-12); resize: vertical; }
+.cb-code p { margin: 0; }

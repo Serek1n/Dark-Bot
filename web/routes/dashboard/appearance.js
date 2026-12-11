@@ -120,6 +120,41 @@ router.post('/:guildId/appearance-cards/:kind.png', ensureGuildAccess, async (re
   } catch { res.status(500).end(); }
 });
 
+// «Тема панели»: the person's own theme of the panel (bot/modules/designs.js → saveOwnPanel) — the same fields as a panel
+// design of the gallery, but kept for this person only, without moderation. Not a setting of the server: on any server's
+// «Оформление» it is the same theme. It can be sent to the gallery from here.
+async function panelPage(req, res, { form = null, error = null, fieldErrors = {}, status = 200 } = {}) {
+  const { guildId } = req.params;
+  const D = require('../../../bot/modules/designs');
+  const userId = req.user?.id;
+  const [guild, own, library] = await Promise.all([getGuild(guildId), D.ownPanel(userId), D.library(userId, 'panel').catch(() => [])]);
+  let start = form;
+  const from = String(req.query.from || '');
+  if (!start && /^d\d{1,10}$/.test(from)) { // a theme of the gallery the person has, as the start
+    const d = await D.get(from.slice(1));
+    if (d && d.kind === 'panel' && (await D.owns(userId, d))) start = D.panelToForm(D.dataOf(d));
+  }
+  if (!start) start = D.panelToForm(own.data || {});
+  const current = own.designId ? library.find((d) => d.id === own.designId) || null : null;
+  res.status(status).render('dashboard/appearance-panel', { guild, page: 'appearance-panel', active: 'appearance-panel', own, current, library, from, D, CF: require('../../../shared/cardFonts'), form: start, error, fieldErrors, done: req.query.done || null });
+}
+router.get('/:guildId/appearance-panel', ensureGuildAccess, (req, res) => panelPage(req, res));
+router.post('/:guildId/appearance-panel', ensureGuildAccess, async (req, res) => {
+  const D = require('../../../bot/modules/designs');
+  try {
+    await D.saveOwnPanel(req.user.id, D.panelFromForm(req.body || {}));
+    res.redirect(saved(req.params.guildId, 'appearance-panel'));
+  } catch (err) {
+    if (!(err instanceof D.DesignError)) throw err;
+    if (wantsJson(req)) return res.status(422).json({ ok: false, error: err.message, code: 'invalid', fieldErrors: err.fieldErrors || {} });
+    await panelPage(req, res, { form: req.body, error: err.message, fieldErrors: err.fieldErrors || {}, status: 400 });
+  }
+});
+router.post('/:guildId/appearance-panel/off', ensureGuildAccess, async (req, res) => {
+  await require('../../../bot/modules/designs').ownPanelOff(req.user.id, { remove: req.body.remove === '1' });
+  res.redirect(`/dashboard/${req.params.guildId}/appearance-panel?done=${req.body.remove === '1' ? 'removed' : 'off'}`);
+});
+
 for (const [old, to] of Object.entries(OLD)) {
   router.get(`/:guildId/${old}`, ensureGuildAccess, (req, res) => res.redirect(301, `/dashboard/${req.params.guildId}/${to}`));
 }

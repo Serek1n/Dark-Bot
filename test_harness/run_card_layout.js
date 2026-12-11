@@ -152,6 +152,42 @@ const isPng = (b) => Buffer.isBuffer(b) && b.slice(1, 4).toString() === 'PNG';
     }
   });
 
+  await test('ready templates: every one for every card is a clean layout and draws', async () => {
+    eq(Object.keys(L.TEMPLATES).join(), 'neon,minimal,poster', 'the templates');
+    for (const t of Object.keys(L.TEMPLATES)) {
+      for (const k of Object.keys(L.KINDS)) {
+        const l = L.template(t, k);
+        assert(l && l.items.length >= 3, `${t}/${k} has elements`);
+        eq(JSON.stringify(L.clean(l, k)), JSON.stringify(l), `${t}/${k} is already clean`);
+        assert(isPng(await L.sketch(k, l, null, { username: 'Шаблон' })), `${t}/${k} draws`);
+      }
+    }
+    eq(L.template('nope', 'profile'), null, 'unknown template');
+  });
+
+  await test('own panel theme: saved without moderation, on in place of a gallery one, off keeps it, remove clears it', async () => {
+    const U = '700000000000000077';
+    const base = { ...D.PANEL_DEFAULT };
+    eq((await D.ownPanel(U)).data, null, 'nothing at first');
+    let err = null; try { await D.saveOwnPanel(U, { ...base, css: '.a{width:attr(x)}' }); } catch (e) { err = e; }
+    assert(err && err.fieldErrors && err.fieldErrors.css, 'bad CSS is refused with the field marked');
+    await D.saveOwnPanel(U, { ...base, ember: '#ff8844', css: '.card{outline:1px solid red}' });
+    let own = await D.ownPanel(U);
+    eq(own.on, true, 'on'); eq(own.data.ember, '#ff8844', 'kept');
+    let css = await D.panelCssOf(U);
+    assert(css.includes('#ff8844') && css.includes('outline'), 'the page gets it');
+    assert(!(await D.panelCssOf(U, { custom: false })).includes('outline'), 'without its own CSS when asked');
+    await D.ownPanelOff(U);
+    own = await D.ownPanel(U);
+    eq(own.on, false, 'off'); eq(own.data.ember, '#ff8844', 'still kept');
+    eq(await D.panelCssOf(U), '', 'the standard look');
+    await D.saveOwnPanel(U, own.data);
+    await D.setPanelTheme(U, null);
+    eq((await D.ownPanel(U)).on, false, 'the standard theme in «Мои дизайны» turns it off too');
+    await D.ownPanelOff(U, { remove: true });
+    eq((await D.ownPanel(U)).data, null, 'removed');
+  });
+
   // ---- the panel: «Конструктор карточек» of a server, the previews of a design being made ----
   const app = express();
   app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views'));
@@ -183,6 +219,31 @@ const isPng = (b) => Buffer.isBuffer(b) && b.slice(1, 4).toString() === 'PNG';
     eq((await post(G + '/appearance-cards/evil.png', { layouts: '{}' })).status, 404, 'unknown card');
     const M = require('../web/modules');
     assert(M.MODULES.find((m) => m.key === 'appearance').pages.includes('appearance-cards') && M.PAGE_LABELS['appearance-cards'], 'a tab of «Оформление»');
+  });
+  await test('panel: «Тема панели» of «Оформление» shows the form with the live page, saves, turns off, removes; the gallery form starts from it', async () => {
+    const G = '/dashboard/777000000000000002';
+    const U = '700000000000000002';
+    let r = await fetch(root + G + '/appearance-panel');
+    let html = await r.text();
+    eq(r.status, 200, 'page ' + html.slice(0, 300));
+    assert(/data-live-page/.test(html) && /name="c_ember"/.test(html) && /name="css"/.test(html) && /designs\.js/.test(html), 'the theme form');
+    const form = { ...Object.fromEntries(Object.keys(D.PANEL_KEYS).map((k) => ['c_' + k, D.PANEL_DEFAULT[k]])), c_ember: '#ff0088', css: '.card{outline:1px solid red}', font: 'lobster' };
+    r = await post(G + '/appearance-panel', form);
+    eq(r.status, 302, 'saved');
+    eq((await D.ownPanel(U)).data.ember, '#ff0088', 'stored');
+    r = await post(G + '/appearance-panel', { ...form, css: '.a{width:attr(x)}' });
+    eq(r.status, 400, 'bad CSS'); assert(/attr|недопуст|нельзя/i.test(await r.text()), 'the error is shown');
+    eq((await D.ownPanel(U)).data.css, '.card{outline:1px solid red}', 'the good one stays');
+    html = await (await fetch(root + '/designs/new?kind=panel&from=own')).text();
+    assert(/value="#ff0088"/i.test(html) && /value="own"/.test(html), 'the gallery form starts from the own theme');
+    r = await post(G + '/appearance-panel/off', {});
+    eq(r.status, 302, 'off'); eq((await D.ownPanel(U)).on, false, 'is off');
+    r = await post(G + '/appearance-panel/off', { remove: '1' });
+    eq(r.status, 302, 'removed'); eq((await D.ownPanel(U)).data, null, 'is removed');
+    const M = require('../web/modules');
+    assert(M.MODULES.find((m) => m.key === 'appearance').pages.includes('appearance-panel') && M.PAGE_LABELS['appearance-panel'], 'a tab of «Оформление»');
+    const cb = await (await fetch(root + G + '/appearance-cards')).text();
+    assert(/data-cb-templates/.test(cb) && /data-cb-tpl="neon"/.test(cb) && /data-cb-code-apply/.test(cb), 'templates and the card code in the builder');
   });
   await test('designs: the form previews go as a POST (the farewell too), the constructor draws a card of the form', async () => {
     const form = { theme: 'dark', layouts: JSON.stringify({ welcome: L.starter('welcome') }) };

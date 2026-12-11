@@ -4,9 +4,11 @@
    preview: <render><kind>.png, POST with the form), CL (cardLayout), CF (shared/cardFonts). Driven by js/card-builder.js;
    the hidden field «layouts» carries every card as one JSON. %>
 <% const starters = {}; Object.keys(CL.KINDS).forEach((k) => { starters[k] = CL.starter(k); }); %>
+<% const templates = {}; Object.keys(CL.TEMPLATES).forEach((t) => { templates[t] = {}; Object.keys(CL.KINDS).forEach((k) => { templates[t][k] = CL.template(t, k); }); }); %>
 <div class="cb" data-cb data-render="<%= render %>" data-kinds="<%= Object.keys(CL.KINDS).join(',') %>">
   <input type="hidden" name="layouts" value="<%= JSON.stringify(layouts || {}) %>" data-cb-value />
   <script type="application/json" data-cb-starters><%- JSON.stringify(starters).replace(/</g, '\\u003c') %></script>
+  <script type="application/json" data-cb-templates><%- JSON.stringify(templates).replace(/</g, '\\u003c') %></script>
   <div class="cb-kinds" role="tablist" aria-label="Какая карточка">
     <% Object.entries(CL.KINDS).forEach(([k, d], i) => { %>
       <button type="button" role="tab" class="cb-kind" data-cb-kind="<%= k %>" aria-selected="<%= i === 0 ? 'true' : 'false' %>"><b><%= d.title %></b><small data-cb-kind-state>встроенная</small></button>
@@ -19,6 +21,11 @@
       <button type="button" class="btn" data-cb-start>Собрать на основе встроенной</button>
       <button type="button" class="btn btn-secondary" data-cb-blank>Начать с чистого листа</button>
     </div>
+  </div>
+
+  <div class="cb-tpls" role="group" aria-label="Готовые шаблоны">
+    <span class="muted cb-small">Готовые шаблоны:</span>
+    <% Object.entries(CL.TEMPLATES).forEach(([t, d]) => { %><button type="button" class="btn btn-secondary btn-sm" data-cb-tpl="<%= t %>"><%= d.title %></button><% }) %>
   </div>
 
   <div class="cb-on" data-cb-on hidden>
@@ -60,6 +67,17 @@
       </div>
     </details>
   </div>
+
+  <details class="cb-code" data-cb-code>
+    <summary>Код карточки — поделиться или вставить чужую</summary>
+    <p class="muted cb-small">Скопируйте код и отправьте другу или вставьте на другом сервере. Чтобы взять чужую карточку, вставьте её код в поле и нажмите «Применить код». Картинки по ссылкам переносятся вместе с кодом.</p>
+    <textarea rows="5" spellcheck="false" aria-label="Код карточки" data-cb-code-text></textarea>
+    <div class="cb-code-acts">
+      <button type="button" class="btn btn-secondary btn-sm" data-cb-code-copy>Скопировать код</button>
+      <button type="button" class="btn btn-secondary btn-sm" data-cb-code-apply>Применить код</button>
+    </div>
+    <p class="muted cb-small" data-cb-code-state aria-live="polite"></p>
+  </details>
 
   <select hidden data-cb-fontlist aria-hidden="true" tabindex="-1"><% CF.KEYS.forEach((k) => { %><option value="<%= k %>"><%= CF.FONTS[k].title %></option><% }) %></select>
   <select hidden data-cb-tokenlist aria-hidden="true" tabindex="-1"><% Object.entries(CL.TOKENS).forEach(([k, t]) => { %><option value="<%= k %>"><%= t %></option><% }) %></select>

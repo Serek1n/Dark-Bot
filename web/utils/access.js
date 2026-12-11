@@ -137,7 +137,7 @@ const RULES = [
   R(WRITE, /^\/api\/settings\//, 'settings.core'),
   R(WRITE, /^\/health\/fix$/, 'settings.core'), // «Проверка сервера»: fix what it found
   // everything else of the server's own setup
-  R(ANY, /^\/(setup|settings|features|modules|language|config|welcome|welcome-rejoin|reaction-roles|interactive|custom-commands|alerts|events|server-stats|server-stats-channels|community|appearance(-levels|-achievements|-community|-fun|-voice|-mod|-cards)?|replacers|music|fun|reminders)(\/|$)/, 'settings.core')
+  R(ANY, /^\/(setup|settings|features|modules|language|config|welcome|welcome-rejoin|reaction-roles|interactive|custom-commands|alerts|events|server-stats|server-stats-channels|community|appearance(-levels|-achievements|-community|-fun|-voice|-mod|-cards|-panel)?|replacers|music|fun|reminders)(\/|$)/, 'settings.core')
 ];
 
 /** The scopes that open this request (any one is enough), or null when no rule names it (refused unless full). */

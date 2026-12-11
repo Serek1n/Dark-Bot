@@ -13,6 +13,8 @@
   var KINDS = box.getAttribute('data-kinds').split(',');
   var STARTERS = {};
   try { STARTERS = JSON.parse($('[data-cb-starters]').textContent || '{}'); } catch (e) { STARTERS = {}; }
+  var TEMPLATES = {};
+  try { TEMPLATES = JSON.parse($('[data-cb-templates]').textContent || '{}'); } catch (e) { TEMPLATES = {}; }
   var SIZES = { profile: [900, 420], levelUp: [900, 260], welcome: [900, 300], leave: [900, 300] };
   var TYPE_TITLES = {};
   $$('[data-cb-add]').forEach(function (b) { TYPE_TITLES[b.getAttribute('data-cb-add')] = b.textContent; });
@@ -99,12 +101,14 @@
     var L = layout();
     $('[data-cb-off]').hidden = Boolean(L);
     $('[data-cb-on]').hidden = !L;
+    showCode();
     if (!L) return;
     if (sel >= L.items.length) sel = -1;
     $('[data-cb-w]').value = L.w; $('[data-cb-h]').value = L.h;
     $('[data-cb-stage]').style.aspectRatio = L.w + ' / ' + L.h;
     frames(); layers(); props(); paint();
   }
+  function showCode() { if (codeBox.open) codeText.value = codeOf(); }
   $$('[data-cb-kind]').forEach(function (b) {
     b.addEventListener('click', function () { kind = b.getAttribute('data-cb-kind'); sel = -1; var img = $('[data-cb-img]'); img.removeAttribute('src'); show(); });
   });
@@ -130,6 +134,47 @@
     if (!window.confirm('Убрать свою карточку и вернуть встроенную? Это можно отменить кнопкой «Отменить».')) return;
     remember(); delete state[kind]; sel = -1; save(false); show();
   });
+  // ---- ready templates: they replace the card of the open kind (undo brings it back) ----
+  $$('[data-cb-tpl]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var t = TEMPLATES[b.getAttribute('data-cb-tpl')]; if (!t || !t[kind]) return;
+      if (layout() && !window.confirm('Заменить карточку шаблоном «' + b.textContent + '»? Это можно отменить кнопкой «Отменить».')) return;
+      remember(); state[kind] = copy(t[kind]); sel = -1; save(false); show();
+      say('Шаблон «' + b.textContent + '» применён — меняйте что угодно.');
+    });
+  });
+
+  // ---- the card as code: copy it to share, paste someone's to take it ----
+  var codeBox = $('[data-cb-code]'); var codeText = $('[data-cb-code-text]'); var codeState = $('[data-cb-code-state]');
+  function sayCode(text, bad) { codeState.textContent = text; codeState.classList.toggle('cb-bad', Boolean(bad)); }
+  function codeOf() { var L = layout(); return L ? JSON.stringify({ kind: kind, w: L.w, h: L.h, items: L.items }) : ''; }
+  codeBox.addEventListener('toggle', showCode);
+  $('[data-cb-code-copy]').addEventListener('click', function () {
+    var text = codeOf();
+    if (!text) { sayCode('У этой карточки пока нет своего вида — нечего копировать.', true); return; }
+    codeText.value = text; codeText.select();
+    var done = function () { sayCode('Код скопирован. Вставьте его там, где нужна такая же карточка.'); };
+    var manual = function () { sayCode('Код выделен в поле — скопируйте его сами (Ctrl+C).'); };
+    var copied = false;
+    try { copied = document.execCommand('copy'); } catch (e) { copied = false; }
+    if (copied) done();
+    else if (navigator.clipboard && navigator.clipboard.writeText) { manual(); navigator.clipboard.writeText(text).then(done, manual); }
+    else manual();
+  });
+  $('[data-cb-code-apply]').addEventListener('click', function () {
+    var raw = String(codeText.value || '').trim(); var o = null;
+    try { o = JSON.parse(raw); } catch (e) { o = null; }
+    if (o && !Array.isArray(o.items) && o[kind] && typeof o[kind] === 'object') o = o[kind];
+    var ok = o && typeof o === 'object' && Array.isArray(o.items) && isFinite(Number(o.w)) && isFinite(Number(o.h)) &&
+      o.items.length <= MAX_ITEMS && o.items.every(function (it) { return it && typeof it === 'object' && TYPE_TITLES[it.type]; });
+    if (!ok) { sayCode('Это не похоже на код карточки. Скопируйте его целиком кнопкой «Скопировать код».', true); return; }
+    if (layout() && !window.confirm('Заменить карточку кодом из поля? Это можно отменить кнопкой «Отменить».')) return;
+    remember();
+    state[kind] = { w: clamp(o.w, 200, 1400), h: clamp(o.h, 80, 1000), items: copy(o.items) };
+    sel = -1; save(false); show();
+    sayCode(o.kind && o.kind !== kind ? 'Код взят с другой карточки — проверьте, как она смотрится здесь.' : 'Код применён.');
+  });
+
   ['w', 'h'].forEach(function (k) {
     var input = $('[data-cb-' + k + ']');
     input.addEventListener('change', function () {

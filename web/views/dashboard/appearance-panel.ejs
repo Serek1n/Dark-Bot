@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ru">
+<% const M = locals.M || global.__darkModules;
+   const fe = fieldErrors || {};
+   const v = (k, def) => (form[k] !== undefined && form[k] !== null ? String(form[k]) : def);
+   const err = (k) => (fe[k] ? `<small class="dz-err" data-err-for="${k}">${fe[k]}</small>` : `<small class="dz-err" data-err-for="${k}" hidden></small>`);
+   const base = '/dashboard/' + guild.id; %>
+<head><%- include('../partials/head', { title: guild.name + ' — Оформление: Тема панели' }) %></head>
+<body>
+  <div class="app-layout with-nav">
+    <%- include('../partials/sidebar') %>
+    <main class="content <%= M.layoutOf(locals.active) %>" id="main" tabindex="-1">
+      <div class="page-header">
+        <%- include('../partials/module-head') %>
+        <h1>Оформление</h1>
+        <p class="page-intro">Своя тема панели: цвета, светлая тема, углы, шрифт, фон-картинка и свой CSS. Её видите только вы — на всех серверах и страницах, без проверки модерацией. Страница перекрашивается сразу, пока вы меняете поля.</p>
+      </div>
+      <% if (error) { %><%- include('../partials/flash', { head: 'Не сохранено:', text: error, error: true }) %><% } %>
+      <% if (done === 'off') { %><%- include('../partials/flash', { text: 'Своя тема выключена — панель снова обычная. Тема сохранена, её можно включить кнопкой «Сохранить».', param: 'done' }) %><% } %>
+      <% if (done === 'removed') { %><%- include('../partials/flash', { text: 'Своя тема удалена.', param: 'done' }) %><% } %>
+
+      <section class="card dz-own-state">
+        <div>
+          <% if (current) { %>
+            <b>Сейчас стоит тема из галереи «<%= current.title %>».</b>
+            <p class="muted">Сохраните свою тему — она займёт её место. Тема из галереи останется у вас в «Моих дизайнах».</p>
+          <% } else if (own.on) { %>
+            <b>Сейчас стоит ваша тема.</b>
+            <p class="muted">Её можно выключить или отправить в галерею, чтобы ею пользовались другие.</p>
+          <% } else if (own.data) { %>
+            <b>Своя тема сохранена, но выключена.</b>
+            <p class="muted">Нажмите «Сохранить», чтобы включить её снова.</p>
+          <% } else { %>
+            <b>Сейчас обычная тема панели.</b>
+            <p class="muted">Начните с готовой темы из галереи или меняйте цвета ниже.</p>
+          <% } %>
+        </div>
+        <div class="dz-own-acts">
+          <% if (own.data) { %><a class="btn btn-secondary" href="/designs/new?kind=panel&amp;from=own">Отправить в галерею</a><% } %>
+          <% if (own.on) { %><form method="post" action="<%= base %>/appearance-panel/off"><button class="btn btn-secondary" type="submit">Выключить</button></form><% } %>
+          <% if (own.data) { %><form method="post" action="<%= base %>/appearance-panel/off" data-confirm="Удалить свою тему? Это не отменить."><input type="hidden" name="remove" value="1" /><button class="btn btn-secondary" type="submit">Удалить</button></form><% } %>
+        </div>
+      </section>
+
+      <% if (library.length) { %>
+      <form method="get" action="<%= base %>/appearance-panel" class="card dz-start">
+        <label for="dz-from">Начать с темы из галереи</label>
+        <span class="dz-start-row">
+          <select id="dz-from" name="from">
+            <option value="">Моя тема — как сейчас</option>
+            <% library.forEach((d) => { %><option value="d<%= d.id %>" <%= from === 'd' + d.id ? 'selected' : '' %>><%= d.title %><%= d.official ? ' — от Dark' : '' %></option><% }) %>
+          </select>
+          <button class="btn btn-secondary" type="submit">Загрузить</button>
+        </span>
+        <small class="muted">Поля ниже заполнятся этой темой — дальше меняйте что угодно. Тему из галереи сначала нужно взять в галерее.</small>
+      </form>
+      <% } %>
+
+      <form method="post" action="<%= base %>/appearance-panel" class="dz-new" data-dz-new="panel" data-live-page>
+        <div class="dz-editor">
+          <div class="dz-fields">
+            <%- include('../designs/panel-fields', { v, fe, err, D, CF }) %>
+            <section class="card dz-sec">
+              <button class="btn" type="submit">Сохранить тему</button>
+              <small class="muted">Если с темой что-то не так, откройте любую страницу с ?theme=off в адресе — свой CSS отключится, и тему можно будет поправить.</small>
+            </section>
+          </div>
+          <aside class="dz-preview" aria-label="Превью">
+            <%- include('../designs/panel-preview') %>
+          </aside>
+        </div>
+      </form>
+    </main>
+  </div>
+  <script src="/js/designs.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script>
+</body>
+</html>

@@ -73,6 +73,10 @@ async function startOf(req, kind) {
       if (settings) return D().botToForm(D().fromServer(settings));
     }
   }
+  if (kind === 'panel' && from === 'own') { // the person's own theme of «Оформление → Тема панели», to share it in the gallery
+    const own = await D().ownPanel(userId);
+    if (own.data) return D().panelToForm(own.data);
+  }
   if (/^d\d{1,10}$/.test(from)) {
     const d = await D().get(from.slice(1));
     if (d && d.kind === kind && (D().visibleTo(d, userId) || (await D().owns(userId, d)))) return kind === 'bot' ? D().botToForm(D().dataOf(d)) : D().panelToForm(D().dataOf(d));
@@ -80,8 +84,8 @@ async function startOf(req, kind) {
   return kind === 'bot' ? D().botToForm({}) : D().panelToForm({});
 }
 async function newPage(req, res, { kind, form, error = null, fieldErrors = {}, status = 200 }) {
-  const [servers, starts] = await Promise.all([myServers(req), D().library(req.user.id, kind)]);
-  res.status(status).render('designs/new', { title: 'Новый дизайн', kind, servers, starts, from: String(req.query.from || req.body?.from || ''), D: D(), A: require('../../bot/modules/appearance'), CL: require('../../bot/modules/cardLayout'), CF: require('../../shared/cardFonts'), error, fieldErrors, form });
+  const [servers, starts, own] = await Promise.all([myServers(req), D().library(req.user.id, kind), kind === 'panel' ? D().ownPanel(req.user.id) : null]);
+  res.status(status).render('designs/new', { title: 'Новый дизайн', kind, servers, starts, hasOwn: Boolean(own && own.data), from: String(req.query.from || req.body?.from || ''), D: D(), A: require('../../bot/modules/appearance'), CL: require('../../bot/modules/cardLayout'), CF: require('../../shared/cardFonts'), error, fieldErrors, form });
 }
 
 router.get('/new', signedIn, async (req, res) => {

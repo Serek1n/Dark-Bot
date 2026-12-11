@@ -1,5 +1,34 @@
 [
  {
+  "bot": "3.65.0",
+  "panel": "3.90.0",
+  "date": "2026-12-11",
+  "botChanges": [
+   "Готовые шаблоны карточек: «Неон», «Минимализм» и «Плакат» для всех четырёх карточек.",
+   "Своя тема панели хранится у человека и включается без проверки модерацией.",
+   "Длинное слово в тексте карточки уменьшается, чтобы влезть в рамку по ширине."
+  ],
+  "panelChanges": [
+   "Новая вкладка «Оформление → Тема панели»: своя тема прямо в настройках, без галереи.",
+   "Пока меняете поля, перекрашивается вся страница — сразу видно, как будет.",
+   "Свою тему можно выключить, удалить или отправить в галерею одной кнопкой.",
+   "Конструктор: кнопки готовых шаблонов и «Код карточки» — скопировать или вставить."
+  ],
+  "en": {
+   "botChanges": [
+    "Ready card templates: «Neon», «Minimal» and «Poster» for all four cards.",
+    "Your own panel theme is kept for you and turns on without moderation.",
+    "A long word in a card text shrinks to fit the box in width."
+   ],
+   "panelChanges": [
+    "New tab «Appearance → Panel theme»: your own theme right in the settings, no gallery.",
+    "While you change the fields the whole page recolours — you see the result at once.",
+    "Turn your theme off, delete it or send it to the gallery with one button.",
+    "Builder: ready template buttons and «Card code» — copy it or paste one."
+   ]
+  }
+ },
+ {
   "bot": "3.64.0",
   "panel": "3.89.0",
   "date": "2026-12-11",

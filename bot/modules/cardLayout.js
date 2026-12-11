@@ -178,9 +178,10 @@ async function drawItem(ctx, it, vars, C, kit) {
     if (str.trim()) {
       ctx.letterSpacing = `${it.spacing}px`;
       let px = it.size; let lines;
-      for (;;) { // smaller until the lines fit the box (never below 6 px)
+      for (;;) { // smaller until the lines fit the box, in height and a word too long in width (never below 6 px)
         ctx.font = fontOf(it.font, px); lines = wrap(ctx, str, w);
-        if (lines.length * px * it.lineHeight / 100 <= h + px * 0.25 || px <= 6) break;
+        const fits = lines.length * px * it.lineHeight / 100 <= h + px * 0.25 && lines.every((ln) => ctx.measureText(ln).width <= w + 2);
+        if (fits || px <= 6) break;
         px = Math.max(6, Math.floor(px * 0.92));
       }
       const lh = px * it.lineHeight / 100; const total = lines.length * lh;
@@ -340,10 +341,53 @@ const STARTS = {
     T({ name: 'Счётчик', x: 286, y: 200, w: 300, h: 42, size: 21, color: 'accentLight', valign: 'middle', text: leave ? 'Нас осталось: {members}' : 'Вы наш участник № {members}' })
   ] })
 };
+// ---- ready templates: a whole different look of a card in one click (then changed like any layout) ----
+// the lines of each card: a big one, a second one, a small one, and what the XP part shows
+const LINES = {
+  profile: { title: '{name}', sub: '{level} уровень · #{rank} из {members}', small: '{coins} {coinName} · {messages} сообщений · {voice} в голосе', meter: '{xp} / {xpNeeded} XP', bar: 'xp' },
+  levelUp: { title: '{name}', sub: 'Уровень {oldLevel} → {level}', small: '{reward}', meter: '{headline}', bar: 'fixed' },
+  welcome: { title: '{name}', sub: '{headline}', small: 'Вы наш участник № {members}', meter: '{server}', bar: null },
+  leave: { title: '{name}', sub: '{headline}', small: 'Нас осталось: {members}', meter: '{server}', bar: null }
+};
+const TEMPLATES = {
+  neon: { title: 'Неон', make: (k, w, h, t) => [
+    { type: 'box', name: 'Затемнение', x: 0, y: 0, w, h, fill: 'black', opacity: 55, radius: 0 },
+    { type: 'box', name: 'Неоновая рамка', x: 14, y: 14, w: w - 28, h: h - 28, fill: 'none', stroke: 'accent', strokeW: 3, radius: 26, shadow: 24 },
+    { type: 'avatar', name: 'Аватар', x: 48, y: Math.round(h / 2 - 75), w: 150, h: 150, shape: 'circle', ring: 'accent', ringW: 5 },
+    T({ name: 'Имя', x: 230, y: Math.round(h / 2 - 78), w: w - 280, h: 64, size: 54, font: 'russo', color: 'white', text: t.title, shadow: 22, shadowColor: 'accent' }),
+    T({ name: 'Вторая строка', x: 230, y: Math.round(h / 2 - 6), w: w - 280, h: 34, size: 26, font: 'unbounded', color: 'accentLight', text: t.sub, upper: true, spacing: 1 }),
+    ...(t.bar ? [{ type: 'bar', name: 'Полоса', x: 230, y: Math.round(h / 2 + 40), w: w - 280, h: 14, value: t.bar, fixed: 100, fill: 'accent', fill2: 'accentLight', radius: 7, segments: 24, gap: 4 }] : []),
+    T({ name: 'Строка снизу', x: 230, y: Math.round(h / 2 + (t.bar ? 64 : 42)), w: w - 280, h: 28, size: 20, font: 'mono', color: 'fog', text: t.bar === 'xp' ? `${t.meter} · ${t.small}` : t.small })
+  ] },
+  minimal: { title: 'Минимализм', make: (k, w, h, t) => [
+    { type: 'avatar', name: 'Аватар', x: 56, y: 56, w: 96, h: 96, shape: 'rounded', radius: 20 },
+    T({ name: 'Имя', x: 180, y: 58, w: w - 236, h: 52, size: 44, font: 'manropeBold', text: t.title }),
+    T({ name: 'Вторая строка', x: 180, y: 116, w: w - 236, h: 30, size: 22, font: 'manrope', color: 'fog', text: t.sub }),
+    { type: 'box', name: 'Черта', x: 56, y: h - 86, w: 48, h: 4, fill: 'accent', radius: 2 },
+    T({ name: 'Строка снизу', x: 56, y: h - 70, w: w - 112, h: 30, size: 20, font: 'manrope', color: 'fog', text: t.small }),
+    ...(t.bar ? [{ type: 'bar', name: 'Полоса', x: 180, y: 156, w: w - 236, h: 4, value: t.bar, fixed: 100, fill: 'paper', track: 'hairline', radius: 2 }] : [])
+  ] },
+  poster: { title: 'Плакат', make: (k, w, h, t) => [
+    { type: 'box', name: 'Цветная половина', x: 0, y: 0, w: Math.round(w * 0.62), h, fill: 'accent', fill2: 'accentDeep', angle: 135, radius: 0 },
+    T({ name: 'Заголовок', x: 40, y: 34, w: Math.round(w * 0.62) - 70, h: Math.round(h * 0.42), size: 72, font: 'unbounded', color: 'white', text: k === 'profile' || k === 'levelUp' ? '{level}' : t.sub, upper: true, lineHeight: 95, valign: 'top' }),
+    T({ name: 'Имя', x: 40, y: h - 112, w: Math.round(w * 0.62) - 70, h: 48, size: 40, font: 'oswald', color: 'white', text: t.title, upper: true, spacing: 2 }),
+    T({ name: 'Строка снизу', x: 40, y: h - 58, w: Math.round(w * 0.62) - 70, h: 28, size: 20, font: 'manropeBold', color: 'white', opacity: 80, text: k === 'profile' ? t.meter : k === 'levelUp' ? '{headline} · {reward}' : t.small }),
+    { type: 'avatar', name: 'Аватар', x: Math.round(w * 0.62) + Math.round((w * 0.38 - 190) / 2), y: Math.round(h / 2 - 95), w: 190, h: 190, shape: 'hexagon', ring: 'paper', ringW: 4 },
+    ...(k === 'profile' ? [T({ name: 'Строка у аватара', x: Math.round(w * 0.62) + 20, y: h - 50, w: Math.round(w * 0.38) - 40, h: 26, size: 18, color: 'fog', align: 'center', text: '#{rank} из {members}' })] : [])
+  ] }
+};
+/** A ready template of a card (null when there is no such template or card). */
+function template(name, kind) {
+  const tp = TEMPLATES[name]; const def = KINDS[kind];
+  if (!tp || !def) return null;
+  const h = kind === 'profile' ? 360 : def.h;
+  return clean({ w: def.w, h, items: tp.make(kind, def.w, h, LINES[kind]) }, kind);
+}
+
 /** The built-in card of a kind as a layout (checked like any other). */
 function starter(kind) {
   const raw = kind === 'leave' ? STARTS.welcome(true) : STARTS[kind] ? STARTS[kind]() : null;
   return raw ? clean(raw, kind) : null;
 }
 
-module.exports = { KINDS, TYPES, TOKENS, VARS, MAX_ITEMS, clean, cleanAll, cleanItem, mediaOf, render, sketch, varsOf, starter, fill, fontOf, ensureLayoutFonts };
+module.exports = { KINDS, TYPES, TOKENS, VARS, MAX_ITEMS, TEMPLATES, clean, cleanAll, cleanItem, mediaOf, render, sketch, varsOf, starter, template, fill, fontOf, ensureLayoutFonts };
