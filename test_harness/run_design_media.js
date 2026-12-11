@@ -122,7 +122,7 @@ const ONE = make('one.gif', ['-f', 'lavfi', '-i', 'color=c=red:size=64x64', '-fr
     const C = A.palette(look);
     const welcome = await require('../bot/modules/welcomeCard').renderWelcomeCard({ username: 'Тест', serverName: 'Сервер', memberCount: 5, format: 'wide', colors: C });
     assert(motion.isGif(welcome), 'welcome is a gif'); eq(motion.fileName(welcome, 'welcome'), 'welcome.gif', 'name');
-    eq(welcome.readUInt16LE(6), 1140, 'width at 1×');
+    eq(welcome.readUInt16LE(6), motion.MAX_WIDTH, 'at most MAX_WIDTH wide');
     const embeds = motion.retarget([{ image: { url: 'attachment://welcome.png' } }], 'welcome', welcome);
     eq(embeds[0].image.url, 'attachment://welcome.gif', 'the embed follows');
     const level = await require('../bot/modules/lookCards').renderLevelUpCard({ username: 'A', level: 2, oldLevel: 1, colors: A.palette(look) });

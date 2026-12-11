@@ -6,18 +6,21 @@
 // Here ffmpeg, in its own process, puts the frames of the background under the card: scaled to cover the plate, blurred as
 // the style asks, cut to the plate's rounded shape; an animated decoration goes on top. Then one palette for all frames.
 //
-// The size is kept for Discord: the card at 1×, at most MAX_SECONDS and FPS frames a second, fewer frames for a tall card
-// (a budget of pixels), and a GIF heavier than MAX_BYTES is made again with fewer frames and colours. When anything fails
+// The size is kept small, so the card opens at once: at most MAX_WIDTH px wide (Discord shows a picture about 400–550 px
+// wide anyway), at most MAX_SECONDS and FPS frames a second, fewer frames for a tall card (a budget of pixels), 128
+// colours without dithering (a dither pattern changes from frame to frame and weighs a lot), only the changed rectangle
+// of each frame; a GIF heavier than MAX_BYTES is made again with fewer frames and colours. When anything fails
 // the caller gets the still card with the first frame drawn under it — a picture is always sent.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 
-const FPS = 12;
+const FPS = 10;
+const MAX_WIDTH = 640;
 const MAX_SECONDS = 6;
-const MAX_BYTES = 8 * 1024 * 1024; // under Discord's 10 MB for a member without Nitro
-const PIXEL_BUDGET = 900 * 300 * 72; // frames × pixels: 6 s of a 900 × 300 card at 12 fps
+const MAX_BYTES = 4 * 1024 * 1024; // well under Discord's 10 MB: a heavier GIF loads too long
+const PIXEL_BUDGET = 640 * 400 * 60; // frames × pixels: 6 s of a 640 × 400 card at 10 fps
 
 /** How long one loop of a GIF lasts, in seconds (the sum of its frame delays; 0.1 s for a frame without one). */
 function gifDuration(buf) {
@@ -56,11 +59,12 @@ async function maskPng(w, h, r) {
 }
 
 /**
- * The finished card (PNG at `scale` ×) with an animated background and / or decoration → a GIF at 1×.
+ * The finished card (PNG at `scale` ×) with an animated background and / or decoration → a GIF at 1× (at most MAX_WIDTH).
  * hole: the plate in the PNG's pixels { x, y, w, h, r }. bg / decor: GIF files (or null). blur: px at 1×.
  */
 async function compose(cardPng, { width, height, scale = 2, hole, bg = null, decor = null, blur = 0, decorOpacity = 100, decorKey = false }) {
   const media = require('./designMedia');
+  scale = Math.max(scale, width / MAX_WIDTH); // a wide card is made smaller still
   const W = Math.round(width / scale); const H = Math.round(height / scale);
   const hx = Math.round(hole.x / scale); const hy = Math.round(hole.y / scale);
   const hw = Math.max(2, Math.round(hole.w / scale)); const hh = Math.max(2, Math.round(hole.h / scale));
@@ -70,7 +74,7 @@ async function compose(cardPng, { width, height, scale = 2, hole, bg = null, dec
   try {
     await fs.promises.writeFile(files.card, cardPng);
     await fs.promises.writeFile(files.mask, await maskPng(hw, hh, Math.round(hole.r / scale)));
-    for (const [fps, colors] of [[FPS, 192], [8, 128]]) {
+    for (const [fps, colors] of [[FPS, 128], [8, 96]]) {
       const seconds = Math.min(MAX_SECONDS, dur, budget / fps);
       const args = []; const chains = []; let n = 0;
       const input = (a) => { args.push(...a); return n++; };
@@ -99,7 +103,7 @@ async function compose(cardPng, { width, height, scale = 2, hole, bg = null, dec
         chains.push('[d2]alphaextract[da];[da][m2]blend=all_mode=multiply[dm];[d1][dm]alphamerge[dec]');
         chains.push(`[${last}][dec]overlay=${hx}:${hy}:eof_action=repeat[l3]`); last = 'l3';
       }
-      chains.push(`[${last}]split[a][b];[a]palettegen=max_colors=${colors}:reserve_transparent=1:stats_mode=full[p];[b][p]paletteuse=dither=bayer:bayer_scale=3:alpha_threshold=128`);
+      chains.push(`[${last}]split[a][b];[a]palettegen=max_colors=${colors}:reserve_transparent=1:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle:alpha_threshold=128`);
       await media.ffmpeg([...args, '-filter_complex', chains.join(';'), '-t', seconds.toFixed(2), '-loop', '0', '-y', files.out], 45_000);
       const gif = await fs.promises.readFile(files.out);
       if (gif.length <= MAX_BYTES) return gif;
@@ -124,4 +128,4 @@ function retarget(embeds, base, buf) {
   });
 }
 
-module.exports = { compose, gifDuration, isGif, fileName, mimeOf, retarget, FPS, MAX_SECONDS, MAX_BYTES };
+module.exports = { compose, gifDuration, isGif, fileName, mimeOf, retarget, FPS, MAX_SECONDS, MAX_BYTES, MAX_WIDTH };
