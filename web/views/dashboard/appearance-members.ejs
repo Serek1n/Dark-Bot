@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ru">
+<% const M = locals.M || global.__darkModules;
+   const base = '/dashboard/' + guild.id;
+   const cur = look.page.data ? look.page.title || 'Своя тема' : null; %>
+<head><%- include('../partials/head', { title: guild.name + ' — Оформление: Для участников' }) %></head>
+<body>
+  <div class="app-layout with-nav">
+    <%- include('../partials/sidebar') %>
+    <main class="content <%= M.layoutOf(locals.active) %>" id="main" tabindex="-1">
+      <div class="page-header">
+        <%- include('../partials/module-head') %>
+        <h1>Оформление</h1>
+        <p class="page-intro">Что видят участники этого сервера: профиль бота в Discord и страницы сайта. Название Dark и логотип остаются — меняется только оформление вокруг них.</p>
+      </div>
+      <% if (error) { %><%- include('../partials/flash', { head: 'Не получилось:', text: error, error: true }) %><% } %>
+      <% if (done === 'bot') { %><%- include('../partials/flash', { text: 'Профиль бота на этом сервере обновлён в Discord.', param: 'done' }) %><% } %>
+      <% if (done === 'bot-reset') { %><%- include('../partials/flash', { text: 'Баннер и описание бота на этом сервере убраны.', param: 'done' }) %><% } %>
+
+      <section class="card mb-profile-card">
+        <h2>Профиль бота на сервере</h2>
+        <p class="set-help">Свой баннер и описание бота — их видят участники, когда открывают профиль бота на этом сервере. Имя «Dark» и аватар не меняются.</p>
+        <% if (!botOnline) { %><p class="callout">Бот сейчас не на связи с этим сервером — поставить профиль получится, когда он вернётся.</p><% } %>
+        <form method="post" action="<%= base %>/appearance-members/bot" class="mb-profile" data-dz-new="banner" data-no-guard>
+          <div class="mb-fields">
+            <%- include('../designs/media-field', { name: 'media_banner', label: 'Баннер', value: form.banner, hint: 'Картинка или GIF из «Моих файлов». Discord покажет её полосой над аватаром: лучше всего широкая, примерно 3 : 1.' }) %>
+            <label class="dz-field"><span>Описание</span>
+              <textarea name="bio" rows="4" maxlength="<%= BIO_MAX %>" placeholder="Например: помощник сервера — уровни, игры и модерация. Пишите /help."><%= form.bio %></textarea>
+            </label>
+            <div class="mb-acts">
+              <button class="btn" type="submit" <%= botOnline ? '' : 'disabled' %>>Поставить в Discord</button>
+              <small class="muted">Discord разрешает менять профиль не чаще раза в минуту.</small>
+            </div>
+          </div>
+          <div class="mb-preview" aria-label="Как это увидят в Discord">
+            <div class="mb-banner" data-banner-out<% if (form.banner) { %> style="background-image:url('<%= form.banner %>')"<% } %>></div>
+            <img class="mb-avatar" src="/icon-192.png" alt="" width="80" height="80" />
+            <div class="mb-body">
+              <b class="mb-name">Dark <span class="mb-app">APP</span></b>
+              <small class="muted">Обо мне</small>
+              <p data-bio-out data-empty="Описания пока нет."><%= form.bio || 'Описания пока нет.' %></p>
+            </div>
+          </div>
+        </form>
+        <% if (look.bot.at) { %>
+          <form method="post" action="<%= base %>/appearance-members/bot" data-confirm="Убрать баннер и описание бота на этом сервере?" class="mb-reset">
+            <input type="hidden" name="reset" value="1" />
+            <button class="btn btn-secondary" type="submit" <%= botOnline ? '' : 'disabled' %>>Убрать баннер и описание</button>
+          </form>
+        <% } %>
+      </section>
+
+      <form method="post" action="<%= base %>/appearance-members/page" class="card">
+        <h2>Страницы для участников</h2>
+        <p class="set-help">Оформление страниц сайта, которые открывают участники этого сервера: публичный рейтинг. Выберите тему панели — свою или из галереи; её цвета, шрифты, устройство и фон получат эти страницы. Название Dark и логотип на них остаются.</p>
+        <div class="set-row">
+          <div><b>Тема страниц</b><p class="set-help">Сейчас: <%= cur || 'обычная, как у Dark' %>.</p></div>
+          <select name="page_theme" aria-label="Тема страниц">
+            <option value="">Обычная, как у Dark</option>
+            <% if (own.data) { %><option value="own">Моя тема панели</option><% } %>
+            <% library.forEach((d) => { %><option value="d<%= d.id %>" <%= look.page.data && look.page.title === d.title ? 'selected' : '' %>><%= d.title %><%= d.official ? ' — от Dark' : '' %></option><% }) %>
+          </select>
+        </div>
+        <p class="set-help">Тема берётся как есть сейчас: если потом изменить свою тему, выберите её здесь ещё раз. Свои темы собираются в «Теме панели», готовые — в <a href="/designs?kind=panel">галерее</a>.</p>
+        <% if (publicOn) { %>
+          <p class="set-help"><a href="/top/<%= guild.id %>" target="_blank" rel="noopener">Открыть публичный рейтинг</a></p>
+        <% } else { %>
+          <p class="set-help">Публичный рейтинг сервера сейчас выключен — его включают в <a href="<%= base %>/leveling-notify#public-top">«Уровни → Уведомления и топ»</a>.</p>
+        <% } %>
+        <button class="btn" type="submit">Сохранить оформление страниц</button>
+      </form>
+    </main>
+  </div>
+  <script src="/js/designs.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script>
+</body>
+</html>

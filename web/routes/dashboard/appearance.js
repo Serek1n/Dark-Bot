@@ -155,6 +155,56 @@ router.post('/:guildId/appearance-panel/off', ensureGuildAccess, async (req, res
   res.redirect(`/dashboard/${req.params.guildId}/appearance-panel?done=${req.body.remove === '1' ? 'removed' : 'off'}`);
 });
 
+// ---- «Для участников»: the bot's banner and description on this server, the theme of the members' pages. Dark's name
+// and logo are not changed anywhere (bot/modules/memberLook.js) ----
+const ML = () => require('../../../bot/modules/memberLook');
+async function membersPage(req, res, { error = null, status = 200, banner, bio } = {}) {
+  const { guildId } = req.params;
+  const D = require('../../../bot/modules/designs');
+  const userId = req.user?.id;
+  const [guild, settings, own, library] = await Promise.all([getGuild(guildId), getSettings(guildId), D.ownPanel(userId), D.library(userId, 'panel').catch(() => [])]);
+  const look = ML().read(settings);
+  const client = require('../../botBridge').getClient?.();
+  res.status(status).render('dashboard/appearance-members', {
+    guild, page: 'appearance-members', active: 'appearance-members', look, own, library, D,
+    form: { banner: banner !== undefined ? banner : look.bot.banner || '', bio: bio !== undefined ? bio : look.bot.bio },
+    botOnline: Boolean(client?.guilds?.cache?.get(guildId)), publicOn: Boolean(settings?.leaderboardPublic && settings?.levelingEnabled),
+    BIO_MAX: ML().BIO_MAX, error, done: req.query.done || null
+  });
+}
+router.get('/:guildId/appearance-members', ensureGuildAccess, (req, res) => membersPage(req, res));
+router.post('/:guildId/appearance-members/bot', ensureGuildAccess, async (req, res) => {
+  const reset = req.body.reset === '1';
+  const banner = reset ? '' : String(req.body.media_banner || '').trim();
+  const bio = reset ? '' : String(req.body.bio || '');
+  const g = require('../../botBridge').getClient?.()?.guilds?.cache?.get(req.params.guildId);
+  try {
+    await ML().applyBot(g, { banner: banner || null, bio }, { userId: req.user.id });
+    res.redirect(`/dashboard/${req.params.guildId}/appearance-members?done=${reset ? 'bot-reset' : 'bot'}`);
+  } catch (err) {
+    if (!(err instanceof ML().LookError)) throw err;
+    await membersPage(req, res, { error: err.message, status: 400, banner, bio });
+  }
+});
+router.post('/:guildId/appearance-members/page', ensureGuildAccess, async (req, res) => {
+  const D = require('../../../bot/modules/designs');
+  const src = String(req.body.page_theme || '');
+  let data = null; let title = '';
+  if (src === 'own') { const own = await D.ownPanel(req.user.id); data = own.data; title = 'Своя тема'; }
+  else if (/^d\d{1,10}$/.test(src)) {
+    const d = await D.get(src.slice(1));
+    if (d && d.kind === 'panel' && (await D.owns(req.user.id, d))) { data = D.dataOf(d); title = d.title; }
+  }
+  try {
+    await ML().setPage(req.params.guildId, data, title);
+    res.redirect(saved(req.params.guildId, 'appearance-members'));
+  } catch (err) {
+    if (!(err instanceof ML().LookError)) throw err;
+    if (wantsJson(req)) return res.status(422).json({ ok: false, error: err.message, code: 'invalid' });
+    await membersPage(req, res, { error: err.message, status: 400 });
+  }
+});
+
 for (const [old, to] of Object.entries(OLD)) {
   router.get(`/:guildId/${old}`, ensureGuildAccess, (req, res) => res.redirect(301, `/dashboard/${req.params.guildId}/${to}`));
 }

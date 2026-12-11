@@ -41,6 +41,8 @@ router.get('/:guildId', limit, async (req, res) => {
       return list;
     })()
   ]);
+  // the server's theme for its members' pages («Оформление → Для участников»): in place of the viewer's own theme here
+  res.locals.panelCss = await require('../../bot/modules/memberLook').pageCss(guildId).catch(() => '') || res.locals.panelCss || '';
   res.set('Cache-Control', 'public, max-age=60');
   res.render('public-top', { guild, rows, minLevel });
 });

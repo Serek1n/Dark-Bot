@@ -245,3 +245,18 @@ form.dz-install .btn { flex: none; }
 .dz-live[data-shape-pattern="glow"] .dz-live-main { background-image: radial-gradient(260px 180px at 0% 0%, color-mix(in srgb, var(--ember) 24%, transparent), transparent 70%), radial-gradient(260px 180px at 100% 100%, color-mix(in srgb, var(--ember-2) 22%, transparent), transparent 70%); }
 .dz-live[data-shape-pattern="stripes"] .dz-live-main { background-image: linear-gradient(180deg, color-mix(in srgb, var(--ember) 24%, transparent), transparent 120px); background-repeat: no-repeat; }
 .dz-live-show { margin-bottom: 14px; min-height: 240px; }
+
+/* «Оформление → Для участников»: the bot's profile on the server, as Discord shows it (bot/modules/memberLook.js) */
+.mb-profile { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (min-width: 960px) { .mb-profile { grid-template-columns: minmax(0, 1fr) 320px; } }
+.mb-fields { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.mb-fields textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+.mb-acts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.mb-preview { position: relative; overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--r-container); background: var(--panel-raised); }
+.mb-banner { height: 110px; background: linear-gradient(135deg, var(--ember), var(--ember-2)) center / cover no-repeat; }
+.mb-avatar { position: absolute; top: 66px; left: 16px; width: 80px; height: 80px; border-radius: 50%; border: 6px solid var(--panel-raised); background: var(--ink); }
+.mb-body { display: flex; flex-direction: column; gap: 4px; padding: 52px 16px 16px; }
+.mb-name { display: flex; align-items: center; gap: 6px; color: var(--paper); font-size: var(--fs-18); }
+.mb-app { padding: 1px 5px; border-radius: var(--r-4); background: #5865f2; color: #ffffff; font-size: var(--fs-11); font-weight: 600; }
+.mb-body p { margin: 4px 0 0; color: var(--paper); font-size: var(--fs-14); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mb-reset { margin-top: 14px; }

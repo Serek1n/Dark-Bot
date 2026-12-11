@@ -95,6 +95,17 @@
     }
   });
 
+  // ---- «Оформление → Для участников»: the bot's profile on the server, shown as Discord shows it ----
+  if (kind === 'banner') {
+    var bio = field('bio'); var out = form.querySelector('[data-bio-out]');
+    var bannerIn = field('media_banner'); var bannerOut = form.querySelector('[data-banner-out]');
+    var syncBio = function () { if (out) out.textContent = bio.value.trim() || out.getAttribute('data-empty'); };
+    var syncBanner = function () { var u = bannerIn.value.trim(); if (bannerOut) bannerOut.style.backgroundImage = LOCAL.test(u) ? 'url("' + u + '")' : ''; };
+    if (bio) { bio.addEventListener('input', syncBio); syncBio(); }
+    if (bannerIn) { bannerIn.addEventListener('input', syncBanner); syncBanner(); }
+    return;
+  }
+
   // ---- a bot design: the cards drawn by the bot ----
   if (kind === 'bot') {
     var imgs = form.querySelectorAll('[data-draft]');

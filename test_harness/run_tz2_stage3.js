@@ -210,7 +210,7 @@ const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
       assert(r.status === 301 && r.headers.get('location').endsWith(to), old + ' ' + r.status);
     }
     const access = read('web/utils/access.js');
-    assert(/appearance\(-levels\|-achievements\|-community\|-fun\|-voice\|-mod\|-cards\|-panel\)\?/.test(access), 'access rule (with the card builder tab)');
+    assert(/appearance\(-levels\|-achievements\|-community\|-fun\|-voice\|-mod\|-cards\|-panel\|-members\)\?/.test(access), 'access rule (with the card builder tab)');
   });
 
   await test('save: errors come back as 422 with the fields, a good form is saved', async () => {

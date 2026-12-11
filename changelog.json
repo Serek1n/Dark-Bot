@@ -1,5 +1,30 @@
 [
  {
+  "bot": "3.67.0",
+  "panel": "3.92.0",
+  "date": "2026-12-11",
+  "botChanges": [
+   "Профиль бота на сервере: свой баннер и описание. Имя «Dark» и аватар не меняются.",
+   "Отказ Discord объясняется словами; профиль можно менять раз в минуту."
+  ],
+  "panelChanges": [
+   "«Оформление → Для участников»: баннер и описание бота с превью, как в Discord.",
+   "Тема для страниц участников: публичный рейтинг сервера в теме, выбранной владельцем.",
+   "Название Dark и логотип на страницах участников остаются."
+  ],
+  "en": {
+   "botChanges": [
+    "Bot profile on a server: its own banner and description. The «Dark» name and avatar stay.",
+    "Discord's refusals are told in words; the profile can be changed once a minute."
+   ],
+   "panelChanges": [
+    "«Appearance → For members»: the bot's banner and description with a Discord-like preview.",
+    "A theme for members' pages: the public leaderboard in the theme the owner picked.",
+    "The Dark name and logo stay on the members' pages."
+   ]
+  }
+ },
+ {
   "bot": "3.66.0",
   "panel": "3.91.0",
   "date": "2026-12-11",

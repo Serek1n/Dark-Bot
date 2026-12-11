@@ -121,6 +121,7 @@ module.exports = (sequelize) => {
       serverStats: { type: DataTypes.TEXT, allowNull: true }, // JSON: counters in channel names (bot/modules/serverStats.js)
       botEvents: { type: DataTypes.TEXT, defaultValue: '{}' }, // JSON, see bot/modules/botEvents.js
       appearance: { type: DataTypes.TEXT, defaultValue: '{}' }, // JSON: the theme and the look of each kind of message, see bot/modules/appearance.js
+      memberLook: { type: DataTypes.TEXT, allowNull: true }, // JSON { bot: { banner, bio, at }, page: { title, data } }, see bot/modules/memberLook.js
       treasury: { type: DataTypes.INTEGER, defaultValue: 0 }, // the server's own coins (taxes); changed only additively
       econRate: { type: DataTypes.FLOAT, defaultValue: 1 }, // the central bank's multiplier of coin rewards
       xpBoostUntil: { type: DataTypes.DATE, allowNull: true }, // a goal's reward: more XP for everyone until then
