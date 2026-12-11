@@ -35,7 +35,7 @@
       <p class="set-help">Поставить на сервер — на странице дизайна или в панели сервера: «Оформление» → «Дизайны из галереи».</p>
       <ul class="dz-lib">
         <% bot.forEach((d) => { %>
-          <li><a href="/designs/<%= d.id %>"><img src="/designs/<%= d.id %>/preview/profile.png" alt="" width="180" height="103" loading="lazy" /></a>
+          <li><a href="/designs/<%= d.id %>"><img src="/designs/<%= d.id %>/preview/profile.png" alt="" width="180" height="72" loading="lazy" /></a>
             <span><b><a href="/designs/<%= d.id %>"><%= d.title %></a></b><small class="muted"><%= d.official ? 'от Dark' : (d.status === 'published' ? 'из галереи' : D.STATUS[d.status]) %></small></span></li>
         <% }) %>
       </ul>

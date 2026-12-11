@@ -1,6 +1,21 @@
 [
  {
   "bot": "3.68.0",
+  "panel": "3.94.1",
+  "date": "2026-12-11",
+  "botChanges": [],
+  "panelChanges": [
+   "Карточки бота в галерее видны целиком: рамка больше не обрезает края."
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "Bot cards in the gallery are shown in full: the frame no longer cuts the edges."
+   ]
+  }
+ },
+ {
+  "bot": "3.68.0",
   "panel": "3.94.0",
   "date": "2026-12-11",
   "botChanges": [

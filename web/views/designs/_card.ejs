@@ -3,7 +3,7 @@
    const taken = mine && mine.has(d.id); const free = d.official || !d.price; %>
 <article class="dz-card<%= d.official ? ' official' : '' %>">
   <a class="dz-thumb" href="/designs/<%= d.id %>" aria-label="<%= d.title %>">
-    <% if (d.kind === 'bot') { %><img src="/designs/<%= d.id %>/preview/profile.png" alt="" loading="lazy" width="900" height="516" /><% } else { %><%- include('_swatch', { colors: data }) %><% } %>
+    <% if (d.kind === 'bot') { %><img src="/designs/<%= d.id %>/preview/profile.png" alt="" loading="lazy" width="900" height="360" /><% } else { %><%- include('_swatch', { colors: data }) %><% } %>
   </a>
   <div class="dz-body">
     <h3><a href="/designs/<%= d.id %>"><%= d.title %></a></h3>

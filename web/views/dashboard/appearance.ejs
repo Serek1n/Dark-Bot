@@ -207,7 +207,7 @@
         <ul class="dz-gal-list">
           <% gallery.forEach((g) => { %>
             <li>
-              <img src="/designs/<%= g.id %>/preview/profile.png" alt="" width="900" height="516" loading="lazy" />
+              <img src="/designs/<%= g.id %>/preview/profile.png" alt="" width="900" height="360" loading="lazy" />
               <span><b><%= g.title %></b><small class="muted"><%= g.official ? 'от Dark' : 'из галереи' %></small></span>
               <form method="post" action="/dashboard/<%= guild.id %>/appearance/design">
                 <input type="hidden" name="designId" value="<%= g.id %>" />

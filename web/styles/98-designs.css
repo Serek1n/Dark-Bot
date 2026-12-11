@@ -8,8 +8,8 @@
 .dz-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border-radius: var(--r-container); background: var(--panel); border: 1px solid var(--hairline); transition: border-color .15s, transform .15s; }
 .dz-card:hover { border-color: var(--fog-dim); transform: translateY(-2px); }
 .dz-card.official { border-color: var(--ember-tint-strong); }
-.dz-thumb { display: block; aspect-ratio: 900 / 516; background: var(--ink); border-bottom: 1px solid var(--hairline); }
-.dz-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.dz-thumb { display: block; aspect-ratio: 5 / 2; background: var(--ink); border-bottom: 1px solid var(--hairline); }
+.dz-thumb img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .dz-thumb .dz-swatch { width: 100%; height: 100%; border: 0; border-radius: 0; }
 .dz-body { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 14px; min-width: 0; }
 .dz-body h3 { margin: 0; font-size: var(--fs-16); overflow-wrap: anywhere; }
