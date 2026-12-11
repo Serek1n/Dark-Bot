@@ -366,6 +366,7 @@ async function drawSquareAvatar(ctx, url, name, x, y, size, radius, frame = unde
  */
 async function drawRankCard(data) {
   const C = data.colors || COLORS; // the server's theme (bot/modules/appearance.js)
+  if (C.layouts && C.layouts.profile) { const L = require('./cardLayout'); return L.render(C.layouts.profile, L.varsOf('profile', data), C); } // made in the constructor
   ensureFonts();
   await prepareStyle(C);
   const show = { voice: true, coins: true, crystals: true, rank: true, ...(data.show || {}) }; // the metrics the server shows
@@ -598,4 +599,4 @@ async function renderLeaderboard(data) {
 }
 
 const { limited } = require('../utils/renderQueue'); // at most a few pictures drawn at once
-module.exports = { renderRankCard: limited(renderRankCard), renderLeaderboard: limited(renderLeaderboard), cardKit: { finish, ensureFonts, makeCanvas, paintCard, paintTile, paintBar, paintWatermark, prepareStyle, shapePath, cardRadius, scrimOf, drawSquareAvatar, truncateToWidth, roundRect, fmt, loadAvatar, COLORS } };
+module.exports = { renderRankCard: limited(renderRankCard), renderLeaderboard: limited(renderLeaderboard), cardKit: { finish, ensureFonts, makeCanvas, paintCard, loadBackground, paintTile, paintBar, paintWatermark, prepareStyle, shapePath, cardRadius, scrimOf, drawSquareAvatar, truncateToWidth, roundRect, fmt, loadAvatar, COLORS } };

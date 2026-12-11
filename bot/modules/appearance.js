@@ -136,7 +136,9 @@ function read(settings) {
     if (t.key === 'mod') Object.assign(o, { colors: { warn: hexOr(r.colors?.warn), mute: hexOr(r.colors?.mute), ban: hexOr(r.colors?.ban) }, caseStyle: r.caseStyle === 'compact' ? 'compact' : 'detailed', dmStyle: r.dmStyle === 'embed' ? 'embed' : 'text' });
     targets[t.key] = o;
   }
-  return { theme, accent, palette: pal, card: cardStyleOf(raw), preferV2: bool(raw.messageStyle?.preferV2, false), targets };
+  // cards made in the constructor (bot/modules/cardLayout.js): { profile, levelUp, welcome, leave } — only those that have one
+  const layouts = require('./cardLayout').cleanAll(raw.layouts);
+  return { theme, accent, palette: pal, card: cardStyleOf(raw), preferV2: bool(raw.messageStyle?.preferV2, false), targets, layouts };
 }
 
 /**
@@ -150,7 +152,12 @@ function applyForm(settings, body = {}, keys = null) {
   const cur = read(settings);
   const raw = parse(settings.appearance);
   const errors = {};
-  const out = { version: 2, theme: cur.theme, accent: cur.accent, palette: { ...cur.palette }, cardStyle: { ...cur.card }, messageStyle: { preferV2: cur.preferV2 }, targets: {} };
+  const out = { version: 2, theme: cur.theme, accent: cur.accent, palette: { ...cur.palette }, cardStyle: { ...cur.card }, messageStyle: { preferV2: cur.preferV2 }, targets: {}, layouts: cur.layouts };
+  // the constructor sends its cards as one JSON field; a form without it keeps them
+  if ('layouts' in body) {
+    let v = {}; try { v = JSON.parse(String(body.layouts || '{}')); } catch { errors.layouts = 'Макет карточки не прочитался — обновите страницу.'; v = cur.layouts; }
+    out.layouts = require('./cardLayout').cleanAll(v);
+  }
   if ('theme' in body) {
     out.theme = THEMES[body.theme] ? body.theme : 'dark';
     out.accent = body.accentOn === 'on' && HEX.test(String(body.accent || '')) ? String(body.accent).toLowerCase() : null;
@@ -256,7 +263,8 @@ function palette(look, opts = {}) {
       radius: cardR, tile: tileR, avatarK, avatarShape: card.avatarShape || 'rounded', barStyle: card.barStyle || 'gradient',
       bgImageUrl: opts.bgImageUrl || card.bgImageUrl || null, bgDim: card.bgDim ?? CARD_DEFAULTS.bgDim, bgBlur: card.bgBlur ?? 0,
       watermark: card.watermark && opts.watermark ? clean(opts.watermark, 60) : null, decorUrl: card.decorUrl || null, decorOpacity: card.decorOpacity ?? 100, decorKey: Boolean(card.decorKey)
-    }
+    },
+    layouts: look?.layouts || {} // the constructor's cards: the renderers draw these instead of their own
   };
 }
 

@@ -53,6 +53,7 @@ const mark = (ctx, C, x, y, text) => { // the small accent line with a caption: 
 async function renderLevelUpCard(d) {
   ensureFonts();
   const C = d.colors || COLORS;
+  if (C.layouts && C.layouts.levelUp) { const L = require('./cardLayout'); return L.render(C.layouts.levelUp, L.varsOf('levelUp', { ...d, headline: d.headline || 'НОВЫЙ УРОВЕНЬ' }), C); } // made in the constructor
   await prepareStyle(C);
   if (d.format === 'compact') return renderCompactCard(d, C);
   const wide = d.format === 'wide';

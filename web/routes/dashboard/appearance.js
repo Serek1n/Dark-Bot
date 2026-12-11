@@ -75,6 +75,51 @@ router.post('/:guildId/appearance/design', ensureGuildAccess, async (req, res) =
   }
 });
 
+// «Конструктор карточек»: the cards of this server made by hand (bot/modules/cardLayout.js, web/views/partials/card-builder.ejs).
+// The form holds only the layouts; everything else of the look stays as it is.
+const who = (req, guildId) => {
+  const g = require('../../botBridge').getClient?.()?.guilds?.cache?.get(guildId);
+  return { username: req.user?.global_name || req.user?.username || 'Участник', serverName: g?.name || 'Ваш сервер', memberCount: g?.memberCount || 128,
+    avatarURL: req.user?.avatar ? `https://cdn.discordapp.com/avatars/${req.user.id}/${req.user.avatar}.png?size=256` : null };
+};
+router.get('/:guildId/appearance-cards', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const [guild, settings] = await Promise.all([getGuild(guildId), getSettings(guildId)]);
+  res.render('dashboard/appearance-cards', { guild, settings, look: ap().read(settings), page: 'appearance-cards', active: 'appearance-cards', invalid: req.query.invalid === '1',
+    CL: require('../../../bot/modules/cardLayout'), CF: require('../../../shared/cardFonts') });
+});
+router.post('/:guildId/appearance-cards', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const settings = await getSettings(guildId);
+  const look = ap().applyForm(settings, { layouts: req.body.layouts }, []);
+  if (Object.keys(look.errors || {}).length) {
+    if (wantsJson(req)) return res.status(422).json({ ok: false, error: look.errors.layouts || 'Не сохранено', code: 'invalid', fieldErrors: look.errors });
+    return res.redirect(`/dashboard/${guildId}/appearance-cards?invalid=1`);
+  }
+  await settings.save();
+  ap().forget(guildId);
+  res.redirect(saved(guildId, 'appearance-cards'));
+});
+// the constructor's quick preview of one card: the server's look with the layouts of the form, still, sample figures
+router.post('/:guildId/appearance-cards/:kind.png', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const L = require('../../../bot/modules/cardLayout');
+  const kind = L.KINDS[req.params.kind] ? req.params.kind : null;
+  if (!kind) return res.status(404).end();
+  const settings = await getSettings(guildId);
+  const look = ap().read(settings);
+  let raw = {}; try { raw = JSON.parse(String(req.body.layouts || '{}')); } catch { raw = {}; }
+  const layout = L.clean(raw[kind], kind);
+  if (!layout) return res.status(204).end();
+  const w = who(req, guildId);
+  const headline = look.targets[kind]?.headline || null;
+  try {
+    const colors = ap().palette(look, { watermark: w.serverName, bgImageUrl: kind === 'welcome' ? look.targets.welcome.bgImageUrl : null });
+    const png = await L.sketch(kind, layout, colors, { ...w, headline, currencyName: settings.currencyName || 'монеты', crystalName: settings.crystalName || 'кристаллы' });
+    res.set('Content-Type', 'image/png').set('Cache-Control', 'no-store').send(png);
+  } catch { res.status(500).end(); }
+});
+
 for (const [old, to] of Object.entries(OLD)) {
   router.get(`/:guildId/${old}`, ensureGuildAccess, (req, res) => res.redirect(301, `/dashboard/${req.params.guildId}/${to}`));
 }

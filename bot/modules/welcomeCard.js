@@ -14,6 +14,8 @@ async function renderWelcomeCard({ username, avatarURL, serverName, memberCount,
   ensureFonts();
   await prepareStyle(C);
   const title = headline || (leave ? 'ДО ВСТРЕЧИ' : 'ДОБРО ПОЖАЛОВАТЬ');
+  const own = C.layouts && C.layouts[leave ? 'leave' : 'welcome']; // made in the constructor
+  if (own) { const L = require('./cardLayout'); return L.render(own, L.varsOf(leave ? 'leave' : 'welcome', { username, avatarURL, serverName, memberCount, headline: title }), C); }
   const line = leave ? `покинул(а) сервер ${serverName}` : `на сервер ${serverName}`;
   if (format === 'compact') {
     return renderCompactCard({ username, avatarURL, headline: title, line, figure: memberCount ? `№ ${fmt(memberCount)}` : '', figureLabel: memberCount ? (leave ? 'ОСТАЛОСЬ НАС' : 'УЧАСТНИК') : '' }, C);

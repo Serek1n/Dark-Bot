@@ -204,3 +204,7 @@ form.dz-install .btn { flex: none; }
 .dz-media-shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
 .dz-media-shots figure { margin: 0; display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-12); color: var(--fog); }
 .dz-media-shots img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--r-control); border: 1px solid var(--hairline); background: var(--ink); display: block; }
+/* the own CSS of a panel theme: the field and how the design's page shows it */
+.dz-code { font-family: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace; font-size: var(--fs-13); line-height: 1.5; tab-size: 2; }
+.dz-css summary { cursor: pointer; color: var(--paper); font-size: var(--fs-14); }
+.dz-css pre { max-height: 360px; overflow: auto; margin: 8px 0 0; padding: 10px; border: 1px solid var(--hairline); border-radius: var(--r-control); background: var(--ink); font-size: var(--fs-12); white-space: pre-wrap; word-break: break-word; }

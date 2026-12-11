@@ -58,8 +58,10 @@ async function draw(data, kind) {
   const sample = { username: 'Участник', avatarURL: null };
   if (kind === 'profile') return require('../../bot/modules/rankCard').renderRankCard({ ...sample, level: 12, xpIntoLevel: 340, xpNeeded: 900, balance: 1520, crystals: 7, messageCount: 812, voiceSeconds: 41000, chatXp: 5040, voiceXp: 3010, rank: 3, totalMembers: 120, currencyName: 'монеты', crystalName: 'кристаллы', colors });
   if (kind === 'levelup') return require('../../bot/modules/lookCards').renderLevelUpCard({ ...sample, level: 12, oldLevel: 11, reward: '+3 кристаллы · роль Актив', format: look.targets.levelUp.format, headline: look.targets.levelUp.headline, colors });
+  if (kind === 'leave') return require('../../bot/modules/welcomeCard').renderWelcomeCard({ ...sample, serverName: 'Ваш сервер', memberCount: 127, format: look.targets.leave.format, headline: look.targets.leave.headline, leave: true, colors });
   return require('../../bot/modules/welcomeCard').renderWelcomeCard({ ...sample, serverName: 'Ваш сервер', memberCount: 128, format: look.targets.welcome.format, headline: look.targets.welcome.headline, colors });
 }
+const CARDS = ['profile', 'levelup', 'welcome', 'leave'];
 // ---- making a design: every part by hand, with a live preview; a server's look or a design can be the start ----
 const draftLimit = rateLimit({ windowMs: 60 * 1000, max: 90, message: 'Слишком много запросов. Подождите минуту.' });
 async function startOf(req, kind) {
@@ -79,7 +81,7 @@ async function startOf(req, kind) {
 }
 async function newPage(req, res, { kind, form, error = null, fieldErrors = {}, status = 200 }) {
   const [servers, starts] = await Promise.all([myServers(req), D().library(req.user.id, kind)]);
-  res.status(status).render('designs/new', { title: 'Новый дизайн', kind, servers, starts, from: String(req.query.from || req.body?.from || ''), D: D(), A: require('../../bot/modules/appearance'), error, fieldErrors, form });
+  res.status(status).render('designs/new', { title: 'Новый дизайн', kind, servers, starts, from: String(req.query.from || req.body?.from || ''), D: D(), A: require('../../bot/modules/appearance'), CL: require('../../bot/modules/cardLayout'), CF: require('../../shared/cardFonts'), error, fieldErrors, form });
 }
 
 router.get('/new', signedIn, async (req, res) => {
@@ -99,11 +101,12 @@ router.post('/new', signedIn, limit, async (req, res) => {
   }
 });
 
-// the cards of the design being made, from the form's fields (the page asks again as they change)
-router.get('/draft/:kind.png', signedIn, draftLimit, async (req, res) => {
-  const kind = ['profile', 'levelup', 'welcome'].includes(req.params.kind) ? req.params.kind : null;
+// the cards of the design being made, from the form's fields (the page asks again as they change). The page sends the form
+// as a POST (the cards made in the constructor do not fit an address); the GET of the same address stays for old pages.
+async function draftCard(req, res, fields) {
+  const kind = CARDS.includes(req.params.kind) ? req.params.kind : null;
   if (!kind) return res.status(404).end();
-  const data = D().botFromForm(req.query);
+  const data = D().botFromForm(fields);
   const key = `draft:${kind}:${JSON.stringify(data)}`;
   let hit = previews.get(key);
   if (!hit) {
@@ -115,6 +118,25 @@ router.get('/draft/:kind.png', signedIn, draftLimit, async (req, res) => {
     if (previews.size > 300) previews.delete(previews.keys().next().value);
   }
   res.set('Content-Type', require('../../bot/modules/cardMotion').mimeOf(hit.png)).set('Cache-Control', 'private, max-age=300').send(hit.png);
+}
+router.get('/draft/:kind.png', signedIn, draftLimit, (req, res) => draftCard(req, res, req.query));
+router.post('/draft/:kind.png', signedIn, draftLimit, (req, res) => draftCard(req, res, req.body || {}));
+
+// the constructor (web/views/partials/card-builder.ejs): one card of the form's layouts, still and with sample figures —
+// asked after each move of an element, so it is quick (the first frame of an animated background)
+const layoutLimit = rateLimit({ windowMs: 60 * 1000, max: 150, message: 'Слишком много запросов. Подождите минуту.' });
+router.post('/layout/:kind.png', signedIn, layoutLimit, async (req, res) => {
+  const L = require('../../bot/modules/cardLayout');
+  const kind = L.KINDS[req.params.kind] ? req.params.kind : null;
+  if (!kind) return res.status(404).end();
+  const look = D().lookOf(D().botFromForm(req.body || {}));
+  const layout = look.layouts[kind];
+  if (!layout) return res.status(204).end();
+  const welcomeBg = kind === 'welcome' ? look.targets.welcome?.bgImageUrl : null;
+  try {
+    const png = await L.sketch(kind, layout, require('../../bot/modules/appearance').palette(look, { watermark: 'Ваш сервер', bgImageUrl: welcomeBg }));
+    res.set('Content-Type', 'image/png').set('Cache-Control', 'no-store').send(png);
+  } catch { res.status(500).end(); }
 });
 
 router.get('/mine', signedIn, async (req, res) => {
@@ -190,7 +212,7 @@ router.get('/:id', async (req, res, next) => {
 router.get('/:id/preview/:kind.png', async (req, res, next) => {
   const d = await D().get(req.params.id);
   if (!d || d.kind !== 'bot' || !D().visibleTo(d, me(req))) return next();
-  const kind = ['profile', 'levelup', 'welcome'].includes(req.params.kind) ? req.params.kind : null;
+  const kind = CARDS.includes(req.params.kind) ? req.params.kind : null;
   if (!kind) return next();
   const key = `${d.id}:${kind}:${d.updatedAt?.getTime?.() || 0}`;
   let hit = previews.get(key);

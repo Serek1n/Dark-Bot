@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ru">
+<% const M = locals.M || global.__darkModules; %>
+<head><%- include('../partials/head', { title: guild.name + ' — Оформление: Конструктор карточек' }) %></head>
+<body>
+  <div class="app-layout with-nav">
+    <%- include('../partials/sidebar') %>
+    <main class="content <%= M.layoutOf(locals.active) %>" id="main" tabindex="-1">
+      <div class="page-header">
+        <%- include('../partials/module-head') %>
+        <h1>Оформление</h1>
+        <p class="page-intro">Соберите карточки сервера полностью по-своему: размер, фигуры, тексты с цифрами участника, шрифты, аватар, полоса и кольцо опыта, свои картинки. Тема, цвета, фон и декорация берутся из «Палитры и стиля».</p>
+      </div>
+      <% if (locals.invalid) { %><%- include('../partials/flash', { head: 'Не сохранено:', text: 'Макет карточки не прочитался — обновите страницу.', error: true, param: 'invalid' }) %><% } %>
+      <form method="post" class="card cb-page">
+        <%- include('../partials/card-builder', { layouts: look.layouts, render: '/dashboard/' + guild.id + '/appearance-cards/', CL, CF }) %>
+        <div class="cb-save">
+          <button class="btn" type="submit">Сохранить карточки</button>
+          <span class="muted cb-small">Бот начнёт рисовать их сразу после сохранения. Анимированный фон виден в Discord и во вкладках с превью.</span>
+        </div>
+      </form>
+    </main>
+  </div>
+  <script src="/js/card-builder.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script>
+</body>
+</html>

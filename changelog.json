@@ -1,5 +1,38 @@
 [
  {
+  "bot": "3.64.0",
+  "panel": "3.89.0",
+  "date": "2026-12-11",
+  "botChanges": [
+   "Конструктор карточек: /profile, новый уровень, приветствие и прощание — по своему макету.",
+   "Элементы макета: фигуры, тексты с переменными, аватар, полоса и кольцо опыта, картинки.",
+   "12 новых шрифтов с кириллицей (OFL): Montserrat, Rubik, Unbounded, Lobster и другие.",
+   "Свой макет рисуется на фоне темы, с анимацией фона и декорацией, как встроенный."
+  ],
+  "panelChanges": [
+   "«Оформление → Конструктор карточек»: тяните элементы мышью, меняйте размер и слои.",
+   "Конструктор есть и в форме дизайна бота — макеты переходят на сервер вместе с дизайном.",
+   "Тема панели: свой CSS (проверяется) и 12 новых шрифтов для всей панели.",
+   "Свой CSS не работает в галерее, в профиле и с ?theme=off — тему всегда можно снять.",
+   "Превью формы дизайна идут POST-запросом, добавлена карточка прощания."
+  ],
+  "en": {
+   "botChanges": [
+    "Card builder: /profile, level-up, welcome and farewell can follow your own layout.",
+    "Layout elements: shapes, texts with variables, avatar, XP bar and ring, pictures.",
+    "12 new fonts with Cyrillic (OFL): Montserrat, Rubik, Unbounded, Lobster and more.",
+    "An own layout is drawn on the theme background, with animation and decoration."
+   ],
+   "panelChanges": [
+    "«Appearance → Card builder»: drag elements with the mouse, resize them, order layers.",
+    "The builder is in the bot design form too — layouts go to a server with the design.",
+    "Panel theme: own CSS (checked) and 12 new fonts for the whole panel.",
+    "Own CSS is off in the gallery, the profile and with ?theme=off — a theme can always go.",
+    "Design form previews are sent as POST; the farewell card is added."
+   ]
+  }
+ },
+ {
   "bot": "3.63.3",
   "panel": "3.88.3",
   "date": "2026-12-11",

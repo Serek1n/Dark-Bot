@@ -1,0 +1,66 @@
+<%# The card constructor (bot/modules/cardLayout.js): a picture card made by hand — any size, and on it boxes, texts with
+   variables, the avatar, the XP line, a ring, pictures. Used by the form of a bot design (web/views/designs/new.ejs) and by
+   «Оформление → Конструктор карточек» of a server. Locals: layouts (the saved ones), render (the address of the quick
+   preview: <render><kind>.png, POST with the form), CL (cardLayout), CF (shared/cardFonts). Driven by js/card-builder.js;
+   the hidden field «layouts» carries every card as one JSON. %>
+<% const starters = {}; Object.keys(CL.KINDS).forEach((k) => { starters[k] = CL.starter(k); }); %>
+<div class="cb" data-cb data-render="<%= render %>" data-kinds="<%= Object.keys(CL.KINDS).join(',') %>">
+  <input type="hidden" name="layouts" value="<%= JSON.stringify(layouts || {}) %>" data-cb-value />
+  <script type="application/json" data-cb-starters><%- JSON.stringify(starters).replace(/</g, '\\u003c') %></script>
+  <div class="cb-kinds" role="tablist" aria-label="Какая карточка">
+    <% Object.entries(CL.KINDS).forEach(([k, d], i) => { %>
+      <button type="button" role="tab" class="cb-kind" data-cb-kind="<%= k %>" aria-selected="<%= i === 0 ? 'true' : 'false' %>"><b><%= d.title %></b><small data-cb-kind-state>встроенная</small></button>
+    <% }) %>
+  </div>
+
+  <div class="cb-off" data-cb-off>
+    <p>Сейчас эта карточка рисуется встроенным видом — его меняют тема, цвета, фон и формат. Своя карточка заменит его целиком: любой размер, свои фигуры, тексты, шрифты и картинки. Фон, декорация и цвета темы останутся.</p>
+    <div class="cb-off-acts">
+      <button type="button" class="btn" data-cb-start>Собрать на основе встроенной</button>
+      <button type="button" class="btn btn-secondary" data-cb-blank>Начать с чистого листа</button>
+    </div>
+  </div>
+
+  <div class="cb-on" data-cb-on hidden>
+    <div class="cb-bar">
+      <div class="cb-add" role="group" aria-label="Добавить на карточку">
+        <% Object.entries(CL.TYPES).forEach(([k, t]) => { %><button type="button" class="btn btn-secondary btn-sm" data-cb-add="<%= k %>"><%= t %></button><% }) %>
+      </div>
+      <div class="cb-size">
+        <label>Ширина <input type="number" min="200" max="1400" step="10" data-cb-w /></label>
+        <label>Высота <input type="number" min="80" max="1000" step="10" data-cb-h /></label>
+      </div>
+      <div class="cb-tools">
+        <button type="button" class="btn btn-secondary btn-sm" data-cb-undo disabled>Отменить</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-cb-reset>Вернуть встроенную</button>
+      </div>
+    </div>
+    <div class="cb-main">
+      <div class="cb-stage-col">
+        <div class="cb-stage" data-cb-stage>
+          <img data-cb-img alt="Карточка в работе" draggable="false" />
+          <div class="cb-ov" data-cb-ov></div>
+        </div>
+        <p class="muted cb-state" data-cb-state aria-live="polite">Тяните элементы мышью или пальцем, угол справа внизу — размер. Стрелки двигают выбранный элемент (с Shift — на 10).</p>
+      </div>
+      <div class="cb-side">
+        <div class="cb-panel">
+          <h3>Слои</h3>
+          <p class="muted cb-small">Сверху — то, что лежит поверх остального.</p>
+          <ol class="cb-layers" data-cb-layers></ol>
+        </div>
+        <div class="cb-panel" data-cb-props></div>
+      </div>
+    </div>
+    <details class="cb-vars">
+      <summary>Переменные для текста</summary>
+      <p class="muted cb-small">Нажмите, чтобы вставить в выбранный текст. Бот подставит настоящие цифры участника.</p>
+      <div class="cb-var-list">
+        <% Object.entries(CL.VARS).forEach(([k, t]) => { %><button type="button" class="cb-var" data-cb-var="<%= k %>"><code>{<%= k %>}</code><span><%= t %></span></button><% }) %>
+      </div>
+    </details>
+  </div>
+
+  <select hidden data-cb-fontlist aria-hidden="true" tabindex="-1"><% CF.KEYS.forEach((k) => { %><option value="<%= k %>"><%= CF.FONTS[k].title %></option><% }) %></select>
+  <select hidden data-cb-tokenlist aria-hidden="true" tabindex="-1"><% Object.entries(CL.TOKENS).forEach(([k, t]) => { %><option value="<%= k %>"><%= t %></option><% }) %></select>
+</div>

@@ -62,6 +62,8 @@ app.use(express.static(path.join(__dirname, 'public'), {
 app.use('/app-emoji', express.static(path.join(__dirname, '..', 'bot', 'assets', 'emoji'), { maxAge: '7d' }));
 // a settings file loaded in «Базовые настройки» may be larger than any form; everything else keeps the small limit
 app.use(/^\/dashboard\/\d+\/settings\/import$/, express.urlencoded({ extended: true, limit: '2mb' }));
+// the forms with the card constructor's layouts (one JSON field, up to four cards of 60 elements) are larger
+app.use(/^\/(designs\/(new|draft\/\w+\.png|layout\/\w+\.png)|dashboard\/\d+\/appearance-cards(\/\w+\.png)?)$/, express.urlencoded({ extended: true, limit: '600kb' }));
 app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 
 // Basic hardening headers. The panel loads only its own assets plus Discord's CDN for avatars.
@@ -75,7 +77,7 @@ app.use((req, res, next) => {
     'Cross-Origin-Resource-Policy': 'same-origin',
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()',
     'Content-Security-Policy':
-      "default-src 'self'; img-src 'self' https://cdn.discordapp.com https://media.discordapp.net https://i.imgur.com https://i.ytimg.com https://i.scdn.co https://i1.sndcdn.com https://is1-ssl.mzstatic.com data:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+      "default-src 'self'; img-src 'self' https://cdn.discordapp.com https://media.discordapp.net https://i.imgur.com https://i.ytimg.com https://i.scdn.co https://i1.sndcdn.com https://is1-ssl.mzstatic.com data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
   });
   if (httpsSite) res.set('Strict-Transport-Security', 'max-age=31536000'); // the browser stays on https for a year
   // Pages of the panel hold private data (webhook links, member lists): never kept in a shared or browser cache, never shown by "Back" after logout.
@@ -135,10 +137,13 @@ app.use((req, res, next) => {
   res.locals.sysLine = buildLine(res.locals.sys);
   next();
 });
-// the person's own colour theme of the panel from the design gallery (bot/modules/designs.js): checked colours only
+// the person's own theme of the panel from the design gallery (bot/modules/designs.js): checked colours, fonts, pictures and
+// the theme's own checked CSS. That CSS is left out where a theme is chosen and turned off (/designs, /me) and with
+// ?theme=off on any page — a theme that hides something can always be removed.
 app.use(async (req, res, next) => {
   res.locals.panelCss = '';
-  if (req.user && (req.method === 'GET' || req.method === 'HEAD')) res.locals.panelCss = await require('../bot/modules/designs').panelCssOf(req.user.id).catch(() => '');
+  const custom = !/^\/(designs|me)(\/|$)/.test(req.path) && req.query.theme !== 'off';
+  if (req.user && (req.method === 'GET' || req.method === 'HEAD')) res.locals.panelCss = await require('../bot/modules/designs').panelCssOf(req.user.id, { custom }).catch(() => '');
   next();
 });
 app.use('/designs', require('./routes/designs')); // the design gallery: looks of the bot and themes of the panel

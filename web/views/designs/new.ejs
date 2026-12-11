@@ -97,6 +97,13 @@
             <% }) %>
           </section>
 
+          <section class="card dz-sec" id="builder">
+            <h2 class="dz-h">Конструктор карточек</h2>
+            <p class="set-help">Соберите карточку полностью по-своему: размер, фигуры, тексты с цифрами участника, шрифты, аватар, полоса и кольцо опыта, свои картинки. Карточка без своего макета рисуется встроенным видом.</p>
+            <% let lay = {}; try { lay = CL.cleanAll(JSON.parse(v('layouts', '') || '{}')); } catch (e) { lay = {}; } %>
+            <%- include('../partials/card-builder', { layouts: lay, render: '/designs/layout/', CL, CF }) %>
+          </section>
+
           <section class="card dz-sec">
             <h2 class="dz-h">Цвета модерации</h2>
             <p class="set-help">Полоса дел в журнале модерации и личных сообщений о наказаниях. Пусто — как на сервере.</p>
@@ -143,9 +150,20 @@
                 <select name="radius"><% Object.entries(D.RADII).forEach(([k, r]) => { %><option value="<%= k %>" <%= v('radius', 'default') === k ? 'selected' : '' %>><%= r.title %></option><% }) %></select>
               </label>
               <label class="dz-field"><span>Шрифт</span>
-                <select name="font"><% Object.entries(D.FONTS).forEach(([k, f]) => { %><option value="<%= k %>" <%= v('font', 'manrope') === k ? 'selected' : '' %>><%= f.title %></option><% }) %></select>
+                <select name="font"><% Object.entries(D.FONTS).forEach(([k, f]) => { %><option value="<%= k %>" data-css="<%= f.css || '' %>" <%= v('font', 'manrope') === k ? 'selected' : '' %>><%= f.title %></option><% }) %></select>
               </label>
             </div>
+            <style><%- CF.fontFaceCss() %></style>
+          </section>
+
+          <section class="card dz-sec">
+            <h2 class="dz-h">Свой CSS</h2>
+            <p class="set-help">Для тех, кому мало настроек выше: любые правила оформления панели — отступы, тени, рамки, анимации, вид кнопок и меню. Переменные темы доступны как <code>var(--ember)</code>, <code>var(--panel)</code> и другие. Нельзя: @import и свои шрифты, адреса кроме файлов из «Мои файлы» (<code>url(/designs/media/…)</code>), свой текст через content, знаки <code>&lt;</code> и <code>\</code>. Модерация видит этот CSS целиком.</p>
+            <label class="dz-field<%= fe.css ? ' has-error' : '' %>"><span>CSS</span>
+              <textarea name="css" rows="8" maxlength="<%= D.CSS_MAX %>" spellcheck="false" class="dz-code" placeholder=".card { box-shadow: 0 8px 30px rgba(0, 0, 0, .35); }"><%= v('css', '') %></textarea>
+              <%- err('css') %>
+            </label>
+            <small class="muted">Свой CSS работает на всех страницах, кроме галереи дизайнов и «Моего профиля» — там тему всегда можно выключить. Если что-то сломалось, откройте любую страницу с ?theme=off в адресе.</small>
           </section>
 
           <section class="card dz-sec">
@@ -194,6 +212,7 @@
             <figure><img data-draft="profile" src="/designs/draft/profile.png" alt="Карточка /profile" width="900" height="516" /><figcaption>/profile</figcaption></figure>
             <figure><img data-draft="levelup" src="/designs/draft/levelup.png" alt="Карточка нового уровня" /><figcaption>Новый уровень</figcaption></figure>
             <figure><img data-draft="welcome" src="/designs/draft/welcome.png" alt="Карточка приветствия" /><figcaption>Приветствие</figcaption></figure>
+            <figure><img data-draft="leave" src="/designs/draft/leave.png" alt="Карточка прощания" /><figcaption>Прощание</figcaption></figure>
           </div>
 <% } else { %>
           <div class="card dz-preview-in">
@@ -221,5 +240,6 @@
     <%- include('../partials/site-footer') %>
   </main>
   <script src="/js/designs.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script>
+  <% if (kind === 'bot') { %><script src="/js/card-builder.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script><% } %>
 </body>
 </html>

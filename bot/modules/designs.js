@@ -5,10 +5,13 @@
 //           It is taken from a server the author set up in «Оформление» and put on a server in one click; the switches of
 //           what each message is made of (card / text / frame) stay the server's own.
 //   panel — a personal colour theme of the panel and the platform's pages, seen only by the person who chose it.
-// A design is data only: colours #rrggbb, known choices, an https picture (fetched later through safeImage, like any card
-// background) or a file uploaded to the gallery (a picture, a GIF, a video kept as GIF — bot/modules/designMedia.js; a
-// design may use only its author's own files). Never CSS or code — so a design can't read a visitor's page, and
-// moderation looks at what is drawn.
+// A design is data: colours #rrggbb, known choices, an https picture (fetched later through safeImage, like any card
+// background), a file uploaded to the gallery (a picture, a GIF, a video kept as GIF — bot/modules/designMedia.js; a
+// design may use only its author's own files), the cards made in the constructor (bot/modules/cardLayout.js — data too).
+// Never code. The one text that is not a choice is the own CSS of a panel theme (cleanCss): only rules for the look — no
+// imports, no fonts or addresses from outside (url() only of the gallery's own files), no generated text, no escapes — it
+// is shown to moderation as it is, applies only to the person who chose the theme, and never on the pages where a theme
+// is chosen and turned off (/designs, /me) or with ?theme=off, so a theme can never lock its owner out.
 // Money (DARK Coins, bot/modules/darkCoins.js): the buyer pays the price, the author gets AUTHOR_SHARE of it, the rest stays
 // with the platform. Support Pack+ takes any design free; the platform then pays the author PLUS_SHARE of the price, once
 // per person and design (the purchase row is unique, the coin operations have their own keys).
@@ -44,12 +47,13 @@ function cleanBot(raw = {}) {
   const mod = {};
   for (const k of ['warn', 'mute', 'ban']) { const c = hex(raw.modColors?.[k]); if (c) mod[k] = c; }
   const welcomeBg = A.imageUrl(raw.welcomeBg); // the welcome card's own background (over the card's one)
-  return { theme: look.theme, accent: look.accent, palette: look.palette, card: look.card, headlines, formats, modColors: mod, ...(welcomeBg ? { welcomeBg } : {}) };
+  const layouts = require('./cardLayout').cleanAll(raw.layouts); // cards made in the constructor
+  return { theme: look.theme, accent: look.accent, palette: look.palette, card: look.card, headlines, formats, modColors: mod, ...(welcomeBg ? { welcomeBg } : {}), ...(Object.keys(layouts).length ? { layouts } : {}) };
 }
 
 /** The pictures a design uses (links and gallery files): for the ownership check and for moderation. */
 function mediaOf(kind, data = {}) {
-  const list = kind === 'bot' ? [data.card?.bgImageUrl, data.card?.decorUrl, data.welcomeBg] : [data.media?.bg, data.media?.top];
+  const list = kind === 'bot' ? [data.card?.bgImageUrl, data.card?.decorUrl, data.welcomeBg, ...require('./cardLayout').mediaOf(data.layouts)] : [data.media?.bg, data.media?.top];
   return [...new Set(list.filter(Boolean))];
 }
 
@@ -59,7 +63,7 @@ function fromServer(settings) {
   const headlines = {}; const formats = {};
   for (const k of HEADLINE_KEYS()) if (look.targets[k]?.headline) headlines[k] = look.targets[k].headline;
   for (const k of FORMAT_KEYS()) if (look.targets[k]?.format) formats[k] = look.targets[k].format;
-  return cleanBot({ theme: look.theme, accent: look.accent, palette: look.palette, card: look.card, headlines, formats, modColors: look.targets.mod?.colors, welcomeBg: look.targets.welcome?.bgImageUrl });
+  return cleanBot({ theme: look.theme, accent: look.accent, palette: look.palette, card: look.card, headlines, formats, modColors: look.targets.mod?.colors, welcomeBg: look.targets.welcome?.bgImageUrl, layouts: look.layouts });
 }
 
 /** The look of the bot with this design on top of a server's settings (or the defaults): for previews. */
@@ -70,6 +74,7 @@ function lookOf(data, settings = null) {
   for (const k of HEADLINE_KEYS()) if (look.targets[k]) look.targets[k] = { ...look.targets[k], headline: d.headlines[k] || null };
   for (const k of FORMAT_KEYS()) if (look.targets[k] && d.formats[k]) look.targets[k] = { ...look.targets[k], format: d.formats[k] };
   if (d.welcomeBg && look.targets.welcome) look.targets.welcome = { ...look.targets.welcome, bgImageUrl: d.welcomeBg };
+  look.layouts = d.layouts || {};
   return look;
 }
 
@@ -85,6 +90,7 @@ function applyToServer(settings, data) {
   raw.targets.mod = { ...cur.targets.mod, ...(raw.targets.mod || {}), colors: { warn: d.modColors.warn || null, mute: d.modColors.mute || null, ban: d.modColors.ban || null } };
   // the welcome card's own background comes with a design that has one; without it the server's own stays
   if (d.welcomeBg) raw.targets.welcome = { ...cur.targets.welcome, ...(raw.targets.welcome || {}), bgImageUrl: d.welcomeBg };
+  raw.layouts = d.layouts || {}; // the design's own cards; a design without them gives the built-in cards back
   settings.appearance = JSON.stringify(raw);
   return settings;
 }
@@ -111,6 +117,50 @@ const FONTS = {
   serif: { title: 'С засечками', css: "Georgia, 'Times New Roman', Times, serif" },
   mono: { title: 'Моноширинный', css: "ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, Consolas, monospace" }
 };
+// … and the free fonts the cards use (shared/cardFonts.js, files of the panel itself): the key of the font there in `face`
+for (const [k, f] of Object.entries(require('../../shared/cardFonts').FONTS)) {
+  if (f.builtin) continue;
+  FONTS[k === 'mono' ? 'jetbrains' : k] = { title: f.title, css: `${f.css}, 'Manrope', sans-serif`, face: k };
+}
+
+// ---- the own CSS of a panel theme ----
+const CSS_MAX = 16000;
+// the functions a rule may use (selectors and values); any other — image-set(), attr(), expression(), element()… — is refused
+const CSS_FUNCS = new Set(['rgb', 'rgba', 'hsl', 'hsla', 'hwb', 'lab', 'lch', 'oklab', 'oklch', 'color-mix', 'var', 'calc', 'min', 'max', 'clamp',
+  'linear-gradient', 'radial-gradient', 'conic-gradient', 'repeating-linear-gradient', 'repeating-radial-gradient', 'repeating-conic-gradient',
+  'translate', 'translatex', 'translatey', 'translate3d', 'rotate', 'rotatex', 'rotatey', 'rotatez', 'rotate3d', 'scale', 'scalex', 'scaley', 'scale3d',
+  'skew', 'skewx', 'skewy', 'matrix', 'matrix3d', 'perspective', 'cubic-bezier', 'steps', 'blur', 'brightness', 'contrast', 'drop-shadow', 'grayscale',
+  'hue-rotate', 'invert', 'opacity', 'saturate', 'sepia', 'minmax', 'repeat', 'fit-content', 'not', 'is', 'where', 'has', 'nth-child', 'nth-last-child',
+  'nth-of-type', 'nth-last-of-type', 'url']);
+const CSS_AT = new Set(['media', 'keyframes', '-webkit-keyframes', 'supports', 'container']);
+/** The own CSS of a theme checked: { css } or { error } — the text of the first thing that is not allowed. */
+function cleanCss(src) {
+  let css = String(src ?? '').replace(/\r\n?/g, '\n');
+  if (!css.trim()) return { css: '' };
+  if (css.length > CSS_MAX) return { error: `Свой CSS — не длиннее ${CSS_MAX} знаков` };
+  css = css.replace(/\/\*[\s\S]*?(\*\/|$)/g, ' '); // comments out
+  if (/[<\\\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(css)) return { error: 'В CSS нельзя знаки < и \\ и управляющие символы' };
+  if (/javascript:|expression\s*\(|behavior\s*:|-moz-binding|@import|@font-face|@namespace|@charset/i.test(css)) return { error: 'В CSS нельзя @import, @font-face, expression, behavior и javascript:' };
+  for (const m of css.matchAll(/@([a-z-]+)/gi)) if (!CSS_AT.has(m[1].toLowerCase())) return { error: `Правило @${m[1]} не поддерживается — можно @media, @supports, @container и @keyframes` };
+  // a function is a name with «(» right after it (with a space between it is a name and a group, as in «and (…)»)
+  for (const m of css.matchAll(/(?<![\w-])(-?[a-z][a-z0-9-]*)\(/gi)) if (!CSS_FUNCS.has(m[1].toLowerCase())) return { error: `Функция ${m[1]}() не поддерживается` };
+  // url(): only the files of the design gallery, written as they are
+  for (const m of css.matchAll(/url\(([^)]*)\)/gi)) {
+    const u = m[1].trim().replace(/^(['"])(.*)\1$/, '$2');
+    if (!require('./designMedia').isLocal(u)) return { error: 'url() — только файлы, загруженные в «Мои файлы» галереи' };
+  }
+  // generated text could pretend to be the panel's own words: content only empty
+  for (const m of css.matchAll(/(^|[;{\s])content\s*:\s*([^;}]*)/gi)) {
+    if (!/^(""|''|none|normal)(\s*!important)?$/i.test(m[2].trim())) return { error: 'content: можно только пустым — свой текст CSS не добавляет' };
+  }
+  let depth = 0;
+  for (const ch of css.replace(/"[^"]*"|'[^']*'/g, '')) {
+    if (ch === '{') depth += 1;
+    if (ch === '}') { depth -= 1; if (depth < 0) return { error: 'В CSS лишняя закрывающая скобка }' }; }
+  }
+  if (depth !== 0) return { error: 'В CSS не закрыта скобка {' };
+  return { css: css.replace(/\n{3,}/g, '\n\n').trim() };
+}
 
 /** The checks of one set of eight colours; `dark` — a dark theme (the page must be dark) or a light one. Errors by key. */
 function checkSet(c, dark, prefix = '') {
@@ -138,6 +188,7 @@ function cleanPanel(raw = {}) {
   }
   if (raw.radius && RADII[raw.radius] && raw.radius !== 'default') out.radius = raw.radius;
   if (raw.font && FONTS[raw.font] && raw.font !== 'manrope') out.font = raw.font;
+  if (raw.css !== undefined && raw.css !== null) { const c = cleanCss(raw.css); if (c.error) errors.css = c.error; else if (c.css) out.css = c.css; }
   if (raw.media && typeof raw.media === 'object') { // pictures of the panel: gallery files only (the page allows its own pictures)
     const M = require('./designMedia'); const m = {};
     const n = (v, max, def) => { const x = Math.round(Number(v)); return Number.isFinite(x) && v !== '' && v !== null ? Math.max(0, Math.min(max, x)) : def; };
@@ -180,7 +231,8 @@ function panelVars(data) {
   const both = {};
   if (d.radius) { const [a, b, c] = RADII[d.radius].v; Object.assign(both, { '--r-control': a + 'px', '--r-container': b + 'px', '--r-modal': c + 'px' }); }
   if (d.font) Object.assign(both, { '--font-ui': FONTS[d.font].css, '--font-display': FONTS[d.font].css });
-  return { dark, light: d.light ? setVars(d.light, false) : null, both, media: d.media || null };
+  const faces = d.font && FONTS[d.font].face ? require('../../shared/cardFonts').fontFaceCss([FONTS[d.font].face]) : '';
+  return { dark, light: d.light ? setVars(d.light, false) : null, both, media: d.media || null, faces, css: d.css || '' };
 }
 // The pictures of a panel theme as CSS: the address is a checked gallery path (hex and fixed characters only), the numbers
 // are clamped — nothing typed by a person gets into the CSS. The page background is fixed behind everything, darkened by
@@ -202,10 +254,10 @@ function mediaCss(m) {
 }
 const block = (sel, v) => (v && Object.keys(v).length ? `${sel}{${Object.entries(v).map(([k, c]) => `${k}:${c}`).join(';')}}` : '');
 /** The CSS of a panel theme: only the panel's variables, built from checked values (nothing else can get in). */
-function panelCss(data) {
+function panelCss(data, { custom = true } = {}) {
   const v = panelVars(data);
   if (!v) return '';
-  return block('html[data-theme="dark"]:root', v.dark) + block('html[data-theme="light"]:root', v.light) + block('html:root', v.both) + mediaCss(v.media);
+  return v.faces + block('html[data-theme="dark"]:root', v.dark) + block('html[data-theme="light"]:root', v.light) + block('html:root', v.both) + mediaCss(v.media) + (custom && v.css ? `\n${v.css}` : '');
 }
 
 // ---- a bot design from the fields of the form (web/views/designs/new.ejs) and back ----
@@ -215,6 +267,7 @@ function botFromForm(f = {}) {
   for (const k of ['bg', 'panel', 'paper', 'fog']) { const c = hex(f['p_' + k]); if (c) raw.palette[k] = c; }
   raw.card = { radius: f.card_radius, avatarShape: f.card_avatarShape, barStyle: f.card_barStyle, bgImageUrl: String(f.card_bgImageUrl || '').trim() || null, bgDim: f.card_bgDim, bgBlur: f.card_bgBlur, watermark: on(f.card_watermark), decorUrl: String(f.card_decorUrl || '').trim() || null, decorOpacity: f.card_decorOpacity, decorKey: on(f.card_decorKey) };
   raw.welcomeBg = String(f.welcomeBg || '').trim() || null;
+  try { raw.layouts = JSON.parse(String(f.layouts || '{}')); } catch { raw.layouts = {}; } // the constructor's cards: one JSON field
   for (const k of HEADLINE_KEYS()) raw.headlines[k] = f['h_' + k];
   for (const k of FORMAT_KEYS()) raw.formats[k] = f['f_' + k];
   for (const k of ['warn', 'mute', 'ban']) raw.modColors[k] = f['m_' + k];
@@ -229,6 +282,7 @@ function botToForm(data) {
   for (const k of FORMAT_KEYS()) f['f_' + k] = d.formats[k] || '';
   for (const k of ['warn', 'mute', 'ban']) f['m_' + k] = d.modColors[k] || '';
   f.welcomeBg = d.welcomeBg || '';
+  f.layouts = JSON.stringify(d.layouts || {});
   return f;
 }
 /** The fields of the form for a panel theme. */
@@ -236,7 +290,7 @@ function panelToForm(data) {
   const d = { ...PANEL_DEFAULT, ...(data || {}) }; const f = {};
   for (const k of Object.keys(PANEL_KEYS)) f['c_' + k] = d[k];
   for (const k of Object.keys(PANEL_STATES)) f['c_' + k] = d[k] || '';
-  f.radius = d.radius || 'default'; f.font = d.font || 'manrope';
+  f.radius = d.radius || 'default'; f.font = d.font || 'manrope'; f.css = d.css || '';
   f.light_on = d.light ? '1' : '';
   for (const k of Object.keys(PANEL_KEYS)) f['l_' + k] = (d.light || LIGHT_DEFAULT)[k];
   const m = d.media || {};
@@ -247,7 +301,7 @@ function panelFromForm(f = {}) {
   const data = {};
   for (const k of Object.keys(PANEL_KEYS)) data[k] = f['c_' + k];
   for (const k of Object.keys(PANEL_STATES)) if (String(f['c_' + k] || '').trim()) data[k] = String(f['c_' + k]).trim();
-  data.radius = f.radius; data.font = f.font;
+  data.radius = f.radius; data.font = f.font; data.css = String(f.css || '');
   if (on(f.light_on)) { data.light = {}; for (const k of Object.keys(PANEL_KEYS)) data.light[k] = f['l_' + k]; }
   data.media = { bg: f.media_bg, dim: f.media_dim, blur: f.media_blur, glass: f.media_glass, top: f.media_top, topDim: f.media_topDim };
   return data;
@@ -472,22 +526,24 @@ async function earnings(authorId) {
 // ---- the personal panel theme ----
 const panelCache = new Map(); // userId → { at, css }
 /** The CSS of the person's panel theme, or '' (kept a minute; dropped when they change it). */
-async function panelCssOf(userId) {
+async function panelCssOf(userId, { custom = true } = {}) {
   const id = String(userId || '');
   if (!id) return '';
-  const hit = panelCache.get(id);
-  if (hit && Date.now() - hit.at < 60_000) return hit.css;
-  let css = '';
-  try {
-    const pref = await db().UserPref.findByPk(id, { attributes: ['userId', 'panelDesignId'] });
-    if (pref?.panelDesignId) {
-      const d = await get(pref.panelDesignId);
-      if (d && d.kind === 'panel' && d.status !== 'rejected' && (await owns(id, d))) css = panelCss(dataOf(d));
-    }
-  } catch { css = ''; }
-  panelCache.set(id, { at: Date.now(), css });
-  if (panelCache.size > 5000) panelCache.delete(panelCache.keys().next().value);
-  return css;
+  let hit = panelCache.get(id);
+  if (!hit || Date.now() - hit.at >= 60_000) {
+    let data = null;
+    try {
+      const pref = await db().UserPref.findByPk(id, { attributes: ['userId', 'panelDesignId'] });
+      if (pref?.panelDesignId) {
+        const d = await get(pref.panelDesignId);
+        if (d && d.kind === 'panel' && d.status !== 'rejected' && (await owns(id, d))) data = dataOf(d);
+      }
+    } catch { data = null; }
+    hit = { at: Date.now(), css: data ? panelCss(data) : '', base: data ? panelCss(data, { custom: false }) : '' };
+    panelCache.set(id, hit);
+    if (panelCache.size > 5000) panelCache.delete(panelCache.keys().next().value);
+  }
+  return custom ? hit.css : hit.base;
 }
 
 /** Chooses the person's panel theme (null — the panel's own). They must have the design. */
@@ -517,6 +573,6 @@ async function installOnServer(userId, designId, settings) {
 
 module.exports = {
   DesignError, KINDS, STATUS, MAX_PRICE, AUTHOR_SHARE, PLUS_SHARE, MAX_PENDING, PLUS_MONTHLY, PANEL_KEYS, PANEL_DEFAULT, OFFICIAL,
-  cleanBot, fromServer, lookOf, applyToServer, cleanPanel, panelCss, panelVars, mediaOf, mediaCss, botFromForm, botToForm, panelToForm, panelFromForm, PANEL_STATES, PANEL_STATES_DEFAULT, LIGHT_DEFAULT, RADII, FONTS, ensureOfficial, dataOf, list, get, visibleTo, owns, library,
+  cleanBot, fromServer, lookOf, applyToServer, cleanPanel, cleanCss, CSS_MAX, panelCss, panelVars, mediaOf, mediaCss, botFromForm, botToForm, panelToForm, panelFromForm, PANEL_STATES, PANEL_STATES_DEFAULT, LIGHT_DEFAULT, RADII, FONTS, ensureOfficial, dataOf, list, get, visibleTo, owns, library,
   offerFor, acquire, submit, withdraw, moderate, pending, mine, earnings, panelCssOf, setPanelTheme, installOnServer
 };

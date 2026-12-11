@@ -103,7 +103,7 @@
     var query = function () {
       var parts = [];
       Array.prototype.forEach.call(form.elements, function (el) {
-        if (!el.name || SKIP[el.name] || el.disabled) return;
+        if (!el.name || SKIP[el.name] || el.disabled || el.type === 'file') return;
         if ((el.type === 'checkbox' || el.type === 'radio') && !el.checked) return;
         parts.push(encodeURIComponent(el.name) + '=' + encodeURIComponent(el.value));
       });
@@ -122,17 +122,27 @@
         var pick = text.parentNode.querySelector('[data-hex-pick]'); if (pick && t[MAP[name]]) pick.value = t[MAP[name]];
       });
     };
-    var timer = null; var last = '';
+    var timer = null; var last = ''; var asked = 0; var urls = {};
+    // the form goes as a POST (the cards of the constructor do not fit an address); the picture comes back as a blob
     var redraw = function () {
       var q = query();
       if (q === last) return;
       last = q;
+      var n = ++asked;
       if (state) state.textContent = 'Рисуем…';
       var left = imgs.length;
       Array.prototype.forEach.call(imgs, function (img) {
-        var done = function () { left -= 1; if (!left && state) state.textContent = 'Карточки рисует сам бот — так они выглядят в Discord.'; };
-        img.onload = done; img.onerror = done;
-        img.src = '/designs/draft/' + img.getAttribute('data-draft') + '.png?' + q;
+        var card = img.getAttribute('data-draft');
+        var done = function () { left -= 1; if (!left && n === asked && state) state.textContent = 'Карточки рисует сам бот — так они выглядят в Discord.'; };
+        fetch('/designs/draft/' + card + '.png', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: q })
+          .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.blob(); })
+          .then(function (b) {
+            if (n !== asked) return;
+            if (urls[card]) URL.revokeObjectURL(urls[card]);
+            urls[card] = URL.createObjectURL(b); img.src = urls[card];
+          })
+          .catch(function () { /* the picture stays as it was */ })
+          .then(done);
       });
     };
     changed = function () { clearTimeout(timer); timer = setTimeout(redraw, 450); };
@@ -148,11 +158,6 @@
   var KEYS = ['ink', 'rail', 'panel', 'raised', 'hairline', 'paper', 'fog', 'ember'];
   var STATES = ['success', 'warning', 'danger'];
   var RADII = { sharp: [3, 4, 6], soft: [12, 16, 20], round: [18, 22, 26] };
-  var FONTS = {
-    system: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif",
-    serif: "Georgia, 'Times New Roman', Times, serif",
-    mono: "ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, Consolas, monospace"
-  };
   var rgb = function (h) { return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; };
   var hex2 = function (n) { var s = Math.round(Math.max(0, Math.min(255, n))).toString(16); return s.length < 2 ? '0' + s : s; };
   var mix = function (a, b, k) { var x = rgb(a); var y = rgb(b); return '#' + hex2(x[0] + (y[0] - x[0]) * k) + hex2(x[1] + (y[1] - x[1]) * k) + hex2(x[2] + (y[2] - x[2]) * k); };
@@ -211,7 +216,8 @@
     if (useLight) set(varsOf(light || { ink: '#f4f5f8', rail: '#ffffff', panel: '#ffffff', raised: '#eef0f5', hairline: '#dfe2ea', paper: '#16181d', fog: '#565b6b', ember: '#4338ca' }, false));
     var r = RADII[(field('radius') || {}).value];
     if (r) set({ '--r-control': r[0] + 'px', '--r-container': r[1] + 'px', '--r-modal': r[2] + 'px' });
-    var f = FONTS[(field('font') || {}).value];
+    var fs = field('font'); var opt = fs && fs.options[fs.selectedIndex]; // the font of the theme: its CSS stack on the option
+    var f = opt && opt.getAttribute('data-css');
     if (f) set({ '--font-ui': f, '--font-display': f });
     paintMedia();
   };

@@ -35,6 +35,9 @@
             <h3 class="dz-h">Светлая тема</h3>
             <%- include('_swatch', { colors: data.light }) %>
           <% } %>
+          <% if (data.css) { %>
+            <details class="dz-css"><summary>Свой CSS темы — <%= data.css.length %> знаков</summary><pre><code><%= data.css %></code></pre></details>
+          <% } %>
         <% } %>
         <% const shots = d.kind === 'bot'
              ? [['Фон карточек', data.card && data.card.bgImageUrl], ['Декорация', data.card && data.card.decorUrl], ['Фон приветствия', data.welcomeBg]]
