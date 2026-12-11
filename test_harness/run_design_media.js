@@ -117,7 +117,7 @@ const ONE = make('one.gif', ['-f', 'lavfi', '-i', 'color=c=red:size=64x64', '-fr
     }
   });
 
-  await test('cards: a GIF background or decoration makes a GIF (rounded, at 1×); the mini-games and /top stay a picture', async () => {
+  await test('cards: a GIF background or decoration makes a GIF (rounded, at 1×) — every card: /profile, level, welcome, /top, mini-games, duels', async () => {
     const look = A.read({ appearance: JSON.stringify({ theme: 'neon', cardStyle: { bgImageUrl: anim.url, bgDim: 30, bgBlur: 2 } }) });
     const C = A.palette(look);
     const welcome = await require('../bot/modules/welcomeCard').renderWelcomeCard({ username: 'Тест', serverName: 'Сервер', memberCount: 5, format: 'wide', colors: C });
@@ -128,7 +128,12 @@ const ONE = make('one.gif', ['-f', 'lavfi', '-i', 'color=c=red:size=64x64', '-fr
     const level = await require('../bot/modules/lookCards').renderLevelUpCard({ username: 'A', level: 2, oldLevel: 1, colors: A.palette(look) });
     assert(motion.isGif(level), 'level-up is a gif');
     const game = await require('../bot/modules/lookCards').renderGameCard({ game: 'dice', values: [3], sides: 6, colors: A.palette(look) }).catch((e) => e);
-    assert(Buffer.isBuffer(game) && !motion.isGif(game), 'a mini-game stays a png: ' + (game && game.message));
+    assert(motion.isGif(game), 'a mini-game is a gif too: ' + (game && game.message)); eq(motion.fileName(game, 'game'), 'game.gif', 'game name');
+    const duel = await require('../bot/modules/lookCards').renderDuelCard({ game: 'rps', a: { name: 'A', value: 'rock' }, b: { name: 'B', value: 'paper' }, winner: 'b', colors: A.palette(look) });
+    assert(motion.isGif(duel), 'a duel is a gif');
+    const rows = Array.from({ length: 10 }, (_, i) => ({ rank: i + 1, name: 'U' + i, avatarURL: null, level: 9 - i, xp: 900 - i * 50 }));
+    const top = await require('../bot/modules/rankCard').renderLeaderboard({ heading: 'Таблица лидеров', title: 'S', rows, page: 1, pages: 1, colors: A.palette(look) });
+    assert(motion.isGif(top), '/top is a gif'); assert(top.length <= motion.MAX_BYTES, 'within the limit');
     const decorLook = A.read({ appearance: JSON.stringify({ theme: 'dark', cardStyle: { decorUrl: pic.url, decorOpacity: 50 } }) });
     const still = await require('../bot/modules/welcomeCard').renderWelcomeCard({ username: 'A', serverName: 'S', colors: A.palette(decorLook) });
     assert(!motion.isGif(still) && still.slice(1, 4).toString() === 'PNG', 'a still decoration: png');

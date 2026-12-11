@@ -156,12 +156,19 @@ module.exports = {
     const shape = look.targets.fun;
     const flags = cfg.ephemeral ? MessageFlags.Ephemeral : undefined;
     const send = async (embed, plain, game) => {
+      // an animated look (a GIF background or decoration): the card takes a moment to draw and a few MB to upload —
+      // more than the 3 s Discord waits, so answer «thinking» first and send the card after
+      const motion = require('../../modules/cardMotion');
+      const animated = shape.card && [look.card?.bgImageUrl, look.card?.decorUrl].some((u) => require('../../modules/designMedia').isAnimated(u));
+      let respond = (p) => interaction.reply({ ...p, flags });
+      if (animated && !interaction.deferred && !interaction.replied) { await interaction.deferReply({ flags }); respond = (p) => interaction.editReply(p); }
       let png = null;
       if (shape.card) png = await require('../../modules/lookCards').renderGameCard({ ...game, player: name, colors: appearance.palette(look, { watermark: interaction.guild?.name }) }).catch(() => null);
-      const files = png ? [{ attachment: png, name: 'game.png' }] : [];
-      if (png && !shape.text) return interaction.reply({ files, flags, allowedMentions: { parse: [] } });
-      if (shape.frame) return interaction.reply({ embeds: [png ? embed.setImage('attachment://game.png') : embed], files, flags, allowedMentions: { parse: [] } });
-      return interaction.reply({ content: plain, files, flags, allowedMentions: { parse: [] } });
+      const file = png ? motion.fileName(png, 'game') : null; // .gif when animated
+      const files = png ? [{ attachment: png, name: file }] : [];
+      if (png && !shape.text) return respond({ files, allowedMentions: { parse: [] } });
+      if (shape.frame) return respond({ embeds: [png ? embed.setImage(`attachment://${file}`) : embed], files, allowedMentions: { parse: [] } });
+      return respond({ content: plain, files, allowedMentions: { parse: [] } });
     };
     const accent = appearance.embedColor(look);
 

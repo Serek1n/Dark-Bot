@@ -18,6 +18,7 @@ const catOf = (c) => (CATS[c] ? c : 'total');
 //  • the number of ranked members is remembered for 15 seconds (it changes rarely and is asked on every click).
 const PNG_TTL_MS = 2 * 60_000;
 const PNG_MAX = 60;
+const PNG_BYTES = 48 * 1024 * 1024; // the pictures kept, in all
 const COUNT_TTL_MS = 15_000;
 const pngCache = new Map(); // guild:cat:page:lang -> { sig, png, expires }
 const countCache = new Map(); // guild:cat -> { n, expires }
@@ -141,11 +142,15 @@ async function buildTopPage(client, guild, requestedPage, userId, category = 'to
     else {
       png = await renderLeaderboard(data);
       remember(pngCache, key, { sig, png, expires: Date.now() + PNG_TTL_MS }, PNG_MAX);
+      // animated pages are GIFs of a few MB: the oldest go first while all the pages kept weigh more than PNG_BYTES
+      let bytes = 0; for (const v of pngCache.values()) bytes += v.png.length;
+      for (const [k, v] of pngCache) { if (bytes <= PNG_BYTES || k === key) break; pngCache.delete(k); bytes -= v.png.length; }
     }
     // the next page is drawn while the person looks at this one
     if (prefetch && page + 1 < pages) setImmediate(() => buildTopPage(client, guild, page + 1, userId, cat, { prefetch: false }).catch(() => {}));
-    const file = new AttachmentBuilder(png, { name: `top-${page + 1}.png` });
-    if (shape.text) return { files: [file], embeds: [textEmbed().setImage(`attachment://top-${page + 1}.png`)], components };
+    const name = require('./cardMotion').fileName(png, `top-${page + 1}`); // .gif when the server's look is animated
+    const file = new AttachmentBuilder(png, { name });
+    if (shape.text) return { files: [file], embeds: [textEmbed().setImage(`attachment://${name}`)], components };
     return { files: [file], embeds: [], components };
   } catch (err) {
     logger.error('Failed to render leaderboard, falling back to embed:', err);

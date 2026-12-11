@@ -236,7 +236,7 @@ async function resultPayload(m, text, card) {
   if (card && m.look?.targets?.fun?.card) {
     const ap = require('./appearance');
     const png = await require('./lookCards').renderDuelCard({ ...card, colors: ap.palette(m.look, { watermark: m.guildName }), avatars: Boolean(m.look.targets.fun.pvpAvatars) }).catch(() => null);
-    if (png) { files.push({ attachment: png, name: 'duel.png' }); e.setImage('attachment://duel.png'); }
+    if (png) { const name = require('./cardMotion').fileName(png, 'duel'); files.push({ attachment: png, name }); e.setImage(`attachment://${name}`); }
   }
   return { content: '', embeds: [e], files, components: [row(btn('again', m, 'Реванш', ButtonStyle.Success, { emoji: '🔁' }))], allowedMentions: { parse: [] } };
 }
@@ -335,7 +335,7 @@ async function playRpsSolo(m, move) {
   if (m.look?.targets?.fun?.card) {
     const ap = require('./appearance');
     const png = await require('./lookCards').renderGameCard({ game: 'rps', you: move, bot: botMove, result: outcome, player: m.a.name, colors: ap.palette(m.look, { watermark: m.guildName }) }).catch(() => null);
-    if (png) { files.push({ attachment: png, name: 'game.png' }); e.setImage('attachment://game.png'); }
+    if (png) { const name = require('./cardMotion').fileName(png, 'game'); files.push({ attachment: png, name }); e.setImage(`attachment://${name}`); }
   }
   return { content: '', embeds: [e], files, components: [], allowedMentions: { parse: [] } };
 }
@@ -481,7 +481,8 @@ async function handle(interaction) {
     if (m.game === 'rps' && !m.b) {
       if (!isA) return say('Это не ваша игра. Начните свою: /rps');
       if (action !== 'solo' || !RPS[arg]) return say('Неизвестный ход.');
-      return interaction.update(await playRpsSolo(m, arg));
+      await interaction.deferUpdate(); // the result card may be an animated GIF: drawn and sent after the 3 s Discord waits
+      return interaction.editReply(await playRpsSolo(m, arg));
     }
     if (!isA && !isB) return say('Вы не участвуете в этой партии.');
     if (m.game === 'rps' && action === 'move') {

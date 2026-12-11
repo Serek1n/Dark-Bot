@@ -254,7 +254,7 @@ async function renderGameCard(d) {
     ctx.textAlign = 'left';
   }
   paintWatermark(ctx, W, H, C);
-  return finish(canvas, C, { still: true }); // a mini-game answers at once: never a GIF
+  return finish(canvas, C); // the callers answer «thinking» first when the look is animated (fun.js, funPvp.js)
 }
 
 /**
@@ -302,7 +302,7 @@ async function renderDuelCard(d) {
   ctx.fillText(verdict, W / 2, y + th / 2 + 12);
   ctx.textAlign = 'left';
   paintWatermark(ctx, W, H, C);
-  return finish(canvas, C, { still: true }); // a mini-game answers at once: never a GIF
+  return finish(canvas, C); // the callers answer «thinking» first when the look is animated (fun.js, funPvp.js)
 }
 
 const { limited } = require('../utils/renderQueue'); // at most a few pictures drawn at once

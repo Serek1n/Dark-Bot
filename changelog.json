@@ -1,5 +1,30 @@
 [
  {
+  "bot": "3.63.1",
+  "panel": "3.88.1",
+  "date": "2026-12-11",
+  "botChanges": [
+   "/top с GIF-фоном или декорацией теперь тоже анимированный, на всех страницах.",
+   "Мини-игры (кубик, монетка, шар, КНБ) и итоги дуэлей — тоже анимированные.",
+   "С анимированным оформлением игры сначала отвечают «думает», потом шлют GIF.",
+   "Кэш страниц /top ограничен по объёму (48 МБ), чтобы GIF не съедали память."
+  ],
+  "panelChanges": [
+   "«Оформление»: превью /top и мини-игр с GIF-фоном тоже анимированные."
+  ],
+  "en": {
+   "botChanges": [
+    "/top with a GIF background or decoration is animated too, on every page.",
+    "Mini-games (dice, coin, 8-ball, RPS) and duel results are animated too.",
+    "With an animated look the games answer “thinking” first, then send the GIF.",
+    "The /top page cache is limited by size (48 MB) so GIFs don't eat memory."
+   ],
+   "panelChanges": [
+    "“Appearance”: /top and mini-game previews with a GIF background are animated too."
+   ]
+  }
+ },
+ {
   "bot": "3.63.0",
   "panel": "3.88.0",
   "date": "2026-12-10",

@@ -594,7 +594,7 @@ async function renderLeaderboard(data) {
   }
 
   paintWatermark(ctx, W, H, C);
-  return finish(canvas, C, { still: true }); // ten avatars and a tall card: the first frame only
+  return finish(canvas, C); // animated too: a tall card gets fewer frames (cardMotion's pixel budget)
 }
 
 const { limited } = require('../utils/renderQueue'); // at most a few pictures drawn at once
