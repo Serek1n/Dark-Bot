@@ -166,7 +166,9 @@ async function credit(order, transactionId) {
 /** Applies a status of a payment (from the callback or from a check). Idempotent. Returns what happened. */
 async function applyStatus(order, { status, amount, currency, transactionId }) {
   if (status === 'CONFIRMED') {
-    if (Math.round(Number(amount) * 100) !== order.amount * 100 || String(currency || 'RUB') !== 'RUB') {
+    // not less than the order: a sum with the payer's commission on top (a setting of the shop at Platega) is still this order
+    const cents = Math.round(Number(amount) * 100);
+    if (!(cents >= order.amount * 100) || String(currency || 'RUB') !== 'RUB') {
       logger.warn(`Platega payment ${transactionId}: the sum ${amount} ${currency} does not match order #${order.id} (${order.amount} RUB)`);
       return 'mismatch';
     }

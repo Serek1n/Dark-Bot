@@ -1,5 +1,20 @@
 [
  {
+  "bot": "3.68.1",
+  "panel": "3.94.1",
+  "date": "2026-12-11",
+  "botChanges": [
+   "Оплата с комиссией Платеги сверху засчитывается: меньше цены — нет, больше — да."
+  ],
+  "panelChanges": [],
+  "en": {
+   "botChanges": [
+    "A payment with Platega's commission on top counts: less than the price does not."
+   ],
+   "panelChanges": []
+  }
+ },
+ {
   "bot": "3.68.0",
   "panel": "3.94.1",
   "date": "2026-12-11",

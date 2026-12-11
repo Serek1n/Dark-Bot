@@ -90,6 +90,10 @@ const ejs = require('ejs');
   await test('callback: a sum that does not match the order credits nothing', async () => {
     const r = await rub.handleCallback(H(), { id: 'tx-1', amount: 1, currency: 'RUB', status: 'CONFIRMED', payload: `rub:${order.id}` });
     assert(r.code === 200 && r.result === 'mismatch' && await coins.balanceOf(U) === 0, JSON.stringify(r));
+    const r2 = await rub.handleCallback(H(), { id: 'tx-1', amount: 98.99, currency: 'RUB', status: 'CONFIRMED', payload: `rub:${order.id}` });
+    assert(r2.result === 'mismatch' && await coins.balanceOf(U) === 0, 'a kopeck less is not enough: ' + JSON.stringify(r2));
+    const r3 = await rub.handleCallback(H(), { id: 'tx-1', amount: 99, currency: 'USD', status: 'CONFIRMED', payload: `rub:${order.id}` });
+    assert(r3.result === 'mismatch' && await coins.balanceOf(U) === 0, 'another currency: ' + JSON.stringify(r3));
   });
   await test('callback: CONFIRMED credits the coins once; the same callback again changes nothing', async () => {
     const body = { id: 'tx-1', amount: 99, currency: 'RUB', status: 'CONFIRMED', paymentMethod: 2, payload: `rub:${order.id}` };
@@ -98,6 +102,17 @@ const ejs = require('ejs');
     await order.reload();
     assert(r1.result === 'paid' && r2.result === 'duplicate' && order.status === 'paid', `${r1.result} ${r2.result}`);
     assert(await coins.balanceOf(U) === 100, 'credited once: ' + await coins.balanceOf(U));
+  });
+  await test('callback: a sum with the payer\'s commission on top (99 → 107.42) still pays the order, once', async () => {
+    answer = { transactionId: 'tx-fee', status: 'PENDING', url: 'https://pay.form.example/?id=tx-fee', expiresIn: '00:15:00' };
+    const { order: of } = await rub.createPayment(U, { pkg: 's' });
+    const before = await coins.balanceOf(U);
+    const body = { id: 'tx-fee', amount: 107.42, currency: 'RUB', status: 'CONFIRMED', paymentMethod: 2, payload: `rub:${of.id}` };
+    const r1 = await rub.handleCallback(H(), body);
+    const r2 = await rub.handleCallback(H(), body);
+    await of.reload();
+    assert(r1.result === 'paid' && r2.result === 'duplicate' && of.status === 'paid', `${r1.result} ${r2.result} ${of.status}`);
+    assert(await coins.balanceOf(U) === before + of.coins, 'the coins of the order, not of the sum paid');
   });
   await test('CANCELED closes an unpaid order; the return page asks Platega when the callback is late', async () => {
     answer = { transactionId: 'tx-2', status: 'PENDING', url: 'https://pay.form.example/?id=tx-2', expiresIn: '00:15:00' };
