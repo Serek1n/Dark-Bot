@@ -213,3 +213,35 @@ form.dz-install .btn { flex: none; }
 .dz-own-state p { margin: 4px 0 0; font-size: var(--fs-13); }
 .dz-own-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .dz-own-acts form { margin: 0; }
+
+/* «Устройство панели» on the small live panel (js/designs.js sets data-shape-* on .dz-live; the page gets shared/panelShape.js) */
+.dz-shape .dz-color { align-self: end; }
+.dz-live[data-shape-nav="right"] { grid-template-columns: minmax(0, 1fr) 96px; }
+.dz-live[data-shape-nav="right"] .dz-live-rail { order: 2; border-right: 0; border-left: 1px solid var(--hairline); }
+.dz-live[data-shape-nav="top"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+.dz-live[data-shape-nav="top"] .dz-live-rail { flex-direction: row; flex-wrap: wrap; align-items: center; border-right: 0; border-bottom: 1px solid var(--hairline); }
+.dz-live[data-shape-nav="top"] .dz-live-rail b { margin: 0 8px 0 0; }
+.dz-live[data-shape-menu="filled"] .dz-live-rail span.on { background: var(--ember); color: var(--on-ember); }
+.dz-live[data-shape-menu="line"] .dz-live-rail span.on { background: none; border-radius: 0; box-shadow: inset 2px 0 0 var(--ember); color: var(--ember); }
+.dz-live[data-shape-cards="outline"] .dz-live-card { background: transparent; }
+.dz-live[data-shape-cards="flat"] .dz-live-card { border-color: transparent; }
+.dz-live[data-shape-cards="float"] .dz-live-card { border-color: transparent; box-shadow: 0 14px 30px -14px rgba(0, 0, 0, .7); }
+.dz-live[data-shape-cards="glass"] .dz-live-card { background: color-mix(in srgb, var(--panel) 62%, transparent); border-color: color-mix(in srgb, var(--paper) 14%, transparent); }
+.dz-live[data-shape-cards="brutal"] .dz-live-card { border: 2px solid var(--paper); box-shadow: 4px 4px 0 var(--ember); }
+.dz-live[data-shape-cards="accent"] .dz-live-card { border-top: 3px solid var(--ember); }
+.dz-live[data-shape-buttons="pill"] .btn { border-radius: var(--r-pill); }
+.dz-live[data-shape-buttons="square"] .btn { border-radius: 0; }
+.dz-live[data-shape-buttons="outline"] .btn:not(.btn-secondary) { background: transparent; color: var(--ember); box-shadow: inset 0 0 0 1.5px var(--ember); }
+.dz-live[data-shape-buttons="gradient"] .btn:not(.btn-secondary) { background: linear-gradient(135deg, var(--ember), var(--ember-2)); }
+.dz-live[data-shape-buttons="brutal"] .btn { border: 2px solid var(--paper); box-shadow: 3px 3px 0 var(--paper); }
+.dz-live[data-shape-buttons="caps"] .btn { text-transform: uppercase; letter-spacing: .08em; font-size: var(--fs-12); }
+.dz-live[data-shape-heads="upper"] .dz-live-card h3 { text-transform: uppercase; letter-spacing: .08em; }
+.dz-live[data-shape-heads="big"] .dz-live-card h3 { font-size: var(--fs-24); letter-spacing: -.03em; }
+.dz-live[data-shape-heads="gradient"] .dz-live-card h3 { background: linear-gradient(90deg, var(--ember), var(--ember-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.dz-live[data-shape-heads="accent"] .dz-live-card h3 { color: var(--ember); }
+.dz-live[data-shape-pattern="grid"] .dz-live-main { background-image: linear-gradient(var(--hairline-soft) 1px, transparent 1px), linear-gradient(90deg, var(--hairline-soft) 1px, transparent 1px); background-size: 20px 20px; }
+.dz-live[data-shape-pattern="dots"] .dz-live-main { background-image: radial-gradient(var(--hairline) 1.2px, transparent 1.6px); background-size: 14px 14px; }
+.dz-live[data-shape-pattern="lines"] .dz-live-main { background-image: repeating-linear-gradient(135deg, transparent 0 10px, var(--hairline-soft) 10px 11px); }
+.dz-live[data-shape-pattern="glow"] .dz-live-main { background-image: radial-gradient(260px 180px at 0% 0%, color-mix(in srgb, var(--ember) 24%, transparent), transparent 70%), radial-gradient(260px 180px at 100% 100%, color-mix(in srgb, var(--ember-2) 22%, transparent), transparent 70%); }
+.dz-live[data-shape-pattern="stripes"] .dz-live-main { background-image: linear-gradient(180deg, color-mix(in srgb, var(--ember) 24%, transparent), transparent 120px); background-repeat: no-repeat; }
+.dz-live-show { margin-bottom: 14px; min-height: 240px; }

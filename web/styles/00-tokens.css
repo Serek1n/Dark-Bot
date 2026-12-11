@@ -24,6 +24,7 @@
   --ember-tint: rgba(139, 131, 255, 0.16);
   --ember-tint-strong: rgba(139, 131, 255, 0.26);
   --on-ember: #0e1016;
+  --ember-2: var(--ember); /* the second accent of a panel theme (gradients, the glow pattern); one accent by default */
 
   --signal: #6b8afa;
   --signal-tint: rgba(107, 138, 250, 0.14);

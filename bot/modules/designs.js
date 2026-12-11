@@ -18,6 +18,7 @@
 const { Op } = require('sequelize');
 const db = () => require('../../db');
 const ap = () => require('./appearance');
+const SHAPE = require('../../shared/panelShape');
 const coins = () => require('./darkCoins');
 
 class DesignError extends Error {}
@@ -188,6 +189,18 @@ function cleanPanel(raw = {}) {
   }
   if (raw.radius && RADII[raw.radius] && raw.radius !== 'default') out.radius = raw.radius;
   if (raw.font && FONTS[raw.font] && raw.font !== 'manrope') out.font = raw.font;
+  if (raw.fontHead && FONTS[raw.fontHead] && raw.fontHead !== (out.font || 'manrope')) out.fontHead = raw.fontHead; // headings in a font of their own
+  // «Устройство панели»: the menu, the cards, the buttons, the headings, the size, the pattern (shared/panelShape.js)
+  const shape = SHAPE.clean(raw.shape); if (shape) out.shape = shape;
+  if (raw.ember2 !== undefined && raw.ember2 !== null && raw.ember2 !== '') { // the second accent: gradients and the glow
+    const c = hex(raw.ember2);
+    if (!c) errors.ember2 = 'Цвет в виде #rrggbb';
+    else {
+      out.ember2 = c;
+      if (out.panel && C(c, out.panel) < 3) errors.ember2 = 'Цвет почти не виден на карточках: нужно не меньше 3:1';
+      else if (out.ember && shape && shape.buttons === 'gradient' && C(onEmberOf(out.ember), c) < 3) errors.ember2 = 'Текст кнопок плохо читается на втором акценте: выберите цвет ближе к первому';
+    }
+  }
   if (raw.css !== undefined && raw.css !== null) { const c = cleanCss(raw.css); if (c.error) errors.css = c.error; else if (c.css) out.css = c.css; }
   if (raw.media && typeof raw.media === 'object') { // pictures of the panel: gallery files only (the page allows its own pictures)
     const M = require('./designMedia'); const m = {};
@@ -210,6 +223,7 @@ function cleanPanel(raw = {}) {
   return { data: out, errors };
 }
 
+const onEmberOf = (ember) => (ap().contrast('#0e1016', ember) >= ap().contrast('#ffffff', ember) ? '#0e1016' : '#ffffff');
 const rgba = (c, a) => `rgba(${parseInt(c.slice(1, 3), 16)}, ${parseInt(c.slice(3, 5), 16)}, ${parseInt(c.slice(5, 7), 16)}, ${a})`;
 /** The panel's colour variables for one set of eight colours (the names of web/styles/00-tokens.css). */
 function setVars(d, dark) {
@@ -231,8 +245,13 @@ function panelVars(data) {
   const both = {};
   if (d.radius) { const [a, b, c] = RADII[d.radius].v; Object.assign(both, { '--r-control': a + 'px', '--r-container': b + 'px', '--r-modal': c + 'px' }); }
   if (d.font) Object.assign(both, { '--font-ui': FONTS[d.font].css, '--font-display': FONTS[d.font].css });
-  const faces = d.font && FONTS[d.font].face ? require('../../shared/cardFonts').fontFaceCss([FONTS[d.font].face]) : '';
-  return { dark, light: d.light ? setVars(d.light, false) : null, both, media: d.media || null, faces, css: d.css || '' };
+  if (d.fontHead) both['--font-display'] = FONTS[d.fontHead].css;
+  if (d.ember2) both['--ember-2'] = d.ember2;
+  const faceKeys = [d.font, d.fontHead].filter((k) => k && FONTS[k].face).map((k) => FONTS[k].face);
+  const faces = faceKeys.length ? require('../../shared/cardFonts').fontFaceCss([...new Set(faceKeys)]) : '';
+  // the shape: fixed pieces; headings of the cards follow the font of the headings when it has one
+  const shape = SHAPE.css(d.shape) + (d.fontHead ? `${SHAPE.SCOPE} .card h2{font-family:var(--font-display)}` : '');
+  return { dark, light: d.light ? setVars(d.light, false) : null, both, media: d.media || null, faces, shape, css: d.css || '' };
 }
 // The pictures of a panel theme as CSS: the address is a checked gallery path (hex and fixed characters only), the numbers
 // are clamped — nothing typed by a person gets into the CSS. The page background is fixed behind everything, darkened by
@@ -257,7 +276,7 @@ const block = (sel, v) => (v && Object.keys(v).length ? `${sel}{${Object.entries
 function panelCss(data, { custom = true } = {}) {
   const v = panelVars(data);
   if (!v) return '';
-  return v.faces + block('html[data-theme="dark"]:root', v.dark) + block('html[data-theme="light"]:root', v.light) + block('html:root', v.both) + mediaCss(v.media) + (custom && v.css ? `\n${v.css}` : '');
+  return v.faces + block('html[data-theme="dark"]:root', v.dark) + block('html[data-theme="light"]:root', v.light) + block('html:root', v.both) + v.shape + mediaCss(v.media) + (custom && v.css ? `\n${v.css}` : '');
 }
 
 // ---- a bot design from the fields of the form (web/views/designs/new.ejs) and back ----
@@ -291,6 +310,8 @@ function panelToForm(data) {
   for (const k of Object.keys(PANEL_KEYS)) f['c_' + k] = d[k];
   for (const k of Object.keys(PANEL_STATES)) f['c_' + k] = d[k] || '';
   f.radius = d.radius || 'default'; f.font = d.font || 'manrope'; f.css = d.css || '';
+  f.font_head = d.fontHead || ''; f.c_ember2 = d.ember2 || '';
+  for (const k of SHAPE.KEYS) f['s_' + k] = (d.shape && d.shape[k]) || SHAPE.DEFAULTS[k];
   f.light_on = d.light ? '1' : '';
   for (const k of Object.keys(PANEL_KEYS)) f['l_' + k] = (d.light || LIGHT_DEFAULT)[k];
   const m = d.media || {};
@@ -302,6 +323,9 @@ function panelFromForm(f = {}) {
   for (const k of Object.keys(PANEL_KEYS)) data[k] = f['c_' + k];
   for (const k of Object.keys(PANEL_STATES)) if (String(f['c_' + k] || '').trim()) data[k] = String(f['c_' + k]).trim();
   data.radius = f.radius; data.font = f.font; data.css = String(f.css || '');
+  if (String(f.font_head || '').trim()) data.fontHead = String(f.font_head).trim();
+  if (String(f.c_ember2 || '').trim()) data.ember2 = String(f.c_ember2).trim();
+  data.shape = {}; for (const k of SHAPE.KEYS) data.shape[k] = f['s_' + k];
   if (on(f.light_on)) { data.light = {}; for (const k of Object.keys(PANEL_KEYS)) data.light[k] = f['l_' + k]; }
   data.media = { bg: f.media_bg, dim: f.media_dim, blur: f.media_blur, glass: f.media_glass, top: f.media_top, topDim: f.media_topDim };
   return data;
@@ -349,7 +373,10 @@ const OFFICIAL = [
       media: { bg: 'asset:aurora.gif', dim: 45, blur: 2, glass: 35 } } },
   { slug: 'dark-panel-dusk', kind: 'panel', title: 'Сумерки', description: 'Закат над холмами за панелью и в меню. Тёплый персиковый акцент, спокойная картинка без анимации.',
     data: { ink: '#120a14', rail: '#180e1b', panel: '#1f1322', raised: '#2a1a2e', hairline: '#3a2640', paper: '#f7ece8', fog: '#c3a9b4', ember: '#ff9c6b',
-      media: { bg: 'asset:dusk.webp', dim: 40, blur: 0, glass: 30, top: 'asset:dusk.webp', topDim: 60 } } }
+      media: { bg: 'asset:dusk.webp', dim: 40, blur: 0, glass: 30, top: 'asset:dusk.webp', topDim: 60 } } },
+  // examples made with the constructor of cards and with «Устройство панели» (bot/modules/designExamples.js)
+  ...require('./designExamples').BOT,
+  ...require('./designExamples').PANEL
 ];
 
 // 'asset:<file>' in the data of an official design: a picture of assets/designs, put into the gallery's storage
@@ -605,6 +632,6 @@ async function installOnServer(userId, designId, settings) {
 
 module.exports = {
   DesignError, KINDS, STATUS, MAX_PRICE, AUTHOR_SHARE, PLUS_SHARE, MAX_PENDING, PLUS_MONTHLY, PANEL_KEYS, PANEL_DEFAULT, OFFICIAL,
-  cleanBot, fromServer, lookOf, applyToServer, cleanPanel, cleanCss, CSS_MAX, panelCss, panelVars, mediaOf, mediaCss, botFromForm, botToForm, panelToForm, panelFromForm, PANEL_STATES, PANEL_STATES_DEFAULT, LIGHT_DEFAULT, RADII, FONTS, ensureOfficial, dataOf, list, get, visibleTo, owns, library,
+  cleanBot, fromServer, lookOf, applyToServer, cleanPanel, cleanCss, CSS_MAX, panelCss, panelVars, mediaOf, mediaCss, botFromForm, botToForm, panelToForm, panelFromForm, PANEL_STATES, PANEL_STATES_DEFAULT, SHAPE, LIGHT_DEFAULT, RADII, FONTS, ensureOfficial, dataOf, list, get, visibleTo, owns, library,
   offerFor, acquire, submit, withdraw, moderate, pending, mine, earnings, panelCssOf, setPanelTheme, installOnServer, ownPanel, saveOwnPanel, ownPanelOff
 };

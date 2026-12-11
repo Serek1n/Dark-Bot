@@ -25,12 +25,32 @@
           <figure><img src="/designs/<%= d.id %>/preview/levelup.png" alt="Карточка нового уровня в этом дизайне" loading="lazy" /><figcaption>Новый уровень</figcaption></figure>
           <figure><img src="/designs/<%= d.id %>/preview/welcome.png" alt="Карточка приветствия в этом дизайне" loading="lazy" /><figcaption>Приветствие</figcaption></figure>
         <% } else { %>
+          <% const pv = D.panelVars(data); const SH = (data.shape || {}); %>
+          <% if (pv) { const st = Object.entries({ ...pv.dark, ...pv.both }).map(([k, c]) => `${k}:${c}`).join(';'); %>
+            <% if (pv.faces) { %><style><%- pv.faces %></style><% } %>
+            <div class="dz-live dz-live-show" style="<%= st %>" <% D.SHAPE.KEYS.forEach((k) => { %>data-shape-<%= k %>="<%= SH[k] || D.SHAPE.DEFAULTS[k] %>" <% }) %>aria-label="Как выглядит панель в этой теме" role="img">
+              <span class="dz-live-bg" aria-hidden="true"<% if (data.media && /^\/designs\/media\/[a-f0-9]{20}\.(webp|gif)$/.test(data.media.bg || '')) { %> style="background-image:linear-gradient(color-mix(in srgb, var(--ink) <%= data.media.dim %>%, transparent), color-mix(in srgb, var(--ink) <%= data.media.dim %>%, transparent)), url('<%= data.media.bg %>')"<% } %>></span>
+              <div class="dz-live-rail"><b>Dark</b><span class="on">Главная</span><span>Модули</span><span>Уровни</span></div>
+              <div class="dz-live-main">
+                <div class="dz-live-card">
+                  <h3>Уровни</h3>
+                  <p class="dz-live-fog">Опыт за сообщения и голос, награды за уровни.</p>
+                  <span class="dz-live-input">Поле ввода</span>
+                  <span class="dz-live-row"><a class="btn" tabindex="-1">Сохранить</a><a class="btn btn-secondary" tabindex="-1">Отмена</a></span>
+                  <span class="dz-live-row"><span class="chip active">Выбрано</span><span class="chip">Фильтр</span></span>
+                </div>
+                <div class="dz-live-states"><span class="s-ok">Сохранено</span><span class="s-warn">Внимание</span><span class="s-bad">Ошибка</span></div>
+              </div>
+            </div>
+          <% } %>
           <%- include('_swatch', { colors: data }) %>
           <ul class="dz-colors">
             <% Object.entries(D.PANEL_KEYS).forEach(([k, l]) => { %><li><i style="background:<%= data[k] %>"></i><span><%= l %></span><code><%= data[k] %></code></li><% }) %>
             <% Object.entries(D.PANEL_STATES).filter(([k]) => /^#[0-9a-f]{6}$/i.test(data[k] || '')).forEach(([k, l]) => { %><li><i style="background:<%= data[k] %>"></i><span><%= l %></span><code><%= data[k] %></code></li><% }) %>
           </ul>
           <p class="muted dz-small">Углы: <%= (D.RADII[data.radius] || D.RADII.default).title %> · шрифт: <%= (D.FONTS[data.font] || D.FONTS.manrope).title %> · светлая тема: <%= data.light ? 'своя' : 'как в панели' %></p>
+          <% const shapeList = D.SHAPE.KEYS.filter((k) => SH[k]).map((k) => D.SHAPE.OPTIONS[k].title + ': ' + D.SHAPE.OPTIONS[k].options[SH[k]].title.toLowerCase()); %>
+          <% if (shapeList.length || data.fontHead) { %><p class="muted dz-small">Устройство: <%= [...shapeList, ...(data.fontHead ? ['шрифт заголовков: ' + D.FONTS[data.fontHead].title] : [])].join(' · ') %></p><% } %>
           <% if (data.light) { %>
             <h3 class="dz-h">Светлая тема</h3>
             <%- include('_swatch', { colors: data.light }) %>

@@ -188,6 +188,42 @@ const isPng = (b) => Buffer.isBuffer(b) && b.slice(1, 4).toString() === 'PNG';
     eq((await D.ownPanel(U)).data, null, 'removed');
   });
 
+  await test('«Устройство панели»: only known choices, fixed CSS pieces always on, the second accent checked, the form and back', async () => {
+    const S = require('../shared/panelShape');
+    eq(JSON.stringify(S.clean({ nav: 'top', cards: 'brutal', size: 'm', evil: 'x', menu: '</style>' })), '{"nav":"top","cards":"brutal"}', 'known keys and values, defaults out');
+    eq(S.clean({ nav: 'left' }), null, 'only defaults — nothing');
+    for (const k of S.KEYS) for (const [v, o] of Object.entries(S.OPTIONS[k].options)) assert(!/[<\\]|@import|url\(/i.test(o.css), `${k}.${v} is plain CSS`);
+    const base = { ...D.PANEL_DEFAULT };
+    const t = D.cleanPanel({ ...base, shape: { nav: 'right', buttons: 'gradient', size: 'l' }, ember2: '#ff5fae', fontHead: 'unbounded' });
+    eq(JSON.stringify(t.errors), '{}', 'a good theme');
+    const css = D.panelCss(t.data, { custom: false });
+    assert(css.includes('padding-right:244px') && css.includes('--fs-16:17.6px') && css.includes('--ember-2:#ff5fae') && css.includes("'DX Unbounded'"), 'the pieces are on without the own CSS too');
+    eq(D.cleanPanel({ ...base, ember2: '#1a1a1a' }).errors.ember2 !== undefined, true, 'a second accent that is not seen');
+    eq(D.cleanPanel({ ...base, ember2: 'red' }).errors.ember2, 'Цвет в виде #rrggbb', 'not a colour');
+    eq(D.cleanPanel({ ...base, ember2: '#2a3cff', shape: { buttons: 'gradient' } }).errors.ember2 !== undefined, true, 'the text of gradient buttons must read');
+    eq(D.cleanPanel({ ...base, fontHead: 'manrope' }).data.fontHead, undefined, 'the same font as the text — no font of its own');
+    eq(JSON.stringify(D.cleanPanel(D.panelFromForm(D.panelToForm(t.data))).data), JSON.stringify(t.data), 'the form and back');
+  });
+
+  await test('examples of Dark: the new panel themes are valid and change the build, the new bot designs draw every card by a layout', async () => {
+    const X = require('../bot/modules/designExamples');
+    eq(X.BOT.length, 6, 'six bot designs'); eq(X.PANEL.length, 6, 'six panel themes');
+    for (const o of X.PANEL) {
+      const r = D.cleanPanel(o.data);
+      eq(JSON.stringify(r.errors), '{}', o.slug + ' valid'); assert(r.data.shape, o.slug + ' has a shape');
+    }
+    for (const o of X.BOT) {
+      const b = D.cleanBot(o.data);
+      eq(Object.keys(b.layouts).sort().join(), 'leave,levelUp,profile,welcome', o.slug + ' four cards');
+      for (const [k, l] of Object.entries(b.layouts)) {
+        for (const it of l.items) assert(it.x >= -60 && it.y >= -60 && it.x + it.w <= l.w + 60 && it.y + it.h <= l.h + 60, `${o.slug}/${k}: ${it.name} inside the card`);
+        if (!o.data.card.bgImageUrl) assert(isPng(await L.sketch(k, l, null, { username: 'Пример' })), `${o.slug}/${k} draws`);
+      }
+    }
+    const slugs = D.OFFICIAL.map((o) => o.slug);
+    eq(new Set(slugs).size, slugs.length, 'every slug once');
+  });
+
   // ---- the panel: «Конструктор карточек» of a server, the previews of a design being made ----
   const app = express();
   app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views'));
@@ -242,6 +278,12 @@ const isPng = (b) => Buffer.isBuffer(b) && b.slice(1, 4).toString() === 'PNG';
     eq(r.status, 302, 'removed'); eq((await D.ownPanel(U)).data, null, 'is removed');
     const M = require('../web/modules');
     assert(M.MODULES.find((m) => m.key === 'appearance').pages.includes('appearance-panel') && M.PAGE_LABELS['appearance-panel'], 'a tab of «Оформление»');
+    const page = await (await fetch(root + G + '/appearance-panel')).text();
+    assert(/name="s_nav"/.test(page) && /data-shape-pieces/.test(page) && /name="font_head"/.test(page) && /name="c_ember2"/.test(page), '«Устройство панели» on the form');
+    await D.ensureOfficial();
+    const brutal = await db.Design.findOne({ where: { slug: 'dark-panel-brutal' } });
+    const show = await (await fetch(root + '/designs/' + brutal.id)).text();
+    assert(/dz-live-show/.test(show) && /data-shape-cards="brutal"/.test(show) && /Устройство:/.test(show), 'the gallery shows the build of a theme');
     const cb = await (await fetch(root + G + '/appearance-cards')).text();
     assert(/data-cb-templates/.test(cb) && /data-cb-tpl="neon"/.test(cb) && /data-cb-code-apply/.test(cb), 'templates and the card code in the builder');
   });

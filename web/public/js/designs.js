@@ -165,6 +165,10 @@
   var lum = function (h) { var c = rgb(h).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
   var contrast = function (a, b) { var x = lum(a); var y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 
+  var PIECES = {};
+  var piecesEl = form.querySelector('[data-shape-pieces]');
+  try { PIECES = piecesEl ? JSON.parse(piecesEl.textContent || '{}') : {}; } catch (e) { PIECES = {}; }
+  var shapeOf = function () { var o = {}; Array.prototype.forEach.call(form.querySelectorAll('[data-shape]'), function (sel) { o[sel.getAttribute('data-shape')] = sel.value; }); return o; };
   var setOf = function (prefix) { var o = {}; var ok = true; KEYS.forEach(function (k) { o[k] = hexOf(prefix + k); if (!o[k]) ok = false; }); return ok ? o : null; };
   var varsOf = function (d, dark) {
     var on = contrast('#0e1016', d.ember) >= contrast('#ffffff', d.ember) ? '#0e1016' : '#ffffff';
@@ -202,6 +206,10 @@
     var badHex = function (name) { var i = field(name); if (!i) return; var t = i.value.trim(); if ((t || !i.hasAttribute('data-optional')) && !HEX.test(t)) errs[name] = 'Цвет в виде #rrggbb'; };
     KEYS.forEach(function (k) { badHex('c_' + k); if (lightOn && lightOn.checked) badHex('l_' + k); });
     STATES.forEach(function (k) { badHex('c_' + k); });
+    badHex('c_ember2');
+    var e2 = hexOf('c_ember2');
+    if (e2 && dark && contrast(e2, dark.panel) < 3) errs.c_ember2 = 'Цвет почти не виден на карточках: нужно не меньше 3:1';
+    else if (e2 && dark && shapeOf().buttons === 'gradient' && contrast(contrast('#0e1016', dark.ember) >= contrast('#ffffff', dark.ember) ? '#0e1016' : '#ffffff', e2) < 3) errs.c_ember2 = 'Текст кнопок плохо читается на втором акценте: выберите цвет ближе к первому';
     // the error elements of the dark set are named by the plain key on the server
     var shown = {}; Object.keys(errs).forEach(function (k) { shown[k.indexOf('c_') === 0 ? k.slice(2) : k] = errs[k]; });
     showErrors(shown);
@@ -219,15 +227,21 @@
     var fs = field('font'); var opt = fs && fs.options[fs.selectedIndex]; // the font of the theme: its CSS stack on the option
     var f = opt && opt.getAttribute('data-css');
     if (f) set({ '--font-ui': f, '--font-display': f });
+    var hs = field('font_head'); var hopt = hs && hs.options[hs.selectedIndex];
+    var fh = hopt && hopt.getAttribute('data-css');
+    if (fh) set({ '--font-display': fh });
+    set({ '--ember-2': e2 || 'var(--ember)' });
+    var shape = shapeOf();
+    Object.keys(shape).forEach(function (k) { live.setAttribute('data-shape-' + k, shape[k]); });
     paintMedia();
-    paintPage(dark, light, r, f);
+    paintPage(dark, light, r, f, fh, e2, shape);
   };
   // «Оформление → Тема панели»: the whole page takes the theme at once (its own variables, the page's dark or light
   // version), and the CSS of the field — on this page only, for the person who types it; the saved theme steps aside meanwhile
   var pageLive = form.hasAttribute('data-live-page');
   var root = document.documentElement; var onPage = [];
-  var cssLive = null;
-  var paintPage = function (dark, light, r, f) {
+  var cssLive = null; var shapeLive = null;
+  var paintPage = function (dark, light, r, f, fh, e2, shape) {
     if (!pageLive) return;
     var saved = document.getElementById('my-panel-theme'); if (saved) saved.media = 'not all';
     onPage.forEach(function (k) { root.style.removeProperty(k); }); onPage = [];
@@ -240,6 +254,12 @@
     if (isLight && light) put(varsOf(light, false));
     if (r) put({ '--r-control': r[0] + 'px', '--r-container': r[1] + 'px', '--r-modal': r[2] + 'px' });
     if (f) put({ '--font-ui': f, '--font-display': f });
+    if (fh) put({ '--font-display': fh });
+    if (e2) put({ '--ember-2': e2 });
+    // the shape: the same fixed pieces the server writes (shared/panelShape.js), in the same order
+    if (!shapeLive) { shapeLive = document.createElement('style'); shapeLive.id = 'dz-shape-live'; document.head.appendChild(shapeLive); }
+    shapeLive.textContent = Object.keys(PIECES).map(function (k) { return (PIECES[k] && PIECES[k][shape[k]]) || ''; }).join('') +
+      (fh ? 'html:not(#dz-shape) .card h2{font-family:var(--font-display)}' : '');
     var css = field('css');
     if (css) {
       if (!cssLive) { cssLive = document.createElement('style'); cssLive.id = 'dz-css-live'; document.head.appendChild(cssLive); }

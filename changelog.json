@@ -1,5 +1,34 @@
 [
  {
+  "bot": "3.66.0",
+  "panel": "3.91.0",
+  "date": "2026-12-11",
+  "botChanges": [
+   "6 новых примеров в галерее: Неон-клуб, Афиша, Чистый лист, Билет, Терминал и Арена.",
+   "Все карточки новых примеров нарисованы конструктором — их можно взять и переделать.",
+   "6 новых тем панели: Терминал, Брутализм, Неоновый город, Журнал, Пастель, Монохром."
+  ],
+  "panelChanges": [
+   "Тема панели: новый блок «Устройство панели» — меню слева, справа или сверху.",
+   "Вид карточек, кнопок, заголовков и пунктов меню, размер текста, ширина и узор фона.",
+   "Второй акцент для градиентов и свечения, отдельный шрифт для заголовков.",
+   "Вся страница меняется сразу, пока вы выбираете; в галерее у темы живое мини-превью."
+  ],
+  "en": {
+   "botChanges": [
+    "6 new gallery examples: Neon club, Poster, Clean sheet, Ticket, Terminal and Arena.",
+    "All cards of the new examples are made in the builder — take them and remake them.",
+    "6 new panel themes: Terminal, Brutalism, Neon city, Magazine, Pastel, Monochrome."
+   ],
+   "panelChanges": [
+    "Panel theme: a new «Panel build» block — the menu on the left, the right or on top.",
+    "The look of cards, buttons, headings and menu items, text size, width and pattern.",
+    "A second accent for gradients and the glow, a separate font for headings.",
+    "The whole page changes as you choose; a theme has a live mini preview in the gallery."
+   ]
+  }
+ },
+ {
   "bot": "3.65.0",
   "panel": "3.90.0",
   "date": "2026-12-11",

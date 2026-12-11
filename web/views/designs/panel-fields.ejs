@@ -38,8 +38,30 @@
               <label class="dz-field"><span>Шрифт</span>
                 <select name="font"><% Object.entries(D.FONTS).forEach(([k, f]) => { %><option value="<%= k %>" data-css="<%= f.css || '' %>" <%= v('font', 'manrope') === k ? 'selected' : '' %>><%= f.title %></option><% }) %></select>
               </label>
+              <label class="dz-field"><span>Шрифт заголовков</span>
+                <select name="font_head"><option value="" data-css="">Как основной</option><% Object.entries(D.FONTS).forEach(([k, f]) => { %><option value="<%= k %>" data-css="<%= f.css || '' %>" <%= v('font_head', '') === k ? 'selected' : '' %>><%= f.title %></option><% }) %></select>
+              </label>
             </div>
             <style><%- CF.fontFaceCss() %></style>
+          </section>
+
+          <section class="card dz-sec" data-shape-sec>
+            <h2 class="dz-h">Устройство панели</h2>
+            <p class="set-help">Не только цвета: где стоит меню, какие карточки, кнопки и заголовки, размер текста и узор фона. Вместе со шрифтами и цветами панель можно сделать неузнаваемой — без единой строчки кода.</p>
+            <script type="application/json" data-shape-pieces><%- JSON.stringify(D.SHAPE.pieces()).replace(/</g, '\\u003c') %></script>
+            <div class="dz-row3 dz-shape">
+              <% D.SHAPE.KEYS.forEach((k) => { const o = D.SHAPE.OPTIONS[k]; %>
+                <label class="dz-field"><span><%= o.title %></span>
+                  <select name="s_<%= k %>" data-shape="<%= k %>"><% Object.entries(o.options).forEach(([val, x]) => { %><option value="<%= val %>" <%= v('s_' + k, D.SHAPE.DEFAULTS[k]) === val ? 'selected' : '' %>><%= x.title %></option><% }) %></select>
+                </label>
+              <% }) %>
+              <% const e2 = v('c_ember2', ''); %>
+              <label class="dz-color<%= fe.ember2 ? ' has-error' : '' %>"><span>Второй акцент — для градиентов и свечения</span>
+                <span class="look-hex"><input type="color" value="<%= isHex(e2) ? e2 : '#ff5fae' %>" data-hex-pick tabindex="-1" aria-hidden="true" /><input type="text" name="c_ember2" value="<%= e2 %>" maxlength="7" pattern="#[0-9a-fA-F]{6}" placeholder="как акцент" aria-label="Второй акцент" data-optional /></span>
+                <%- err('ember2') %>
+              </label>
+            </div>
+            <small class="muted">Меню справа и сверху — на широких экранах; на телефоне меню всегда открывается кнопкой «≡».</small>
           </section>
 
           <section class="card dz-sec">

@@ -37,7 +37,7 @@ fs.mkdirSync('./data', { recursive: true });
   await test('Dark\'s designs: four looks of the bot and two panel themes, published, free, seeded once', async () => {
     await D.ensureOfficial(); await D.ensureOfficial();
     const rows = await db.Design.findAll({ where: { official: true } });
-    eq(rows.length, 14, 'fourteen'); eq(rows.filter((r) => r.kind === 'bot').length, 9, 'nine bot looks');
+    eq(rows.length, D.OFFICIAL.length, 'every one of the code'); eq(rows.length, 26, 'twenty-six'); eq(rows.filter((r) => r.kind === 'bot').length, 15, 'fifteen bot looks');
     assert(rows.every((r) => r.status === 'published' && r.price === 0 && !r.authorId), 'published and free');
     for (const r of rows.filter((x) => x.kind === 'panel')) eq(Object.keys(D.cleanPanel(D.dataOf(r)).errors).length, 0, 'readable ' + r.slug);
   });
@@ -207,7 +207,9 @@ fs.mkdirSync('./data', { recursive: true });
     try {
       let r = await get('/designs'); let html = await r.text();
       eq(r.status, 200, 'gallery for a guest');
-      assert(/Галерея дизайнов/.test(html) && /Полночь/.test(html) && !/Полярная ночь/.test(html), 'published only');
+      assert(/Галерея дизайнов/.test(html), 'the gallery');
+      html = await (await get('/designs?q=' + encodeURIComponent('ночь'))).text(); // more than a page of designs: found by the title
+      assert(/Полночь/.test(html) && !/Полярная ночь/.test(html), 'published only');
       html = await (await get('/designs?kind=panel&price=free')).text();
       assert(/Хвоя/.test(html) && !/Полночь/.test(html), 'filters');
       const mid = await db.Design.findOne({ where: { slug: 'dark-midnight' } });
