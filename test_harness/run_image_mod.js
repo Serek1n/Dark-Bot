@@ -22,9 +22,17 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
   const { createCanvas } = require('@napi-rs/canvas');
   const png = (color, w = 900, h = 600) => { const c = createCanvas(w, h); const x = c.getContext('2d'); x.fillStyle = color; x.fillRect(0, 0, w, h); return c.toBuffer('image/png'); };
   const PICS = { red: png('#ff0000'), blue: png('#0000ff', 300, 300), green: png('#00ff00', 40, 40) };
+  // moving pictures: a harmless first second, then gore (blue) — made by ffmpeg, as Discord's would be
+  const clipOf = (fmt) => {
+    const out = path.join('data', `test_image_mod_anim.${fmt}`);
+    const enc = fmt === 'gif' ? [] : ['-c:v', 'libx264', '-pix_fmt', 'yuv420p'];
+    require('child_process').execFileSync(require('ffmpeg-static'), ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=0x00ff00:s=200x200:d=1:r=10', '-f', 'lavfi', '-i', 'color=c=0x0000ff:s=200x200:d=1:r=10', '-filter_complex', fmt === 'gif' ? '[0][1]concat=n=2:v=1:a=0,split[a][b];[a]palettegen[p];[b][p]paletteuse=dither=none' : '[0][1]concat=n=2:v=1:a=0', ...enc, out]);
+    const b = fs.readFileSync(out); fs.rmSync(out, { force: true }); return b;
+  };
+  PICS.anim = clipOf('gif'); PICS.vid = clipOf('mp4');
   // the models answer by the picture's colour: red is 18+ (NSFWJS), blue is gore (CLIP), green is fine
   const sent = []; const downloaded = []; const looks = []; let modelError = null;
-  axios.get = async (url) => { downloaded.push(url); const name = /\/(\w+)\.png/.exec(url)[1]; if (!PICS[name]) throw Object.assign(new Error('404'), { response: { status: 404 } }); return { data: PICS[name] }; };
+  axios.get = async (url) => { downloaded.push(url); const name = /\/(\w+)\.(?:png|gif|mp4)/.exec(url)[1]; if (!PICS[name]) throw Object.assign(new Error('404'), { response: { status: 404 } }); return { data: PICS[name] }; };
   axios.post = async (url) => { sent.push(url); throw new Error('nothing is sent anywhere'); };
   const labels = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'bot', 'assets', 'clip-labels.json'), 'utf8'));
   const colourOfRgb = (rgb) => { const [r, g, b] = [rgb[0], rgb[1], rgb[2]]; return r > 200 && g < 80 ? 'red' : b > 200 && r < 80 ? 'blue' : 'green'; };
@@ -34,7 +42,8 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     return colourOfRgb(job.rgb) === 'red' ? { Porn: 0.92, Neutral: 0.08 } : { Neutral: 0.97, Porn: 0.01 };
   };
   // CLIP's input is normalised: blue is high in the third channel, low in the first
-  const clipModel = async (px) => { looks.push('clip'); const n = 224 * 224; const blue = px[2 * n] > 1.5 && px[0] < 0; return blue ? labels.vectors.gore[1] : labels.vectors.neutral[0]; };
+  // (the middle pixel: at the edges a picture blends a little with the white under it when it is made bigger)
+  const clipModel = async (px) => { looks.push('clip'); const n = 224 * 224; const c = 112 * 224 + 112; const blue = px[2 * n + c] > 1.5 && px[c] < 0; return blue ? labels.vectors.gore[1] : labels.vectors.neutral[0]; };
   // a «downloaded» CLIP model (the right size; it is never loaded, the embedding is replaced)
   const clipDir = path.join('data', 'test_clip_models');
   const fakeModel = (ready, { vit = true } = {}) => {
@@ -140,14 +149,62 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     } finally { mod.muteMember = real; }
   });
 
-  await test('only pictures from Discord\'s CDN, at most 4 a message; link previews only with «links»', async () => {
+  await test('a GIF whose first frame is harmless and a video: the frames over the whole clip are looked at', async () => {
+    const s = settingsWith({ sexual: false, violence: true });
+    const { m, log } = message(['anim']);
+    const v = await imageMod.scan(m, s);
+    assert.strictEqual(v?.key, 'violence', 'the later frames of the GIF: ' + JSON.stringify(v));
+    assert(log.deleted && /кадр \d/.test(log.notices[0]), 'the frame is named: ' + log.notices[0]);
+    const vid = { name: 'vid.mp4', contentType: 'video/mp4', size: PICS.vid.length, url: 'https://cdn.discordapp.com/attachments/1/2/vid.mp4' };
+    const { m: m2, log: log2 } = message([], { attachments: new Map([['0', vid]]) });
+    const v2 = await imageMod.scan(m2, s);
+    assert.strictEqual(v2?.key, 'violence', 'a video file: ' + JSON.stringify(v2));
+    assert(log2.deleted && /кадр \d+ \(\d/.test(log2.notices[0]), 'the frame and its second: ' + log2.notices[0]);
+    // a still GIF is one picture, as before
+    const still = png('#00ff00', 50, 50);
+    assert.strictEqual((await require('../bot/modules/imageFrames').framesOf(still)).length, 1);
+    assert.deepStrictEqual(await require('../bot/modules/imageFrames').framesOf(Buffer.from('not a picture at all')), []);
+    assert.strictEqual(require('../bot/modules/imageFrames').durationIn('  Duration: 00:01:02.50, start: 0'), 62.5);
+  });
+
+  await test('only pictures from Discord\'s CDN, every file of a message; link previews only with «links»', async () => {
     const att = (name, url, type = 'image/png') => [name, { name, contentType: type, size: 10, url, proxyURL: url }];
     const m = { attachments: new Map([att('a.png', 'https://evil.example/a.png'), att('b.txt', 'https://cdn.discordapp.com/b.txt', 'text/plain'), att('c.png', 'http://cdn.discordapp.com/c.png'), ...['1', '2', '3', '4', '5'].map((i) => att(`${i}.png`, `https://cdn.discordapp.com/${i}.png`))]), embeds: [{ image: { proxyURL: 'https://images-ext-1.discordapp.net/x.png' }, thumbnail: { proxyURL: 'https://other.host/y.png' } }] };
-    assert.deepStrictEqual(imageMod.picturesOf(m).map((p) => p.url), ['1', '2', '3', '4'].map((i) => `https://cdn.discordapp.com/${i}.png`));
+    assert.deepStrictEqual(imageMod.picturesOf(m).map((p) => p.url), ['1', '2', '3', '4', '5'].map((i) => `https://cdn.discordapp.com/${i}.png`), 'the fifth file too (Discord allows 10)');
     assert.deepStrictEqual(imageMod.picturesOf(m, { attachments: false, embeds: true }).map((p) => p.url), ['https://images-ext-1.discordapp.net/x.png']);
     const stickers = new Map([['s1', { id: '1', format: 1, url: 'https://media.discordapp.net/stickers/1.png' }], ['s2', { id: '2', format: 3, url: 'https://media.discordapp.net/stickers/2.json' }]]);
     assert.deepStrictEqual(imageMod.picturesOf({ stickers, attachments: new Map(), embeds: [] }).map((p) => [p.url, Boolean(p.preview)]), [['https://media.discordapp.net/stickers/1.png', false]], 'a server sticker is checked like a file; a Lottie one is not a picture');
     assert.strictEqual(imageMod.picturesOf({ attachments: new Map([att('big.png', 'https://cdn.discordapp.com/big.png')].map(([k, v]) => [k, { ...v, size: 50 * 1024 * 1024 }])), embeds: [] }).length, 0, 'over 10 MB');
+
+    const ten = { attachments: new Map(Array.from({ length: 10 }, (_, i) => att(`${i}.png`, `https://cdn.discordapp.com/${i}.png`))), embeds: [] };
+    assert.strictEqual(imageMod.picturesOf(ten).length, 10, 'all ten files of a message');
+  });
+
+  await test('videos, GIF links, emoji of other servers and big photos at a smaller size', async () => {
+    const att = (name, extra) => [name, { name, size: 10, ...extra }];
+    const m = {
+      content: 'смотри <:own:111111111111111111> <a:dance:222222222222222222> <:xx:333333333333333333>',
+      guild: { emojis: { cache: new Map([['111111111111111111', {}]]) } },
+      attachments: new Map([
+        att('clip.mp4', { contentType: 'video/mp4', url: 'https://cdn.discordapp.com/clip.mp4', proxyURL: 'https://media.discordapp.net/clip.mp4' }),
+        att('huge.mp4', { contentType: 'video/mp4', url: 'https://cdn.discordapp.com/huge.mp4', size: 600 * 1024 * 1024 }),
+        att('photo.jpg', { contentType: 'image/jpeg', width: 4000, height: 3000, url: 'https://cdn.discordapp.com/photo.jpg?ex=1&hm=2', proxyURL: 'https://media.discordapp.net/photo.jpg?ex=1&hm=2' }),
+        att('anim.gif', { contentType: 'image/gif', width: 4000, height: 3000, url: 'https://cdn.discordapp.com/anim.gif', proxyURL: 'https://media.discordapp.net/anim.gif' })
+      ]),
+      embeds: [{ thumbnail: { proxyURL: 'https://images-ext-1.discordapp.net/tenor.png' }, video: { proxyURL: 'https://images-ext-1.discordapp.net/tenor.mp4' } }]
+    };
+    const all = imageMod.picturesOf(m, { attachments: true, embeds: true, videos: true, emoji: true });
+    const by = (u) => all.find((p) => p.url.startsWith(u));
+    assert(by('https://cdn.discordapp.com/clip.mp4')?.video, 'a video file: its original, as a video');
+    assert(!by('https://cdn.discordapp.com/huge.mp4'), 'a video over IMAGE_MOD_VIDEO_MB is not downloaded');
+    const photo = by('https://media.discordapp.net/photo.jpg');
+    assert(/[?&]width=1600&height=1200/.test(photo.url) && /ex=1/.test(photo.url), 'a big photo is asked at 1600 px, its signature kept: ' + photo.url);
+    assert.strictEqual(photo.full, 'https://media.discordapp.net/photo.jpg?ex=1&hm=2', 'the original if the smaller copy fails');
+    assert(!/width=/.test(by('https://media.discordapp.net/anim.gif').url), 'a GIF is never asked smaller: the proxy would stop it moving');
+    assert.deepStrictEqual(all.filter((p) => p.emoji).map((p) => p.url), ['https://cdn.discordapp.com/emojis/222222222222222222.gif?size=128', 'https://cdn.discordapp.com/emojis/333333333333333333.png?size=128'], 'the server\'s own emoji are not checked');
+    assert(by('https://images-ext-1.discordapp.net/tenor.mp4')?.video, 'a GIF link is checked as the short video it is');
+    const plain = imageMod.picturesOf(m, { attachments: true, embeds: true });
+    assert(!plain.some((p) => p.video || p.emoji), '«Ban picture» and «Allow picture» take pictures only');
   });
 
   await test('errors: the picture is let through, the panel shows why; a working check clears it', async () => {
@@ -179,6 +236,43 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
       release(); await Promise.all(runs);
       assert.strictEqual(imageMod.status().dropped, dropped + 1, 'the third did not fit the queue');
     } finally { imageMod._test.setLocalClassifier(nsfwModel); delete process.env.IMAGE_MOD_QUEUE; }
+  });
+
+  await test('pictures let through by a limit: the moderators are told in the log, once an hour a server', async () => {
+    const serverLog = require('../bot/modules/serverLog'); const real = serverLog.sendLog; const logged = [];
+    serverLog.sendLog = async (gid, key, e) => { logged.push([gid, key, e.data.title, e.data.description]); };
+    imageMod._test.told.clear();
+    try {
+      const t = Date.now();
+      assert.strictEqual(imageMod._test.overloaded('G1', 'quota', t), true);
+      assert.strictEqual(imageMod._test.overloaded('G1', 'queue', t + 60_000), false, 'not again within the hour');
+      assert.strictEqual(imageMod._test.overloaded('G2', 'queue', t), true, 'per server');
+      assert.strictEqual(imageMod._test.overloaded('G1', 'queue', t + 3600_001), true, 'a new hour');
+      await new Promise((r) => setImmediate(r));
+      assert.strictEqual(logged.length, 3);
+      assert(logged.every(([, key, title]) => key === 'server' && /часть не проверена/.test(title)), JSON.stringify(logged));
+      assert(/больше 300 картинок/.test(logged[0][3]) && /рейд картинками/.test(logged[1][3]), JSON.stringify(logged));
+      // a real limit: the third picture of the hour is let through, and the log says so
+      process.env.IMAGE_MOD_PER_HOUR = '2'; imageMod._test.hourly.clear(); imageMod._test.told.clear(); imageMod._test.cache.clear(); logged.length = 0;
+      for (const c of ['green', 'blue', 'red']) await imageMod.scan(message([c]).m, settingsWith({ violence: false, selfHarm: false }));
+      assert.strictEqual(logged.length, 1, 'told once: ' + JSON.stringify(logged));
+    } finally { serverLog.sendLog = real; delete process.env.IMAGE_MOD_PER_HOUR; imageMod._test.hourly.clear(); imageMod._test.told.clear(); }
+  });
+
+  await test('one picture is decoded once and CLIP looks at the whole of it once, whatever needs it', async () => {
+    const canvas = require('@napi-rs/canvas'); const real = canvas.loadImage; let decodes = 0;
+    canvas.loadImage = (b) => { decodes++; return real(b); };
+    const before = looks.filter((x) => x === 'clip').length;
+    try {
+      const buf = png('#0000ff', 320, 320);
+      const dec = require('../bot/utils/decoded');
+      const [a, b] = await Promise.all([dec.decode(buf), dec.decode(buf)]);
+      assert(a === b && decodes === 1, 'one decode for two askers');
+      await imageClip.embeddingOf(buf); await imageClip.score(buf); await imageMod._test.views(buf);
+      assert.strictEqual(decodes, 1, 'the views, CLIP and the memory share it: ' + decodes);
+      assert.strictEqual(looks.filter((x) => x === 'clip').length - before, 1, 'the memory and the check share CLIP\'s run of the whole picture');
+      await assert.rejects(dec.decode(Buffer.from('nope')));
+    } finally { canvas.loadImage = real; }
   });
 
   await test('link previews: an edit that adds a preview is checked only with «links» on', async () => {
@@ -526,7 +620,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
       try {
         const bad = message(['red']); const v = await imageMod.scan(bad.m, settingsWith({ extremism: true }));
         assert.strictEqual(v?.key, 'extremism'); assert(bad.log.deleted);
-        assert.strictEqual(looks[0], 3 * 224 * 224, 'CLIP\'s input'); assert.strictEqual(looks.length, 5, 'a big picture whole and in four parts');
+        assert.strictEqual(looks[0], 3 * 224 * 224, 'CLIP\'s input'); assert.strictEqual(looks.length, require('../bot/utils/imageRegions').regionsOf(900, 600, 'clip').length, 'a big picture: whole, four parts and the whole on a fill');
         const ok = message(['blue']); assert.strictEqual(await imageMod.scan(ok.m, settingsWith({ extremism: true })), null); assert(!ok.log.deleted);
         // only CLIP on: the 18+ network is not even asked
         looks.length = 0; imageMod._test.cache.clear(); let asked = 0; imageMod._test.setLocalClassifier(async () => { asked++; return { Neutral: 1 }; });
@@ -612,7 +706,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     assert.strictEqual((await imageMod.scan(message(['meme']).m, s))?.key, 'extremist', 'the other rule still works there');
   });
 
-  await test('text on pictures: a meme caption gets a second pass with only its white letters; Tesseract reads for real', async () => {
+  await test('text on pictures: a meme caption gets a pass with only its white letters, subtitles with only the yellow ones; Tesseract reads for real', async () => {
     const { createCanvas: cc } = require('@napi-rs/canvas');
     const meme = cc(800, 500); const x = meme.getContext('2d');
     x.fillStyle = '#3a5a40'; x.fillRect(0, 0, 800, 500); x.font = 'bold 72px sans-serif'; x.fillStyle = '#fff'; x.fillText('ПУТИН', 200, 120);
@@ -625,6 +719,14 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     try {
       const text = await imageText.textOf(page.toBuffer('image/png'));
       assert(require('../bot/utils/politics').containsPolitics(text), 'read: ' + text);
+      // yellow letters without an outline over a busy photo: only the yellow pass reads them
+      const sub = cc(900, 400); const z = sub.getContext('2d'); z.fillStyle = '#334'; z.fillRect(0, 0, 900, 400);
+      for (let i = 0; i < 60; i++) { z.fillStyle = `hsl(${(i * 47) % 360},40%,${25 + (i % 5) * 8}%)`; z.fillRect((i * 97) % 900, (i * 53) % 400, 160, 120); }
+      z.font = 'bold 56px sans-serif'; z.fillStyle = '#ffe600'; z.fillText('ГОЛОСУЙ ЗА ПУТИНА', 60, 220);
+      const passes = await imageText._test.prepare(sub.toBuffer('image/png'));
+      assert.strictEqual(passes.length, 2, 'as it is + yellow (no white letters)');
+      const t2 = await imageText.textOf(sub.toBuffer('image/png'));
+      assert(require('../bot/utils/politics').containsPolitics(t2), 'read: ' + t2);
     } finally { imageText._test.stop(); imageText._test.setRead(async () => { ocrReads++; return ocrSays; }); }
   });
 
@@ -941,6 +1043,47 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
       assert.strictEqual(await db.ImageModExample.count({ where: { guildId: G } }), 0);
       assert.strictEqual(await db.ImageModExample.count({ where: { guildId: '999' } }), 1, 'another server\'s memory stays');
     } finally { srv.close(); }
+  });
+
+  await test('regions: whole and corners as before; a long picture also on a fill and in overlapping squares along it', async () => {
+    const R = require('../bot/utils/imageRegions');
+    const sq = R.regionsOf(300, 300, 'clip');
+    assert.deepStrictEqual(sq.map((r) => r.at), [0], 'a small square: once');
+    const big = R.regionsOf(900, 900, 'clip');
+    assert.deepStrictEqual(big.map((r) => r.at), [0, 1, 2, 3, 4], 'a big square: whole and four corners, as before');
+    const banner = R.regionsOf(590, 200, 'clip');
+    assert.strictEqual(banner[0].at, 0); assert(banner.some((r) => r.fit === 'pad' && r.at === 'вся картинка'), 'the banner whole on a fill');
+    const strips = banner.filter((r) => typeof r.at === 'string' && r.at !== 'вся картинка');
+    assert.strictEqual(strips[0].at, 'левый край'); assert.strictEqual(strips[strips.length - 1].at, 'правый край');
+    let x = 0; for (const s of strips) { assert(s.r[0] <= x, 'no gap between the squares'); x = s.r[0] + s.r[2]; } assert.strictEqual(x, 590, 'to the right end');
+    const tall = R.stripsOf(400, 6000, 1.6);
+    assert.strictEqual(tall.length, R.MAX_STRIPS, 'a very long screenshot: at most six pieces'); assert.strictEqual(tall[0].name, 'верх'); assert.strictEqual(tall[5].name, 'низ');
+    assert.strictEqual(tall[5].r[1] + tall[5].r[3], 6000, 'to the bottom'); tall.slice(1).forEach((s, i) => assert(s.r[1] < tall[i].r[1] + tall[i].r[3], 'the pieces overlap'));
+    assert.deepStrictEqual(R.stripsOf(900, 40, 1.6), [], 'a thin line is not cut');
+    assert.deepStrictEqual(R.regionsOf(1800, 450, 'nsfw').map((r) => r.at), [0, 1, 2, 3, 4], 'NSFWJS: no fill (it sees the whole stretched), no squares (measured: nothing new, one false)');
+    assert.strictEqual(R.placeName(2), 'правый верхний угол'); assert.strictEqual(R.placeName('левый край'), 'левый край');
+  });
+
+  await test('the 18+ network on ONNX Runtime answers as on TensorFlow.js; IMAGE_MOD_NSFW_ONNX=off keeps the old way', async () => {
+    const W = require('../bot/modules/imageModWorker')._test;
+    assert(fs.existsSync(W.ONNX_FILE), 'the converted network is in the repository');
+    const a = await W.loadOnnx(); const b = await W.loadTfjs();
+    assert.strictEqual(a.kind, 'onnx'); assert.strictEqual(b.kind, 'tfjs');
+    const c = createCanvas(300, 200); const x = c.getContext('2d');
+    const g = x.createLinearGradient(0, 0, 300, 200); g.addColorStop(0, '#d9a07a'); g.addColorStop(1, '#3a6ea5'); x.fillStyle = g; x.fillRect(0, 0, 300, 200);
+    x.fillStyle = '#f2c9a0'; x.beginPath(); x.arc(150, 100, 60, 0, 7); x.fill();
+    for (const buf of [PICS.red, PICS.blue, c.toBuffer('image/png')]) {
+      for (const v of await imageMod._test.views(buf)) {
+        const p = await a.classify(v.w, v.h, v.rgb); const q = await b.classify(v.w, v.h, v.rgb);
+        assert.deepStrictEqual(Object.keys(p), W.CLASSES);
+        for (const k of W.CLASSES) assert(Math.abs(p[k] - q[k]) < 0.001, `${k}: ${p[k]} vs ${q[k]}`);
+      }
+    }
+    const old = process.env.IMAGE_MOD_NSFW_ONNX; process.env.IMAGE_MOD_NSFW_ONNX = 'off';
+    try {
+      delete require.cache[require.resolve('../bot/modules/imageModWorker')];
+      assert.strictEqual((await require('../bot/modules/imageModWorker')._test.load()).kind, 'tfjs');
+    } finally { if (old === undefined) delete process.env.IMAGE_MOD_NSFW_ONNX; else process.env.IMAGE_MOD_NSFW_ONNX = old; delete require.cache[require.resolve('../bot/modules/imageModWorker')]; }
   });
 
   imageText._test.setRead(realRead); imageText._test.stop();

@@ -12,7 +12,7 @@
 # Dark
 
 Discord-бот с веб-панелью. Всё, что бот умеет, настраивается в браузере после входа через Discord; команды в чате
-нужны участникам и модераторам, а не для настройки. Текущая версия: бот 3.68.1, панель 3.94.2 (`version.json`).
+нужны участникам и модераторам, а не для настройки. Текущая версия: бот 3.69.0, панель 3.94.2 (`version.json`).
 
 ## Требования
 
@@ -353,7 +353,8 @@ Copyright © 2026 Dark Bot contributors.
 - шрифт DejaVu Sans — лицензия Bitstream Vera / Arev, изменения DejaVu — общественное достояние
   (`bot/assets/fonts/DejaVu-LICENSE.txt`);
 - yt-dlp ставится отдельно и запускается как отдельная программа (Unlicense);
-- нейросети проверки картинок: NSFWJS с моделью MobileNetV2 (MIT), TensorFlow.js (Apache-2.0),
+- нейросети проверки картинок: NSFWJS с моделью MobileNetV2 (MIT; та же модель, переведённая в формат ONNX скриптом
+  `scripts/nsfwjs-to-onnx.py`, лежит в `bot/assets/models`), TensorFlow.js (Apache-2.0),
   ONNX Runtime (MIT), CLIP ViT-B/32 от OpenAI (MIT; файл модели скачивается при первом включении,
   `bot/assets/clip-labels.json` — числа его описаний), AdamCodd/vit-base-nsfw-detector (Apache-2.0; скачивается при
   включении проверки 18+); чтение текста на картинках — tesseract.js и Tesseract (Apache-2.0), языковые модели

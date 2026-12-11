@@ -137,8 +137,8 @@ const hitExample = (id) => db().ImageModExample.increment('hits', { where: { id 
 const previews = new Map(); // eventId → { at, buf }
 async function shrink(buf) {
   try {
-    const { createCanvas, loadImage } = require('@napi-rs/canvas');
-    const img = await loadImage(buf);
+    const { createCanvas } = require('@napi-rs/canvas');
+    const img = await require('../utils/decoded').decode(buf);
     const k = Math.min(1, PREVIEW_SIDE / Math.max(img.width, img.height));
     const w = Math.max(1, Math.round(img.width * k)); const h = Math.max(1, Math.round(img.height * k));
     const c = createCanvas(w, h); const ctx = c.getContext('2d');

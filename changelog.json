@@ -1,5 +1,32 @@
 [
  {
+  "bot": "3.69.0",
+  "panel": "3.94.2",
+  "date": "2026-12-11",
+  "botChanges": [
+   "ИИ проверяет все файлы сообщения, видео, ссылки на GIF и чужие эмодзи сервера.",
+   "GIF и видео проверяются по кадрам, а не только по первому кадру.",
+   "CLIP видит длинную картинку целиком и по частям: символ у края баннера найдётся.",
+   "Меньше ложных «нацистских» срабатываний на старых групповых фото.",
+   "Текст на картинках: жёлтые субтитры и подписи без обводки теперь читаются.",
+   "Проверка 18+ работает в ~9 раз быстрее, ответы модели те же.",
+   "Если часть картинок не проверена (лимит или наплыв), это пишется в лог сервера."
+  ],
+  "panelChanges": [],
+  "en": {
+   "botChanges": [
+    "AI checks every file of a message, videos, GIF links and other servers' emoji.",
+    "GIFs and videos are checked frame by frame, not only by the first frame.",
+    "CLIP sees a long picture whole and in parts: a symbol at a banner's edge is found.",
+    "Fewer false «nazi» hits on old group photos.",
+    "Text on pictures: yellow subtitles and captions without an outline are read now.",
+    "The 18+ check is ~9× faster, with the same answers.",
+    "When some pictures were not checked (limit or a flood), the server log says so."
+   ],
+   "panelChanges": []
+  }
+ },
+ {
   "bot": "3.68.1",
   "panel": "3.94.2",
   "date": "2026-12-11",

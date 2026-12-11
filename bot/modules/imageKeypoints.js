@@ -32,9 +32,9 @@ function run(job, transfer) {
 
 /** The picture in grey at most 640 px on a side: { g: ArrayBuffer, w, h } or null. */
 async function grayOf(buf) {
-  const { createCanvas, loadImage } = require('@napi-rs/canvas');
+  const { createCanvas } = require('@napi-rs/canvas');
   let img;
-  try { img = await loadImage(buf); } catch { return null; }
+  try { img = await require('../utils/decoded').decode(buf); } catch { return null; }
   if (!img.width || !img.height) return null;
   const k = Math.min(1, SIDE / Math.max(img.width, img.height));
   const w = Math.max(1, Math.round(img.width * k)); const h = Math.max(1, Math.round(img.height * k));

@@ -33,8 +33,9 @@ module.exports = {
     } catch (err) {
       logger.error('Automod error:', err);
     }
-    // Pictures: an AI model looks at them in the background (a few seconds), the message is removed if one is bad
-    if (message.attachments?.size || message.embeds?.length || message.stickers?.size) require('../modules/imageMod').scan(message, settings).catch(() => {});
+    // Pictures (files, stickers, link previews, custom emoji of other servers in the text): AI models look at them in the
+    // background (a few seconds), the message is removed if one is bad
+    if (message.attachments?.size || message.embeds?.length || message.stickers?.size || /<a?:\w{2,32}:\d{17,20}>/.test(message.content || '')) require('../modules/imageMod').scan(message, settings).catch(() => {});
 
     // Leveling
     try {

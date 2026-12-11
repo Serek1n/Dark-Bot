@@ -63,9 +63,8 @@ const middle = ([x, y, w, h], part) => [x + (w * (1 - part)) / 2, y + (h * (1 - 
  * so that a cropped copy still meets one of them.
  */
 async function fingerprints(buf, { all = false } = {}) {
-  const { loadImage } = require('@napi-rs/canvas');
   let img;
-  try { img = await loadImage(buf); } catch { return null; }
+  try { img = await require('../utils/decoded').decode(buf); } catch { return null; }
   if (!img.width || !img.height) return null;
   const boxes = [[0, 0, img.width, img.height]];
   const inner = content(img);
@@ -98,9 +97,9 @@ function close(fa, fb, max = MAX_DISTANCE) {
 }
 
 async function thumbOf(buf) {
-  const { createCanvas, loadImage } = require('@napi-rs/canvas');
+  const { createCanvas } = require('@napi-rs/canvas');
   try {
-    const img = await loadImage(buf);
+    const img = await require('../utils/decoded').decode(buf);
     const k = Math.min(1, 96 / Math.max(img.width, img.height));
     const w = Math.max(1, Math.round(img.width * k)); const h = Math.max(1, Math.round(img.height * k));
     const c = createCanvas(w, h); const ctx = c.getContext('2d');

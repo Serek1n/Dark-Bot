@@ -1,14 +1,16 @@
 // «Автомодерация» → «Картинки (ИИ)»: pictures in messages are looked at by AI models that run on the bot's own server —
 // free, no keys, the picture never leaves the server — and a bad one is removed the way the other automod rules remove a
 // message (its punishment, its exceptions). Two models, each in its own thread (bot/utils/modelThread.js):
-// - NSFWJS (MobileNetV2, bundled with the package, imageModWorker.js): 18+ and «revealing». ~0.06 s a look, ~300 MB.
+// - NSFWJS (MobileNetV2, bundled with the package, imageModWorker.js): 18+ and «revealing». ~0.01 s a look on ONNX Runtime
+//   (the same network converted, bot/assets/models), TensorFlow.js when that does not load.
 //   What it flags is confirmed by a ViT (imageVit.js) — asked only where the answer can change the verdict.
 // - CLIP (ViT-B/32, imageClip.js, downloaded on first use): nazi symbols, gore and self-harm — it compares the picture
 //   with descriptions of these and of ordinary pictures. ~0.02 s a look natively (bot/utils/onnx.js), ~600 MB.
 //   Started only for those categories.
 // - Tesseract (imageText.js): the text on a picture, read while the models look.
 // Both stop after 30 minutes without pictures. A big picture is also looked at in four parts (a small thing on a big
-// screenshot). Each category gets a score 0…1; the server's sensitivity decides from which score a picture counts.
+// screenshot), a long one by CLIP also whole and in squares along it (bot/utils/imageRegions.js); GIFs and videos frame
+// by frame (imageFrames.js). Each category gets a score 0…1; the server's sensitivity decides from which score a picture counts.
 // Pictures come from Discord's own CDN only (attachments, and with «links» the previews Discord made of links).
 // Load: one check at a time, a queue of IMAGE_MOD_QUEUE, IMAGE_MOD_PER_HOUR pictures per server an hour, 4 pictures per
 // message; the same picture (by its bytes) is checked once and remembered for a day.
@@ -18,8 +20,14 @@ const axios = require('axios');
 const mc = require('../utils/moduleConfig');
 const logger = require('../utils/logger');
 
-const MAX_BYTES = 10 * 1024 * 1024; // a bigger file is not downloaded (Discord's own previews are smaller anyway)
-const PER_MESSAGE = 4;
+const MAX_BYTES = 10 * 1024 * 1024; // a bigger picture is not downloaded (Discord's own previews are smaller anyway)
+// a message: all its files (Discord allows 10), its stickers, its emoji from other servers, the previews of its links;
+// each picture (and each frame of a moving one, imageFrames.js) counts in the server's pictures an hour
+const PER_MESSAGE = 16;
+const EMOJI_PER_MESSAGE = 4;
+const TEXT_PER_MESSAGE = 3; // pictures (or frames) of one message whose text is read: reading is the slowest part
+const SMALL_SIDE = 1600; // a bigger photo is asked from Discord's media proxy at this size: less to download and to decode
+const VIDEO_EXT = /\.(mp4|webm|mov|m4v)(?:$|\?)/i;
 const CACHE_MS = 24 * 3600_000;
 const CACHE_MAX = 2000;
 const IMAGE_EXT = /\.(png|jpe?g|webp|gif|bmp|avif)(?:$|\?)/i;
@@ -45,7 +53,8 @@ const THRESHOLDS = { soft: 0.85, normal: 0.6, strict: 0.35 };
 const num = (v, def, min, max) => { const n = Number(v); return Number.isFinite(n) && n >= min && n <= max ? n : def; };
 const limits = () => ({
   queue: num(process.env.IMAGE_MOD_QUEUE, 50, 1, 1000),
-  perHour: num(process.env.IMAGE_MOD_PER_HOUR, 300, 1, 100000)
+  perHour: num(process.env.IMAGE_MOD_PER_HOUR, 300, 1, 100000),
+  videoBytes: num(process.env.IMAGE_MOD_VIDEO_MB, 50, 1, 500) * 1024 * 1024 // a longer video is not downloaded
 });
 let localInstalled = null;
 function localAvailable() {
@@ -56,7 +65,7 @@ function localAvailable() {
 }
 
 // ---- the state the panel shows: are the models there, did the last check work ----
-const state = { checked: 0, flagged: 0, banned: 0, lastOk: null, lastError: null, lastErrorAt: null, dropped: 0 };
+const state = { checked: 0, flagged: 0, banned: 0, lastOk: null, lastError: null, lastErrorAt: null, dropped: 0, overQuota: 0 };
 function status() {
   let clip = null; let vit = null; let ocr = null;
   try { clip = require('./imageClip').status(); } catch { /* not installed */ }
@@ -100,6 +109,23 @@ function takeQuota(guildId, now = Date.now()) {
   return true;
 }
 
+// ---- pictures let through unchecked: the moderators are told (once an hour a server), not left to guess ----
+const told = new Map(); // guildId -> when
+function overloaded(guildId, why, now = Date.now()) {
+  if (why === 'quota') state.overQuota++; // a full queue is counted where it happens (slot)
+  if (!guildId || now - (told.get(guildId) || 0) < 3600_000) return false;
+  if (told.size > 5000) told.clear();
+  told.set(guildId, now);
+  const text = why === 'quota'
+    ? `За этот час сервер прислал больше ${limits().perHour} картинок: остальные до конца часа проходят без проверки ИИ. Запрещённые модераторами картинки по-прежнему удаляются.`
+    : 'Бот сейчас проверяет слишком много картинок сразу: часть прошла без проверки ИИ. Если это повторяется, возможен рейд картинками — включите «Анти-рейд» или ограничьте вложения.';
+  try {
+    const e = require('../utils/embeds').baseEmbed(0xf59e0b).setTitle('Картинки (ИИ): часть не проверена').setDescription(text);
+    require('./serverLog').sendLog(guildId, 'server', e).catch(() => {});
+  } catch { /* no log on this server: the count stays in status() */ }
+  return true;
+}
+
 // ---- the same picture is checked once ----
 const cache = new Map(); // sha1 -> { at, scores }
 function cached(hash) {
@@ -113,8 +139,26 @@ function remember(hash, scores) {
   cache.set(hash, { at: Date.now(), scores });
 }
 
-/** The pictures of a message worth checking: [{ url, size }] (Discord's CDN only): stickers, attachments, previews. */
-function picturesOf(message, { attachments = true, embeds = false } = {}) {
+/** A picture's address at SMALL_SIDE on Discord's media proxy (a still JPEG or PNG bigger than that), or null. Pure. */
+function smallerUrl(a, url) {
+  const W = Number(a?.width) || 0; const H = Number(a?.height) || 0;
+  if (Math.max(W, H) <= SMALL_SIDE || !/^image\/(jpeg|png)$/.test(a?.contentType || '')) return null;
+  try {
+    const u = new URL(url);
+    if (u.hostname !== 'media.discordapp.net') return null;
+    const k = SMALL_SIDE / Math.max(W, H);
+    u.searchParams.set('width', String(Math.max(1, Math.round(W * k)))); u.searchParams.set('height', String(Math.max(1, Math.round(H * k))));
+    return u.toString();
+  } catch { return null; }
+}
+
+/**
+ * The pictures of a message worth checking: [{ url, size, full?, video?, preview?, emoji? }] (Discord's CDN only):
+ * stickers, files, with `emoji` the custom emoji of other servers in its text, with `videos` its video files (and with
+ * `embeds` the short videos of GIF links — Tenor, Giphy), with `embeds` the previews of its links. `full`: the original
+ * when `url` is a smaller copy (asked if the smaller one fails).
+ */
+function picturesOf(message, { attachments = true, embeds = false, videos = false, emoji = false } = {}) {
   const out = [];
   const okHost = (u) => { try { const x = new URL(u); return x.protocol === 'https:' && DISCORD_HOSTS.has(x.hostname); } catch { return false; } };
   if (attachments) {
@@ -125,10 +169,30 @@ function picturesOf(message, { attachments = true, embeds = false } = {}) {
       if (okHost(url)) out.push({ url, size: 0 });
     }
     for (const a of message.attachments?.values?.() || []) {
+      const isVideo = /^video\//.test(a.contentType || '') || VIDEO_EXT.test(a.name || '');
+      if (isVideo) {
+        if (!videos || (a.size && a.size > limits().videoBytes)) continue;
+        const url = a.url || a.proxyURL;
+        if (okHost(url)) out.push({ url, size: a.size || 0, video: true });
+        continue;
+      }
       const isImage = /^image\//.test(a.contentType || '') || IMAGE_EXT.test(a.name || '');
       if (!isImage || (a.size && a.size > MAX_BYTES)) continue;
       const url = a.proxyURL || a.url;
-      if (okHost(url)) out.push({ url, size: a.size || 0 });
+      if (!okHost(url)) continue;
+      const small = smallerUrl(a, url);
+      out.push(small ? { url: small, size: a.size || 0, full: url } : { url, size: a.size || 0 });
+    }
+  }
+  if (emoji) {
+    // the server's own emoji were added by its moderators; the others (Nitro) can be anything
+    const own = message.guild?.emojis?.cache;
+    let n = 0;
+    for (const m of String(message.content || '').matchAll(/<(a?):\w{2,32}:(\d{17,20})>/g)) {
+      if (n >= EMOJI_PER_MESSAGE) break;
+      if (own?.has?.(m[2])) continue;
+      out.push({ url: `https://cdn.discordapp.com/emojis/${m[2]}.${m[1] ? 'gif' : 'png'}?size=128`, size: 0, emoji: true });
+      n++;
     }
   }
   if (embeds) {
@@ -137,36 +201,39 @@ function picturesOf(message, { attachments = true, embeds = false } = {}) {
         const url = img?.proxyURL || img?.proxy_url;
         if (url && okHost(url)) out.push({ url, size: 0, preview: true });
       }
+      // a GIF link (Tenor, Giphy) is a short video: its preview above is only the first frame
+      const vid = e.video?.proxyURL || e.video?.proxy_url;
+      if (videos && vid && okHost(vid)) out.push({ url: vid, size: 0, preview: true, video: true });
     }
   }
   const seen = new Set();
   return out.filter((p) => (seen.has(p.url) ? false : seen.add(p.url))).slice(0, PER_MESSAGE);
 }
 
-async function download(url) {
-  const res = await axios.get(url, { responseType: 'arraybuffer', timeout: 15_000, maxContentLength: MAX_BYTES, maxRedirects: 0, validateStatus: (s) => s === 200 });
+async function download(url, max = MAX_BYTES) {
+  const res = await axios.get(url, { responseType: 'arraybuffer', timeout: 15_000, maxContentLength: max, maxRedirects: 0, validateStatus: (s) => s === 200 });
   return Buffer.from(res.data);
 }
+/** A picture of picturesOf: the smaller copy, or the original if Discord did not give the smaller one. */
+async function fetchPicture(p) {
+  const max = p.video ? limits().videoBytes : MAX_BYTES;
+  try { return await download(p.url, max); } catch (err) {
+    if (!p.full) throw err;
+    return download(p.full, max);
+  }
+}
 
-// where on a picture its views are: the whole, then the four corners (as views() and imageClip.js cut them)
-const PLACES = ['', 'левый верхний угол', 'правый верхний угол', 'левый нижний угол', 'правый нижний угол'];
-const TILE_FROM = 300; // from 300 px a picture (a screenshot, a stream preview) is also looked at in four overlapping parts
 /**
- * What the built-in model looks at: the whole picture and, when it is big, its four corners (60 % of each side), each
- * as RGB bytes of side × side (stretched, as the model was trained). [] : not a picture.
+ * What the built-in model looks at (bot/utils/imageRegions.js): the whole picture; when it is big, its four corners
+ * (60 % of each side) — each as RGB bytes of
+ * side × side (stretched, as the model was trained), with `at` saying where it is. [] : not a picture.
  */
 async function views(buf, side = 224) {
-  const { loadImage } = require('@napi-rs/canvas');
   let img;
-  try { img = await loadImage(buf); } catch { return []; }
+  try { img = await require('../utils/decoded').decode(buf); } catch { return []; }
   const W = img.width; const H = img.height;
   if (!W || !H) return [];
-  const out = [rgbOf(img, [0, 0, W, H], side)];
-  if (Math.max(W, H) >= TILE_FROM) {
-    const w = Math.round(W * 0.6); const h = Math.round(H * 0.6);
-    for (const [x, y] of [[0, 0], [W - w, 0], [0, H - h], [W - w, H - h]]) out.push(rgbOf(img, [x, y, w, h], side));
-  }
-  return out;
+  return require('../utils/imageRegions').regionsOf(W, H, 'nsfw').map((g) => ({ ...rgbOf(img, g.r, side), at: g.at }));
 }
 function rgbOf(img, [sx, sy, sw, sh], side) {
   const { createCanvas } = require('@napi-rs/canvas');
@@ -213,7 +280,7 @@ async function localScoresOf(list, buf, { min = FLAG_FROM, keys = NSFW_KEYS } = 
       if (!big[i] || await vit.nsfwOf(big[i]) < vit.AGREE) continue;
     }
     for (const k of Object.keys(out)) out[k] = Math.max(out[k], s[k]);
-    out.at = { sexual: i, suggestive: i }; // which view: the moderator sees where
+    out.at = { sexual: list[i].at, suggestive: list[i].at }; // which view: the moderator sees where
     break; // a confirmed view: the picture breaks the rule
   }
   return out;
@@ -251,10 +318,10 @@ async function scoresOf(buf, guildId, { main = true, clip = false, level = 'norm
   const key = `${main ? `${require('./imageVit').usable() ? 'nv' : 'n'}${min}${keys.join('')}` : '-'}:${clip ? 'c' : '-'}:${hash}`;
   const hit = cached(key);
   if (hit) return hit;
-  if (!takeQuota(guildId)) return null;
+  if (!takeQuota(guildId)) { overloaded(guildId, 'quota'); return null; }
   const input = main ? await views(buf) : true;
   if (!input || input.length === 0) return null;
-  if (!(await slot())) return null; // the queue is full: the picture is let through rather than the bot falling behind
+  if (!(await slot())) { overloaded(guildId, 'queue'); return null; } // the queue is full: let through rather than the bot falling behind
   try {
     // the two models work in their own threads at the same time: the wait is the longer one, not the sum
     const [nsfw, x] = await Promise.all([main ? localScoresOf(input, buf, { min, keys }) : {}, clip ? require('./imageClip').score(buf) : {}]);
@@ -334,18 +401,63 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
     if (automod.isExempt(settings, message)) return null;
     if (automod.skipsRule(automod.rulesOf(settings).images, message)) return null;
     // banned pictures are also looked for in link previews: memes travel as links (Tenor, Imgur) as often as files
-    const pics = picturesOf(message, { attachments, embeds: embeds ?? (bans || Boolean(cfg?.links)) });
+    const pics = picturesOf(message, { attachments, embeds: embeds ?? (bans || Boolean(cfg?.links)), videos: Boolean(cfg), emoji: Boolean(cfg) && attachments });
     if (!pics.length) return null;
     const nsfwChannel = Boolean(message.channel?.nsfw || message.channel?.parent?.nsfw);
     if (cfg) cfg.calib = await learn.offsets(message.guild.id).catch(() => ({})); // the moderators' answers move the thresholds
     // «Память примеров»: pictures the moderators marked, as CLIP's numbers — asked only when there are any and CLIP is ready
     const memory = cfg?.memory && cfg._clip ? await learn.examples(message.guild.id).catch(() => []) : [];
+    const allowed = cfg ? await allowsFor(message.guild.id) : false;
+    let read = 0; // pictures whose text was read: the slowest part, so at most TEXT_PER_MESSAGE of them
+    /** One picture or one frame of a moving one, by the AI: the verdict (the message is already removed) or null. */
+    const byAi = async (buf, where) => {
+      const embOf = () => require('./imageClip').embeddingOf(buf).catch(() => null);
+      let emb = memory.length ? await embOf() : null;
+      const like = learn.nearest(memory, emb);
+      if (like?.kind === 'ok') { learn.hitExample(like.id); return null; } // the moderators said such a picture is fine
+      if (like?.kind === 'bad') {
+        state.flagged++;
+        learn.hitExample(like.id);
+        const why = CATEGORIES[like.category]?.reason || 'запрещённая картинка';
+        await automod.handleViolation(settings, message, `${why} (похожа на отмеченную модераторами${where ? `, ${where}` : ''})`, 'images');
+        return { key: like.category, reason: why, score: like.sim, memory: true, id: like.id };
+      }
+      // the text is read in its own thread while the models look (it is the slowest part): the wait is the longer of the two
+      const reading = cfg._text && read < TEXT_PER_MESSAGE ? (read++, pictureText(buf).catch((err) => { noteError(explain(err)); return ''; })) : null;
+      if (cfg._main || cfg._clip) {
+        let scores = null;
+        const nsfwOn = NSFW_KEYS.filter((k) => cfg[k] && !(nsfwChannel && cfg.allowNsfwChannels));
+        const nsfwMin = nsfwOn.length ? Math.min(...nsfwOn.map((k) => thresholdFor(cfg, k))) : undefined;
+        try { scores = await scoresOf(buf, message.guild.id, { main: cfg._main && nsfwOn.length > 0, clip: cfg._clip, level: cfg.level, keys: nsfwOn, min: nsfwMin }); } catch (err) {
+          noteError(explain(err)); // a picture that could not be checked is let through
+        }
+        const v = scores && verdict(cfg, scores, { nsfwChannel });
+        if (v) {
+          state.flagged++;
+          const place = [require('../utils/imageRegions').placeName(v.at), where].filter(Boolean).join(', ');
+          await automod.handleViolation(settings, message, `${v.reason} (ИИ, ${Math.round(v.score * 100)}%${place ? `, ${place}` : ''})`, 'images');
+          if (cfg.memory && cfg._clip && cfg.learn !== false && !emb) emb = await embOf(); // CLIP's run of the check, remembered (imageClip.js); kept only if a moderator says «Запомнить»
+          await learn.record({ message, settings, cfg, v, threshold: v.min, buf, emb }); // «Верно» / «Ошибка» for the moderators
+          return v;
+        }
+      }
+      if (reading) {
+        const text = await reading;
+        // the words on the picture go through the text rules, each with its own punishment and exceptions
+        const t = automod.evaluateText(settings, message, text);
+        if (t) {
+          state.flagged++;
+          await automod.handleViolation(settings, message, `${t.reason} (текст на картинке${where ? `, ${where}` : ''})`, t.key);
+          return { key: t.key, reason: t.reason, score: 1, text: true };
+        }
+      }
+      return null;
+    };
     for (const p of pics) {
       const isPreview = Boolean(p.preview);
       let buf;
-      try { buf = await download(p.url); } catch { continue; }
-      const allowed = cfg ? await allowsFor(message.guild.id) : false;
-      if (bans || allowed) {
+      try { buf = await fetchPicture(p); } catch { continue; }
+      if ((bans || allowed) && !p.video) {
         const ib = require('./imageBans');
         const fp = await ib.fingerprints(buf);
         // the hashes first (cheap); then the keypoints — a cut-out, turned or screenshotted copy
@@ -361,44 +473,13 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
         if (a) { ib.hit(a.id); continue; }
       }
       if (!cfg || (isPreview && !cfg.links)) continue; // the AI looks at link previews only with «links» on
-      const embOf = () => require('./imageClip').embeddingOf(buf).catch(() => null);
-      let emb = memory.length ? await embOf() : null;
-      const like = learn.nearest(memory, emb);
-      if (like?.kind === 'ok') { learn.hitExample(like.id); continue; } // the moderators said such a picture is fine
-      if (like?.kind === 'bad') {
-        state.flagged++;
-        learn.hitExample(like.id);
-        const why = CATEGORIES[like.category]?.reason || 'запрещённая картинка';
-        await automod.handleViolation(settings, message, `${why} (похожа на отмеченную модераторами)`, 'images');
-        return { key: like.category, reason: why, score: like.sim, memory: true, id: like.id };
-      }
-      // the text is read in its own thread while the models look (it is the slowest part): the wait is the longer of the two
-      const reading = cfg._text ? pictureText(buf).catch((err) => { noteError(explain(err)); return ''; }) : null;
-      if (cfg._main || cfg._clip) {
-        let scores = null;
-        const nsfwOn = NSFW_KEYS.filter((k) => cfg[k] && !(nsfwChannel && cfg.allowNsfwChannels));
-        const nsfwMin = nsfwOn.length ? Math.min(...nsfwOn.map((k) => thresholdFor(cfg, k))) : undefined;
-        try { scores = await scoresOf(buf, message.guild.id, { main: cfg._main && nsfwOn.length > 0, clip: cfg._clip, level: cfg.level, keys: nsfwOn, min: nsfwMin }); } catch (err) {
-          noteError(explain(err)); // a picture that could not be checked is let through
-        }
-        const v = scores && verdict(cfg, scores, { nsfwChannel });
-        if (v) {
-          state.flagged++;
-          await automod.handleViolation(settings, message, `${v.reason} (ИИ, ${Math.round(v.score * 100)}%${v.at ? `, ${PLACES[v.at]}` : ''})`, 'images');
-          if (cfg.memory && cfg._clip && cfg.learn !== false && !emb) emb = await embOf(); // kept only if a moderator says «Запомнить»
-          await learn.record({ message, settings, cfg, v, threshold: v.min, buf, emb }); // «Верно» / «Ошибка» for the moderators
-          return v;
-        }
-      }
-      if (reading) {
-        const text = await reading;
-        // the words on the picture go through the text rules, each with its own punishment and exceptions
-        const t = automod.evaluateText(settings, message, text);
-        if (t) {
-          state.flagged++;
-          await automod.handleViolation(settings, message, `${t.reason} (текст на картинке)`, t.key);
-          return { key: t.key, reason: t.reason, score: 1, text: true };
-        }
+      // a GIF, an animated PNG, a video: several frames over the whole clip, each a picture of its own
+      const frames = await require('./imageFrames').framesOf(buf);
+      const moving = p.video || frames.length > 1;
+      for (const f of frames) {
+        const where = [p.emoji ? 'эмодзи' : '', moving ? `кадр ${f.frame + 1}${f.t ? ` (${String(f.t).replace('.', ',')} с)` : ''}` : ''].filter(Boolean).join(', ');
+        const v = await byAi(f.buf, where);
+        if (v) return v;
       }
     }
     return null;
@@ -426,7 +507,7 @@ async function learnScan(message, cfg, learn) {
   let removed = false; let first = null;
   for (const p of pics) {
     let buf;
-    try { buf = await download(p.url); } catch { continue; }
+    try { buf = await fetchPicture(p); } catch { continue; }
     const nsfwOn = NSFW_KEYS.filter((k) => on.includes(k));
     let scores = null;
     try {
@@ -461,5 +542,5 @@ async function onUpdate(oldMessage, message, settings) {
 
 module.exports = {
   scan, onUpdate, verdict, thresholdFor, picturesOf, download, status, activeFor, usesClip, usesVit, localScores, CATEGORIES, THRESHOLDS, CLIP_KEYS,
-  _test: { cache, textCache, hourly, state, views, takeQuota, stopWorker, setLocalClassifier: (fn) => { const old = localClassifier; localClassifier = fn; return old; } }
+  _test: { cache, textCache, hourly, state, views, scoresOf, takeQuota, stopWorker, overloaded, told, setLocalClassifier: (fn) => { const old = localClassifier; localClassifier = fn; return old; } }
 };

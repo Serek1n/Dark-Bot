@@ -1,4 +1,4 @@
-// ONNX Runtime for the picture models' threads (imageClipWorker.js, imageVitWorker.js). The native build
+// ONNX Runtime for the picture models' threads (imageClipWorker.js, imageVitWorker.js, imageModWorker.js). The native build
 // (onnxruntime-node, an optional dependency) runs the same model files with the same weights ~9× faster than the
 // WebAssembly one — measured on this bot's models, one thread: ViT 2.35 s → 0.25 s a look, CLIP 0.165 s → 0.018 s, the
 // answers the same (mean difference 0.004 of a share). It is used when it is installed and loads; otherwise, or with
@@ -25,9 +25,9 @@ function runtime() {
   return picked;
 }
 
-/** A session for a model file. */
+/** A session for a model file (its path, or its bytes). */
 async function session(modelPath) {
-  const bytes = require('fs').readFileSync(modelPath);
+  const bytes = Buffer.isBuffer(modelPath) ? modelPath : require('fs').readFileSync(modelPath);
   const { ort, native, options } = runtime();
   try { return await ort.InferenceSession.create(bytes, options); } catch (err) {
     if (!native) throw err;

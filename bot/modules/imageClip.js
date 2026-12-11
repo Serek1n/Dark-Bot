@@ -22,7 +22,6 @@ const MODEL = {
 const MEAN = [0.48145466, 0.4578275, 0.40821073];
 const STD = [0.26862954, 0.26130258, 0.27577711];
 const SIDE = 224;
-const TILE_FROM = 600; // a bigger picture is also looked at in four parts (a small symbol on a big screenshot)
 
 const allowed = () => String(process.env.IMAGE_MOD_CLIP || '').trim().toLowerCase() !== 'off';
 const installed = () => { try { require.resolve('onnxruntime-web'); return true; } catch { return false; } };
@@ -63,12 +62,16 @@ const shareOf = (embedding, kind = 'nazi') => sharesOf(embedding)[kind] || 0;
 // the description kinds (bot/assets/clip-labels.json) → the categories of «Картинки (ИИ)»
 const KINDS = { extremism: 'nazi', violence: 'gore', selfHarm: 'selfharm' };
 
-/** CLIP's input for a region: resized so its short side is 224, the middle square, normalised. */
-function inputOf(img, [sx, sy, sw, sh]) {
+/**
+ * CLIP's input for a region, normalised: fit 'model' — resized so its short side is 224, the middle square (as CLIP was
+ * trained); fit 'pad' — the whole region inside the square, with fields of CLIP's mean colour (they read as nothing).
+ */
+const PAD_FILL = `rgb(${MEAN.map((m) => Math.round(m * 255)).join(',')})`;
+function inputOf(img, [sx, sy, sw, sh], fit = 'model') {
   const { createCanvas } = require('@napi-rs/canvas');
-  const k = SIDE / Math.min(sw, sh); const w = sw * k; const h = sh * k;
+  const k = fit === 'pad' ? SIDE / Math.max(sw, sh) : SIDE / Math.min(sw, sh); const w = sw * k; const h = sh * k;
   const c = createCanvas(SIDE, SIDE); const ctx = c.getContext('2d');
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, SIDE, SIDE);
+  ctx.fillStyle = fit === 'pad' ? PAD_FILL : '#ffffff'; ctx.fillRect(0, 0, SIDE, SIDE);
   ctx.drawImage(img, sx, sy, sw, sh, (SIDE - w) / 2, (SIDE - h) / 2, w, h);
   const d = ctx.getImageData(0, 0, SIDE, SIDE).data;
   const f = new Float32Array(3 * SIDE * SIDE);
@@ -77,6 +80,17 @@ function inputOf(img, [sx, sy, sw, sh]) {
 }
 
 let embed = (pixels) => thread.run({ pixels: pixels.buffer }, [pixels.buffer]);
+// CLIP's numbers of a whole picture, by its bytes: «Память примеров» and the check both need them — one run, not two
+const wholeMemo = new WeakMap();
+function wholeOf(buf, img) {
+  let p = wholeMemo.get(buf);
+  if (!p) {
+    p = embed(inputOf(img, [0, 0, img.width, img.height]));
+    wholeMemo.set(buf, p);
+    p.catch(() => wholeMemo.delete(buf));
+  }
+  return p;
+}
 
 /**
  * The scores of a picture (0…1), the highest of its views: { extremism, violence, selfHarm, at: { category: region } }. null: the model is not on disk yet (its download
@@ -85,21 +99,18 @@ let embed = (pixels) => thread.run({ pixels: pixels.buffer }, [pixels.buffer]);
 async function score(buf) {
   if (!allowed() || !installed()) return null;
   if (!status().ready) { ensureModel().catch(() => {}); return null; }
-  const { loadImage } = require('@napi-rs/canvas');
   let img;
-  try { img = await loadImage(buf); } catch { return null; }
+  try { img = await require('../utils/decoded').decode(buf); } catch { return null; }
   const W = img.width; const H = img.height;
   if (!W || !H) return null;
-  const regions = [[0, 0, W, H]];
-  if (Math.max(W, H) >= TILE_FROM) {
-    const w = Math.round(W * 0.6); const h = Math.round(H * 0.6);
-    for (const [x, y] of [[0, 0], [W - w, 0], [0, H - h], [W - w, H - h]]) regions.push([x, y, w, h]);
-  }
+  // the whole, the corners of a big picture, and for an elongated one the whole with fields and squares along it
+  const regions = require('../utils/imageRegions').regionsOf(W, H, 'clip');
   const best = Object.fromEntries(Object.keys(KINDS).map((k) => [k, 0]));
-  best.at = {}; // the region of each category's highest score (0 the whole, 1–4 the corners)
+  best.at = {}; // where each category's highest score is (0 the whole, 1–4 the corners, a name for the others)
   for (let i = 0; i < regions.length; i++) {
-    const sh = sharesOf(await embed(inputOf(img, regions[i])));
-    for (const [cat, kind] of Object.entries(KINDS)) if ((sh[kind] || 0) > best[cat]) { best[cat] = sh[kind]; best.at[cat] = i; }
+    const g = regions[i];
+    const sh = sharesOf(await (i === 0 ? wholeOf(buf, img) : embed(inputOf(img, g.r, g.fit))));
+    for (const [cat, kind] of Object.entries(KINDS)) if ((sh[kind] || 0) > best[cat]) { best[cat] = sh[kind]; best.at[cat] = g.at; }
   }
   return best;
 }
@@ -110,11 +121,10 @@ async function score(buf) {
  */
 async function embeddingOf(buf) {
   if (!allowed() || !installed() || !status().ready) return null;
-  const { loadImage } = require('@napi-rs/canvas');
   let img;
-  try { img = await loadImage(buf); } catch { return null; }
+  try { img = await require('../utils/decoded').decode(buf); } catch { return null; }
   if (!img.width || !img.height) return null;
-  const e = Array.from(await embed(inputOf(img, [0, 0, img.width, img.height])));
+  const e = Array.from(await wholeOf(buf, img));
   const n = Math.sqrt(e.reduce((s, x) => s + x * x, 0)) || 1;
   return e.map((x) => x / n);
 }
