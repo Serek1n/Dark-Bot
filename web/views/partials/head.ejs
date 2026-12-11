@@ -27,3 +27,5 @@
 <link rel="stylesheet" href="/css/fonts.css?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" />
 <link rel="stylesheet" href="/css/style.css?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" />
 <% if (locals.panelCss) { %><style id="my-panel-theme"><%- panelCss %></style><% } %>
+<% if (locals.tiles) { %><script type="application/json" id="tile-layout"><%- JSON.stringify(tiles.layout || null).replace(/</g, '\\u003c') %></script>
+<script src="/js/tiles.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script><% } %>

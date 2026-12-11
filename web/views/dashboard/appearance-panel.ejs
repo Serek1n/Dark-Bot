@@ -42,6 +42,7 @@
         </div>
       </section>
 
+      <% if (mixed) { %><%- include('../partials/flash', { text: 'Из темы «' + mixed.title + '» взято: ' + mixed.take.map((t) => D.PANEL_PARTS[t].title.toLowerCase()).join(', ') + '. Посмотрите и нажмите «Сохранить».' }) %><% } %>
       <% if (library.length) { %>
       <form method="get" action="<%= base %>/appearance-panel" class="card dz-start">
         <label for="dz-from">Начать с темы из галереи</label>
@@ -53,6 +54,19 @@
           <button class="btn btn-secondary" type="submit">Загрузить</button>
         </span>
         <small class="muted">Поля ниже заполнятся этой темой — дальше меняйте что угодно. Тему из галереи сначала нужно взять в галерее.</small>
+        <details class="dz-mix"<%= mix ? ' open' : '' %>>
+          <summary>Совместить с другой темой</summary>
+          <p class="set-help">К теме выше добавьте части второй: например, цвета одной и устройство с плитками другой.</p>
+          <label for="dz-mix">Вторая тема</label>
+          <select id="dz-mix" name="mix">
+            <option value="">— не брать —</option>
+            <% library.forEach((d) => { %><option value="d<%= d.id %>" <%= mix === 'd' + d.id ? 'selected' : '' %>><%= d.title %><%= d.official ? ' — от Dark' : '' %></option><% }) %>
+          </select>
+          <span class="dz-mix-parts" role="group" aria-label="Что взять из второй темы">
+            <% Object.entries(D.PANEL_PARTS).forEach(([k, p]) => { %><label class="dz-mix-part"><input type="checkbox" name="take" value="<%= k %>" <%= (mix ? take.includes(k) : k === 'shape') ? 'checked' : '' %> /> <%= p.title %></label><% }) %>
+          </span>
+          <small class="muted">Отмеченное возьмётся из второй темы, остальное — из первой. Ничего не сохранится, пока вы не нажмёте «Сохранить».</small>
+        </details>
       </form>
       <% } %>
 

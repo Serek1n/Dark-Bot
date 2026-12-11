@@ -218,7 +218,10 @@ const isPng = (b) => Buffer.isBuffer(b) && b.slice(1, 4).toString() === 'PNG';
 
   await test('examples of Dark: the new panel themes are valid and change the build, the new bot designs draw every card by a layout', async () => {
     const X = require('../bot/modules/designExamples');
-    eq(X.BOT.length, 6, 'six bot designs'); eq(X.PANEL.length, 6, 'six panel themes');
+    eq(X.BOT.length, 9, 'nine bot designs');
+    for (const slug of ['dark-bento', 'dark-scoreboard', 'dark-mosaic']) { const o = X.BOT.find((b) => b.slug === slug); assert(o && Object.keys(L.KINDS).every((k) => o.data.layouts[k] && o.data.layouts[k].items.filter((i) => i.name === 'Плитка' || i.name === 'Плитка аватара').length >= 3), slug + ': every card of tiles'); } eq(X.PANEL.length, 11, 'eleven panel themes');
+    const tiled = X.PANEL.filter((o) => o.data.shape.tiles && o.data.shape.tiles !== 'rows');
+    eq(tiled.length, 5, 'five of them show settings as tiles'); assert(tiled.some((o) => o.data.shape.tiles === 'mixed'), 'one mixes tiles and rows');
     for (const o of X.PANEL) {
       const r = D.cleanPanel(o.data);
       eq(JSON.stringify(r.errors), '{}', o.slug + ' valid'); assert(r.data.shape, o.slug + ' has a shape');

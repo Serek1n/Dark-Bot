@@ -1,5 +1,36 @@
 [
  {
+  "bot": "3.68.0",
+  "panel": "3.94.0",
+  "date": "2026-12-11",
+  "botChanges": [
+   "Три готовых дизайна карточек из плиток в галерее: Бенто, Табло и Мозаика.",
+   "В плитках карточки: уровень, место, монеты, сообщения, время в голосе, награда, номер."
+  ],
+  "panelChanges": [
+   "«Изменить плитки» на страницах настроек: порядок, широкие и скрытые плитки.",
+   "Плитки двигаются мышью или стрелками; скрытые — в «Скрытые настройки» внизу карточки.",
+   "Порядок плиток свой у каждого человека и одинаков на всех его серверах.",
+   "«Тема панели»: совместить две темы — из второй берутся только отмеченные части.",
+   "Пять готовых тем с плитками в галерее: Мозаика, Пульт, Витрина, Сад и Пиксель.",
+   "«Квесты»: статистика снова стоит в ряд, а не столбиком."
+  ],
+  "en": {
+   "botChanges": [
+    "Three ready card designs made of tiles in the gallery: Bento, Scoreboard and Mosaic.",
+    "Card tiles show the level, place, coins, messages, time in voice, reward and number."
+   ],
+   "panelChanges": [
+    "«Edit tiles» on settings pages: the order, wide tiles and hidden tiles.",
+    "Tiles move with the mouse or arrows; hidden ones go to «Hidden settings» below.",
+    "The tile order is each person's own and the same on all their servers.",
+    "«Panel theme»: combine two themes — only the ticked parts come from the second one.",
+    "Five ready tile themes in the gallery: Mosaic, Console, Showcase, Garden and Pixel.",
+    "«Quests»: the statistics stand in a row again, not in a column."
+   ]
+  }
+ },
+ {
   "bot": "3.67.0",
   "panel": "3.93.0",
   "date": "2026-12-11",

@@ -74,6 +74,81 @@ const arena = each((k, w, h, s) => {
   ];
 });
 
+// cards of tiles: the figures of a card each in its own tile, as on the panel's settings pages with tiles
+const STATS = {
+  profile: [['Уровень', '{level}'], ['Место', '#{rank}'], ['{coinName}', '{coins}'], ['Сообщений', '{messages}'], ['В голосе', '{voice}'], ['Опыт', '{xp} / {xpNeeded}']],
+  levelUp: [['Было', '{oldLevel}'], ['Стало', '{level}'], ['Место', '#{rank}'], ['Награда', '{reward}']],
+  welcome: [['Вы', '№{members}'], ['Сервер', '{server}'], ['Начните с', 'правил']],
+  leave: [['Нас', '{members}'], ['Сервер', '{server}'], ['Ждём', 'снова']]
+};
+// one tile: a box, a small label on top, the value at the bottom (long values — rewards, names — smaller)
+const tile = (x, y, w, h, [label, value], o = {}) => {
+  const long = /\{(reward|server|voice)\}|\{xp\}/.test(value);
+  const size = Math.min(o.size || 40, Math.round(h * 0.42), long ? 24 : 99);
+  return [
+    { type: 'box', name: 'Плитка', x, y, w, h, fill: o.fill || 'panel', ...(o.fill2 ? { fill2: o.fill2, angle: 135 } : {}), ...(o.stroke ? { stroke: o.stroke, strokeW: 2 } : {}), radius: o.radius ?? 18 },
+    ...(o.stripe ? [{ type: 'box', name: 'Полоса плитки', x, y, w, h: 5, fill: o.stripe, radius: 0 }] : []),
+    T({ name: 'Подпись плитки', x: x + 16, y: y + 14, w: w - 32, h: 20, size: 14, font: o.labelFont || 'oswald', color: o.label || 'fog', upper: true, spacing: 2, text: label }),
+    T({ name: 'Число плитки', x: x + 16, y: y + h - size - 18, w: w - 32, h: size + 8, size, font: long ? 'manropeBold' : (o.font || 'unbounded'), color: o.value || 'paper', align: o.align || 'left', text: value })
+  ];
+};
+// tiles of a grid: n tiles in `cols` columns inside x, y, w, h
+const grid = (x, y, w, h, stats, cols, gap, o, pick) => {
+  const rows = Math.ceil(stats.length / cols); const tw = (w - gap * (cols - 1)) / cols; const th = (h - gap * (rows - 1)) / rows;
+  return stats.flatMap((st, i) => tile(Math.round(x + (i % cols) * (tw + gap)), Math.round(y + Math.floor(i / cols) * (th + gap)), Math.round(tw), Math.round(th), st, pick ? pick(i, o) : o));
+};
+
+// «Бенто»: the avatar and the name in a tall tile on the left, the figures in a grid of tiles on the right
+const bento = each((k, w, h, s) => {
+  const P = 16; const G = 12; const lw = 280; const av = h < 300 ? 104 : 132; const rx = P + lw + G; const rw = w - P - rx;
+  const stats = STATS[k]; const banner = k !== 'profile' ? (h < 300 ? 70 : 92) : 0;
+  return [
+    { type: 'box', name: 'Плитка аватара', x: P, y: P, w: lw, h: h - 2 * P, fill: 'raised', fill2: 'panel', angle: 160, radius: 22 },
+    { type: 'avatar', name: 'Аватар', x: P + Math.round((lw - av) / 2), y: P + 22, w: av, h: av, shape: 'rounded', ring: 'accent', ringW: 4 },
+    T({ name: 'Имя', x: P + 16, y: P + 34 + av, w: lw - 32, h: 40, size: 30, font: 'russo', align: 'center', text: '{name}' }),
+    T({ name: 'Строка под именем', x: P + 16, y: P + 76 + av, w: lw - 32, h: 22, size: 15, font: 'oswald', color: 'accentLight', align: 'center', upper: true, spacing: 3, text: '{server}' }),
+    ...(banner ? [
+      { type: 'box', name: 'Плитка заголовка', x: rx, y: P, w: rw, h: banner, fill: 'accent', fill2: 'accentDeep', angle: 120, radius: 18 },
+      T({ name: 'Заголовок', x: rx + 20, y: P + Math.round(banner / 2) - 17, w: rw - 40, h: 36, size: 28, font: 'russo', color: 'white', upper: true, text: k === 'levelUp' ? '{headline} · {level}' : '{headline}' })
+    ] : []),
+    ...grid(rx, P + (banner ? banner + G : 0), rw, h - 2 * P - (banner ? banner + G : 0), stats, k === 'levelUp' ? 4 : 3, G, { fill: 'panel', stroke: 'hairline' }),
+    ...(k === 'profile' ? [{ type: 'bar', name: 'Полоса опыта', x: rx + Math.round(2 * (rw + G) / 3) + 16, y: h - P - 66, w: Math.round((rw - 2 * G) / 3) - 32, h: 8, value: 'xp', fixed: 100, fill: 'accent', fill2: 'accentLight', track: 'track', radius: 4, segments: 0, gap: 4 }] : [])
+  ];
+});
+
+// «Табло»: a header with the avatar and the name, below a row of tiles with a stripe of the accent and big figures
+const scoreboard = each((k, w, h, s) => {
+  const P = 20; const G = 12; const small = h < 300; const av = small ? 76 : 96;
+  const stats = k === 'profile' ? [STATS.profile[0], STATS.profile[1], STATS.profile[2], STATS.profile[4]] : STATS[k];
+  const th = k === 'profile' ? 150 : small ? 112 : 124;
+  return [
+    { type: 'box', name: 'Фон табло', x: 0, y: 0, w, h, fill: 'bg', radius: 0 },
+    { type: 'avatar', name: 'Аватар', x: P + 8, y: P + 4, w: av, h: av, shape: 'circle', ring: 'accent', ringW: 3 },
+    T({ name: 'Строка сверху', x: P + av + 28, y: P + 6, w: w - av - 2 * P - 40, h: 22, size: 16, font: 'oswald', color: 'accent', upper: true, spacing: 4, text: s.top }),
+    T({ name: 'Имя', x: P + av + 28, y: P + 30, w: w - av - 2 * P - 40, h: 50, size: small ? 38 : 44, font: 'russo', upper: true, text: '{name}' }),
+    ...(k === 'profile' ? [
+      { type: 'bar', name: 'Полоса опыта', x: P + av + 28, y: P + 92, w: w - av - 2 * P - 160, h: 10, value: 'xp', fixed: 100, fill: 'accent', fill2: 'accentLight', track: 'track', radius: 5, segments: 0, gap: 4 },
+      T({ name: 'Процент', x: w - P - 120, y: P + 84, w: 112, h: 24, size: 18, font: 'oswald', color: 'fog', align: 'right', text: '{percent}%' })
+    ] : [T({ name: 'Строка', x: P + av + 28, y: P + 82, w: w - av - 2 * P - 40, h: 24, size: 18, font: 'manropeBold', color: 'fog', text: s.line })]),
+    ...grid(P, h - P - th, w - 2 * P, th, stats, stats.length, G, { fill: 'raised', stripe: 'accent', radius: 10, font: 'russo', size: 54, align: 'center' })
+  ];
+});
+
+// «Мозаика»: tiles of the accent in different shades, the avatar in a big square tile of its own
+const mosaic = each((k, w, h, s) => {
+  const P = 14; const G = 10; const sq = h - 2 * P; const rx = P + sq + G; const rw = w - P - rx;
+  const nameH = h < 300 ? 76 : 96; const stats = k === 'profile' ? STATS.profile.slice(0, 4) : STATS[k];
+  const shades = [{ fill: 'accent', value: 'white', label: 'white' }, { fill: 'accentDeep', value: 'white', label: 'white' }, { fill: 'accentLight', value: 'black', label: 'black' }, { fill: 'raised', value: 'paper', label: 'fog' }];
+  return [
+    { type: 'box', name: 'Плитка аватара', x: P, y: P, w: sq, h: sq, fill: 'accentLight', fill2: 'accent', angle: 135, radius: 16 },
+    { type: 'avatar', name: 'Аватар', x: P + 14, y: P + 14, w: sq - 28, h: sq - 28, shape: 'rounded' },
+    { type: 'box', name: 'Плитка имени', x: rx, y: P, w: rw, h: nameH, fill: 'raised', radius: 16 },
+    T({ name: 'Строка сверху', x: rx + 18, y: P + 12, w: rw - 36, h: 20, size: 14, font: 'oswald', color: 'accentLight', upper: true, spacing: 3, text: s.top }),
+    T({ name: 'Имя', x: rx + 18, y: P + 32, w: rw - 36, h: nameH - 40, size: h < 300 ? 32 : 40, font: 'unbounded', text: '{name}' }),
+    ...grid(rx, P + nameH + G, rw, h - 2 * P - nameH - G, stats, k === 'profile' || k === 'levelUp' ? 4 : 3, G, { radius: 16, font: 'unbounded' }, (i, o) => ({ ...o, ...shades[i % shades.length] }))
+  ];
+});
+
 const BOT = [
   { slug: 'dark-neon-club', kind: 'bot', title: 'Неон-клуб', description: 'Карточки из конструктора: неоновая рамка, светящееся имя и бегущий синтвейв-фон. Все четыре карточки анимированные.',
     data: { theme: 'neon', accent: '#ff2a6d', palette: {}, card: { radius: 'sharp', avatarShape: 'circle', barStyle: 'segmented', bgImageUrl: 'asset:synth.gif', bgDim: 20, bgBlur: 0, watermark: false },
@@ -92,7 +167,17 @@ const BOT = [
       headlines: { levelUp: 'BUILD PASSED', welcome: 'NEW CONNECTION', leave: 'CONNECTION CLOSED' }, formats: {}, modColors: { warn: '#febc2e', mute: '#7fbf95', ban: '#ff5f57' }, layouts: terminal } },
   { slug: 'dark-arena', kind: 'bot', title: 'Арена', description: 'Киберспортивные карточки: аватар в светящемся кольце опыта, полосы акцента и место в рейтинге огромными цифрами.',
     data: { theme: 'violet', accent: '#7c5cff', palette: {}, card: { radius: 'sharp', avatarShape: 'circle', barStyle: 'gradient', bgDim: 45, bgBlur: 0, watermark: false },
-      headlines: { levelUp: 'РАНГ ПОВЫШЕН', welcome: 'НОВЫЙ БОЕЦ', leave: 'ПОКИНУЛ АРЕНУ' }, formats: {}, modColors: {}, layouts: arena } }
+      headlines: { levelUp: 'РАНГ ПОВЫШЕН', welcome: 'НОВЫЙ БОЕЦ', leave: 'ПОКИНУЛ АРЕНУ' }, formats: {}, modColors: {}, layouts: arena } },
+  // cards of tiles («Бенто», «Табло», «Мозаика»): every figure of a card in its own tile
+  { slug: 'dark-bento', kind: 'bot', title: 'Бенто', description: 'Карточки из плиток: слева аватар и имя, справа сетка плиток с уровнем, местом, монетами, сообщениями и временем в голосе.',
+    data: { theme: 'violet', accent: '#8b7bff', palette: {}, card: { radius: 'soft', avatarShape: 'rounded', barStyle: 'gradient', bgDim: 45, bgBlur: 0, watermark: false },
+      headlines: { levelUp: 'НОВЫЙ УРОВЕНЬ', welcome: 'ДОБРО ПОЖАЛОВАТЬ', leave: 'ДО ВСТРЕЧИ' }, formats: {}, modColors: {}, layouts: bento } },
+  { slug: 'dark-scoreboard', kind: 'bot', title: 'Табло', description: 'Как спортивное табло: шапка с аватаром и именем, внизу ряд плиток с полосой акцента и крупными цифрами.',
+    data: { theme: 'graphite', accent: '#ffb020', palette: {}, card: { radius: 'sharp', avatarShape: 'circle', barStyle: 'solid', bgDim: 45, bgBlur: 0, watermark: false },
+      headlines: { levelUp: 'УРОВЕНЬ ВЗЯТ', welcome: 'НОВЫЙ ИГРОК', leave: 'ИГРОК УШЁЛ' }, formats: {}, modColors: {}, layouts: scoreboard } },
+  { slug: 'dark-mosaic', kind: 'bot', title: 'Мозаика', description: 'Яркие плитки разных оттенков акцента: аватар в своей большой плитке, имя и цифры — каждое в отдельной.',
+    data: { theme: 'ocean', accent: '#0ea5a4', palette: {}, card: { radius: 'soft', avatarShape: 'rounded', barStyle: 'solid', bgDim: 45, bgBlur: 0, watermark: false },
+      headlines: { levelUp: 'НОВЫЙ УРОВЕНЬ', welcome: 'ПРИВЕТ', leave: 'ПОКА' }, formats: {}, modColors: {}, layouts: mosaic } }
 ];
 
 // panel themes that rebuild the panel: the menu, the cards, the buttons, the headings, the fonts, the pattern, some CSS
@@ -117,7 +202,23 @@ const PANEL = [
       shape: { menu: 'filled', cards: 'float', buttons: 'pill', heads: 'accent', pattern: 'dots' } } },
   { slug: 'dark-panel-mono', kind: 'panel', title: 'Монохром', description: 'Строгая серая панель без цвета: мелкий текст, плоские карточки, пункты меню без значков. Всё ради работы.',
     data: { ink: '#0c0c0d', rail: '#101011', panel: '#151517', raised: '#1c1c1f', hairline: '#2a2a2e', paper: '#ededee', fog: '#a3a3a8', ember: '#e4e4e7', radius: 'sharp', font: 'system',
-      shape: { menu: 'line', cards: 'flat', buttons: 'square', size: 's', pattern: 'none' } } }
+      shape: { menu: 'line', cards: 'flat', buttons: 'square', size: 's', pattern: 'none' } } },
+  // settings as tiles («Настройки на страницах» and the tile choices of shared/panelShape.js) — one way each
+  { slug: 'dark-panel-mosaic', kind: 'panel', title: 'Мозаика', description: 'Все настройки — плитками в три колонки, включённые светятся бирюзой. Парящие карточки и точки на фоне.',
+    data: { ink: '#071214', rail: '#0a181b', panel: '#0e1f23', raised: '#142a2f', hairline: '#21414a', paper: '#e8fbf8', fog: '#9fcfc8', ember: '#2dd4bf', ember2: '#a78bfa', radius: 'round', font: 'montserrat',
+      shape: { menu: 'filled', cards: 'float', buttons: 'pill', heads: 'accent', tiles: 'tiles', tileCols: 'c3', tileLook: 'lit', pattern: 'dots' } } },
+  { slug: 'dark-panel-console', kind: 'panel', title: 'Пульт', description: 'Переключатели — плотными плитками с жёсткой тенью, как кнопки на пульте; поля остаются строками. Графит и янтарь.',
+    data: { ink: '#0d0d0c', rail: '#121211', panel: '#181816', raised: '#22221f', hairline: '#36352f', paper: '#f4f1e8', fog: '#bdb8a8', ember: '#ffb020', radius: 'sharp', font: 'rubik', fontHead: 'oswald',
+      shape: { menu: 'line', cards: 'outline', buttons: 'square', heads: 'upper', tiles: 'mixed', tileCols: 'c4', tileLook: 'brutal', tileSize: 'compact', pattern: 'none' } } },
+  { slug: 'dark-panel-showcase', kind: 'panel', title: 'Витрина', description: 'Крупные залитые плитки в две колонки, стеклянные карточки, заголовки Lobster с градиентом и мягкое свечение.',
+    data: { ink: '#120a18', rail: '#170d20', panel: '#1e1229', raised: '#281937', hairline: '#3f2a55', paper: '#fdf2ff', fog: '#d4b8e0', ember: '#ff6fb5', ember2: '#8b5cf6', radius: 'round', font: 'manrope', fontHead: 'lobster',
+      shape: { menu: 'filled', cards: 'glass', buttons: 'gradient', heads: 'gradient', tiles: 'tiles', tileCols: 'c2', tileLook: 'filled', tileSize: 'large', pattern: 'glow' } } },
+  { slug: 'dark-panel-garden', kind: 'panel', title: 'Сад', description: 'Плитки с зелёной полосой слева, сколько поместится в ряд. Рукописные заголовки Caveat и косые линии на фоне.',
+    data: { ink: '#0b120a', rail: '#0f180d', panel: '#141f12', raised: '#1b2a18', hairline: '#2d4428', paper: '#eef8e8', fog: '#a9c79d', ember: '#7ed957', radius: 'default', font: 'manrope', fontHead: 'caveat',
+      shape: { menu: 'filled', cards: 'accent', buttons: 'pill', heads: 'big', tiles: 'tiles', tileLook: 'accent', pattern: 'lines' } } },
+  { slug: 'dark-panel-pixel', kind: 'panel', title: 'Пиксель', description: 'Как старая игра: пиксельные заголовки, четыре колонки плиток с жирной рамкой и тенью, красный и голубой, клетка на фоне.',
+    data: { ink: '#0b0b14', rail: '#10101c', panel: '#161626', raised: '#1f1f33', hairline: '#33335a', paper: '#f2f2ff', fog: '#b4b4d6', ember: '#ff4d4d', ember2: '#4dd2ff', radius: 'sharp', font: 'rubik', fontHead: 'pixel',
+      shape: { nav: 'top', menu: 'filled', cards: 'brutal', buttons: 'brutal', heads: 'upper', tiles: 'tiles', tileCols: 'c4', tileLook: 'brutal', pattern: 'grid' } } }
 ];
 
 module.exports = { BOT, PANEL };

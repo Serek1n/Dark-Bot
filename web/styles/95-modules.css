@@ -528,7 +528,7 @@ form.card > h2 { margin-bottom: 0; }
 tr.cc-off td { opacity: .55; }
 
 /* Quests */
-.qs-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.qs-stats, .app-layout > .content > .card.qs-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .qs-stats div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .qs-stats b { font-size: var(--fs-20); }
 .qs-stats span { color: var(--fog-dim); font-size: var(--fs-13); }

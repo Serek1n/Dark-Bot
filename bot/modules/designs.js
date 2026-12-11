@@ -331,6 +331,24 @@ function panelFromForm(f = {}) {
   return data;
 }
 
+// Two themes in one: the fields of the form split into parts, and a part can be taken from another theme («Оформление →
+// Тема панели» → «Взять из другой темы»). Both are forms of panelToForm, so the result is checked by cleanPanel on saving.
+const PANEL_PARTS = {
+  colors: { title: 'Цвета и углы', test: (k) => /^c_/.test(k) || k === 'radius' },
+  light: { title: 'Светлая тема', test: (k) => k === 'light_on' || /^l_/.test(k) },
+  shape: { title: 'Устройство и плитки', test: (k) => /^s_/.test(k) },
+  fonts: { title: 'Шрифты', test: (k) => k === 'font' || k === 'font_head' },
+  media: { title: 'Картинки', test: (k) => /^media_/.test(k) },
+  css: { title: 'Свой CSS', test: (k) => k === 'css' }
+};
+/** The form `base` with the parts `take` (keys of PANEL_PARTS) of the form `other`. */
+function mixPanelForm(base, other, take) {
+  const parts = [].concat(take || []).map(String).filter((t) => PANEL_PARTS[t]);
+  const out = { ...base };
+  for (const k of Object.keys(other || {})) if (parts.some((t) => PANEL_PARTS[t].test(k))) out[k] = other[k];
+  return out;
+}
+
 // ---- the designs Dark makes itself: free for everyone, published from the start ----
 const OFFICIAL = [
   { slug: 'dark-midnight', kind: 'bot', title: 'Полночь', description: 'Глубокий синий с лавандой, капсулы вместо углов и круглые аватары. Спокойный вечерний сервер.',
@@ -632,6 +650,6 @@ async function installOnServer(userId, designId, settings) {
 
 module.exports = {
   DesignError, KINDS, STATUS, MAX_PRICE, AUTHOR_SHARE, PLUS_SHARE, MAX_PENDING, PLUS_MONTHLY, PANEL_KEYS, PANEL_DEFAULT, OFFICIAL,
-  cleanBot, fromServer, lookOf, applyToServer, cleanPanel, cleanCss, CSS_MAX, panelCss, panelVars, mediaOf, mediaCss, botFromForm, botToForm, panelToForm, panelFromForm, PANEL_STATES, PANEL_STATES_DEFAULT, SHAPE, LIGHT_DEFAULT, RADII, FONTS, ensureOfficial, dataOf, list, get, visibleTo, owns, library,
+  cleanBot, fromServer, lookOf, applyToServer, cleanPanel, cleanCss, CSS_MAX, panelCss, panelVars, mediaOf, mediaCss, botFromForm, botToForm, panelToForm, panelFromForm, PANEL_PARTS, mixPanelForm, PANEL_STATES, PANEL_STATES_DEFAULT, SHAPE, LIGHT_DEFAULT, RADII, FONTS, ensureOfficial, dataOf, list, get, visibleTo, owns, library,
   offerFor, acquire, submit, withdraw, moderate, pending, mine, earnings, panelCssOf, setPanelTheme, installOnServer, ownPanel, saveOwnPanel, ownPanelOff
 };

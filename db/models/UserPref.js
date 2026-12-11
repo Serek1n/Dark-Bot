@@ -12,6 +12,8 @@ const { DataTypes, Model } = require('sequelize');
 // - panelDesignId: his colour theme of the panel from the design gallery (bot/modules/designs.js); used while he has it.
 // - panelTheme: his own theme made in «Оформление → Тема панели» (JSON { on, data }, data as a panel design's); a gallery
 //   theme chosen later takes its place, the own one stays kept.
+// - tileLayout: «Изменить плитки» — per settings page, the order of the tiles, the wide and the hidden ones (JSON, see
+//   bot/modules/tileLayout.js). Only how the page looks to them.
 module.exports = (sequelize) => {
   class UserPref extends Model {}
   UserPref.init(
@@ -23,7 +25,8 @@ module.exports = (sequelize) => {
       quietReminders: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
       cardFrame: { type: DataTypes.STRING(16), allowNull: true },
       panelDesignId: { type: DataTypes.INTEGER, allowNull: true },
-      panelTheme: { type: DataTypes.TEXT, allowNull: true }
+      panelTheme: { type: DataTypes.TEXT, allowNull: true },
+      tileLayout: { type: DataTypes.TEXT, allowNull: true }
     },
     { sequelize, modelName: 'UserPref', tableName: 'user_prefs' }
   );

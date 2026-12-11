@@ -37,7 +37,7 @@ fs.mkdirSync('./data', { recursive: true });
   await test('Dark\'s designs: four looks of the bot and two panel themes, published, free, seeded once', async () => {
     await D.ensureOfficial(); await D.ensureOfficial();
     const rows = await db.Design.findAll({ where: { official: true } });
-    eq(rows.length, D.OFFICIAL.length, 'every one of the code'); eq(rows.length, 26, 'twenty-six'); eq(rows.filter((r) => r.kind === 'bot').length, 15, 'fifteen bot looks');
+    eq(rows.length, D.OFFICIAL.length, 'every one of the code'); eq(rows.length, 34, 'thirty-four'); eq(rows.filter((r) => r.kind === 'bot').length, 18, 'eighteen bot looks');
     assert(rows.every((r) => r.status === 'published' && r.price === 0 && !r.authorId), 'published and free');
     for (const r of rows.filter((x) => x.kind === 'panel')) eq(Object.keys(D.cleanPanel(D.dataOf(r)).errors).length, 0, 'readable ' + r.slug);
   });

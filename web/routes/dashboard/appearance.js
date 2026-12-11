@@ -135,8 +135,15 @@ async function panelPage(req, res, { form = null, error = null, fieldErrors = {}
     if (d && d.kind === 'panel' && (await D.owns(userId, d))) start = D.panelToForm(D.dataOf(d));
   }
   if (!start) start = D.panelToForm(own.data || {});
+  // «Взять из другой темы»: some parts of a second theme of the gallery the person has, over the start
+  const mix = String(req.query.mix || ''); const take = [].concat(req.query.take || []).map(String).filter((t) => D.PANEL_PARTS[t]);
+  let mixed = null;
+  if (!form && /^d\d{1,10}$/.test(mix) && take.length) {
+    const d = await D.get(mix.slice(1));
+    if (d && d.kind === 'panel' && (await D.owns(userId, d))) { start = D.mixPanelForm(start, D.panelToForm(D.dataOf(d)), take); mixed = { title: d.title, take }; }
+  }
   const current = own.designId ? library.find((d) => d.id === own.designId) || null : null;
-  res.status(status).render('dashboard/appearance-panel', { guild, page: 'appearance-panel', active: 'appearance-panel', own, current, library, from, D, CF: require('../../../shared/cardFonts'), form: start, error, fieldErrors, done: req.query.done || null });
+  res.status(status).render('dashboard/appearance-panel', { guild, page: 'appearance-panel', active: 'appearance-panel', own, current, library, from, D, CF: require('../../../shared/cardFonts'), form: start, mix, take, mixed, error, fieldErrors, done: req.query.done || null });
 }
 router.get('/:guildId/appearance-panel', ensureGuildAccess, (req, res) => panelPage(req, res));
 router.post('/:guildId/appearance-panel', ensureGuildAccess, async (req, res) => {

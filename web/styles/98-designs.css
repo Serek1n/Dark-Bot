@@ -109,6 +109,13 @@ form.dz-install .btn { flex: none; }
 .dz-start-row { display: flex; gap: 8px; }
 .dz-start-row select { flex: 1; min-width: 0; margin: 0; }
 .dz-start-row .btn { flex: none; }
+.dz-mix { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--hairline-soft); }
+.dz-mix summary { cursor: pointer; font-weight: 500; color: var(--paper); }
+.dz-mix[open] summary { margin-bottom: 8px; }
+.dz-mix select { width: 100%; margin: 4px 0 10px; }
+.dz-mix-parts { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 8px; }
+.dz-mix-part { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-14); cursor: pointer; }
+.dz-mix-part input { margin: 0; }
 .dz-editor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 440px); gap: 20px; align-items: start; }
 .dz-fields { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .dz-fields .card { margin: 0; }

@@ -453,3 +453,20 @@ fieldset.perm-grid { margin: 0; padding: 10px 12px; border: 1px solid var(--hair
   table.rt td.rt-acts .inline-extend { display: flex; gap: 6px; }
   table.rt td.rt-acts .inline-extend input { width: 88px; max-width: none; flex: 0 0 88px; }
 }
+
+/* ---------- «Изменить плитки» (js/tiles.js): only when the theme shows settings as tiles ---------- */
+.tiles-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
+.tiles-bar-hint { flex: 1 1 320px; color: var(--text-secondary); font-size: var(--fs-13); line-height: 1.45; }
+.tiles-bar-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.tiles-editing .tiles-bar { position: sticky; top: calc(var(--topbar-h, 64px) + var(--viewas-h, 0px) + 8px); z-index: 30; padding: 10px 12px; border: 1px solid var(--ember); border-radius: var(--r-container); background: var(--panel); box-shadow: 0 10px 30px -18px rgba(0, 0, 0, .6); }
+.tiles-editing .set-section > .set-row { position: relative; cursor: grab; outline: 1px dashed var(--hairline); outline-offset: -1px; }
+.tiles-editing .set-section > .set-row.tile-hidden { opacity: .5; }
+.tiles-editing .set-section > .set-row.tile-drag { opacity: .35; }
+.tiles-editing .set-section > .set-row.tile-over { outline: 2px solid var(--ember); }
+.tile-tools { position: absolute; top: 6px; left: 6px; right: 6px; display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; padding-bottom: 6px; border-bottom: 1px solid var(--hairline-soft); overflow-x: auto; scrollbar-width: none; }
+.tile-tools .btn { min-height: var(--h-control-sm); padding: 0 10px; }
+.tile-tools .btn[aria-pressed="true"] { background: var(--ember-tint); color: var(--ember); }
+.tile-grip { color: var(--text-muted); padding: 0 4px; cursor: grab; font-size: var(--fs-16); }
+.tiles-hidden-note { grid-column: 1 / -1; justify-self: start; margin: 8px 0 0; padding: 6px 10px; border: 1px dashed var(--hairline); border-radius: var(--r-control); background: none; color: var(--text-secondary); font: inherit; font-size: var(--fs-13); cursor: pointer; }
+.tiles-hidden-note:hover { color: var(--text-primary); border-color: var(--ember); }
+.tiles-show-hidden > .set-row.tile-hidden { opacity: .6; }

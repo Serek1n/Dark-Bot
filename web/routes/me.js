@@ -53,6 +53,18 @@ router.post('/prefs', signedIn, limit, express.urlencoded({ extended: false }), 
   res.redirect('/me?done=prefs');
 });
 
+// «Изменить плитки» (js/tiles.js): the person's own order of the tiles of one settings page, the wide and the hidden ones.
+// { page: location.pathname, o, w, h } or { page, reset: true }. Only how the page looks to them (bot/modules/tileLayout.js).
+const tilesLimit = rateLimit({ windowMs: 60 * 1000, max: 30, message: 'Слишком много запросов. Подождите минуту.' });
+router.post('/tiles', signedIn, tilesLimit, express.json({ limit: '24kb' }), async (req, res) => {
+  const T = require('../../bot/modules/tileLayout');
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const page = T.pageKey(body.page);
+  if (!page) return res.status(400).json({ ok: false, error: 'Эта страница без плиток.' });
+  const kept = await T.set(req.user.id, page, body.reset ? null : body);
+  res.json({ ok: true, layout: kept });
+});
+
 router.post('/delete', signedIn, limit, express.urlencoded({ extended: false }), async (req, res) => {
   if (!['УДАЛИТЬ', 'DELETE'].includes(String(req.body.confirm || '').trim().toUpperCase())) // the word in either language of the panel
     return res.redirect(`/me?err=${encodeURIComponent('Чтобы удалить данные, впишите слово УДАЛИТЬ.')}`);

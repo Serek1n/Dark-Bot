@@ -144,6 +144,12 @@ app.use(async (req, res, next) => {
   res.locals.panelCss = '';
   const custom = !/^\/(designs|me)(\/|$)/.test(req.path) && req.query.theme !== 'off';
   if (req.user && (req.method === 'GET' || req.method === 'HEAD')) res.locals.panelCss = await require('../bot/modules/designs').panelCssOf(req.user.id, { custom }).catch(() => '');
+  // settings as tiles in the theme: «Изменить плитки» on the settings pages, with the person's own order (js/tiles.js)
+  res.locals.tiles = null;
+  if (custom && /\.set-section\{display:grid/.test(res.locals.panelCss)) {
+    const T = require('../bot/modules/tileLayout'); const page = T.pageKey(req.path);
+    if (page) res.locals.tiles = { layout: await T.get(req.user.id, page).catch(() => null) };
+  }
   next();
 });
 app.use('/designs', require('./routes/designs')); // the design gallery: looks of the bot and themes of the panel
