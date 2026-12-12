@@ -584,3 +584,33 @@ tr.cc-off td { opacity: .55; }
 .cc-else { border-color: var(--ember); flex-grow: 0; flex-basis: 240px; }
 .cc-arrow { align-self: center; color: var(--fog); font-size: var(--fs-12); white-space: nowrap; }
 @media (max-width: 720px) { .cc-flow { flex-direction: column; } .cc-flow-else { padding-left: 0; } .cc-arrow { align-self: flex-start; } .cc-node, .cc-else { flex-basis: auto; } }
+/* «Свои команды» → «Код» (views/dashboard/custom-code.ejs, js/script-editor.js) */
+.sc-modes { margin: 4px 0 14px; }
+.sc-persona { margin: 0 0 14px; }
+.sc-persona summary, .sc-gen summary, .sc-docs summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.sc-code { width: 100%; min-height: 320px; font-family: var(--font-mono); font-size: var(--fs-13); line-height: 1.55; tab-size: 2; white-space: pre; overflow-wrap: normal; overflow-x: auto; }
+.sc-list { display: grid; gap: 8px; }
+.sc-step { border: 1px solid var(--hairline); border-radius: var(--r-control); background: var(--panel-raised); padding: 8px 10px; min-width: 0; }
+.sc-step-if { border-left: 3px solid var(--ember); }
+.sc-step-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sc-step-name { font-weight: 600; }
+.sc-step-tools { display: inline-flex; gap: 4px; }
+.sc-step-body { margin-top: 8px; }
+.sc-step-body .fld { margin-bottom: 8px; }
+.sc-branch { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 8px; margin-top: 8px; }
+.sc-branch-name { color: var(--fog); font-size: var(--fs-13); padding-top: 6px; }
+.sc-btns { display: grid; gap: 6px; margin: 4px 0 8px; justify-items: start; }
+.sc-btn-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; width: 100%; }
+.sc-add select { max-width: 260px; }
+.sc-gen { margin: 12px 0 8px; }
+.sc-gen-code, .sc-logs { margin: 8px 0 0; padding: 10px; border-radius: var(--r-control); background: var(--bg-input); border: 1px solid var(--hairline); font-family: var(--font-mono); font-size: var(--fs-12); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; }
+.sc-test { margin-top: 14px; }
+.sc-out { margin-top: 10px; overflow-wrap: anywhere; }
+.sc-out ul { margin: 6px 0 0; padding-left: 18px; }
+.sc-ok { color: var(--success); }
+.sc-docs ul { margin: 6px 0 10px; padding-left: 18px; line-height: 1.6; }
+.sc-docs code { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .sc-btn-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .sc-branch { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}

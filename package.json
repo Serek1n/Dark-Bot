@@ -1,6 +1,6 @@
 {
   "name": "dark-bot",
-  "version": "3.69.0",
+  "version": "3.70.0",
   "description": "Discord bot: leveling, economy, moderation, reaction roles, temp voice, custom commands, music, YouTube/Twitch alerts + web dashboard",
   "main": "bot/index.js",
   "scripts": {
@@ -41,6 +41,7 @@
     "passport": "^0.7.0",
     "passport-discord": "^0.1.4",
     "play-dl": "^1.9.7",
+    "quickjs-emscripten": "^0.32.0",
     "sequelize": "^6.37.3",
     "sqlite3": "^6.0.1",
     "tesseract.js": "^7.0.0",

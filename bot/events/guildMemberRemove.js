@@ -11,6 +11,7 @@ module.exports = {
     require('../modules/serverStats').onLeave(member); // «Статистика сервера»: who left today
     await saveSnapshot(member); // roles and nickname, to give them back if he returns
     const settings = await getOrCreateSettings(member.guild.id);
+    await require('../modules/scripts').onLeave(member, settings).catch(() => {}); // «Код»: scripts «a member left»
     if (!settings || !settings.welcomeEnabled || !settings.leaveChannelId) return;
     const channel = await member.guild.channels.fetch(settings.leaveChannelId).catch(() => null);
     if (!channel) return;

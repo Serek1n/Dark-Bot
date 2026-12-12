@@ -66,9 +66,12 @@ async function prune(now = Date.now()) {
   return n;
 }
 
-/** The newest runs of a server for the panel. filter: { outcome: 'problems' | one of OUTCOMES, ruleId }. */
-async function list(guildId, { outcome = null, ruleId = null, limit = 50 } = {}) {
-  const where = { guildId: String(guildId) };
+// kind: 'script' — runs of the server's own code («Код»), 'rules' — everything else (the rules of custom commands), null — all
+const kindWhere = (kind) => (kind === 'script' ? { ruleKind: 'script' } : kind === 'rules' ? { [Op.or]: [{ ruleKind: null }, { ruleKind: { [Op.ne]: 'script' } }] } : {});
+
+/** The newest runs of a server for the panel. filter: { outcome: 'problems' | one of OUTCOMES, ruleId, kind }. */
+async function list(guildId, { outcome = null, ruleId = null, kind = null, limit = 50 } = {}) {
+  const where = { guildId: String(guildId), ...kindWhere(kind) };
   if (outcome === 'problems') where.outcome = { [Op.in]: ['partial', 'failed'] };
   else if (OUTCOMES.includes(outcome)) where.outcome = outcome;
   if (Number(ruleId) > 0) where.ruleId = Number(ruleId);
@@ -78,9 +81,9 @@ async function list(guildId, { outcome = null, ruleId = null, limit = 50 } = {})
 function parseErrors(s) { try { const v = JSON.parse(s || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } }
 
 /** Per outcome, for the last `days` days: { ok, partial, failed, skipped, delayed }. */
-async function counts(guildId, days = 14, now = Date.now()) {
+async function counts(guildId, days = 14, now = Date.now(), kind = null) {
   const { AutomationRun, sequelize } = db();
-  const rows = await AutomationRun.findAll({ where: { guildId: String(guildId), createdAt: { [Op.gte]: new Date(now - days * 86400_000) } }, attributes: ['outcome', [sequelize.fn('COUNT', sequelize.col('id')), 'n']], group: ['outcome'], raw: true });
+  const rows = await AutomationRun.findAll({ where: { guildId: String(guildId), ...kindWhere(kind), createdAt: { [Op.gte]: new Date(now - days * 86400_000) } }, attributes: ['outcome', [sequelize.fn('COUNT', sequelize.col('id')), 'n']], group: ['outcome'], raw: true });
   const out = { ok: 0, partial: 0, failed: 0, skipped: 0, delayed: 0 };
   for (const r of rows) if (r.outcome in out) out[r.outcome] = Number(r.n);
   return out;

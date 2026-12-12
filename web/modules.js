@@ -112,8 +112,8 @@ const LAYOUT = [
       const counters = ss.read(await GuildSettings.findOne(where(g))).counters.length;
       return [{ value: week.reduce((s, d) => s + d.messages, 0), label: 'сообщений за неделю' }, { value: counters, label: 'счётчиков в каналах' }];
     } },
-  { key: 'customCommands', group: 'server', pages: ['custom-commands'], keywords: 'префикс ответы автоответ',
-    stats: async (g) => { const { CustomCommand } = db(); return [{ value: await CustomCommand.count(where(g)), label: 'команд' }]; } },
+  { key: 'customCommands', group: 'server', pages: ['custom-commands', 'custom-code'], keywords: 'префикс ответы автоответ код скрипт javascript бот',
+    stats: async (g) => { const { CustomCommand, GuildScript } = db(); return [{ value: await CustomCommand.count(where(g)), label: 'команд' }, { value: await GuildScript.count(where(g)), label: 'скриптов' }]; } },
   // ---- Инструменты и медиа ----
   { key: 'webhooks', group: 'tools', title: 'Сообщения и вебхуки', desc: 'Конструктор сообщений с эмбедами и кнопками, отправка от бота или через вебхук, черновики и расписание',
     pages: ['webhooks'], keywords: 'эмбед конструктор сообщение рассылка расписание' },
@@ -179,7 +179,7 @@ const BY_KEY = new Map(MODULES.map((m) => [m.key, m]));
 // Pages that are not a module's: what to show in their header instead.
 const PAGE_TITLES = { overview: 'Главная', features: 'Модули', changelog: 'Обновления' };
 // The tabs of a module with several pages (its header shows them; the search finds each).
-const PAGE_LABELS = { leveling: 'Начисление', 'leveling-rewards': 'Награды и роли', 'channel-boosts': 'Множители', 'leveling-notify': 'Уведомления и топ', leaderboard: 'Лидерборд', 'leveling-data': 'Данные и участники', welcome: 'Сообщения', 'welcome-rejoin': 'Автороль и возврат', 'reaction-roles': 'По реакциям', interactive: 'Кнопки и списки',
+const PAGE_LABELS = { 'custom-commands': 'Правила', 'custom-code': 'Код', leveling: 'Начисление', 'leveling-rewards': 'Награды и роли', 'channel-boosts': 'Множители', 'leveling-notify': 'Уведомления и топ', leaderboard: 'Лидерборд', 'leveling-data': 'Данные и участники', welcome: 'Сообщения', 'welcome-rejoin': 'Автороль и возврат', 'reaction-roles': 'По реакциям', interactive: 'Кнопки и списки',
   moderation: 'Обзор', 'moderation-punishments': 'Наказания', 'moderation-warnings': 'Предупреждения', 'moderation-auto': 'Автонаказания',
   'moderation-reports': 'Жалобы', tickets: 'Тикеты', 'tickets-list': 'Обращения', 'moderation-log': 'Журнал', 'moderation-settings': 'Настройки',
   'temp-voice': 'Обзор', 'temp-voice-rooms': 'Создание комнат', 'temp-voice-panel': 'Панель управления', 'temp-voice-access': 'Права доступа',
@@ -199,7 +199,7 @@ const pageVisible = (page, settings) => !PAGE_LATER.has(page) && (!PAGE_NEEDS[pa
 // .layout-wide — tables, journals, lists, catalogs and charts across the width; .layout-split-custom — a builder with
 // its preview beside it (the messages builder turns to it itself while its preview is open, see js/ui-forms.js).
 const WIDE_PAGES = new Set(['overview', 'features', 'changelog', 'leaderboard', 'leveling-data', 'channel-boosts', 'achievements', 'achievements-catalog',
-  'achievements-members', 'alerts', 'community', 'custom-commands', 'economy-deals', 'economy-journal', 'logs', 'moderation', 'moderation-punishments',
+  'achievements-members', 'alerts', 'community', 'custom-commands', 'custom-code', 'economy-deals', 'economy-journal', 'logs', 'moderation', 'moderation-punishments',
   'moderation-warnings', 'moderation-log', 'tickets-list', 'music', 'reaction-roles', 'server-stats', 'server-stats-channels', 'shop', 'temp-voice', 'temp-voice-stats', 'giveaways', 'polls', 'appearance', 'appearance-cards', 'appearance-panel', 'appearance-members', 'audit']);
 const SPLIT_PAGES = new Set([]);
 const layoutOf = (page) => (SPLIT_PAGES.has(page) ? 'layout-split-custom' : WIDE_PAGES.has(page) ? 'layout-wide' : 'layout-form');

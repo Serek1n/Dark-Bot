@@ -63,6 +63,7 @@ module.exports = {
     require('../modules/appEmojis').ensureAppEmojis(client).then(() => require('../modules/voiceRoom').refreshPanels(client)).catch((err) => logger.warn(`Icons/panels: ${err.message}`));
     require('../modules/darkCoins').startDarkCoinsScheduler(); // DARK Coins: waiting rewards, quests, the weekly top
     require('../modules/automationRuns').start(); // the run history of custom command rules: written in batches
+    require('../modules/scripts').start(client); // «Код»: scripts on a timer
     require('../modules/customCommands').startJobs(client); // custom command rules with a delay: their waiting runs
     require('../modules/statInsights').start(client); // statistics: unusual days to the log, hours and channels kept 30 days
     require('../modules/userData').loadLangs().catch(() => {}); // personal languages of hidden replies and DMs (/me)

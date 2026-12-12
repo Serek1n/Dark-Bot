@@ -20,7 +20,7 @@ const FIELDS = {
   Community: ['ownerId'], CommunityReview: ['userId'], CommunityReviewReport: ['userId'], CommunityVote: ['userId'],
   CommunityFavorite: ['userId'], CommunityReport: ['userId'], CommunityJoin: ['userId'], CommunityPromotion: ['buyerId'], PromoJoin: ['userId'], PromoPlan: ['updatedBy'],
   DarkWallet: ['userId'], DarkCoinTx: ['userId', 'actorId'], DarkCoinPending: ['wallet', 'userId'], DarkDaily: ['userId'], DarkCoinOrder: ['userId'], RubOrder: ['userId'], UserEmail: ['userId'], SupportPack: ['userId'],
-  CustomCommand: ['createdBy'], Achievement: ['createdBy'], SavedMessage: ['createdBy'], ScheduledMessage: ['createdBy'], InteractiveMessage: ['createdBy'],
+  CustomCommand: ['createdBy'], GuildScript: ['updatedBy'], Achievement: ['createdBy'], SavedMessage: ['createdBy'], ScheduledMessage: ['createdBy'], InteractiveMessage: ['createdBy'],
   UserPref: ['userId'], ImageModEvent: ['userId', 'decidedBy'], ImageModExample: ['addedBy'], ImageModVote: ['userId'], SpTag: ['createdBy', 'decidedBy'], SpTagVote: ['userId'], SpTagLink: ['addedBy'], AutomationRun: ['userId'], AutomationJob: ['userId'],
   Design: ['authorId'], DesignPurchase: ['userId'], DesignMedia: ['ownerId']
 };

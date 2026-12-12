@@ -104,6 +104,10 @@ module.exports = {
       return;
     }
 
+    if (require('../modules/scripts').isScriptButton(interaction)) { // a button of a message sent by the server's own code
+      try { await require('../modules/scripts').handleButton(interaction); } catch (err) { logger.error('Script button failed:', err); await tellFailed(interaction); }
+      return;
+    }
     if (require('../modules/imageLearn').isLearnButton(interaction)) { // «Верно» / «Ошибка» under a picture the AI removed
       try { await require('../modules/imageLearn').handleLearnButton(interaction); } catch (err) { logger.error('Image learning button failed:', err); await tellFailed(interaction); }
       return;

@@ -1,5 +1,44 @@
 [
  {
+  "bot": "3.70.0",
+  "panel": "3.95.0",
+  "date": "2026-12-12",
+  "botChanges": [
+   "Свой код сервера: скрипты на JavaScript в песочнице — команды, ответы на сообщения,",
+   "вход и выход участника, таймер и кнопки под сообщениями кода.",
+   "Код просит действия, бот их проверяет: ответ, сообщение в канал этого сервера,",
+   "личное сообщение участнику, роли ниже роли бота без опасных прав, реакция.",
+   "Хранилище значений для счётчиков, очков и мини-игр; переживает перезапуск.",
+   "Свои имя и аватар ответов через вебхук канала.",
+   "Лимиты одинаковые для всех: время, память, число действий и запусков в минуту."
+  ],
+  "panelChanges": [
+   "«Свои команды» → вкладка «Код»: список скриптов, редактор, примеры и справка.",
+   "Визуальные блоки: шаги «ответить», «выдать роль», «если…», счётчики и кнопки",
+   "превращаются в код; его можно посмотреть и перевести в ручной режим.",
+   "«Проверить без запуска»: код выполняется от вашего имени и показывает, что сделал бы.",
+   "Последние запуски скриптов с ошибками и данные кода с кнопкой очистки."
+  ],
+  "en": {
+   "botChanges": [
+    "Server's own code: JavaScript scripts in a sandbox — commands, replies to messages,",
+    "member join and leave, a timer and buttons under the code's messages.",
+    "The code asks for actions and the bot checks them: reply, message to a channel of",
+    "this server, DM to the member, roles below the bot without dangerous permissions.",
+    "A value store for counters, points and mini-games; survives restarts.",
+    "Own name and avatar for replies through the channel's webhook.",
+    "The same limits for everyone: time, memory, number of actions and runs per minute."
+   ],
+   "panelChanges": [
+    "«Custom commands» → «Code» tab: script list, editor, examples and reference.",
+    "Visual blocks: steps «reply», «give role», «if…», counters and buttons",
+    "become code; you can view it and switch to manual mode.",
+    "«Check without running»: the code runs as you and shows what it would do.",
+    "Recent script runs with errors, and code data with a clear button."
+   ]
+  }
+ },
+ {
   "bot": "3.69.0",
   "panel": "3.94.2",
   "date": "2026-12-11",

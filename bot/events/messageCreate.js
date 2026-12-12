@@ -68,6 +68,8 @@ module.exports = {
 
     // Custom commands v2: «!word» after the prefix, keywords anywhere (bot/modules/customCommands.js)
     try { await onCustomMessage(message, settings); } catch (err) { logger.warn(`Custom commands failed: ${err.message}`); }
+    // «Свои команды» → «Код»: the server's own JavaScript (bot/modules/scripts.js), in a sandbox
+    try { await require('../modules/scripts').onMessage(message, settings); } catch (err) { logger.warn(`Scripts failed: ${err.message}`); }
 
     // Quests: a counted message (bot/modules/quests.js)
     require('../modules/quests').progress(message.guild.id, message.author.id, 'messages', 1, { settings }).catch(() => {});

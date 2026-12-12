@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: guild.name + ' — Свой код' }) %></head>
+<body>
+  <div class="app-layout with-nav">
+    <%- include('../partials/sidebar') %>
+    <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
+      <div class="page-header">
+        <%- include('../partials/module-head') %>
+        <h1>Свой код</h1>
+        <p class="page-intro">Напишите свою функцию бота на JavaScript или соберите её из блоков: команды, мини-игры, кнопки с ролями, счётчики, приветствия, сообщения по таймеру. Код работает от имени Dark — можно дать ему своё имя и аватар. Бесплатно, одинаковые лимиты для всех серверов.</p>
+      </div>
+
+      <% const p = settings.prefix || '!';
+         const textCh = channels.filter((c) => [0, 5].includes(c.type));
+         const chName = (id) => { const c = channels.find((x) => x.id === id); return c ? '#' + c.name : 'удалённый канал'; };
+         const F = edit ? Object.assign({ name: '', trigger: 'command', key: '', channelId: '', personaName: '', personaAvatar: '', code: '', blocks: null, enabled: true }, edit) : null;
+         if (F && !F.id && tpl && !formError) { F.name = tpl.title; F.trigger = tpl.trigger; F.key = tpl.word; F.code = tpl.code; }
+         const isTimer = F && F.trigger === 'timer';
+         const mode = F && F.blocks ? 'blocks' : (F && !F.id && !tpl && !F.code && !formError ? 'blocks' : 'code'); %>
+
+      <% if (formError) { %><div class="callout callout-danger" role="alert"><%= formError %></div><% } %>
+
+      <% if (F) { %>
+      <form method="post" action="/dashboard/<%= guild.id %>/custom-code" class="card sc-form" id="scForm" data-prefix="<%= p %>">
+        <h2><%= F.id ? 'Изменить скрипт' : 'Новый скрипт' %></h2>
+        <% if (F.id) { %><input type="hidden" name="id" value="<%= F.id %>" /><% } %>
+        <input type="hidden" name="mode" value="<%= mode %>" data-sc-mode />
+        <input type="hidden" name="blocks" value="<%= F.blocks || '' %>" data-sc-blocks />
+        <div class="fld-pair">
+          <div class="fld"><label for="scName">Название</label><input type="text" id="scName" name="name" maxlength="60" required value="<%= F.name %>" placeholder="Кубик" /></div>
+          <div class="fld"><label for="scTrigger">Когда запускать</label>
+            <select id="scTrigger" name="trigger" data-sc-trigger>
+              <% Object.entries(TRIGGER_TEXT).forEach(([k, t]) => { %><option value="<%= k %>"<%= F.trigger === k ? ' selected' : '' %>><%= t %><%= k === 'command' ? ': ' + p + 'слово' : '' %></option><% }) %>
+            </select>
+          </div>
+        </div>
+        <div class="fld-pair">
+          <div class="fld" data-sc-for="command"><label for="scKey">Слова команды</label><input type="text" id="scKey" name="key" maxlength="200" value="<%= F.trigger === 'command' ? F.key || '' : '' %>" placeholder="кубик, dice" /><small class="hint">До <%= limits.WORDS %> слов через запятую, без «<%= p %>». В коде слово — <code>event.command</code>, остальное — <code>event.args</code>.</small></div>
+          <div class="fld" data-sc-for="timer"><label for="scEvery">Каждые, минут</label><input type="number" id="scEvery" name="every" min="<%= limits.TIMER_MIN %>" max="<%= limits.TIMER_MAX %>" value="<%= isTimer ? F.key || 60 : 60 %>" /><small class="hint">От <%= limits.TIMER_MIN %> минут до 7 дней.</small></div>
+          <div class="fld"><label for="scChannel" data-sc-chlabel>Канал</label>
+            <select id="scChannel" name="channelId"><option value="">— любой —</option><% textCh.forEach((c) => { %><option value="<%= c.id %>"<%= F.channelId === c.id ? ' selected' : '' %>>#<%= c.name %></option><% }) %></select>
+            <small class="hint" data-sc-chhint>Команда: где угодно. Сообщение: только в этом канале, если выбран. Вход, выход и таймер: куда писать ответ.</small>
+          </div>
+        </div>
+        <details class="sc-persona"<%= F.personaName ? ' open' : '' %>>
+          <summary>Своё имя и аватар ответов</summary>
+          <div class="fld-pair">
+            <div class="fld"><label for="scPName">Имя</label><input type="text" id="scPName" name="personaName" maxlength="80" value="<%= F.personaName || '' %>" placeholder="Помощник" /></div>
+            <div class="fld"><label for="scPAva">Аватар (ссылка https://)</label><input type="url" id="scPAva" name="personaAvatar" maxlength="500" value="<%= F.personaAvatar || '' %>" placeholder="https://…/avatar.png" /></div>
+          </div>
+          <small class="hint">Ответы придут через вебхук канала с этим именем и картинкой, с пометкой «Приложение». Боту нужно право «Управлять вебхуками»; без него ответит сам Dark.</small>
+        </details>
+
+        <div class="cv-seg sc-modes" role="group" aria-label="Как писать">
+          <button type="button" class="cv-seg-btn" data-sc-tab="blocks" aria-pressed="<%= mode === 'blocks' %>">Блоки</button>
+          <button type="button" class="cv-seg-btn" data-sc-tab="code" aria-pressed="<%= mode === 'code' %>">Код JavaScript</button>
+        </div>
+
+        <div class="sc-pane" data-sc-pane="blocks"<%= mode === 'blocks' ? '' : ' hidden' %>>
+          <p class="set-help">Шаги выполняются сверху вниз. «Если…» проверяет условие и делает вложенные шаги. В тексте работают <code>{name}</code> (имя), <code>{user}</code> (упоминание), <code>{server}</code>, <code>{members}</code>, <code>{channel}</code>, <code>{args}</code>, <code>{arg1}</code>, <code>{arg2}</code>, <code>{count}</code> (значение счётчика).</p>
+          <div class="sc-blocks" data-sc-tree data-roles="<%= JSON.stringify(roles.map((r) => ({ id: r.id, name: r.name }))) %>" data-channels="<%= JSON.stringify(textCh.map((c) => ({ id: c.id, name: c.name }))) %>"></div>
+          <details class="sc-gen"><summary>Какой код получается</summary><pre class="sc-gen-code" data-sc-gen></pre></details>
+          <button type="button" class="btn btn-secondary btn-sm" data-sc-tocode>Перевести в код</button>
+        </div>
+
+        <div class="sc-pane" data-sc-pane="code"<%= mode === 'code' ? '' : ' hidden' %>>
+          <div class="fld">
+            <label for="scTpl">Начать с примера</label>
+            <select id="scTpl" data-sc-tpl><option value="">— выберите пример —</option><% templates.forEach((t) => { %><option value="<%= t.key %>"><%= t.title %></option><% }) %></select>
+            <script type="application/json" data-sc-templates><%- JSON.stringify(templates).replace(/</g, '\\u003c') %></script>
+          </div>
+          <div class="fld">
+            <label for="scCode">Код <small class="muted" data-sc-len></small></label>
+            <textarea id="scCode" name="code" class="sc-code" spellcheck="false" autocapitalize="off" autocomplete="off" maxlength="<%= limits.CODE_CHARS %>" rows="18" placeholder="reply('Привет, ' + event.user.displayName + '!');"><%= mode === 'code' ? F.code : '' %></textarea>
+            <small class="hint">Tab — отступ. Справка по функциям — внизу страницы.</small>
+          </div>
+        </div>
+
+        <fieldset class="cc-step sc-test">
+          <legend>Проверить без запуска</legend>
+          <p class="set-help">Код выполнится в песочнице от вашего имени — бот ничего не отправит и не сохранит, а покажет, что сделал бы.</p>
+          <div class="fld-pair">
+            <div class="fld"><label for="scTType">Событие</label>
+              <select id="scTType" data-sc-ttype><option value="command">Команда</option><option value="message">Сообщение</option><option value="join">Вход</option><option value="leave">Выход</option><option value="timer">Таймер</option><option value="button">Нажатие кнопки</option></select>
+            </div>
+            <div class="fld"><label for="scTText">Текст сообщения или ID кнопки</label><input type="text" id="scTText" data-sc-ttext maxlength="2000" placeholder="<%= p %>кубик 20" /></div>
+          </div>
+          <button type="button" class="btn btn-secondary" data-sc-run>Проверить</button>
+          <div class="sc-out" data-sc-out aria-live="polite"></div>
+        </fieldset>
+
+        <div class="set-actions">
+          <button class="btn" type="submit"><%= F.id ? 'Сохранить' : 'Добавить скрипт' %></button>
+          <a class="btn btn-secondary" href="/dashboard/<%= guild.id %>/custom-code">Отмена</a>
+        </div>
+      </form>
+      <% } %>
+
+      <div class="card" id="scList">
+        <h2>Скрипты <small class="muted"><%= scripts.length %> из <%= limits.SCRIPTS %></small></h2>
+        <% if (!settings.customCommandsEnabled) { %><p class="callout callout-warn">Модуль «Свои команды» выключен — скрипты не запускаются. Включите его переключателем вверху.</p><% } %>
+        <div class="table-toolbar">
+          <% if (scripts.length < limits.SCRIPTS) { %><a class="btn tt-add" href="/dashboard/<%= guild.id %>/custom-code?edit=new#scForm">+ Новый скрипт</a><% } %>
+        </div>
+        <% if (!scripts.length) { %>
+          <div class="empty-block">
+            <%- (locals.M || global.__darkModules).badge('customCommands', 'lg') %>
+            <p>Скриптов пока нет. Соберите первый из блоков или начните с примера:</p>
+            <div class="chips"><% templates.forEach((t) => { %><a class="chip" href="/dashboard/<%= guild.id %>/custom-code?edit=new&tpl=<%= t.key %>#scForm"><%= t.title %></a><% }) %></div>
+          </div>
+        <% } else { %>
+          <div class="table-scroll"><table class="cc-table">
+            <thead><tr><th>Скрипт</th><th>Когда</th><th>Запуски</th><th></th></tr></thead>
+            <tbody>
+              <% scripts.forEach((s) => { %>
+                <tr<%= s.enabled ? '' : ' class="cc-off"' %>>
+                  <td data-label="Скрипт"><div><b><%= s.name %></b><% if (s.blocks) { %> <span class="badge badge-mute">блоки</span><% } %><% if (s.personaName) { %> <small class="muted">как «<%= s.personaName %>»</small><% } %></div></td>
+                  <td data-label="Когда"><div><span class="badge badge-mute"><%= TRIGGER_TEXT[s.trigger] %></span>
+                    <% if (s.trigger === 'command') { %><code><%= s.words.map((w) => p + w).join(', ') %></code><% } else if (s.trigger === 'timer') { %>каждые <%= s.every %> мин<% } %>
+                    <% if (s.channelId) { %><small class="muted"><%= chName(s.channelId) %></small><% } %></div></td>
+                  <td data-label="Запуски"><div><%= s.runs || 0 %><% if (s.fails) { %> · <span class="cc-run-err">ошибок <%= s.fails %></span><% } %>
+                    <% if (s.lastError) { %><br /><small class="muted mono"><%= s.lastError %></small><% } %></div></td>
+                  <td class="cc-row-act">
+                    <form method="post" action="/dashboard/<%= guild.id %>/custom-code/toggle/<%= s.id %>"><button class="btn btn-sm btn-secondary" type="submit" aria-pressed="<%= s.enabled ? 'true' : 'false' %>"><%= s.enabled ? 'Выключить' : 'Включить' %></button></form>
+                    <a class="btn btn-sm btn-secondary" href="/dashboard/<%= guild.id %>/custom-code?edit=<%= s.id %>#scForm">Изменить</a>
+                    <form method="post" action="/dashboard/<%= guild.id %>/custom-code/delete/<%= s.id %>" data-confirm="Удалить скрипт «<%= s.name %>»?"><button class="btn btn-sm btn-danger" type="submit">Удалить</button></form>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table></div>
+        <% } %>
+      </div>
+
+      <div class="card" id="scRuns">
+        <h2>Последние запуски</h2>
+        <% if (!runs.length) { %>
+          <%- include('../partials/empty-state', { icon: 'customCommands', compact: true, text: 'Скрипты ещё не запускались. Здесь будет видно, что сделал код и что не получилось.' }) %>
+        <% } else { %>
+          <div class="table-scroll"><table class="cc-runs">
+            <thead><tr><th>Когда</th><th>Скрипт</th><th>Участник</th><th>Итог</th><th>Подробности</th></tr></thead>
+            <tbody>
+              <% const OUT = { ok: ['Выполнено', 'badge-unban'], partial: ['Частично', 'badge-warn'], failed: ['Ошибка', 'badge-ban'], skipped: ['Пропущено', 'badge-mute'] };
+                 runs.forEach((r) => { const u = r.userId ? runUsers[r.userId] : null; const o = OUT[r.outcome] || OUT.ok; %>
+                <tr>
+                  <td data-label="Когда"><%= fmtDate(r.createdAt, 'num', settings) %></td>
+                  <td data-label="Скрипт"><%= r.ruleKey || '—' %></td>
+                  <td data-label="Участник"><%= u ? u.name : (r.userId || '—') %></td>
+                  <td data-label="Итог"><span class="badge <%= o[1] %>"><%= o[0] %></span></td>
+                  <td data-label="Подробности"><div class="cc-run-info">
+                    <% if (r.done.length) { %><div>сделано: <%= r.done.join(', ') %></div><% } %>
+                    <% r.errors.forEach((e) => { %><div class="cc-run-err"><%= e.action %>: <small class="mono"><%= e.detail || e.code %></small></div><% }) %>
+                  </div></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table></div>
+        <% } %>
+      </div>
+
+      <div class="card" id="scStore">
+        <h2>Данные кода</h2>
+        <p class="set-help">То, что скрипты сохранили через <code>store</code>: <%= storeInfo.keys %> из <%= limits.STORE_KEYS %> ключей, <%= Math.ceil(storeInfo.bytes / 1000) %> из <%= limits.STORE_BYTES / 1000 %> КБ. Общие для всех скриптов сервера.</p>
+        <% if (storeInfo.keys) { %><form method="post" action="/dashboard/<%= guild.id %>/custom-code/store/clear" data-confirm="Стереть все данные скриптов? Счётчики и сохранённые значения обнулятся."><button class="btn btn-sm btn-danger" type="submit">Стереть данные</button></form><% } %>
+      </div>
+
+      <div class="card sc-docs" id="scDocs">
+        <h2>Справка</h2>
+        <details open><summary>Что видит код: <code>event</code></summary>
+          <ul>
+            <li><code>event.type</code> — <code>command</code>, <code>message</code>, <code>join</code>, <code>leave</code>, <code>timer</code> или <code>button</code></li>
+            <li><code>event.user</code> — <code>id</code>, <code>name</code>, <code>displayName</code>, <code>avatar</code>, <code>roles</code> (список ID), <code>permissions</code>, <code>joinedAt</code>; у таймера — <code>null</code></li>
+            <li><code>event.guild</code> — <code>id</code>, <code>name</code>, <code>memberCount</code>, <code>ownerId</code>; <code>event.channel</code> — <code>id</code>, <code>name</code></li>
+            <li><code>event.message</code> — <code>content</code>, <code>mentions.users</code> / <code>roles</code> / <code>channels</code> (списки ID), <code>attachments</code> (сколько файлов)</li>
+            <li><code>event.command</code> и <code>event.args</code> — слово команды и слова после него; <code>event.button.id</code> — какая кнопка нажата</li>
+          </ul>
+        </details>
+        <details><summary>Что код может сделать</summary>
+          <ul>
+            <li><code>reply(сообщение)</code> — ответить там, где случилось событие (у кнопки — ответ на нажатие, <code>ephemeral: true</code> — виден только нажавшему)</li>
+            <li><code>send(ID канала, сообщение)</code> — написать в другой канал этого сервера; <code>dm(сообщение)</code> — в личные сообщения участнику события</li>
+            <li><code>addRole(ID роли)</code>, <code>removeRole(ID роли, ID участника?)</code> — только роли ниже роли бота и без опасных прав</li>
+            <li><code>react('👍')</code>, <code>deleteMessage()</code> — реакция на сообщение-команду, удалить его</li>
+            <li><code>store.get(ключ, запасное)</code>, <code>store.set(ключ, значение)</code>, <code>store.add(ключ, число)</code>, <code>store.has</code>, <code>store.delete</code>, <code>store.keys(начало)</code> — данные, которые переживают перезапуск</li>
+            <li><code>random(от, до)</code>, <code>pick(список)</code>, <code>log(...)</code> — для проверки, видно в «Проверить»</li>
+            <li><code>return</code> — закончить раньше</li>
+          </ul>
+          <p class="set-help">Сообщение — строка или объект: <code>{ content, embed: { title, description, color: '#9a93ff', fields, image, thumbnail, footer }, buttons: [{ label, id, style: 'primary' | 'success' | 'danger' }, { label, url }] }</code>. Нажатие кнопки снова запускает этот же скрипт с <code>event.type === 'button'</code>.</p>
+        </details>
+        <details><summary>Лимиты (одинаковые для всех)</summary>
+          <ul>
+            <li><%= limits.SCRIPTS %> скриптов на сервер, до <%= limits.CODE_CHARS %> знаков кода</li>
+            <li>Запуск — до <%= limits.MS %> мс и <%= limits.MEMORY_MB %> МБ памяти; до <%= limits.EFFECTS %> действий и <%= limits.MESSAGES %> сообщений</li>
+            <li>До <%= limits.RUNS_PER_MIN %> запусков в минуту на сервер; один участник — не чаще раза в <%= limits.COOLDOWN_MS / 1000 %> с на скрипт</li>
+            <li>Данные: <%= limits.STORE_KEYS %> ключей, <%= limits.STORE_BYTES / 1000 %> КБ, значение до <%= limits.VALUE_BYTES / 1000 %> КБ</li>
+            <li>Нет доступа к интернету, файлам и таймерам; упоминания @everyone, @here и ролей не пингуют</li>
+          </ul>
+        </details>
+      </div>
+    </main>
+  </div>
+  <script src="/js/script-blocks.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script>
+  <script src="/js/script-editor.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script>
+</body>
+</html>
