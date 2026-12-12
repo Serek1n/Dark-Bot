@@ -54,10 +54,10 @@
                 <span class="ach-actions">
                   <a class="btn btn-secondary" href="<%= g %>/achievements/card/<%= a.key %>.png" target="_blank" rel="noopener">Карточка</a>
                   <% if (a.builtin) { %>
-                    <form method="post" action="<%= g %>/achievements/builtin" data-no-guard><input type="hidden" name="key" value="<%= a.key %>" /><input type="hidden" name="back" value="<%= back %>" /><input type="hidden" name="on" value="<%= a.enabled ? '0' : '1' %>" /><button class="btn <%= a.enabled ? 'btn-secondary' : '' %>" type="submit"><%= a.enabled ? 'Выключить' : 'Включить' %></button></form>
+                    <form class="form-stack" method="post" action="<%= g %>/achievements/builtin" data-no-guard><input type="hidden" name="key" value="<%= a.key %>" /><input type="hidden" name="back" value="<%= back %>" /><input type="hidden" name="on" value="<%= a.enabled ? '0' : '1' %>" /><button class="btn <%= a.enabled ? 'btn-secondary' : '' %>" type="submit"><%= a.enabled ? 'Выключить' : 'Включить' %></button></form>
                   <% } else { %>
                     <a class="btn btn-secondary" href="<%= g %>/achievements-edit?id=<%= a.id %>">Изменить</a>
-                    <form method="post" action="<%= g %>/achievements/<%= a.id %>/delete" data-no-guard data-confirm="Удалить достижение? У участников, которые его открыли, оно тоже исчезнет." data-confirm-ok="Удалить"><button class="btn btn-danger" type="submit">Удалить</button></form>
+                    <form class="form-stack" method="post" action="<%= g %>/achievements/<%= a.id %>/delete" data-no-guard data-confirm="Удалить достижение? У участников, которые его открыли, оно тоже исчезнет." data-confirm-ok="Удалить"><button class="btn btn-danger" type="submit">Удалить</button></form>
                   <% } %>
                 </span>
               </div>

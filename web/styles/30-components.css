@@ -6,7 +6,6 @@
 @media (max-width: 760px) {
   .app-layout { flex-direction: column; }
 
-  .rl { display: none; }
   .nl { opacity: 1; }
   .nl small { display: none; }
   .fld-pair { grid-template-columns: 1fr; }
@@ -104,7 +103,7 @@ input:hover, select:hover, textarea:hover { border-color: var(--fog-dim); }
   position: fixed;
   right: 24px;
   bottom: 24px;
-  z-index: 50;
+  z-index: 95;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -116,13 +115,12 @@ input:hover, select:hover, textarea:hover { border-color: var(--fog-dim); }
   border-radius: var(--r-control);
   font-size: var(--fs-14);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-  animation: toast-in 0.25s ease-out, toast-out 0.3s ease-in 3.2s forwards;
+  animation: toast-in 0.25s ease-out; /* it leaves by its own timer (js/ui-modal.js): an error stays long enough to read */
 }
 .toast.error { border-left-color: var(--danger); }
 .toast svg { color: var(--success); flex-shrink: 0; }
 .toast.error svg { color: var(--danger); }
 @keyframes toast-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-@keyframes toast-out { to { opacity: 0; transform: translateY(6px); visibility: hidden; } }
 
 /* ============================================================
    Overview: status of features
@@ -213,7 +211,6 @@ td { vertical-align: middle; word-break: break-word; }
 .table-scroll { overflow-x: auto; }
 
 @media (max-width: 760px) {
-  .stat-row { grid-template-columns: repeat(2, 1fr); }
   .lb-row { grid-template-columns: 30px minmax(0, 1fr) 64px; }
   .lb-xp { display: none; }
   .toast { left: 16px; right: 16px; bottom: 16px; }
@@ -270,7 +267,8 @@ p.legal-links { display: flex; gap: 10px; justify-content: center; flex-wrap: wr
 
 /* notices after an action, over the page (partials/flash.ejs, window.flashToast): a stack in the corner, newest last,
    at most three at once (js/ui-modal.js keeps the rest in a queue) */
-.toast-stack { position: fixed; right: 24px; bottom: 24px; z-index: 50; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+/* above the save bar (60) and the select lists (90), below the search (1000) and the confirmation (1100) */
+.toast-stack { position: fixed; right: 24px; bottom: 24px; z-index: 95; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
 .toast-stack > .toast { position: static; pointer-events: auto; }
 .toast.flash { max-width: min(460px, calc(100vw - 32px)); padding-right: 8px; }
 .toast.flash span { flex: 1; min-width: 0; line-height: 1.4; }
@@ -278,13 +276,16 @@ p.legal-links { display: flex; gap: 10px; justify-content: center; flex-wrap: wr
 .toast-x:hover, .toast-x:focus-visible { background: var(--ember-tint); color: var(--paper); }
 .toast.flash.leaving { opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .2s; }
 @media (max-width: 640px) { .toast-stack { left: 16px; right: 16px; bottom: 16px; align-items: stretch; } .toast.flash { max-width: none; } }
+/* the save bar is open: notices stand above it, not under it (its height comes from js/panel.js) */
+body.has-save-bar .toast-stack { bottom: calc(20px + var(--save-bar-h, 72px) + 12px); }
+@media (max-width: 760px) { body.has-save-bar .toast-stack { bottom: calc(var(--save-bar-h, 140px) + 12px); } }
 
 /* Dropdowns (ui-select.js fancySelect): a button with the chosen value and a popover list */
 .fs { position: relative; display: block; width: 100%; }
 .fs.fs-inline { display: inline-block; width: auto; vertical-align: middle; }
 .fs[hidden] { display: none; }
 select.fs-native { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; margin: 0; }
-.fs-btn { display: flex; align-items: center; gap: 10px; width: 100%; min-height: var(--h-control); padding: 8px 12px 8px 14px; border-radius: var(--r-control); border: 1px solid var(--field-border); background: var(--ink); color: var(--paper); font: inherit; font-size: var(--fs-15); text-align: left; cursor: pointer; transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease; }
+.fs-btn { display: flex; align-items: center; gap: 10px; width: 100%; min-height: var(--h-control); padding: 8px 12px 8px 14px; border-radius: var(--r-control); border: 1px solid var(--field-border); background: var(--bg-input); color: var(--paper); font: inherit; font-size: var(--fs-15); text-align: left; cursor: pointer; transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease; }
 .fs-btn:hover { border-color: var(--fog-dim); }
 .fs-btn:focus-visible, .fs.open .fs-btn { outline: none; border-color: var(--ember); box-shadow: var(--focus-ring); }
 .fs-btn:disabled { opacity: .55; cursor: not-allowed; }
@@ -303,14 +304,16 @@ select.fs-native { position: absolute; inset: 0; width: 100%; height: 100%; opac
 .fs-opt.sel::after { content: ''; position: absolute; right: 12px; top: 50%; width: 10px; height: 5px; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-70%) rotate(-45deg); }
 .fs-opt.off { color: var(--fog-dim); cursor: not-allowed; }
 .fs-opt[hidden], .fs-group[hidden], .fs-nothing[hidden] { display: none; }
+/* a finger needs a taller target than a mouse pointer */
+@media (pointer: coarse) { .fs-opt { min-height: 44px; display: flex; align-items: center; } .fs-btn { min-height: 44px; } }
 .fs-group { padding: 10px 12px 4px; font-size: var(--fs-11); font-weight: 600; color: var(--fog-dim); }
 .fs-nothing { padding: 12px; color: var(--fog-dim); font-size: var(--fs-14); text-align: center; }
 /* native lists that stay (phones, tablets): the same look when closed */
 @media (pointer: coarse) {
-  .content select { background-color: var(--ink); border-radius: var(--r-10); }
+  .content select { background-color: var(--bg-input); border-radius: var(--r-10); }
 }
 @media (prefers-reduced-motion: reduce) { .fs-pop { animation: none; } .fs-chev { transition: none; } }
-.fs-search input { background: var(--ink); border: 1px solid var(--hairline); }
+.fs-search input { background: var(--bg-input); border: 1px solid var(--hairline); }
 .fs-search input:focus { border-color: var(--ember); box-shadow: none; }
 
 /* confirmation window (ui-modal.js: darkConfirm) */

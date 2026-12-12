@@ -30,7 +30,7 @@
         <% }) %>
       </nav>
 
-      <form method="post" action="<%= g %>/setup" class="card set-section" data-no-guard data-confirm="Применить профиль «<%= PROFILES[profile].title %>»? Уже настроенное не изменится." data-confirm-soft data-confirm-ok="Применить">
+      <form method="post" action="<%= g %>/setup" class="form-stack card set-section" data-no-guard data-confirm="Применить профиль «<%= PROFILES[profile].title %>»? Уже настроенное не изменится." data-confirm-soft data-confirm-ok="Применить">
         <h2><%= PROFILES[profile].title %>: что будет сделано</h2>
         <input type="hidden" name="profile" value="<%= profile %>" />
         <% Object.entries(GROUP).forEach(([gk, title]) => { const list = items.filter((i) => i.group === gk); if (!list.length) return; %>

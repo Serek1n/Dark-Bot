@@ -18,7 +18,7 @@
         <% if (!counters.length) { %>
           <%- include('../partials/empty-state', { text: 'Счётчиков пока нет. Выберите готовый ниже или напишите свой текст.', compact: true }) %>
         <% } else { %>
-          <form method="post" action="<%= g %>/server-stats/save" id="ss-save">
+          <form class="form-stack" method="post" action="<%= g %>/server-stats/save" id="ss-save">
             <div class="ss-list">
               <% counters.forEach((c) => { %>
                 <div class="ss-row">
@@ -42,13 +42,13 @@
                   <% categories.forEach((c) => { %><option value="<%= c.id %>" <%= cfg.categoryId === c.id ? 'selected' : '' %>><%= c.name %></option><% }) %>
                 </select>
               </div>
-              <button class="btn" type="submit">Сохранить</button>
+              <button class="btn" type="submit" data-save>Сохранить</button>
             </div>
           </form>
           <% counters.forEach((c) => { %>
-            <form method="post" action="<%= g %>/server-stats/remove" id="ss-rm-<%= c.channelId %>" class="ss-rm" data-confirm="Убрать счётчик и удалить его канал?"><input type="hidden" name="channelId" value="<%= c.channelId %>" /><input type="hidden" name="deleteChannel" value="1" /></form>
+            <form method="post" action="<%= g %>/server-stats/remove" id="ss-rm-<%= c.channelId %>" class="form-stack ss-rm" data-confirm="Убрать счётчик и удалить его канал?"><input type="hidden" name="channelId" value="<%= c.channelId %>" /><input type="hidden" name="deleteChannel" value="1" /></form>
           <% }) %>
-          <form method="post" action="<%= g %>/server-stats/refresh" class="ss-refresh"><button class="btn btn-secondary" type="submit">Обновить названия сейчас</button><span class="hint">Discord разрешает переименовать канал два раза за 10 минут, поэтому бот обновляет каждый счётчик не чаще раза в 10 минут — и только если число изменилось.</span></form>
+          <form method="post" action="<%= g %>/server-stats/refresh" class="form-stack ss-refresh"><button class="btn btn-secondary" type="submit">Обновить названия сейчас</button><span class="hint">Discord разрешает переименовать канал два раза за 10 минут, поэтому бот обновляет каждый счётчик не чаще раза в 10 минут — и только если число изменилось.</span></form>
         <% } %>
       </div>
 
@@ -58,14 +58,14 @@
         <p class="hint mt-0">Готовые — в один клик. Числа ниже — как они выглядят на вашем сервере прямо сейчас.</p>
         <div class="ss-presets">
           <% S.VARS.filter((x) => x[2]).forEach(([k, d, preset]) => { %>
-            <form method="post" action="<%= g %>/server-stats/create">
+            <form class="form-stack" method="post" action="<%= g %>/server-stats/create">
               <input type="hidden" name="template" value="<%= preset %>" />
               <button class="ss-preset" type="submit"<%= full || !live ? ' disabled' : '' %>><b><%= sample(preset) %></b><small><%= d %></small></button>
             </form>
           <% }) %>
         </div>
 
-        <form method="post" action="<%= g %>/server-stats/create" class="ss-own">
+        <form method="post" action="<%= g %>/server-stats/create" class="form-stack ss-own">
           <h3>Свой текст</h3>
           <div class="ss-own-grid">
             <div class="fld">

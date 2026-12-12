@@ -24,7 +24,7 @@
            <td><input class="w-120" type="number" name="ladder_<%= i %>_minutes" value="<%= st.minutes %>" min="0" max="5256000" aria-label="Срок ступени, минут" /></td>
            <td><input type="text" name="ladder_<%= i %>_reason" value="<%= st.reason || '' %>" maxlength="200" placeholder="Необязательно" aria-label="Причина ступени" /></td>
          </tr><% }; %>
-      <form method="post" action="<%= g %>/moderation/modcfg" class="card set-section" id="steps">
+      <form method="post" action="<%= g %>/moderation/modcfg" class="form-stack card set-section" id="steps">
         <h2>Лестница наказаний</h2>
         <p class="set-lead">Ступени срабатывают по числу действующих предупреждений или по сумме их баллов. Пока лестница пуста, работают простые пороги ниже.</p>
         <div class="preset-row" data-preset-scope="mod_auto" data-preset-lists="ladder"><span class="muted">Свои пресеты лестницы:</span></div>
@@ -56,9 +56,9 @@
           <template data-cv-template><% step({ at: '', action: 'timeout', minutes: 60, roleId: null, punishRoleId: '', reason: '' }, '__i__') %></template>
         </div>
         <p class="hint cv-edit-hint">До 50 ступеней. Срок 0: мут ролью, карантин и роль наказания — до снятия, бан — навсегда. Тайм-аут — не дольше 40320 минут (28 дней). «Роль наказания» — одна из ролей на вкладке «Настройки» со своими запретами; «Роль Discord» нужна для временной роли.</p>
-        <div class="set-actions"><button class="btn" type="submit">Сохранить лестницу</button></div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить лестницу</button></div>
       </form>
-      <form method="post" action="<%= g %>/moderation/auto" class="plain">
+      <form method="post" action="<%= g %>/moderation/auto" class="form-stack plain">
         <div class="card" id="ladder">
           <h2>Простые пороги<span class="sub">Работают, пока лестница выше пуста</span></h2>
           <div class="preset-row"><span class="muted">Пресет:</span><button type="button" class="btn btn-secondary btn-sm" data-preset="{&quot;thrCount&quot;:[3,5,7],&quot;thrAction&quot;:[&quot;mute&quot;,&quot;mute&quot;,&quot;ban&quot;],&quot;thrMinutes&quot;:[60,1440,0]}" data-preset-name="Мягкий">Мягкий: 3 → мут, 5 → мут на сутки, 7 → бан</button><button type="button" class="btn btn-secondary btn-sm" data-preset="{&quot;thrCount&quot;:[2,3,4,5],&quot;thrAction&quot;:[&quot;mute&quot;,&quot;mute&quot;,&quot;kick&quot;,&quot;ban&quot;],&quot;thrMinutes&quot;:[60,1440,0,0]}" data-preset-name="Строгий">Строгий: 2 → мут, 3 → сутки, 4 → кик, 5 → бан</button></div>
@@ -100,7 +100,7 @@
               <span class="rule-ctl"><input type="number" name="modWarnExpireDays" aria-label="Предупреждения сгорают через, дней" value="<%= settings.modWarnExpireDays || 0 %>" min="0" max="365" /><span class="unit">дней</span></span>
             </div>
           </div>
-          <button class="btn" type="submit">Сохранить</button>
+          <button class="btn" type="submit" data-save>Сохранить</button>
         </div>
       </form>
       <div class="card">

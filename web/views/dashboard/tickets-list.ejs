@@ -20,7 +20,7 @@
       </div>
       <% if (!botOnline) { %><div class="callout">Бот сейчас не в сети: закрыть обращение из панели можно, когда он запустится.</div><% } %>
       <div class="card">
-        <form method="get" class="table-toolbar">
+        <form method="get" class="form-stack table-toolbar">
           <input type="search" name="q" class="tt-search" value="<%= q %>" placeholder="ID участника" aria-label="Найти по ID участника" />
           <input type="hidden" name="status" value="<%= status %>" />
           <span class="chips" aria-label="Какие обращения показать"><% Object.entries(ST).forEach(([k, t]) => { %><a href="?status=<%= k %><%= q ? '&q=' + encodeURIComponent(q) : '' %>" class="chip <%= k === status ? 'active' : '' %>"<%- k === status ? ' aria-current="page"' : '' %>><%= t %></a><% }) %></span>
@@ -40,7 +40,7 @@
                   <td><% if (t.status === 'open') { %><span class="gw-state">Открыто</span> <small class="muted">активность <%= when(t.lastActivityAt) %></small><% } else { %>Закрыто <%= when(t.closedAt) %><% if (t.closedBy) { %> · <%= name(t.closedBy) %><% } else { %> · бот<% } %><% if (t.closeReason) { %><small class="muted d-block"><%= t.closeReason %></small><% } %><% if (t.rating) { %> <span title="Оценка автора"><%= '★'.repeat(t.rating) %></span><% } %><% } %></td>
                   <td class="row-act">
                     <% if (t.status === 'open') { %>
-                      <form method="post" action="<%= g %>/tickets/<%= t.id %>/close" data-no-guard data-confirm="Закрыть обращение #<%= String(t.number).padStart(4, '0') %>? Канал удалится." data-confirm-ok="Закрыть"><button class="btn btn-sm btn-secondary" type="submit"<%= botOnline ? '' : ' disabled' %>>Закрыть</button></form>
+                      <form class="form-stack" method="post" action="<%= g %>/tickets/<%= t.id %>/close" data-no-guard data-confirm="Закрыть обращение #<%= String(t.number).padStart(4, '0') %>? Канал удалится." data-confirm-ok="Закрыть"><button class="btn btn-sm btn-secondary" type="submit"<%= botOnline ? '' : ' disabled' %>>Закрыть</button></form>
                     <% } else if (t.get('tlen')) { %>
                       <a class="btn btn-sm btn-secondary" href="<%= g %>/tickets/<%= t.id %>/transcript" target="_blank" rel="noopener">Переписка</a>
                     <% } else { %><span class="muted">без переписки</span><% } %>

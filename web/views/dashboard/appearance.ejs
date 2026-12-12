@@ -209,7 +209,7 @@
             <li>
               <img src="/designs/<%= g.id %>/preview/profile.png" alt="" width="900" height="360" loading="lazy" />
               <span><b><%= g.title %></b><small class="muted"><%= g.official ? 'от Dark' : 'из галереи' %></small></span>
-              <form method="post" action="/dashboard/<%= guild.id %>/appearance/design">
+              <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/appearance/design">
                 <input type="hidden" name="designId" value="<%= g.id %>" />
                 <button class="btn btn-secondary" type="submit">Применить</button>
               </form>
@@ -218,7 +218,7 @@
         </ul>
       </section>
 <% } %>
-      <form method="post" class="look-form" data-look-form data-base="<%= base %>" data-themes="<%= themesJson %>">
+      <form method="post" class="form-stack look-form" data-look-form data-base="<%= base %>" data-themes="<%= themesJson %>">
 <% if (tab === 'appearance') { %>
         <div class="look-studio">
           <div class="look-studio-main">

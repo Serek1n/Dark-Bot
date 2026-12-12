@@ -17,18 +17,19 @@
 .dcp-jsonmsg { font-size: var(--fs-13); color: var(--fog); }
 
 /* the four themes */
-.dcp { --d-bg: #313338; --d-surface: #2b2d31; --d-embed: #2b2d31; --d-deep: #1e1f22; --d-text: #dbdee1; --d-head: #f2f3f5; --d-muted: #949ba4; --d-line: #4e5058;
-  --d-hover: #3f4147; --d-link: #00a8fc; --d-mention: #c9cdfb; --d-mention-bg: rgba(88, 101, 242, .3); --d-code: #1e1f22; --d-border: rgba(255,255,255,.06);
-  --d-btn2: #4e5058; --d-btn2-text: #fff; --d-select: #1e1f22; --d-hl: rgba(240, 177, 50, .08); --d-hl-bar: #f0b132; --d-blurple: #5865f2;
+/* the default (Discord's «ash») and «light» take the shared --dc-* / --dcl-* tokens of 00-tokens.css */
+.dcp { --d-bg: var(--dc-bg); --d-surface: var(--dc-surface); --d-embed: var(--dc-surface); --d-deep: var(--dc-deep); --d-text: var(--dc-text); --d-head: var(--dc-heading); --d-muted: var(--dc-muted); --d-line: var(--dc-line);
+  --d-hover: var(--dc-hover); --d-link: var(--dc-link); --d-mention: var(--dc-mention); --d-mention-bg: var(--dc-mention-bg); --d-code: var(--dc-deep); --d-border: rgba(255,255,255,.06);
+  --d-btn2: var(--dc-line); --d-btn2-text: #fff; --d-select: var(--dc-deep); --d-hl: rgba(240, 177, 50, .08); --d-hl-bar: #f0b132; --d-blurple: var(--dc-blurple);
   border-radius: var(--r-12); background: var(--d-bg); color: var(--d-text); border: 1px solid var(--hairline); overflow: hidden;
   font-family: "gg sans", "Noto Sans", "Helvetica Neue", Arial, sans-serif; font-size: var(--fs-16); line-height: 1.375; }
 .dcp[data-dcp-theme="dark"] { --d-bg: #1a1a1e; --d-surface: #242429; --d-embed: #242429; --d-deep: #121214; --d-text: #dfe0e2; --d-head: #fbfbfb; --d-muted: #94959c;
   --d-line: #3f4048; --d-hover: #2c2c32; --d-code: #121214; --d-btn2: #3f4048; --d-select: #121214; }
 .dcp[data-dcp-theme="onyx"] { --d-bg: #000; --d-surface: #111114; --d-embed: #141417; --d-deep: #0a0a0c; --d-text: #dcdde0; --d-head: #fff; --d-muted: #8d8e95;
   --d-line: #2d2e33; --d-hover: #1a1a1d; --d-code: #0a0a0c; --d-btn2: #2d2e33; --d-select: #0a0a0c; --d-border: rgba(255,255,255,.08); }
-.dcp[data-dcp-theme="light"] { --d-bg: #fff; --d-surface: #f2f3f5; --d-embed: #f2f3f5; --d-deep: #e3e5e8; --d-text: #313338; --d-head: #060607; --d-muted: #5c5e66;
-  --d-line: #d4d7dc; --d-hover: #ebedef; --d-link: #0068e0; --d-mention: #505cdc; --d-mention-bg: rgba(88, 101, 242, .15); --d-code: #f2f3f5; --d-border: rgba(0,0,0,.08);
-  --d-btn2: #6d6f78; --d-btn2-text: #fff; --d-select: #fff; --d-hl: rgba(240, 177, 50, .14); }
+.dcp[data-dcp-theme="light"] { --d-bg: var(--dcl-bg); --d-surface: var(--dcl-surface); --d-embed: var(--dcl-surface); --d-deep: var(--dcl-deep); --d-text: var(--dcl-text); --d-head: var(--dcl-heading); --d-muted: var(--dcl-muted);
+  --d-line: #d4d7dc; --d-hover: #ebedef; --d-link: #0068e0; --d-mention: var(--dcl-mention); --d-mention-bg: rgba(88, 101, 242, .15); --d-code: var(--dcl-surface); --d-border: rgba(0,0,0,.08);
+  --d-btn2: var(--dcl-line); --d-btn2-text: #fff; --d-select: #fff; --d-hl: rgba(240, 177, 50, .14); }
 .dcp-screen { padding: 14px 0 16px; }
 .dcp[data-device="mobile"] { max-width: 390px; margin-inline: auto; font-size: var(--fs-15); }
 .dcp[data-device="mobile"] .dcp-screen { padding: 12px 0 14px; }
@@ -50,7 +51,7 @@
 .dcp-body { flex: 1; min-width: 0; }
 .dcp-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .dcp-name { color: var(--d-head); font-weight: 500; }
-.dcp-app { display: inline-flex; align-items: center; gap: 2px; height: 15px; padding: 0 4px; border-radius: var(--r-4); background: var(--d-blurple); color: #fff; font-size: var(--fs-11); font-weight: 600; letter-spacing: .02em; }
+.dcp-app { display: inline-flex; align-items: center; gap: 2px; min-height: 15px; line-height: 1.25; padding: 0 4px; border-radius: var(--r-4); background: var(--d-blurple); color: #fff; font-size: var(--fs-11); font-weight: 600; letter-spacing: .02em; }
 .dcp-when { font-size: var(--fs-12); color: var(--d-muted); }
 .dcp-edited { margin-left: 4px; font-size: var(--fs-11); color: var(--d-muted); }
 .dcp-eph { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: var(--fs-12); color: var(--d-muted); }
@@ -117,7 +118,7 @@ ul.dcp-list.d1 { list-style: disc; } ul.dcp-list.d2 { list-style: circle; } ul.d
 .dcp-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 2px 16px; border-radius: var(--r-8); font-size: var(--fs-14); font-weight: 500; color: #fff; background: var(--d-btn2); }
 .dcp-btn.primary { background: var(--d-blurple); }
 .dcp-btn.success { background: #248046; }
-.dcp-btn.danger { background: #da373c; }
+.dcp-btn.danger { background: var(--dc-danger); }
 .dcp-btn.secondary, .dcp-btn.link { background: var(--d-btn2); color: var(--d-btn2-text); }
 .dcp-btn.premium { background: linear-gradient(90deg, #5865f2, #9b59b6); }
 .dcp-btn.off { opacity: .5; cursor: not-allowed; }
@@ -176,9 +177,9 @@ img.dcp-bemoji { width: 18px; height: 18px; }
 .dcp-pop .dcp-pc { flex-direction: row; align-items: center; gap: 6px; }
 .dcp-p2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .dcp-pv:empty { display: none; }
-.dcp-pv { padding: 6px 8px; border-radius: var(--r-8); background: #2b2d31; color: #dbdee1; }
-.dcp-pv .dcp-code { margin: 0; max-width: none; background: #1e1f22; color: #dbdee1; border: 0; }
-.dcp-pv .dcp-time { background: #3f4147; padding: 0 3px; border-radius: var(--r-4); }
+.dcp-pv { padding: 6px 8px; border-radius: var(--r-8); background: var(--dc-surface); color: var(--dc-text); }
+.dcp-pv .dcp-code { margin: 0; max-width: none; background: var(--dc-deep); color: var(--dc-text); border: 0; }
+.dcp-pv .dcp-time { background: var(--dc-hover); padding: 0 3px; border-radius: var(--r-4); }
 .dcp-plist { max-height: 260px; overflow: auto; display: flex; flex-direction: column; gap: 2px; }
 .dcp-pgroup { margin-top: 6px; font-size: var(--fs-12); font-weight: 600; color: var(--fog-dim); }
 .dcp-pi { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 0; border-radius: var(--r-6); background: none; color: var(--paper); font: inherit; font-size: var(--fs-13); text-align: left; cursor: pointer; }
@@ -195,7 +196,7 @@ img.dcp-bemoji { width: 18px; height: 18px; }
 /* On a phone the preview takes the whole width of its card (edge to edge), as the chat does in the Discord app: with the
    card's padding around it the lines broke earlier than they will in Discord. */
 @media (max-width: 640px) {
-  .card .dcp-stage { margin-inline: -22px; }
+  .card .dcp-stage { margin-inline: -16px; } /* the card's own padding on a phone (30-components.css, 99-layout.css): no sideways scroll */
   .card .dcp-stage .dcp { border-radius: 0; border-inline-width: 0; }
   .card .dcp[data-device="mobile"] { max-width: none; }
 }
@@ -205,17 +206,17 @@ img.dcp-bemoji { width: 18px; height: 18px; }
 .dcp-ablocks, .dcp-apieces, .dcp-aadd, .dcp-aacts { display: flex; flex-wrap: wrap; gap: 6px; }
 .dcp-ablocks button { padding: 4px 10px; border: 1px solid var(--hairline); border-radius: var(--r-pill); background: none; color: var(--fog); font: inherit; font-size: var(--fs-12); cursor: pointer; }
 .dcp-ablocks button[aria-pressed="true"] { border-color: var(--ember); background: var(--ember-tint); color: var(--paper); }
-.dcp-apieces { padding: 6px; border-radius: var(--r-8); background: #1e1f22; min-height: 40px; }
+.dcp-apieces { padding: 6px; border-radius: var(--r-8); background: var(--dc-deep); min-height: 40px; }
 .dcp-apiece { display: inline-flex; align-items: stretch; border-radius: var(--r-6); box-shadow: 0 0 0 1px rgba(255,255,255,.12); overflow: hidden; }
 .dcp-apiece.on { box-shadow: 0 0 0 2px var(--ember); }
-.dcp-apiece button { padding: 3px 8px; border: 0; background: none; color: #dbdee1; font-family: var(--font-mono); font-size: var(--fs-13); cursor: pointer; white-space: pre; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
-.dcp-apiece .x { padding: 0 7px; background: rgba(255,255,255,.06); color: #949ba4; font-family: inherit; }
-.dcp-apiece .x:hover { color: #fff; }
+.dcp-apiece button { padding: 3px 8px; border: 0; background: none; color: var(--dc-text); font-family: var(--font-mono); font-size: var(--fs-13); cursor: pointer; white-space: pre; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.dcp-apiece .x { padding: 0 7px; background: rgba(255,255,255,.06); color: var(--dc-muted); font-family: inherit; }
+.dcp-apiece .x:hover { color: var(--dc-heading); }
 .dcp-pop textarea[data-a-text] { min-height: 0; margin: 0; resize: vertical; font-family: var(--font-mono); }
 .dcp-arow { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 8px; font-size: var(--fs-13); color: var(--fog); }
 .dcp-sws { display: flex; flex-wrap: wrap; gap: 5px; }
 .dcp-sw { width: 26px; height: 26px; padding: 0; border: 1px solid rgba(255,255,255,.18); border-radius: var(--r-6); background: var(--sw); cursor: pointer; }
-.dcp-sw.none { background: linear-gradient(135deg, transparent 45%, var(--danger) 45% 55%, transparent 55%), #2b2d31; }
+.dcp-sw.none { background: linear-gradient(135deg, transparent 45%, var(--danger) 45% 55%, transparent 55%), var(--dc-surface); }
 .dcp-sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--panel-raised), 0 0 0 4px var(--ember); }
 .dcp-tg { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border: 1px solid var(--hairline); border-radius: var(--r-pill); background: none; color: var(--fog); font: inherit; font-size: var(--fs-12); cursor: pointer; }
 .dcp-tg[aria-pressed="true"] { border-color: var(--ember); background: var(--ember-tint); color: var(--paper); }

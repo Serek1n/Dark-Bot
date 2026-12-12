@@ -12,7 +12,7 @@
     var parts = String(list || '').split(',');
     if (parts.indexOf('gone') >= 0) return 'Канал не найден — возможно, его удалили. Настройка не изменена';
     var need = parts.map(function (k) { return names[k]; }).filter(Boolean).map(function (n) { return '«' + n + '»'; });
-    return 'Бот не сможет работать в этом канале: не хватает прав ' + need.join(', ') + '. Выдайте их боту в настройках канала — канал не сохранён';
+    return window.darkFmt('Бот не сможет работать в этом канале: не хватает прав {0}. Выдайте их боту в настройках канала — канал не сохранён', need.join(', '));
   }
   var kinds = {
     saved: ['Изменения сохранены', false],
@@ -103,7 +103,7 @@
     msgnoright: ['Для вебхука нужно право «Управлять вебхуками»', true],
     whfail: [reasons[params.get('reason')] || 'Не удалось выполнить действие', true],
     reset: ['Стандартные значения восстановлены', false],
-    fixed: [(function (v) { var m = /^(\d+)-(\d+)$/.exec(v || ''); return m ? 'Права проставлены в каналах: ' + m[1] + (m[2] !== '0' ? ', не удалось: ' + m[2] : '') : 'Права проставлены'; })(params.get('fixed')), false],
+    fixed: [(function (v) { var m = /^(\d+)-(\d+)$/.exec(v || ''); return m ? (m[2] !== '0' ? window.darkFmt('Права проставлены в каналах: {0}, не удалось: {1}', m[1], m[2]) : window.darkFmt('Права проставлены в каналах: {0}', m[1])) : 'Права проставлены'; })(params.get('fixed')), false],
     logfail: ['Не удалось создать темы. Проверьте права бота в этом форуме', true]
   };
   // one notice at a time, through the panel's own toast (js/ui-modal.js: an icon, a cross, no overlap)
@@ -141,7 +141,7 @@ document.addEventListener('DOMContentLoaded', function () {
   });
   // Every edited form is remembered: saving one block must not silently drop changes made in another.
   var dirty = [], submitting = false;
-  function mark(f) { if (dirty.indexOf(f) < 0) dirty.push(f); bar.classList.add('show'); bar.inert = false; bar.removeAttribute('inert'); document.body.classList.add('has-save-bar'); }
+  function mark(f) { if (dirty.indexOf(f) < 0) dirty.push(f); bar.classList.add('show'); bar.inert = false; bar.removeAttribute('inert'); document.body.classList.add('has-save-bar'); document.documentElement.style.setProperty('--save-bar-h', bar.offsetHeight + 'px'); } // notices rise above the bar by its height
   function unmark(f) {
     var i = dirty.indexOf(f); if (i >= 0) dirty.splice(i, 1);
     if (!dirty.length) { bar.classList.remove('show'); bar.inert = true; bar.setAttribute('inert', ''); document.body.classList.remove('has-save-bar'); }
@@ -278,8 +278,10 @@ document.addEventListener('DOMContentLoaded', function () {
   // The bar appears by itself on any change, wherever the page is scrolled, so a settings form needs no own "Save" button
   // at its very end. Buttons that do something else (add, publish, delete) stay.
   forms.forEach(function (f) {
-    Array.prototype.forEach.call(f.querySelectorAll('button[type=submit], button:not([type])'), function (b) {
-      if (/^\s*(Сохранить|Save)/i.test(b.textContent) && !b.classList.contains('btn-danger')) b.classList.add('sb-replaced');
+    // the template marks its plain «Сохранить» button (data-save), not its text: «Save» in English, a button without
+    // a type that is not a save button, or a renamed one are never hidden by mistake
+    Array.prototype.forEach.call(f.querySelectorAll('button[data-save]:not([type=button]):not(.btn-danger)'), function (b) {
+      b.classList.add('sb-replaced');
     });
     // a row of buttons whose only button went to the bar: no empty strip with a line
     Array.prototype.forEach.call(f.querySelectorAll('.set-actions'), function (row) {
@@ -330,19 +332,19 @@ document.addEventListener('DOMContentLoaded', function () {
           var data = null;
           try { data = JSON.parse(body); } catch (e) {}
           if (data && data.ok) {
-            status.textContent = 'Готово: импортировано ' + data.imported + ', пропущено ' + data.skipped + '.';
+            status.textContent = window.darkFmt('Готово: импортировано {0}, пропущено {1}.', data.imported, data.skipped);
           } else if (data) {
-            status.textContent = 'Ошибка: ' + data.error;
+            status.textContent = window.darkFmt('Ошибка: {0}', data.error);
           } else if (r.status === 413) {
             status.textContent = 'Файл слишком большой: сервер панели не принял его. Выберите файл поменьше.';
           } else if (r.redirected || r.status === 401 || r.status === 403) {
-            status.textContent = 'Сессия истекла или нет прав (HTTP ' + r.status + '). Обновите страницу и войдите заново.';
+            status.textContent = window.darkFmt('Сессия истекла или нет прав (HTTP {0}). Обновите страницу и войдите заново.', r.status);
           } else {
-            status.textContent = 'Не удалось загрузить файл (ошибка ' + r.status + '). Попробуйте ещё раз позже.';
+            status.textContent = window.darkFmt('Не удалось загрузить файл (ошибка {0}). Попробуйте ещё раз позже.', r.status);
           }
         });
       });
-    }).catch(function (e) { status.textContent = 'Не удалось связаться с сервером: ' + (e && e.message ? e.message : e); })
+    }).catch(function (e) { status.textContent = window.darkFmt('Не удалось связаться с сервером: {0}', e && e.message ? e.message : e); })
       .then(function () { btn.disabled = false; });
   });
 })();
@@ -354,15 +356,16 @@ document.addEventListener('DOMContentLoaded', function () {
   if (!form) return;
   var box = function (k) { return form.querySelector('[data-am="' + k + '"]'); };
   var lines = function (ta) { return ta.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); };
-  var list = function (a) { var shown = a.slice(0, 5).map(function (x) { return '«' + x + '»'; }).join(', '); return a.length > 5 ? shown + ' и ещё ' + (a.length - 5) : shown; };
+  var list = function (a) { var shown = a.slice(0, 5).map(function (x) { return '«' + x + '»'; }).join(', '); return a.length > 5 ? window.darkFmt('{0} и ещё {1}', shown, a.length - 5) : shown; };
   function update() {
     var words = lines(document.getElementById('am-words')); var prof = box('profanity').checked;
     var w = !words.length && !prof ? 'Сейчас слова не проверяются.'
-      : 'Сейчас удаляются сообщения ' + (prof ? 'с матом' : '') + (prof && words.length ? ' и ' : '') + (words.length ? 'со словами ' + list(words) : '') + '.';
+      : prof && words.length ? window.darkFmt('Сейчас удаляются сообщения с матом и со словами {0}.', list(words))
+        : prof ? 'Сейчас удаляются сообщения с матом.' : window.darkFmt('Сейчас удаляются сообщения со словами {0}.', list(words));
     document.getElementById('am-words-now').textContent = w;
     var allow = lines(document.getElementById('am-allow')); var links = box('links').checked; var inv = box('invites').checked;
     var l;
-    if (links) l = allow.length ? 'Сейчас удаляются все ссылки, кроме ссылок на ' + list(allow) + '.' : 'Сейчас удаляются все ссылки — исключений нет.';
+    if (links) l = allow.length ? window.darkFmt('Сейчас удаляются все ссылки, кроме ссылок на {0}.', list(allow)) : 'Сейчас удаляются все ссылки — исключений нет.';
     else if (inv) l = 'Сейчас удаляются только приглашения на другие серверы. Остальные ссылки разрешены.';
     else l = 'Сейчас ссылки не проверяются.';
     document.getElementById('am-links-now').textContent = l;
@@ -378,9 +381,9 @@ document.addEventListener('DOMContentLoaded', function () {
     var a = d.querySelector('[name="rule_' + k + '_action"]').value; var m = d.querySelector('[name="rule_' + k + '_mute"]').value;
     var ch = d.querySelectorAll('[name="rule_' + k + '_ch"]:checked').length; var ro = d.querySelectorAll('[name="rule_' + k + '_roles"]:checked').length;
     var parts = [];
-    if (a) parts.push(acts[a] + (a === 'mute' && m ? ' на ' + m + ' мин' : '')); else if (m) parts.push('мут на ' + m + ' мин');
-    if (ch) parts.push('не действует в ' + ch + ' кан.');
-    if (ro) parts.push('не действует для ' + ro + ' рол.');
+    if (a === 'mute' && m) parts.push(window.darkFmt('удалить и замутить на {0} мин', m)); else if (a) parts.push(acts[a]); else if (m) parts.push(window.darkFmt('мут на {0} мин', m));
+    if (ch) parts.push(window.darkFmt('не действует в {0} кан.', ch));
+    if (ro) parts.push(window.darkFmt('не действует для {0} рол.', ro));
     d.querySelector('.pr-sum').textContent = parts.length ? parts.join(' · ') : 'настройте ниже';
   }
   function syncAdd() {

@@ -11,7 +11,7 @@
         <p class="page-intro">Что владельцы могут менять в своих комнатах. Люди с правом «Управлять каналами» могут всё. Доверенные (белый список) и забаненные (чёрный список) запоминаются у каждого владельца и переносятся в его следующую комнату.</p>
       </div>
       <% const g = '/dashboard/' + guild.id; %>
-      <form method="post" action="<%= g %>/temp-voice/access" class="plain">
+      <form method="post" action="<%= g %>/temp-voice/access" class="form-stack plain">
         <div class="card">
           <h2>Владельцы могут</h2>
           <div class="rules rules-2">
@@ -55,7 +55,7 @@
             <p class="hint">Если выбрать роли, создавать комнаты смогут только участники хотя бы с одной из них. Не выбрано — все. Запрет важнее. Люди с правом «Управлять каналами» могут всегда.</p>
           </div>
         </div>
-        <button class="btn" type="submit">Сохранить</button>
+        <button class="btn" type="submit" data-save>Сохранить</button>
       </form>
     </main>
   </div>

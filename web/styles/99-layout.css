@@ -32,7 +32,7 @@
 .app-layout > .content > .page-header { margin-bottom: var(--sp-3); }
 /* the controls of a card are one height */
 .app-layout .content .card :is(input[type=text], input[type=number], input[type=url], input[type=search], input:not([type]), select, .fs-btn),
-:is(.content, .drawer) :is(input[type=text], input[type=number], input[type=url], input[type=email], input[type=password], input[type=search], input:not([type]), select, .fs-btn, .btn:not(.btn-sm)) { min-height: var(--h-control); }
+:is(.content, .drawer) :is(input[type=text], input[type=number], input[type=url], input[type=email], input[type=password], input[type=search], input[type=tel], input[type=date], input[type=datetime-local], input[type=time], input:not([type]), select, .fs-btn, .btn:not(.btn-sm)) { min-height: var(--h-control); }
 :is(.content, .drawer) :is(.btn.btn-sm, .ctl-sm, .inline-extend input) { min-height: var(--h-control-sm); }
 
 /* ---------- type scale ---------- */
@@ -54,7 +54,6 @@
 .set-row.stacked { grid-template-columns: minmax(0, 1fr); }
 .set-text { min-width: 0; }
 .set-text > label, .set-text > .set-title { display: block; margin: 0; font-size: var(--fs-14); font-weight: 500; color: var(--text-primary); }
-.set-text > label::first-letter { text-transform: none; }
 .set-help { margin: 4px 0 0; color: var(--text-secondary); }
 .set-ctl { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
 .set-row.stacked .set-ctl { justify-content: flex-start; flex-wrap: wrap; }
@@ -62,7 +61,7 @@
 .set-ctl > input[type=text], .set-ctl > select, .set-ctl > .fs, .set-ctl > textarea { flex: 1; min-width: 0; margin: 0; }
 .set-row.stacked .set-ctl > :is(input[type=text], select, textarea, .fs, .embed-editor, div) { flex-basis: 100%; }
 .set-ctl > .set-dash { color: var(--text-muted); }
-.set-unit { color: var(--text-muted); font-size: var(--fs-13); min-width: 56px; }
+.set-unit { color: var(--text-muted); font-size: var(--fs-13); min-width: calc(var(--fs-13) * 4.3); } /* grows with the text size of the panel shape */
 .set-ctl > .mod-sw, .set-ctl > input[type=checkbox] { margin: 0; }
 .set-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 16px 0 16px; border-top: 1px solid var(--hairline-soft); }
 .set-actions .set-reset { margin-left: auto; }

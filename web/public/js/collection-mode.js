@@ -11,7 +11,7 @@
   var lists = document.querySelectorAll('[data-cv]');
   if (!lists.length) return;
   function store(k, v) { try { if (v === undefined) return localStorage.getItem('dark-cv-' + k); localStorage.setItem('dark-cv-' + k, v); } catch (e) { return null; } return null; }
-  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function esc(s) { return String(s).replace(/[&<>\u0022]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
   lists.forEach(function (cv) {
     var key = cv.getAttribute('data-cv');
@@ -39,7 +39,7 @@
       });
       var live = items().length;
       if (count) count.textContent = String(live);
-      if (addBtn) { addBtn.disabled = Boolean(max) && live >= max; addBtn.title = addBtn.disabled ? 'Не больше ' + max : ''; }
+      if (addBtn) { addBtn.disabled = Boolean(max) && live >= max; addBtn.title = addBtn.disabled ? window.darkFmt('Не больше {0} записей', max) : ''; }
       cv.classList.toggle('cv-empty', !live);
       drawPreview();
     }
@@ -55,6 +55,7 @@
       if (el.tagName === 'SELECT') { var o = el.options[el.selectedIndex]; return o && o.value ? o.textContent.trim() : ''; }
       return String(el.value || '').trim();
     }
+    function editLabel(n) { return window.darkFmt('Изменить запись {0}', n); }
     function drawPreview() {
       if (!pv) return;
       var q = search ? search.value.trim().toLowerCase() : '';
@@ -62,14 +63,14 @@
       if (q) rows = rows.filter(function (r) { return r.v.join(' ').toLowerCase().indexOf(q) >= 0; });
       if (sort.f !== null) {
         var ci = sort.f; var num = cols[ci] && cols[ci].num;
-        rows.sort(function (a, b) { var x = a.v[ci], y = b.v[ci]; if (num) { x = Number(x) || 0; y = Number(y) || 0; return (x - y) * sort.dir; } return String(x).localeCompare(String(y), 'ru') * sort.dir; });
+        rows.sort(function (a, b) { var x = a.v[ci], y = b.v[ci]; if (num) { x = Number(x) || 0; y = Number(y) || 0; return (x - y) * sort.dir; } return String(x).localeCompare(String(y), document.documentElement.lang || undefined) * sort.dir; });
       }
       var head = '<tr><th scope="col">№</th>' + cols.map(function (c, ci) {
         var on = sort.f === ci; return '<th scope="col" aria-sort="' + (on ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none') + '"><button type="button" class="cv-sort" data-cv-sort="' + ci + '">' + esc(c.t) + (on ? (sort.dir > 0 ? ' ▲' : ' ▼') : '') + '</button></th>';
       }).join('') + '<th scope="col"><span class="sr-only">Изменить</span></th></tr>';
       var body = rows.map(function (r) {
         return '<tr><td class="cv-num rt-head">' + (r.i + 1) + '</td>' + r.v.map(function (v, ci) { return '<td data-label="' + esc(cols[ci].t) + '"' + (v.length > 40 ? ' title="' + esc(v) + '"' : '') + '>' + (v ? esc(v.length > 80 ? v.slice(0, 80) + '…' : v) : '<span class="muted">—</span>') + '</td>'; }).join('') +
-          '<td><button type="button" class="cv-jump" data-cv-jump="' + r.i + '" aria-label="Изменить запись ' + (r.i + 1) + '">Изменить</button></td></tr>';
+          '<td><button type="button" class="cv-jump" data-cv-jump="' + r.i + '" aria-label="' + esc(editLabel(r.i + 1)) + '">Изменить</button></td></tr>';
       }).join('');
       var total = items().length;
       pv.innerHTML = total
@@ -98,21 +99,37 @@
       (slot || it).appendChild(t);
     }
     function add(src) {
-      if (max && items().length >= max) { if (window.darkToast) window.darkToast('Не больше ' + max + ' записей', true); return null; }
+      if (max && items().length >= max) { if (window.darkToast) window.darkToast(window.darkFmt('Не больше {0} записей', max), true); return null; }
       var it;
       if (src) { it = src.cloneNode(true); it.classList.remove('cv-removed'); it.querySelectorAll('[data-cv-pick]').forEach(function (c) { c.checked = false; }); plain(it); src.after(it); }
       else {
         var frag = tpl.content.cloneNode(true); it = frag.querySelector('[data-cv-item]') || frag.firstElementChild;
         it.querySelectorAll('[name]').forEach(function (el) { el.name = el.name.replace(/__i__/, String(items(true).length)); });
-        it.querySelectorAll('[id]').forEach(function (el) { el.id = el.id.replace(/__i__/, 'n' + Date.now()); });
         box.appendChild(it);
       }
+      uniqueIds(it);
       // a copied select keeps its choice (cloneNode copies the attribute, not the chosen option)
       if (src) Array.prototype.forEach.call(src.querySelectorAll('select'), function (s, k) { var d = it.querySelectorAll('select')[k]; if (d) d.value = s.value; });
       // a new or copied record gets its own id (a punish role's id must stay unique)
       it.querySelectorAll('[data-cv-uid]').forEach(function (el) { el.value = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); });
       tools(it); renumber(); touched();
       return it;
+    }
+    // every id inside a new or copied record is made unique on the page (whatever its prefix), and the captions and
+    // ARIA links inside the record follow their field
+    var idN = 0;
+    function uniqueIds(it) {
+      var map = {};
+      it.querySelectorAll('[id]').forEach(function (el) {
+        var old = el.id, id = old.replace(/__i__/g, 'n');
+        while (id.indexOf('__i__') >= 0 || document.querySelectorAll('#' + CSS.escape(id)).length > (id === old ? 1 : 0)) id = old.replace(/__i__/g, 'n') + '-c' + (++idN);
+        if (id !== old) { el.id = id; map[old] = id; }
+      });
+      if (!Object.keys(map).length) return;
+      it.querySelectorAll('label[for]').forEach(function (l) { if (map[l.htmlFor]) l.htmlFor = map[l.htmlFor]; });
+      ['aria-labelledby', 'aria-describedby', 'aria-controls'].forEach(function (a) {
+        it.querySelectorAll('[' + a + ']').forEach(function (el) { el.setAttribute(a, el.getAttribute(a).split(/\s+/).map(function (x) { return map[x] || x; }).join(' ')); });
+      });
     }
     // a copy gets the page's own controls back: the list button and the number arrows are made again for it (ui-select.js)
     function plain(it) {
@@ -235,7 +252,7 @@
     // a plain list of records gets its own head: how many there are and a search over them
     if (!search && body && body.rows.length > 1) {
       var head = document.createElement('div'); head.className = 'ft-head';
-      var cnt = document.createElement('span'); cnt.className = 'cv-count'; cnt.textContent = 'Всего: ' + body.rows.length;
+      var cnt = document.createElement('span'); cnt.className = 'cv-count'; cnt.textContent = window.darkFmt('Всего: {0}', body.rows.length);
       var inp = document.createElement('input'); inp.type = 'search'; inp.className = 'ft-search'; inp.setAttribute('data-ft-search', ''); inp.placeholder = 'Поиск по списку'; inp.setAttribute('aria-label', 'Поиск по списку');
       head.appendChild(cnt); head.appendChild(inp);
       var wrap = t.closest('.table-wrap, .table-scroll') || t; wrap.parentNode.insertBefore(head, wrap);
@@ -265,7 +282,7 @@
         var c = Number(b.getAttribute('data-ft-sort')); var num = b.hasAttribute('data-ft-num');
         sort.dir = sort.c === c ? -sort.dir : 1; sort.c = c;
         var val = function (r) { var cell = r.cells[c]; var v = cell ? (cell.getAttribute('data-ft-v') || cell.textContent.trim()) : ''; return num ? Number(v) || 0 : v; };
-        Array.prototype.slice.call(body.rows).sort(function (a, z) { var x = val(a), y = val(z); return (num ? x - y : String(x).localeCompare(String(y), 'ru')) * sort.dir; }).forEach(function (r) { body.appendChild(r); });
+        Array.prototype.slice.call(body.rows).sort(function (a, z) { var x = val(a), y = val(z); return (num ? x - y : String(x).localeCompare(String(y), document.documentElement.lang || undefined)) * sort.dir; }).forEach(function (r) { body.appendChild(r); });
         t.querySelectorAll('[data-ft-sort]').forEach(function (x) { var th = x.closest('th'); if (th) th.setAttribute('aria-sort', x === b ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'); x.setAttribute('data-dir', x === b ? (sort.dir > 0 ? '▲' : '▼') : ''); });
       });
     });

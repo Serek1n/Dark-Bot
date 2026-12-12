@@ -296,6 +296,17 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     assert.strictEqual(ejs.render(out, { x: true, __t: (v) => v }), ' data-drawer="Change a member\'s level"');
   });
 
+  await test('panel: the string reader of web/i18n.js never loses its place in a panel script (a quote inside a /regex/ would hide every text after it from the English panel)', async () => {
+    const { jsLiterals } = require('../i18n/templateUnits');
+    const dir = path.join(__dirname, '..', 'web', 'public', 'js'); const bad = [];
+    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.js'))) {
+      const code = fs.readFileSync(path.join(dir, f), 'utf8');
+      // a '…' or "…" string never spans lines in these scripts: one that does means the reader took a quote in a regex for a string
+      for (const l of jsLiterals(code)) if (l.quote !== '`' && l.text.includes('\n')) { bad.push(f + ':' + code.slice(0, l.start).split('\n').length); break; }
+    }
+    assert.deepStrictEqual(bad, []);
+  });
+
   server.close();
   console.log(results.join('\n')); console.log(`\nИтого: ${results.length - failed}/${results.length} прошли успешно`);
   process.exit(failed ? 1 : 0);

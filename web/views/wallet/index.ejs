@@ -48,12 +48,12 @@
           <span><span class="muted">Почта для связи по покупкам:</span> <b><%= buyerEmail.email %></b><span class="muted"><%= buyerEmail.source === 'discord' ? ' · из Discord' : '' %></span></span>
           <a class="btn btn-secondary btn-sm" href="/wallet?email=edit#email">Изменить</a>
         <% } else { %>
-          <form method="post" action="/wallet/email" class="wl-email-form">
+          <form method="post" action="/wallet/email" class="form-stack wl-email-form">
             <label for="wlEmail"><%= needEmail ? 'Перед оплатой укажите почту' : 'Почта для связи по покупкам' %></label>
             <span class="wl-email-row">
               <input id="wlEmail" type="email" name="email" required maxlength="254" autocomplete="email" value="<%= buyerEmail ? buyerEmail.email : '' %>" placeholder="name@example.com" />
               <input type="hidden" name="pick" value="<%= pick %>" />
-              <button class="btn" type="submit">Сохранить</button>
+              <button class="btn" type="submit" data-save>Сохранить</button>
               <% if (buyerEmail) { %><a class="btn btn-secondary" href="/wallet#rub">Отмена</a><% } %>
             </span>
             <small class="muted">Нужна для чека, связи по покупке и возврату. Используем только для этого.</small>
@@ -62,7 +62,7 @@
       </div>
       <div class="wl-tariffs">
         <% Object.values(rubPackages).filter((p) => p.on).forEach((p) => { %>
-          <form method="post" action="/wallet/pay" class="wl-tariff<%= pick === p.key ? ' picked' : '' %>">
+          <form method="post" action="/wallet/pay" class="form-stack wl-tariff<%= pick === p.key ? ' picked' : '' %>">
             <input type="hidden" name="pkg" value="<%= p.key %>" />
             <span class="wl-tariff-name"><%= p.title %></span>
             <b class="wl-tariff-coins"><%= fmt(p.coins) %> <small>DARK Coins</small></b>
@@ -85,7 +85,7 @@
         <div class="appeal-status"><h2>Баланс</h2><span class="cm-balance"><b><%= fmt(balance) %></b> <span>DARK Coins</span></span></div>
         <div class="wl-daily">
           <div><b>Ежедневный бонус</b><span class="muted"><%= earn.daily %> DARK Coins, каждый день подряд +1 (до +<%= earn.dailyStreakMax %>). Серия: <%= daily.streak %>.</span></div>
-          <form method="post" action="/wallet/daily"><button class="btn" type="submit"<%= daily.taken || frozen ? ' disabled' : '' %>><%= daily.taken ? 'Уже получен сегодня' : 'Забрать' %></button></form>
+          <form class="form-stack" method="post" action="/wallet/daily"><button class="btn" type="submit"<%= daily.taken || frozen ? ' disabled' : '' %>><%= daily.taken ? 'Уже получен сегодня' : 'Забрать' %></button></form>
         </div>
         <h3 class="econ-sub">Как ещё получить</h3>
         <ul class="ap-steps">
@@ -103,7 +103,7 @@
         <% } else { %>
           <div class="wl-packs">
             <% Object.values(packages).filter((p) => p.on).forEach((p) => { %>
-              <form method="post" action="/wallet/buy" class="wl-pack">
+              <form method="post" action="/wallet/buy" class="form-stack wl-pack">
                 <input type="hidden" name="pkg" value="<%= p.key %>" />
                 <b><%= fmt(p.coins) %></b><small>DARK Coins</small>
                 <button class="btn" type="submit"<%= frozen ? ' disabled' : '' %>><%= fmt(p.stars) %> ⭐</button>

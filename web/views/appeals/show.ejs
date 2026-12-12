@@ -32,7 +32,7 @@
       <div class="card">
         <h2>Модератору нужны подробности</h2>
         <p class="hint">Вопрос — в истории ниже. Ответьте здесь или кнопкой в личных сообщениях.</p>
-        <form method="post" action="/appeals/<%= appeal.id %>/reply" class="appeal-reply">
+        <form method="post" action="/appeals/<%= appeal.id %>/reply" class="form-stack appeal-reply">
           <label for="r_text">Ваш ответ</label>
           <textarea id="r_text" name="text" rows="4" minlength="2" maxlength="<%= A.TEXT_MAX %>" required></textarea>
           <button class="btn" type="submit">Ответить</button>

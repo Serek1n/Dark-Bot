@@ -15,13 +15,13 @@
               <td class="num"><%= lr.level %></td>
               <td class="nowrap"><% if (role) { %><span class="role-chip"><i style="background:<%= role.color ? '#' + Number(role.color).toString(16).padStart(6, '0') : 'var(--fog-dim)' %>"></i>@<%= role.name %></span><% if (role.blocked) { %> <span class="hint c-warning">⚠️ <%= role.blocked %></span><% } %><% } else { %><span class="gone-inline">Удалённая роль (ID: <span class="mono"><%= lr.roleId %></span>)</span><% } %></td>
               <td class="nowrap">
-                <form class="d-inline" method="post" action="/dashboard/<%= guild.id %>/level-roles/keep/<%= lr.id %>" data-no-guard>
+                <form class="form-stack d-inline" method="post" action="/dashboard/<%= guild.id %>/level-roles/keep/<%= lr.id %>" data-no-guard>
                   <input type="hidden" name="keep" value="<%= lr.keep ? '' : 'on' %>" />
                   <button class="btn btn-secondary btn-sm" type="submit" title="Роль остаётся у участника, даже когда он получает следующую (в режиме «только самая высокая»)"><%= lr.keep ? '✓ да' : 'нет' %></button>
                 </form>
               </td>
               <td class="row-act">
-                <form method="post" action="/dashboard/<%= guild.id %>/level-roles/delete/<%= lr.id %>" data-confirm="Убрать роль за <%= lr.level %> уровень? У тех, кто её уже получил, она останется." data-confirm-ok="Убрать">
+                <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/level-roles/delete/<%= lr.id %>" data-confirm="Убрать роль за <%= lr.level %> уровень? У тех, кто её уже получил, она останется." data-confirm-ok="Убрать">
                   <button class="btn btn-danger btn-sm" type="submit">Удалить</button>
                 </form>
               </td>
@@ -32,7 +32,7 @@
     <% } %>
   </section>
 
-  <form method="post" action="/dashboard/<%= guild.id %>/level-roles" class="card" id="lrAdd" data-drawer="Новая роль за уровень">
+  <form method="post" action="/dashboard/<%= guild.id %>/level-roles" class="form-stack card" id="lrAdd" data-drawer="Новая роль за уровень">
     <h2>Новая роль за уровень</h2>
     <div class="fld fld-inline">
       <label for="lrLevel">Уровень</label>
@@ -54,7 +54,7 @@
     <button class="btn" type="submit">Добавить</button>
   </form>
 
-  <form method="post" action="/dashboard/<%= guild.id %>/level-roles/sync" class="card set-section set-tools" data-no-guard>
+  <form method="post" action="/dashboard/<%= guild.id %>/level-roles/sync" class="form-stack card set-section set-tools" data-no-guard>
     <h2>Выдать роли сейчас</h2>
     <div class="set-row">
       <div class="set-text"><span class="set-title">Выдать роли всем, кто уже достиг уровня</span><p class="set-help">Роли выдаются сами при росте уровня. Это нужно после импорта уровней. Минута-две на каждые 100 участников</p></div>

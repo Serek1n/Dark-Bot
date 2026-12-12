@@ -69,7 +69,9 @@ form.dz-install .btn { flex: none; }
 /* the form for a new design */
 .dz-new { gap: 12px; }
 .dz-color-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
-.dz-color { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-13); color: var(--fog); }
+.dz-color { display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px; font-size: var(--fs-13); font-weight: 500; color: var(--fog); }
+/* the caption is tied to the hex field (label for=…): a click on it does not open the colour picker */
+.dz-color > label { margin: 0; font: inherit; color: inherit; }
 .dz-color .look-hex input[type=text] { width: 110px; margin: 0; font-family: var(--font-mono); }
 .dz-color.has-error .look-hex input[type=text] { border-color: var(--danger); }
 .dz-err { color: var(--danger); font-size: var(--fs-12); }
@@ -140,7 +142,7 @@ form.dz-install .btn { flex: none; }
 .dz-theme-t { display: flex; flex-direction: column; min-width: 0; font-size: var(--fs-13); }
 .dz-theme-t small { font-size: var(--fs-12); }
 .dz-color .look-hex input[type=text]::placeholder { font-family: var(--font-ui); }
-.dz-preview { position: sticky; top: 16px; min-width: 0; }
+.dz-preview { position: sticky; top: calc(var(--topbar-h, 60px) + var(--viewas-h, 0px) + 16px); min-width: 0; }
 .dz-preview-in { margin: 0; display: flex; flex-direction: column; gap: 10px; }
 .dz-preview-in figure { margin: 0; }
 .dz-preview-in img { display: block; width: 100%; height: auto; border-radius: var(--r-control); background: var(--ink); }
@@ -232,7 +234,7 @@ form.dz-install .btn { flex: none; }
 .dz-live[data-shape-menu="line"] .dz-live-rail span.on { background: none; border-radius: 0; box-shadow: inset 2px 0 0 var(--ember); color: var(--ember); }
 .dz-live[data-shape-cards="outline"] .dz-live-card { background: transparent; }
 .dz-live[data-shape-cards="flat"] .dz-live-card { border-color: transparent; }
-.dz-live[data-shape-cards="float"] .dz-live-card { border-color: transparent; box-shadow: 0 14px 30px -14px rgba(0, 0, 0, .7); }
+.dz-live[data-shape-cards="float"] .dz-live-card { border-color: transparent; box-shadow: 0 14px 30px -14px var(--shadow-pop); }
 .dz-live[data-shape-cards="glass"] .dz-live-card { background: color-mix(in srgb, var(--panel) 62%, transparent); border-color: color-mix(in srgb, var(--paper) 14%, transparent); }
 .dz-live[data-shape-cards="brutal"] .dz-live-card { border: 2px solid var(--paper); box-shadow: 4px 4px 0 var(--ember); }
 .dz-live[data-shape-cards="accent"] .dz-live-card { border-top: 3px solid var(--ember); }
@@ -286,6 +288,6 @@ form.dz-install .btn { flex: none; }
 .mb-avatar { position: absolute; top: 66px; left: 16px; width: 80px; height: 80px; border-radius: 50%; border: 6px solid var(--panel-raised); background: var(--ink); }
 .mb-body { display: flex; flex-direction: column; gap: 4px; padding: 52px 16px 16px; }
 .mb-name { display: flex; align-items: center; gap: 6px; color: var(--paper); font-size: var(--fs-18); }
-.mb-app { padding: 1px 5px; border-radius: var(--r-4); background: #5865f2; color: #ffffff; font-size: var(--fs-11); font-weight: 600; }
+.mb-app { padding: 1px 5px; border-radius: var(--r-4); background: var(--dc-blurple); color: #ffffff; font-size: var(--fs-11); font-weight: 600; }
 .mb-body p { margin: 4px 0 0; color: var(--paper); font-size: var(--fs-14); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
 .mb-reset { margin-top: 14px; }

@@ -16,7 +16,7 @@
     </header>
     <% const qs = (patch) => { const o = Object.assign({}, f, { page: '' }, patch); return '/communities?' + Object.keys(o).filter((k) => o[k] && !(k === 'sort' && o[k] === 'popular')).map((k) => k + '=' + encodeURIComponent(o[k])).join('&'); };
        const fmt = (n) => fmtNum(Number(n || 0)); %>
-    <form class="cm-search" method="get" action="/communities" role="search">
+    <form class="form-stack cm-search" method="get" action="/communities" role="search">
       <input type="text" inputmode="search" name="q" value="<%= f.q %>" placeholder="Название, описание или тег" aria-label="Поиск сообществ" />
       <% ['category', 'tag', 'fav'].forEach((k) => { if (f[k]) { %><input type="hidden" name="<%= k %>" value="<%= f[k] %>" /><% } }) %>
       <select name="sort" aria-label="Сортировка"><% Object.entries(C.SORTS).forEach(([k, l]) => { %><option value="<%= k %>" <%= f.sort === k ? 'selected' : '' %>><%= l %></option><% }) %></select>
@@ -27,7 +27,7 @@
     <nav class="chips cm-cats" aria-label="Категории">
       <a class="chip cm-chip <%= !f.category ? 'active' : '' %>" style="--ic:<%= C.hue('all') %>" href="<%= qs({ category: '' }) %>"><%- C.icon('all', 15) %><span>Все</span></a>
       <% C.CATEGORIES.forEach(([k, l]) => { %><a class="chip cm-chip <%= f.category === k ? 'active' : '' %>" style="--ic:<%= C.hue(k) %>" href="<%= qs({ category: k }) %>"><%- C.icon(k, 15) %><span><%= l %></span></a><% }) %>
-      <% if (locals.user) { %><a class="chip cm-chip <%= f.fav ? 'active' : '' %>" style="--ic:#f07a9a" href="<%= qs({ fav: f.fav ? '' : '1' }) %>"><%- C.icon('heart', 15) %><span>Избранное</span><% if (favCount) { %> <small><%= favCount %></small><% } %></a><% } %>
+      <% if (locals.user) { %><a class="chip cm-chip <%= f.fav ? 'active' : '' %>" style="--ic:var(--fav)" href="<%= qs({ fav: f.fav ? '' : '1' }) %>"><%- C.icon('heart', 15) %><span>Избранное</span><% if (favCount) { %> <small><%= favCount %></small><% } %></a><% } %>
     </nav>
     <% if (f.tag) { %><p class="cm-active-filter"><span>Тег</span> <b>#<%= f.tag %></b> <a href="<%= qs({ tag: '' }) %>" aria-label="Убрать тег">✕</a></p><% } %>
     <% if (featured.length) { %>
@@ -77,7 +77,7 @@
               <% c.tagList.slice(0, 3).forEach((t) => { %><a class="cm-tag muted" href="<%= qs({ tag: t }) %>">#<%= t %></a><% }) %>
             </div>
             <div class="cm-actions">
-              <% if (locals.user) { %><form method="post" action="/communities/<%= c.id %>/favorite" class="cm-fav-form"><input type="hidden" name="from" value="<%= qs({ page: page > 1 ? page : '' }) %>" /><button class="btn btn-secondary cm-fav<%= c.fav ? ' on' : '' %>" type="submit" aria-pressed="<%= c.fav %>" aria-label="<%= c.fav ? 'Убрать из избранного' : 'В избранное' %>" title="<%= c.fav ? 'Убрать из избранного' : 'В избранное' %>"><%- C.icon('heart', 16) %></button></form><% } %>
+              <% if (locals.user) { %><form method="post" action="/communities/<%= c.id %>/favorite" class="form-stack cm-fav-form"><input type="hidden" name="from" value="<%= qs({ page: page > 1 ? page : '' }) %>" /><button class="btn btn-secondary cm-fav<%= c.fav ? ' on' : '' %>" type="submit" aria-pressed="<%= c.fav %>" aria-label="<%= c.fav ? 'Убрать из избранного' : 'В избранное' %>" title="<%= c.fav ? 'Убрать из избранного' : 'В избранное' %>"><%- C.icon('heart', 16) %></button></form><% } %>
               <a class="btn btn-secondary" href="/communities/<%= c.id %>">Подробнее</a>
               <a class="btn" href="/communities/<%= c.id %>/join" rel="nofollow">Присоединиться</a>
             </div>

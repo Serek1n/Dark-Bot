@@ -1,6 +1,45 @@
 [
  {
   "bot": "3.70.0",
+  "panel": "3.96.0",
+  "date": "2026-12-12",
+  "botChanges": [],
+  "panelChanges": [
+   "Меню «≡» видно на всех экранах уже 1024 px; на телефоне фокус не уходит за меню.",
+   "Уведомления больше не прячутся под полосой «Сохранить», ошибки не исчезают раньше времени.",
+   "Закреплённые блоки и переходы по якорям учитывают реальную высоту верхней панели.",
+   "Поля ввода одного вида во всех темах, включая дату, время, телефон и поиск.",
+   "Окна, выезжающие панели и выпадающие списки удобнее с клавиатуры и экранного диктора:",
+   "Tab не выходит за окно, Home/End в списках, подписи связаны со своими полями.",
+   "Выпадающие списки с поиском и цветами ролей работают и на сенсорных экранах.",
+   "Английская версия: переведены списки записей, пресеты сервера, загрузка картинок",
+   "и проверки сообщений; сортировка списков идёт по языку страницы.",
+   "Поиск по странице находит и заголовки настроек; кнопка «Сохранить» прячется надёжнее.",
+   "Контрастнее значки на акцентном цвете, звёзды и «Избранное» в светлой теме.",
+   "Тема «стекло» и крупный размер интерфейса не ломают окна и высоту полей.",
+   "Убраны неиспользуемые стили; цвета предпросмотра Discord собраны в одном месте."
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "The «≡» menu is shown on screens up to 1024 px; on a phone the focus stays in the menu.",
+    "Notices no longer hide under the «Save» bar, and errors do not vanish too early.",
+    "Sticky blocks and anchor jumps follow the real height of the top bar.",
+    "Input fields look the same in every theme, including date, time, phone and search.",
+    "Windows, slide-over panels and dropdowns work better with a keyboard and screen reader:",
+    "Tab stays inside a window, Home/End in lists, captions are tied to their fields.",
+    "Dropdowns with search and role colours also work on touch screens.",
+    "English version: record lists, server presets, picture uploads and message checks",
+    "are translated; lists sort by the page language.",
+    "Search on the page also finds setting titles; the «Save» button is hidden more reliably.",
+    "Better contrast in the light theme: accent badges, stars and «Favourites».",
+    "The «glass» theme and the large interface size no longer break windows or field heights.",
+    "Unused styles removed; Discord preview colours live in one place."
+   ]
+  }
+ },
+ {
+  "bot": "3.70.0",
   "panel": "3.95.0",
   "date": "2026-12-12",
   "botChanges": [

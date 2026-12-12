@@ -1,6 +1,12 @@
 // Colour theme (dark / light) and the pinned state of the side menu. The choices stay in
 // this browser only.
 // Loaded in <head> without defer so the right theme is on the page before it is first painted (no flash).
+// window.darkFmt('Готово: импортировано {0}, пропущено {1}.', a, b): a whole sentence with its slots is one string, so the
+// English panel gets it from i18n/en.json as one sentence (web/i18n.js translates whole string literals of the scripts).
+if (typeof window !== 'undefined') window.darkFmt = function (text) {
+  var args = arguments;
+  return String(text).replace(/\{(\d+)\}/g, function (m, i) { var v = args[Number(i) + 1]; return v == null ? '' : String(v); });
+};
 (function () {
   var root = document.documentElement;
   function read(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }

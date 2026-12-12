@@ -32,7 +32,7 @@
         <div class="card"><p>Не удалось загрузить список вебхуков: <%= error %></p></div>
       <% } %>
 
-      <form method="post" class="card" id="whAdd" data-drawer="Новый вебхук" data-no-guard>
+      <form method="post" class="form-stack card" id="whAdd" data-drawer="Новый вебхук" data-no-guard>
         <h2>Новый вебхук</h2>
         <div class="fld-pair">
           <div class="fld fld-inline">
@@ -56,7 +56,7 @@
         <button class="btn" type="submit">Создать</button>
       </form>
 
-      <form method="post" action="/dashboard/<%= guild.id %>/webhooks/panel" class="card" data-no-guard>
+      <form method="post" action="/dashboard/<%= guild.id %>/webhooks/panel" class="form-stack card" data-no-guard>
         <h2>Панель управления в Discord</h2>
         <%- include('../partials/deploy-status', { channelId: settings && settings.webhookPanelChannelId, messageId: settings && settings.webhookPanelMessageId, channels }) %>
         <div class="hint">Сообщение с кнопками (создать, список, отправить, изменить, удалить), как у личных комнат. Нажимать их могут только те, у кого есть право «Управлять вебхуками».</div>
@@ -89,7 +89,7 @@
                 </details>
                 <details>
                   <summary>Отправить сообщение</summary>
-                  <form method="post" action="/dashboard/<%= guild.id %>/webhooks/<%= h.id %>/send" data-no-guard>
+                  <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/webhooks/<%= h.id %>/send" data-no-guard>
                     <label>Оформление</label>
                     <select name="style">
                       <option value="frame" selected>В рамке (как сообщения бота)</option>
@@ -105,7 +105,7 @@
                   </form>
                 </details>
               </div>
-              <form method="post" action="/dashboard/<%= guild.id %>/webhooks/<%= h.id %>/delete" data-confirm="Удалить вебхук «<%= h.name %>»? Сервисы, которые используют его ссылку, перестанут работать." data-confirm-ok="Удалить">
+              <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/webhooks/<%= h.id %>/delete" data-confirm="Удалить вебхук «<%= h.name %>»? Сервисы, которые используют его ссылку, перестанут работать." data-confirm-ok="Удалить">
                 <button class="btn btn-danger" type="submit">Удалить</button>
               </form>
             </div>

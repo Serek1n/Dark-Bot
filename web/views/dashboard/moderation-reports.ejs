@@ -13,7 +13,7 @@
       <% const g = '/dashboard/' + guild.id; const when = (d) => fmtDate(d, 'num');
          const name = (id) => (users[id] || { name: id }).name;
          const ST = { open: 'Новые', done: 'Рассмотрены', ignored: 'Отклонены', all: 'Все' }; %>
-      <form method="post" action="<%= g %>/moderation/reports" class="card set-section" data-api="moderation.reports">
+      <form method="post" action="<%= g %>/moderation/reports" class="form-stack card set-section" data-api="moderation.reports">
         <h2>Куда приходят жалобы</h2>
         <div class="set-row">
           <div class="set-text"><label for="reportChannelId">Канал для жалоб</label><p class="set-help">Не выбран — жалобы отправить нельзя: бот ответит, что канал не настроен.</p></div>
@@ -30,7 +30,7 @@
           <div class="set-text"><label for="reportJoinAlert">Предупреждать о входе участника с жалобами</label><p class="set-help">В канал жалоб, когда на сервер заходит тот, на кого уже жаловались</p></div>
           <div class="set-ctl"><input type="checkbox" class="switch" id="reportJoinAlert" name="reportJoinAlert" <%= settings.reportJoinAlert !== false ? 'checked' : '' %> /></div>
         </div>
-        <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
       </form>
       <div class="card">
         <h2>Сводка</h2>
@@ -61,7 +61,7 @@
                   <td class="minw-160"><%= r.reason || '—' %><% if (r.messageUrl) { %><div><a href="<%= r.messageUrl %>" target="_blank" rel="noopener">Сообщение ↗</a></div><% } %></td>
                   <td class="nowrap"><%= when(r.createdAt) %></td>
                   <td><% if (r.status === 'open') { %><span class="badge badge-warn">новая</span><% } else { %><%= r.decision || (r.status === 'ignored' ? 'Отклонена' : 'Рассмотрена') %><% if (r.handledBy) { %><div class="hint mt-2 mb-0"><%= name(r.handledBy) %></div><% } %><% } %></td>
-                  <td><% if (r.status === 'open') { %><form method="post" action="<%= g %>/moderation-reports/<%= r.id %>/ignore" data-no-guard data-confirm="Отклонить жалобу #<%= r.id %> без наказания?" data-confirm-ok="Отклонить"><button class="btn btn-secondary" type="submit">Отклонить</button></form><% } %></td>
+                  <td><% if (r.status === 'open') { %><form class="form-stack" method="post" action="<%= g %>/moderation-reports/<%= r.id %>/ignore" data-no-guard data-confirm="Отклонить жалобу #<%= r.id %> без наказания?" data-confirm-ok="Отклонить"><button class="btn btn-secondary" type="submit">Отклонить</button></form><% } %></td>
                 </tr>
               <% }) %>
             </tbody>

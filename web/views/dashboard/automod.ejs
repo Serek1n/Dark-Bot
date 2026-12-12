@@ -17,7 +17,7 @@
       <% const cats = {}; channels.filter(c => c.type === 4).forEach(c => { cats[c.id] = c; });
          const catOf = (c) => (cats[c.parent_id] || {}).name || 'Без категории';
          const textCh2 = channels.filter(c => c.type === 0 || c.type === 5).sort((x, y) => ((cats[x.parent_id] || {}).position ?? -1) - ((cats[y.parent_id] || {}).position ?? -1) || (x.position || 0) - (y.position || 0)); %>
-      <form method="post" class="plain">
+      <form method="post" class="form-stack plain">
         <div class="card set-section" id="presets">
           <h2>Быстрый старт</h2>
           <div class="set-row stacked">
@@ -315,7 +315,7 @@
           </div>
         </div>
 
-        <button class="btn self-start" type="submit">Сохранить</button>
+        <button class="btn self-start" type="submit" data-save>Сохранить</button>
       </form>
 
       <div class="card" id="learn">
@@ -328,7 +328,7 @@
               <td data-label="Порог чувствительности"><%= Math.round(r.base * 100) %>%</td>
               <td data-label="Сейчас"><span><%= Math.round(r.now * 100) %>%<% if (d) { %> <span class="muted">(<%= d > 0 ? '+' : '' %><%= d %> п.)</span><% } %></span></td>
               <td data-label="Ответы">верно — <%= r.ok %>, ошибка — <%= r.bad %></td>
-              <td><% if (r.ok || r.bad || r.offset) { %><form method="post" action="/dashboard/<%= guild.id %>/automod/learn/reset" data-no-guard data-confirm="Вернуть порог категории к порогу чувствительности и забыть ответы?" data-confirm-ok="Сбросить"><input type="hidden" name="category" value="<%= r.key %>" /><button class="btn btn-secondary btn-sm" type="submit">Сбросить</button></form><% } %></td></tr>
+              <td><% if (r.ok || r.bad || r.offset) { %><form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/automod/learn/reset" data-no-guard data-confirm="Вернуть порог категории к порогу чувствительности и забыть ответы?" data-confirm-ok="Сбросить"><input type="hidden" name="category" value="<%= r.key %>" /><button class="btn btn-secondary btn-sm" type="submit">Сбросить</button></form><% } %></td></tr>
           <% }) %></tbody>
         </table></div>
         <h3>Последние проверки</h3>
@@ -348,7 +348,7 @@
         <h3>Память примеров</h3>
         <p class="set-help"><% if (!imgCfg.memory) { %>Выключена. <% } %>Запомнено: нарушений — <%= memCounts.bad %>, нормальных — <%= memCounts.ok %> (всего не больше <%= memMax %>). Картинки не хранятся — только числа, по которым CLIP узнаёт похожие.</p>
         <% if (memCounts.bad || memCounts.ok) { %>
-          <form method="post" action="/dashboard/<%= guild.id %>/automod/learn/forget" data-no-guard data-confirm="Забыть все запомненные примеры? Похожие картинки снова будет проверять нейросеть." data-confirm-ok="Забыть"><button class="btn btn-secondary btn-sm" type="submit">Забыть все примеры</button></form>
+          <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/automod/learn/forget" data-no-guard data-confirm="Забыть все запомненные примеры? Похожие картинки снова будет проверять нейросеть." data-confirm-ok="Забыть"><button class="btn btn-secondary btn-sm" type="submit">Забыть все примеры</button></form>
         <% } %>
       </div>
 
@@ -363,7 +363,7 @@
               <div class="ban-item">
                 <% if (b.thumb) { %><img src="<%= b.thumb %>" alt="Запрещённая картинка" loading="lazy" /><% } else { %><span class="ban-none">нет превью</span><% } %>
                 <span class="ban-meta">Удалено копий: <%= b.hits %></span>
-                <form method="post" action="/dashboard/<%= guild.id %>/automod/banned/<%= b.id %>/delete" data-no-guard data-confirm="Разрешить картинку снова? Её копии больше не будут удаляться." data-confirm-ok="Разрешить"><button class="btn btn-secondary btn-sm" type="submit">Разрешить</button></form>
+                <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/automod/banned/<%= b.id %>/delete" data-no-guard data-confirm="Разрешить картинку снова? Её копии больше не будут удаляться." data-confirm-ok="Разрешить"><button class="btn btn-secondary btn-sm" type="submit">Разрешить</button></form>
               </div>
             <% }) %>
           </div>
@@ -381,7 +381,7 @@
               <div class="ban-item">
                 <% if (b.thumb) { %><img src="<%= b.thumb %>" alt="Разрешённая картинка" loading="lazy" /><% } else { %><span class="ban-none">нет превью</span><% } %>
                 <span class="ban-meta">Пропущено копий: <%= b.hits %></span>
-                <form method="post" action="/dashboard/<%= guild.id %>/automod/banned/<%= b.id %>/delete?list=allowed" data-no-guard data-confirm="Убрать картинку из разрешённых? Нейросеть снова будет её проверять." data-confirm-ok="Убрать"><button class="btn btn-secondary btn-sm" type="submit">Убрать</button></form>
+                <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/automod/banned/<%= b.id %>/delete?list=allowed" data-no-guard data-confirm="Убрать картинку из разрешённых? Нейросеть снова будет её проверять." data-confirm-ok="Убрать"><button class="btn btn-secondary btn-sm" type="submit">Убрать</button></form>
               </div>
             <% }) %>
           </div>

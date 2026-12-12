@@ -10,7 +10,7 @@
         <h1>Приветствие и прощание</h1>
         <p class="page-intro">Сообщение новому участнику сразу после входа на сервер и прощание, когда кто-то уходит.</p>
       </div>
-      <form method="post" class="set-page">
+      <form method="post" class="form-stack set-page">
         <section class="card set-section">
           <h2>Приветствие</h2>
           <div class="set-row">
@@ -52,7 +52,7 @@
           <div class="set-row stacked" data-depends="leaveChannelId">
             <%- include('../partials/embed-editor', { prefix: 'leaveEmbed', data: settings.leaveEmbed, textFor: 'leaveMessage', hint: 'Текст выше пойдёт над эмбедом, его можно оставить пустым.' }) %>
           </div>
-          <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+          <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
         </section>
       </form>
     </main>

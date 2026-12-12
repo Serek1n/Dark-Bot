@@ -33,7 +33,7 @@
   }
   function drawBanner() {
     var u = banner.value.trim();
-    bannerPv.style.backgroundImage = okSrc(u) ? 'url("' + u.replace(/["\\]/g, '') + '")' : '';
+    bannerPv.style.backgroundImage = okSrc(u) ? 'url("' + u.replace(/[\u0022\\]/g, '') + '")' : '';
     bannerPv.classList.toggle('empty', !okSrc(u));
   }
 
@@ -70,10 +70,10 @@
       return;
     }
     var room = MAX - list().length;
-    if (files.length > room) say(shotsMsg, 'Места хватит только на ' + room + ' — лишние не загружены.', true);
+    if (files.length > room) say(shotsMsg, window.darkFmt('Места хватит только на {0} — лишние не загружены.', room), true);
     files = files.slice(0, room);
     if (!files.length) return;
-    say(shotsMsg, 'Загружаю ' + files.length + '…');
+    say(shotsMsg, window.darkFmt('Загружаю {0}…', files.length));
     var errors = [];
     files.reduce(function (p, f) {
       return p.then(function () { return upload(f).then(function (url) { var l = list(); l.push(url); gallery.value = l.join('\n'); changed(gallery); drawShots(); }).catch(function (err) { errors.push(f.name + ': ' + err.message); }); });

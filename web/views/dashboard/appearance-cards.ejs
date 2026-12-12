@@ -12,10 +12,10 @@
         <p class="page-intro">Соберите карточки сервера полностью по-своему: размер, фигуры, тексты с цифрами участника, шрифты, аватар, полоса и кольцо опыта, свои картинки. Тема, цвета, фон и декорация берутся из «Палитры и стиля».</p>
       </div>
       <% if (locals.invalid) { %><%- include('../partials/flash', { head: 'Не сохранено:', text: 'Макет карточки не прочитался — обновите страницу.', error: true, param: 'invalid' }) %><% } %>
-      <form method="post" class="card cb-page">
+      <form method="post" class="form-stack card cb-page">
         <%- include('../partials/card-builder', { layouts: look.layouts, render: '/dashboard/' + guild.id + '/appearance-cards/', CL, CF }) %>
         <div class="cb-save">
-          <button class="btn" type="submit">Сохранить карточки</button>
+          <button class="btn" type="submit" data-save>Сохранить карточки</button>
           <span class="muted cb-small">Бот начнёт рисовать их сразу после сохранения. Анимированный фон виден в Discord и во вкладках с превью.</span>
         </div>
       </form>

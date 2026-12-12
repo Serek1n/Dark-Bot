@@ -11,7 +11,7 @@
         <p class="page-intro">Куда бот пишет о наказаниях и как он их выдаёт.</p>
       </div>
       <% const g = '/dashboard/' + guild.id; %>
-      <form method="post" action="<%= g %>/moderation/settings" class="set-page" data-api="moderation.settings">
+      <form method="post" action="<%= g %>/moderation/settings" class="form-stack set-page" data-api="moderation.settings">
         <section class="card set-section" id="rules">
           <h2>Как выдаются наказания</h2>
           <div class="set-row">
@@ -34,7 +34,7 @@
             </select></div>
           </div>
           <div class="set-actions">
-            <button class="btn" type="submit">Сохранить</button>
+            <button class="btn" type="submit" data-save>Сохранить</button>
             <button class="btn btn-secondary set-reset" type="button" data-reset-section="moderation.settings">Сбросить к стандартным</button>
           </div>
         </section>
@@ -60,7 +60,7 @@
              <fieldset class="perm-grid"><legend class="sr-only">Что запрещено в каналах</legend><% PERMS.forEach(([k, t]) => { %><label><input type="checkbox" name="punishRoles_<%= i %>_deny" value="<%= k %>" <%= deny.includes(k) ? 'checked' : '' %> /> <%= t %></label><% }) %></fieldset>
              <label class="checkbox-row"><input type="checkbox" name="punishRoles_<%= i %>_stripExistingRoles" <%= r.stripExistingRoles ? 'checked' : '' %> /><span>Снимать остальные роли на время наказания (вернутся при снятии)</span></label>
            </div><% }; %>
-      <form method="post" action="<%= g %>/moderation/modcfg" class="card set-section" id="punroles">
+      <form method="post" action="<%= g %>/moderation/modcfg" class="form-stack card set-section" id="punroles">
         <h2>Роли наказаний</h2>
         <p class="set-lead">Сколько угодно своих ролей: текстовый и голосовой мут, «без медиа», карантин, ивент-штраф. Каждая выдаётся командой <code>/mod restrict</code> и ступенью лестницы, работает дольше 28 дней и сохраняется, если участник перезайдёт. Первая роль типа «Мут ролью» — для <code>/mod rolemute</code>, первая «Карантин» — для <code>/mod quarantine</code>.</p>
         <input type="hidden" name="_fields" value="punishRoles,quarantineChannelId,silentDefault" />
@@ -77,7 +77,7 @@
           <div class="set-text"><label for="silentDefault">Тихий режим по умолчанию</label><p class="set-help">Ответ на /mod видит только модератор, в канале его нет. Запись в журнал и сообщение участнику в ЛС отправляются как обычно</p></div>
           <div class="set-ctl"><input type="checkbox" class="switch" id="silentDefault" name="silentDefault" <%= cfg.silentDefault ? 'checked' : '' %> /></div>
         </div>
-        <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
       </form>
       <% if (cfg.punishRoles.some((r) => r.roleId)) { %>
         <div class="card set-section role-check" id="check-roles">
@@ -94,7 +94,7 @@
                   <ul class="check-list">
                     <% issues.forEach((it) => { %><li><%= it.text %><% if (it.channels && it.channels.length) { %> <span class="muted">#<%= it.channels.join(', #') %></span><% } %></li><% }) %>
                   </ul>
-                  <form method="post" action="<%= g %>/moderation/roles/fix" data-no-guard data-confirm="Бот проставит запреты роли «<%= r.label %>» во всех каналах и категориях. Продолжить?">
+                  <form class="form-stack" method="post" action="<%= g %>/moderation/roles/fix" data-no-guard data-confirm="Бот проставит запреты роли «<%= r.label %>» во всех каналах и категориях. Продолжить?">
                     <input type="hidden" name="punishRoleId" value="<%= r.id %>" />
                     <button class="btn btn-secondary" type="submit"><%= r.kind === 'quarantine' ? 'Закрыть все каналы, кроме канала разбора' : 'Проверить и настроить каналы' %></button>
                   </form>
@@ -113,7 +113,7 @@
            <td><input class="w-96" type="number" name="presets_<%= i %>_minutes" value="<%= x.minutes %>" min="0" max="5256000" aria-label="Срок шаблона, минут" /></td>
            <td><input class="w-72" type="number" name="presets_<%= i %>_points" value="<%= x.points %>" min="1" max="20" aria-label="Баллы шаблона" /></td>
          </tr><% }; %>
-      <form method="post" action="<%= g %>/moderation/modcfg" class="card set-section" id="presets">
+      <form method="post" action="<%= g %>/moderation/modcfg" class="form-stack card set-section" id="presets">
         <h2>Шаблоны причин</h2>
         <p class="set-lead">Появляются в подсказке поля «шаблон» у команд /mod: причина, срок и вес предупреждения подставятся сами.</p>
         <div class="preset-row" data-preset-scope="mod_reasons" data-preset-lists="reasonPresets"><span class="muted">Наборы шаблонов:</span></div>
@@ -127,18 +127,18 @@
           <template data-cv-template><% prow({ label: '', reason: '', action: 'warn', minutes: 0, points: 1 }, '__i__') %></template>
         </div>
         <p class="hint cv-edit-hint">До 50 шаблонов. Шаблон без названия не сохраняется.</p>
-        <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
       </form>
       <% const ld = locals.lockdown; const ldOn = ld && ld.active; %>
       <section class="card set-section<%= ldOn ? ' raid-on' : '' %>" id="raid">
         <h2>Тревожный режим</h2>
         <% if (ldOn) { %>
           <p class="set-lead raid-state" role="status"><b>🚨 Включён<%= ld.auto ? ' анти-рейдом' : '' %></b> — <%= ld.mode === 'slowmode' ? 'медленный режим в каналах' : 'писать могут только модераторы' %>. Каналов изменено: <%= JSON.parse(ld.channelsJson || '[]').length %>.<%= ld.reason ? ' Причина: ' + ld.reason + '.' : '' %><%= ld.invitesPaused ? ' Приглашения приостановлены.' : '' %><% if (ld.endsAt) { %> Снимется сам: <%= fmtDate(ld.endsAt, 'numYear') %>.<% } %></p>
-          <form method="post" action="<%= g %>/moderation/lockdown" data-no-guard><input type="hidden" name="action" value="off" /><div class="set-actions"><button class="btn" type="submit">Снять lockdown</button></div></form>
+          <form class="form-stack" method="post" action="<%= g %>/moderation/lockdown" data-no-guard><input type="hidden" name="action" value="off" /><div class="set-actions"><button class="btn" type="submit">Снять lockdown</button></div></form>
         <% } else { %>
           <p class="set-lead">При рейде: бот закроет все открытые каналы (или включит медленный режим) и запомнит, как было. «Снять lockdown» вернёт каждый канал в точности как до тревоги. То же в Discord: <code>/lockdown</code>.</p>
           <% if (!locals.botHere) { %><p class="hint">Бот сейчас не на связи с панелью — включить режим можно командой <code>/lockdown</code>.</p><% } else { %>
-          <form method="post" action="<%= g %>/moderation/lockdown" data-no-guard data-confirm="Закрыть каналы сервера сейчас?">
+          <form class="form-stack" method="post" action="<%= g %>/moderation/lockdown" data-no-guard data-confirm="Закрыть каналы сервера сейчас?">
             <input type="hidden" name="action" value="on" />
             <div class="set-row"><div class="set-text"><label for="ld-mode">Как закрыть</label></div><div class="set-ctl"><select id="ld-mode" name="mode"><option value="lock">Писать только модераторам</option><option value="slowmode">Медленный режим</option></select></div></div>
             <div class="set-row"><div class="set-text"><label for="ld-min">Снять самому через</label><p class="set-help">0 — только вручную</p></div><div class="set-ctl"><input type="number" id="ld-min" name="minutes" min="0" max="1440" value="0" /> <span class="set-unit">мин</span></div></div>
@@ -150,7 +150,7 @@
         <% } %>
       </section>
 
-      <form method="post" action="<%= g %>/moderation/modcfg" class="card set-section" id="antiraid">
+      <form method="post" action="<%= g %>/moderation/modcfg" class="form-stack card set-section" id="antiraid">
         <h2>Анти-рейд</h2>
         <p class="set-lead">Бот следит за массовыми входами и за рассылкой одного сообщения по каналам. Уведомление — в канал журнала наказаний.</p>
         <input type="hidden" name="_fields" value="antiRaid,raidJoins,raidSeconds,raidAction,raidSlowmodeSec,raidPauseInvites,raidQuarantineNew,raidAccountDays,raidLiftMinutes,spamChannels" />
@@ -166,7 +166,7 @@
         <div class="set-row" data-depends="antiRaid"><div class="set-text"><label for="raidPauseInvites">Приостановить приглашения</label><p class="set-help">Новые участники не смогут зайти по ссылкам, пока режим не снят</p></div><div class="set-ctl"><input type="checkbox" class="switch" id="raidPauseInvites" name="raidPauseInvites" <%= cfg.raidPauseInvites ? 'checked' : '' %> /></div></div>
         <div class="set-row" data-depends="antiRaid"><div class="set-text"><label for="raidQuarantineNew">Карантин свежим аккаунтам</label><p class="set-help">Во время рейда — аккаунтам моложе указанного срока. Нужна роль карантина выше</p></div><div class="set-ctl"><input type="checkbox" class="switch" id="raidQuarantineNew" name="raidQuarantineNew" <%= cfg.raidQuarantineNew ? 'checked' : '' %> /> <input type="number" name="raidAccountDays" min="1" max="365" value="<%= cfg.raidAccountDays %>" aria-label="Дней" /> <span class="set-unit">дн</span></div></div>
         <div class="set-row" data-depends="antiRaid"><div class="set-text"><label for="spamChannels">Одно сообщение в разных каналах</label><p class="set-help">Столько каналов за 20 сек — сообщения удаляются, участнику тайм-аут 10 мин. 0 — выключено</p></div><div class="set-ctl"><input type="number" id="spamChannels" name="spamChannels" min="0" max="20" value="<%= cfg.spamChannels %>" /> <span class="set-unit">каналов</span></div></div>
-        <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
       </form>
 
       <div class="card">

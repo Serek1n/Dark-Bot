@@ -8,11 +8,11 @@
   var m = /^\/dashboard\/(\d+)/.exec(location.pathname);
   if (!m) return;
   var base = '/dashboard/' + m[1] + '/presets';
-  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>\u0022]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function toast(t, bad) { if (window.darkToast) window.darkToast(t, bad); }
   function post(url, body) {
     return fetch(url, { method: 'POST', credentials: 'same-origin', body: new URLSearchParams(body), headers: { accept: 'application/json', 'x-requested-with': 'fetch' } })
-      .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Сервер ответил ошибкой ' + r.status }; }); })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, error: window.darkFmt('Сервер ответил ошибкой {0}', r.status) }; }); })
       .catch(function () { return { ok: false, error: 'Нет связи с сервером — проверьте интернет и повторите' }; });
   }
 
@@ -64,17 +64,17 @@
   function previewHtml(bar, data) {
     var form = formOf(bar); var rows = [];
     Object.keys(data).forEach(function (n) {
-      if (n === '__lists') { Object.keys(data.__lists).forEach(function (k) { rows.push('<dt>' + esc(k === 'ladder' ? 'Лестница наказаний' : k === 'reasonPresets' ? 'Шаблоны причин' : 'Список') + '</dt><dd>' + data.__lists[k].length + ' зап.</dd>'); }); return; }
+      if (n === '__lists') { Object.keys(data.__lists).forEach(function (k) { rows.push('<dt>' + esc(k === 'ladder' ? 'Лестница наказаний' : k === 'reasonPresets' ? 'Шаблоны причин' : 'Список') + '</dt><dd>' + esc(window.darkFmt('{0} зап.', data.__lists[k].length)) + '</dd>'); }); return; }
       rows.push('<dt>' + esc(labelOf(form, n)) + '</dt><dd>' + esc(show(form, n, data[n])) + '</dd>');
     });
-    return rows.length ? '<dl class="gp-values">' + rows.slice(0, 40).join('') + (rows.length > 40 ? '<dt>…</dt><dd>ещё ' + (rows.length - 40) + '</dd>' : '') + '</dl>' : '<p class="muted">В форме нет значений.</p>';
+    return rows.length ? '<dl class="gp-values">' + rows.slice(0, 40).join('') + (rows.length > 40 ? '<dt>…</dt><dd>' + esc(window.darkFmt('ещё {0}', rows.length - 40)) + '</dd>' : '') + '</dl>' : '<p class="muted">В форме нет значений.</p>';
   }
 
   // ---- one drawer for creating and renaming ----
   var back = document.createElement('div'); back.className = 'drawer-back'; back.hidden = true;
   var dr = document.createElement('aside'); dr.className = 'drawer gp-drawer'; dr.hidden = true; dr.setAttribute('role', 'dialog'); dr.setAttribute('aria-modal', 'true'); dr.setAttribute('aria-labelledby', 'gpTitle');
   dr.innerHTML = '<div class="drawer-head"><h2 id="gpTitle"></h2><button type="button" class="drawer-close" aria-label="Закрыть"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M5 5L15 15M15 5L5 15"/></svg></button></div>' +
-    '<div class="drawer-body"><form class="gp-form" novalidate data-no-guard><div class="fld"><label for="gpName">Название</label><input id="gpName" name="name" maxlength="64" required autocomplete="off" /></div>' +
+    '<div class="drawer-body"><form class="form-stack gp-form" novalidate data-no-guard><div class="fld"><label for="gpName">Название</label><input id="gpName" name="name" maxlength="64" required autocomplete="off" /></div>' +
     '<div class="fld"><label for="gpDesc">Описание <span class="muted">— необязательно</span></label><input id="gpDesc" name="description" maxlength="200" autocomplete="off" /></div>' +
     '<div class="gp-preview" data-gp-preview></div><div class="set-actions"><button class="btn" type="submit" data-gp-submit></button><button class="btn btn-secondary" type="button" data-gp-cancel>Отмена</button></div></form></div>';
   document.body.appendChild(back); document.body.appendChild(dr);
@@ -121,7 +121,7 @@
     function draw() {
       own.innerHTML = list.map(function (p, i) {
         return '<span class="gp-chip" role="listitem" data-gp-id="' + p.id + '"><button type="button" class="btn btn-secondary gp-apply" data-preset="' + esc(JSON.stringify(p.payload)) + '" data-preset-name="' + esc(p.name) + '"' + (bar.getAttribute('data-preset-form') ? ' data-preset-form="' + esc(bar.getAttribute('data-preset-form')) + '"' : '') + (p.description ? ' title="' + esc(p.description) + '"' : '') + '>' + esc(p.name) + ' <span class="badge gp-badge">Свой</span></button>' +
-          '<details class="gp-menu"><summary class="btn btn-secondary gp-more" aria-label="Действия с пресетом «' + esc(p.name) + '»">⋯</summary><div class="gp-pop" role="menu">' +
+          '<details class="gp-menu"><summary class="btn btn-secondary gp-more" aria-label="' + esc(window.darkFmt('Действия с пресетом «{0}»', p.name)) + '">⋯</summary><div class="gp-pop" role="menu">' +
           '<button type="button" role="menuitem" data-gp-act="update">Обновить из текущей формы</button>' +
           '<button type="button" role="menuitem" data-gp-act="rename">Переименовать</button>' +
           (i > 0 ? '<button type="button" role="menuitem" data-gp-act="up">Сдвинуть раньше</button>' : '') +
@@ -162,7 +162,7 @@
           post(base + '/' + id, body).then(function (r) { if (!r.ok) return toast(r.error || 'Не удалось обновить пресет', true); list[i] = r.preset; draw(); toast(r.message || 'Пресет обновлён', false); if (bar.__gpAfterUpdate) bar.__gpAfterUpdate(r); });
         });
       } else if (act === 'delete') {
-        var go = window.darkConfirm ? window.darkConfirm('Удалить пресет «' + p.name + '»? Сохранённые настройки не изменятся.', { ok: 'Удалить', danger: true }) : Promise.resolve(window.confirm('Удалить пресет «' + p.name + '»?'));
+        var go = window.darkConfirm(window.darkFmt('Удалить пресет «{0}»? Сохранённые настройки не изменятся.', p.name), { ok: 'Удалить', danger: true });
         Promise.resolve(go).then(function (yes) {
           if (!yes) return;
           post(base + '/' + id + '/delete', {}).then(function (r) { if (!r.ok) return toast(r.error || 'Не удалось удалить пресет', true); list.splice(i, 1); draw(); toast(r.message, false); });

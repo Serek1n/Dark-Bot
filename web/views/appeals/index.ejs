@@ -46,7 +46,7 @@
                   <span class="muted">Запрос на вход отправлен <%= when(ps.createdAt) %> — ждём решения модераторов.</span>
                 <% } else { %>
                   <% if (ps && ps.status === 'rejected') { %><span class="muted">Прошлый запрос отклонён: <%= ps.decisionReason || '—' %></span><% } %>
-                  <form method="post" action="/appeals/pass" class="appeal-door-form">
+                  <form method="post" action="/appeals/pass" class="form-stack appeal-door-form">
                     <input type="hidden" name="g" value="<%= p.guildId %>" />
                     <% if (door.mode === 'moderator') { %><input type="text" name="comment" maxlength="300" placeholder="Коротко: зачем вам на сервер апелляций" aria-label="Комментарий к запросу" /><% } %>
                     <button class="btn btn-secondary" type="submit"><%= door.mode === 'moderator' ? 'Запросить вход на сервер апелляций' : 'Получить приглашение' %></button>

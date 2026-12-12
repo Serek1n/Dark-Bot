@@ -20,15 +20,15 @@
 
 /* Fields */
 label { font-weight: 500; }
-input[type=text], input[type=email], input[type=number], input[type=password], select, textarea {
+input:is([type=text], [type=email], [type=number], [type=password], [type=url], [type=tel], [type=date], [type=datetime-local], [type=time], [type=search], :not([type])), select, textarea {
   border-radius: var(--r-10);
   padding: 10px 14px;
   transition: border-color 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
 }
-input[type=text]:hover, input[type=email]:hover, input[type=number]:hover, select:hover, textarea:hover { border-color: var(--fog-dim); }
-input[type=text]:focus, input[type=email]:focus, input[type=number]:focus, select:focus, textarea:focus { border-color: var(--ember); box-shadow: var(--focus-ring); }
+input:is([type=text], [type=email], [type=number], [type=password], [type=url], [type=tel], [type=date], [type=datetime-local], [type=time], [type=search], :not([type])):hover, select:hover, textarea:hover { border-color: var(--fog-dim); }
+input:is([type=text], [type=email], [type=number], [type=password], [type=url], [type=tel], [type=date], [type=datetime-local], [type=time], [type=search], :not([type])):focus, select:focus, textarea:focus { border-color: var(--ember); box-shadow: var(--focus-ring); }
 :focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
-input[type=text]:focus-visible, input[type=email]:focus-visible, input[type=number]:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; }
+input:is([type=text], [type=email], [type=number], [type=password], [type=url], [type=tel], [type=date], [type=datetime-local], [type=time], [type=search], :not([type])):focus-visible, select:focus-visible, textarea:focus-visible { outline: none; }
 
 /* On/off rows look the same everywhere, whether the label is inside or next to the switch */
 .checkbox-row, label.checkbox-row {
@@ -69,8 +69,9 @@ input[type=text]:focus-visible, input[type=email]:focus-visible, input[type=numb
 
 /* Login: the moon is the one memorable thing */
 .moon-glow { position: relative; }
-.moon-glow::before { content: ''; position: absolute; inset: -60px; border-radius: 50%; background: radial-gradient(closest-side, rgba(154, 147, 255, 0.30), rgba(154, 147, 255, 0.08) 55%, transparent 75%); z-index: -1; }
-.login-page .wordmark .crescent { width: 84px; height: 84px; filter: drop-shadow(0 0 22px rgba(154, 147, 255, 0.45)); }
+.moon-glow::before { content: ''; position: absolute; inset: -60px; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--ember) 30%, transparent), color-mix(in srgb, var(--ember) 8%, transparent) 55%, transparent 75%); z-index: -1; }
+.login-page .wordmark .crescent { width: 84px; height: 84px; filter: drop-shadow(0 0 22px color-mix(in srgb, var(--ember) 45%, transparent)); }
+.login-page .wordmark .crescent .moon-disc { fill: var(--ember); } /* the moon follows the theme's accent */
 .login-page h1 { font-size: var(--fs-48); letter-spacing: -0.02em; }
 .login-page .btn { padding: 14px 32px; font-size: var(--fs-15); }
 
@@ -96,7 +97,6 @@ tbody tr:hover { background: var(--soft); }
   .page-header h1, .content > h1 { font-size: var(--fs-24); }
   .card { padding: 18px 16px; }
 
-  .stat-row { grid-template-columns: repeat(2, 1fr); }
   .fld-pair { grid-template-columns: 1fr; }
 }
 
@@ -195,7 +195,8 @@ tbody tr:hover { background: var(--soft); }
 /* phones: the corner buttons scroll away with the page and the first screen starts under them, so they never cover the logo */
 @media (max-width: 640px) {
   .fab-row { position: absolute; }
-  .login-page { padding-top: 76px; }
+  .login-page, .guild-picker { padding-top: 76px; }
+  .guild-picker { margin-top: 0; }
 }
 
 /* Language, theme (and «Платформа DARK» for its owners) on the pages without the top bar: partials/page-tools.ejs.
@@ -208,7 +209,8 @@ tbody tr:hover { background: var(--soft); }
 .theme-tool .ic-moon { display: none; }
 html[data-theme="light"] .theme-tool .ic-sun { display: none; }
 html[data-theme="light"] .theme-tool .ic-moon { display: block; }
-.error-page .page-tools { position: fixed; top: 16px; right: 16px; margin: 0; }
+.error-page .page-tools { position: fixed; top: 16px; right: 16px; margin: 0; z-index: 10; }
+.error-page { padding-top: 72px; } /* the corner tools never cover the text on a short screen */
 @media (pointer: coarse) { .pt-tool { min-height: 44px; min-width: 44px; } .theme-tool { width: 44px; } }
 @media (max-width: 640px) { .pt-tool-text { display: none; } }
 
@@ -224,7 +226,7 @@ html[data-theme="light"] .theme-tool .ic-moon { display: block; }
 .gw-main { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .gw-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .gw-state { font-size: var(--fs-11); font-weight: 600; padding: 2px 8px; border-radius: var(--r-pill); background: var(--panel-raised); color: var(--fog); }
-.is-live .gw-state { background: var(--ember); color: #14121f; }
+.is-live .gw-state { background: var(--ember); color: var(--on-ember); }
 .gw-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: var(--fs-13); color: var(--fog-dim); }
 .gw-prize { color: var(--fog); }
 .gw-winners { font-size: var(--fs-14); color: var(--paper); }

@@ -26,7 +26,7 @@
         <p class="appeal-reason"><small>Причина</small><span><%= p.reason %></span></p>
         <p class="hint m-0">Эти данные бот взял из своего журнала сам — изменить их нельзя.</p>
       </div>
-      <form method="post" action="/appeals" class="card">
+      <form method="post" action="/appeals" class="form-stack card">
         <h2>Ваше объяснение</h2>
         <input type="hidden" name="g" value="<%= p.guildId %>" />
         <input type="hidden" name="kind" value="<%= p.kind %>" />

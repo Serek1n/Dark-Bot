@@ -19,7 +19,7 @@
          const supportSel = [...new Set([settings.ticketSupportRoleId, ...cfg.supportRoles].filter(Boolean))]; %>
       <% if (!botOnline) { %><div class="callout">Бот сейчас не в сети: настройки сохраняются, а опубликовать панель можно, когда он запустится.</div><% } %>
 
-      <form method="post" action="<%= g %>/tickets/settings" class="card set-section">
+      <form method="post" action="<%= g %>/tickets/settings" class="form-stack card set-section">
         <h2>Каналы и команда</h2>
         <input type="hidden" name="_fields" value="supportRoles,maxOpen,nameFormat" />
         <div class="set-row">
@@ -42,10 +42,10 @@
           <div class="set-text"><label for="nameFormat">Имя канала</label><p class="set-help"><code>{number}</code> номер, <code>{user}</code> имя участника, <code>{category}</code> тема</p></div>
           <div class="set-ctl"><input type="text" id="nameFormat" name="nameFormat" maxlength="60" value="<%= cfg.nameFormat %>" data-vars="number,user,category" /></div>
         </div>
-        <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
       </form>
 
-      <form method="post" action="<%= g %>/tickets/settings" class="card set-section">
+      <form method="post" action="<%= g %>/tickets/settings" class="form-stack card set-section">
         <h2>Темы обращений</h2>
         <p class="set-lead">До 25 тем. С темами под панелью появляется список вместо кнопки; тема может пинговать свои роли и задавать до 5 вопросов в окне перед созданием канала. Чтобы убрать тему или вопрос, сотрите его название.</p>
         <input type="hidden" name="_fields" value="categories" />
@@ -76,10 +76,10 @@
           <div data-cv-items><% cfg.categories.forEach((c, i) => topic(c, i)) %></div>
           <template data-cv-template><% topic({ label: '', emoji: '', description: '', roles: [], welcome: '', questions: [], isNew: true }, '__i__') %></template>
         </div>
-        <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
       </form>
 
-      <form method="post" action="<%= g %>/tickets/settings" class="card set-section">
+      <form method="post" action="<%= g %>/tickets/settings" class="form-stack card set-section">
         <h2>Сообщение-панель</h2>
         <input type="hidden" name="_fields" value="panelButton" /><input type="hidden" name="_embed" value="1" />
         <div class="set-row stacked">
@@ -93,10 +93,10 @@
         <div class="set-row stacked">
           <%- include('../partials/embed-editor', { prefix: 'panelEmbed', data: cfg.panelEmbed, textFor: 'ticketMessage', hint: 'Без эмбеда бот оформит панель сам: заголовок «Обращение к команде сервера» и ваш текст.' }) %>
         </div>
-        <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
       </form>
 
-      <form method="post" action="<%= g %>/tickets/publish" class="card set-section set-tools" data-no-guard>
+      <form method="post" action="<%= g %>/tickets/publish" class="form-stack card set-section set-tools" data-no-guard>
         <h2>Опубликовать панель</h2>
         <div class="set-row">
           <div class="set-text"><label for="publishChannel">Канал</label><p class="set-help"><% if (cfg.panelMessageId) { %>Панель уже стоит в <% const pc = text.find((c) => c.id === cfg.panelChannelId); %>#<%= pc ? pc.name : 'удалённом канале' %>: в том же канале она обновится на месте<% } else { %>Сохраните настройки выше, затем опубликуйте<% } %></p></div>
@@ -105,7 +105,7 @@
         <div class="set-actions"><button class="btn" type="submit"<%= botOnline ? '' : ' disabled' %>><%= cfg.panelMessageId ? 'Обновить сообщение в канале' : 'Опубликовать в канал' %></button></div>
       </form>
 
-      <form method="post" action="<%= g %>/tickets/settings" class="card set-section">
+      <form method="post" action="<%= g %>/tickets/settings" class="form-stack card set-section">
         <h2>Закрытие</h2>
         <input type="hidden" name="_fields" value="autoCloseHours,warnHours,transcript,rating,blacklist" />
         <div class="set-row">
@@ -132,7 +132,7 @@
           <div class="set-text"><label for="blacklist">Не принимать обращения от</label><p class="set-help">ID участников через пробел или запятую</p></div>
           <div class="set-ctl"><input type="text" id="blacklist" name="blacklist" value="<%= cfg.blacklist.join(', ') %>" placeholder="123456789012345678" /></div>
         </div>
-        <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
       </form>
 
       <%- include('../partials/scope-block', { module: 'tickets', scopeCfg, channels, roles }) %>

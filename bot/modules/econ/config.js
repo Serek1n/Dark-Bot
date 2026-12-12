@@ -56,7 +56,7 @@ const FEATURES = [
     params: [
       { key: 'cooldownMin', label: 'Откат', unit: 'мин', min: 5, max: 1440, def: 60 },
       { key: 'min', label: 'Награда от', unit: 'монет', min: 0, max: 1e6, def: 20 },
-      { key: 'max', label: 'до', unit: 'монет', min: 0, max: 1e6, def: 60 },
+      { key: 'max', label: 'Награда до', unit: 'монет', min: 0, max: 1e6, def: 60 },
       { key: 'perLevel', label: 'Прибавка за каждый уровень', unit: 'монет', min: 0, max: 1e5, def: 2 }
     ]
   },

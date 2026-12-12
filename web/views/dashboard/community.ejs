@@ -18,7 +18,7 @@
       <% if (done === 'bought') { %><%- include('../partials/flash', { text: 'Продвижение куплено и уже работает.', param: 'done' }) %><% } %>
       <% if (done === 'dup') { %><%- include('../partials/flash', { text: 'Эта покупка уже проведена — повторно ничего не списано.', param: 'done' }) %><% } %>
       <% if (done === 'replied') { %><%- include('../partials/flash', { text: 'Ответ сохранён.', param: 'done' }) %><% } %>
-      <form method="post" action="<%= g %>/community" class="card" id="cmForm">
+      <form method="post" action="<%= g %>/community" class="form-stack card" id="cmForm">
         <h2>Карточка</h2>
         <div class="fld">
           <label for="cmName">Название</label>
@@ -53,7 +53,7 @@
           </div>
           <p class="hint" data-cm-banner-msg>Широкая картинка, лучше 1600 × 400. Ссылку из Discord или Imgur бот скачает и сохранит у себя.</p>
         </div>
-        <button class="btn" type="submit"><%= c ? 'Сохранить' : 'Добавить в каталог' %></button>
+        <button class="btn" type="submit"<%- c ? ' data-save' : '' %>><%= c ? 'Сохранить' : 'Добавить в каталог' %></button>
       </form>
       <div class="card">
         <div class="appeal-status"><h2>Состояние</h2><% if (c) { %><span class="badge <%= chip[c.status] %>"><%= ST[c.status] %></span><% } else { %><span class="badge badge-note">Не в каталоге</span><% } %></div>
@@ -80,10 +80,10 @@
           <div class="btn-row">
             <% if (c.status === 'published') { %><a class="btn btn-secondary" href="/communities/<%= c.id %>" target="_blank" rel="noopener">Открыть в каталоге</a><% } else { %><a class="btn btn-secondary" href="/communities/<%= c.id %>" target="_blank" rel="noopener">Предпросмотр страницы</a><% } %>
             <% if (c.status === 'published' || c.status === 'hidden') { %>
-              <form method="post" action="<%= g %>/community/visible" data-no-guard><input type="hidden" name="visible" value="<%= c.status === 'hidden' ? '1' : '0' %>" /><button class="btn btn-secondary" type="submit"><%= c.status === 'hidden' ? 'Показать в каталоге' : 'Скрыть из каталога' %></button></form>
+              <form class="form-stack" method="post" action="<%= g %>/community/visible" data-no-guard><input type="hidden" name="visible" value="<%= c.status === 'hidden' ? '1' : '0' %>" /><button class="btn btn-secondary" type="submit"><%= c.status === 'hidden' ? 'Показать в каталоге' : 'Скрыть из каталога' %></button></form>
             <% } %>
             <% if (c.status !== 'blocked') { %>
-              <form method="post" action="<%= g %>/community/delete" data-no-guard data-confirm="Убрать сервер из каталога? Голоса и статистика удалятся." data-confirm-ok="Убрать"><button class="btn btn-danger" type="submit">Убрать из каталога</button></form>
+              <form class="form-stack" method="post" action="<%= g %>/community/delete" data-no-guard data-confirm="Убрать сервер из каталога? Голоса и статистика удалятся." data-confirm-ok="Убрать"><button class="btn btn-danger" type="submit">Убрать из каталога</button></form>
             <% } %>
           </div>
         <% } %>
@@ -133,7 +133,7 @@
         <% if (!c || c.status !== 'published') { %><p class="hint cm-promo-wait">Продвижение можно купить, когда карточка сервера опубликована в каталоге.</p><% } %>
         <div class="cm-promos">
           <% Object.entries(C.PROMOS).forEach(([k, p]) => { const active = c && c.promo[k]; %>
-            <form method="post" action="<%= g %>/community/buy" class="cm-promo <%= active ? 'on' : '' %>" data-no-guard>
+            <form method="post" action="<%= g %>/community/buy" class="form-stack cm-promo <%= active ? 'on' : '' %>" data-no-guard>
               <input type="hidden" name="kind" value="<%= k %>" /><input type="hidden" name="key" value="<%= key %>-<%= k %>" />
               <b><%= p.label %></b>
               <small><%= p.desc %></small>
@@ -186,7 +186,7 @@
           <% if (AP.tariff !== ads.working.key && AP.tariff !== 'off') { %><p class="hint cm-pending-note">Тариф «<%= A.TARIFFS[AP.tariff].label %>» работает как «<%= ads.working.label %>», пока у владельца нет Support Pack.</p><% } %>
           <% if (AP.lastError && AP.tariff !== 'off') { %><p class="hint cm-pending-note"><%= AP.lastError %></p><% } %>
         <% } %>
-        <form method="post" action="<%= g %>/community/ads" data-no-guard>
+        <form class="form-stack" method="post" action="<%= g %>/community/ads" data-no-guard>
           <label>Тариф</label>
           <div class="cm-tariffs">
             <% Object.values(A.TARIFFS).forEach((t) => { %>
@@ -278,20 +278,20 @@
                   <span class="sp-tag">#<%= st.name %><% if (st.level) { %> <b><%= st.level %></b><% } %></span>
                   <span class="muted"><%= STAT[st.status] || st.status %><% if (st.status === 'approved') { %> · ставка <%= fmt(st.stake) %> · потолок <%= st.ceiling %><% } %></span>
                   <% if (st.status === 'approved' && spLvl) { %>
-                    <form method="post" action="<%= g %>/community/sptags/<%= st.id %>/stake">
+                    <form class="form-stack" method="post" action="<%= g %>/community/sptags/<%= st.id %>/stake">
                       <input type="hidden" name="key" value="<%= key %>-<%= st.id %>">
                       <input type="number" name="amount" min="1" max="100000" step="1" required aria-label="Ставка на тег «<%= st.name %>»" placeholder="DARK Coins">
                       <button class="btn btn-secondary" type="submit">Поставить</button>
                     </form>
                   <% } %>
-                  <form method="post" action="<%= g %>/community/sptags/<%= st.id %>/remove"><button class="btn btn-danger" type="submit">Снять</button></form>
+                  <form class="form-stack" method="post" action="<%= g %>/community/sptags/<%= st.id %>/remove"><button class="btn btn-danger" type="submit">Снять</button></form>
                 </div>
               <% }) %>
             </div>
             <p class="hint">Уровни по ставке: <%= SPT.STAKE_LEVELS.map((n, i) => `${i + 1} — ${fmt(n)}`).join(', ') %>. Ставка списывается с кошелька сервера (сейчас <%= fmt(serverBalance) %>). Снятый вами тег возвращает 80% ставки, снятый платформой как неподходящий — 50%.</p>
           <% } %>
           <% if (spLvl && c.status === 'published' && spTags.length < SPT.MAX_TAGS[spLvl]) { %>
-            <form method="post" action="<%= g %>/community/sptags" class="sp-tag-row">
+            <form method="post" action="<%= g %>/community/sptags" class="form-stack sp-tag-row">
               <input type="text" name="name" maxlength="24" minlength="2" required placeholder="аниме" aria-label="Новый SP-тег">
               <button class="btn btn-primary" type="submit">Добавить тег</button>
             </form>
@@ -326,7 +326,7 @@
                   <% if (r.reply) { %><div class="cm-rv-reply"><small>Ваш ответ</small><p><%= r.reply %></p></div><% } %>
                   <details>
                     <summary><%= r.reply ? 'Изменить ответ' : 'Ответить' %></summary>
-                    <form method="post" action="<%= g %>/community/review/<%= r.id %>/reply" data-no-guard>
+                    <form class="form-stack" method="post" action="<%= g %>/community/review/<%= r.id %>/reply" data-no-guard>
                       <textarea id="rp<%= r.id %>" aria-label="Ответ на отзыв" name="reply" rows="2" maxlength="600" placeholder="Ответ увидят все на странице сообщества"><%= r.reply || '' %></textarea>
                       <div class="btn-row"><button class="btn btn-secondary" type="submit">Опубликовать ответ</button></div>
                     </form>

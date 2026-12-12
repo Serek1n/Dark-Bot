@@ -18,6 +18,9 @@
   'use strict';
   if (window.DCP) return;
 
+  // a sentence with its slots ({0}) is one string, so the English panel translates it whole (same as window.darkFmt of
+  // theme.js; kept here too, because the preview also runs on its own in the tests)
+  var fmt = function (text) { var args = arguments; return String(text).replace(/\{(\d+)\}/g, function (m, i) { var v = args[Number(i) + 1]; return v == null ? '' : String(v); }); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>\x22\x27]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   // https pictures, or the panel's own (a path on this site, e.g. the card previews)
   var safeImg = function (u) { return /^(?:https:\/\/[^\s\x22\x27<>\\]+|\/(?!\/)[^\s\x22\x27<>\\]*)$/i.test(String(u || '')) ? esc(u) : ''; };
@@ -420,35 +423,35 @@
         (list || []).forEach(function (c) {
           if (!c) return; count++;
           if (c.type === 10) text += len(c.content);
-          if (c.type === 17) { if (inContainer) err('Контейнер нельзя класть в другой контейнер.'); var n = (c.components || []).length; if (n < 1 || n > 10) err('В контейнере должно быть от 1 до 10 блоков (сейчас ' + n + ').'); walk(c.components, depth + 1, true); }
-          if (c.type === 9) { var m = (c.components || []).length; if (m < 1 || m > 3) err('В блоке «текст с картинкой или кнопкой» от 1 до 3 текстов (сейчас ' + m + ').'); walk(c.components, depth + 1, inContainer); if (c.accessory) count++; }
-          if (c.type === 12) { var g = (c.items || []).length; if (g < 1 || g > 10) err('В галерее от 1 до 10 картинок (сейчас ' + g + ').'); }
+          if (c.type === 17) { if (inContainer) err('Контейнер нельзя класть в другой контейнер.'); var n = (c.components || []).length; if (n < 1 || n > 10) err(fmt('В контейнере должно быть от 1 до 10 блоков (сейчас {0}).', n)); walk(c.components, depth + 1, true); }
+          if (c.type === 9) { var m = (c.components || []).length; if (m < 1 || m > 3) err(fmt('В блоке «текст с картинкой или кнопкой» от 1 до 3 текстов (сейчас {0}).', m)); walk(c.components, depth + 1, inContainer); if (c.accessory) count++; }
+          if (c.type === 12) { var g = (c.items || []).length; if (g < 1 || g > 10) err(fmt('В галерее от 1 до 10 картинок (сейчас {0}).', g)); }
           if (c.type === 1) walk(c.components, depth + 1, inContainer);
         });
       };
       walk(p.components, 0, false);
-      if (count > 40) err('Компонентов больше 40 (сейчас ' + count + ').');
-      if (text > 4000) err('Во всех текстах вместе больше 4000 символов (сейчас ' + text + ').');
+      if (count > 40) err(fmt('Компонентов больше 40 (сейчас {0}).', count));
+      if (text > 4000) err(fmt('Во всех текстах вместе больше 4000 символов (сейчас {0}).', text));
       if (p.content || (p.embeds && p.embeds.length)) out.push({ level: 'warn', text: 'В формате «Компоненты» обычный текст и эмбеды не отправляются.' });
       return out;
     }
-    if (len(p.content) > 2000) err('Текст длиннее 2000 символов (' + len(p.content) + ').');
+    if (len(p.content) > 2000) err(fmt('Текст длиннее 2000 символов ({0}).', len(p.content)));
     var embeds = p.embeds || [];
-    if (embeds.length > 10) err('Эмбедов больше 10 (' + embeds.length + ').');
+    if (embeds.length > 10) err(fmt('Эмбедов больше 10 ({0}).', embeds.length));
     var total = 0;
     embeds.forEach(function (e, i) {
-      if (!e) return; var n = embeds.length > 1 ? ' (эмбед ' + (i + 1) + ')' : '';
-      if (len(e.title) > 256) err('Заголовок длиннее 256 символов' + n + '.');
-      if (len(e.description) > 4096) err('Текст эмбеда длиннее 4096 символов' + n + '.');
-      if (e.author && len(e.author.name) > 256) err('Имя автора длиннее 256 символов' + n + '.');
-      if (e.footer && len(e.footer.text) > 2048) err('Подпись внизу длиннее 2048 символов' + n + '.');
+      if (!e) return; var n = embeds.length > 1 ? fmt(' (эмбед {0})', i + 1) : '';
+      if (len(e.title) > 256) err(fmt('Заголовок длиннее 256 символов{0}.', n));
+      if (len(e.description) > 4096) err(fmt('Текст эмбеда длиннее 4096 символов{0}.', n));
+      if (e.author && len(e.author.name) > 256) err(fmt('Имя автора длиннее 256 символов{0}.', n));
+      if (e.footer && len(e.footer.text) > 2048) err(fmt('Подпись внизу длиннее 2048 символов{0}.', n));
       var f = e.fields || [];
-      if (f.length > 25) err('Полей больше 25' + n + '.');
-      f.forEach(function (x) { if (len(x.name) > 256) err('Название поля длиннее 256 символов' + n + '.'); if (len(x.value) > 1024) err('Значение поля длиннее 1024 символов' + n + '.'); total += len(x.name) + len(x.value); });
+      if (f.length > 25) err(fmt('Полей больше 25{0}.', n));
+      f.forEach(function (x) { if (len(x.name) > 256) err(fmt('Название поля длиннее 256 символов{0}.', n)); if (len(x.value) > 1024) err(fmt('Значение поля длиннее 1024 символов{0}.', n)); total += len(x.name) + len(x.value); });
       total += len(e.title) + len(e.description) + len(e.author && e.author.name) + len(e.footer && e.footer.text);
       if (!e.title && !e.description && !(f.length) && !(e.image && e.image.url) && !(e.thumbnail && e.thumbnail.url) && !(e.author && e.author.name) && !(e.footer && e.footer.text)) out.push({ level: 'warn', text: 'Пустой эмбед не отправится' + n + '.' });
     });
-    if (total > 6000) err('Во всех эмбедах вместе больше 6000 символов (' + total + ').');
+    if (total > 6000) err(fmt('Во всех эмбедах вместе больше 6000 символов ({0}).', total));
     var rows = (p.components || []).filter(function (r) { return r && r.type === 1; });
     if (rows.length > 5) err('Рядов кнопок больше 5.');
     rows.forEach(function (r) {

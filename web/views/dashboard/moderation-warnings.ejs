@@ -17,7 +17,7 @@
          const pages = Math.max(1, Math.ceil(total / 50)); %>
       <div class="card">
         <h2>Предупреждения <span class="muted">· <%= fmtNum(Number(total)) %></span><span class="sub"><% if (expireDays) { %>Сгорают через <%= expireDays %> дн.<% } else { %>Не сгорают<% } %></span></h2>
-        <form method="get" class="econ-filters mod-wfilter" data-no-guard>
+        <form method="get" class="form-stack econ-filters mod-wfilter" data-no-guard>
           <div class="fld fld-inline"><label for="w_state">Какие</label><select id="w_state" name="state"><option value="active" <%= f.state === 'active' ? 'selected' : '' %>>Действующие</option><option value="revoked" <%= f.state === 'revoked' ? 'selected' : '' %>>Снятые</option><option value="all" <%= f.state === 'all' ? 'selected' : '' %>>Все</option></select></div>
           <div class="fld"><label for="w_user">ID участника</label><input id="w_user" type="text" name="user" inputmode="numeric" pattern="[0-9]{15,25}" value="<%= f.user %>" placeholder="Все" /></div>
           <div class="fld fld-inline"><label for="w_auto">Автонаказание</label><select id="w_auto" name="auto"><option value="">Любое</option><option value="failed" <%= f.auto ? 'selected' : '' %>>Не сработало</option></select></div>
@@ -38,7 +38,7 @@
                   <td class="nowrap"><%= when(w.createdAt) %></td>
                   <td class="minw-200"><% if (a) { %><span class="mod-auto <%= a.ok ? 'ok' : 'no' %>"><%= a.text.replace(/<t:(\d+):f>/, (m, t) => when(Number(t) * 1000)) %></span><% } else { %>—<% } %></td>
                   <td class="nowrap"><% if (w.revokedAt) { %><span class="badge badge-unwarn">снято</span><div class="hint mt-2 mb-0"><%= name(w.revokedBy) %> · <%= w.revokeReason || '' %></div><% } else if (w.expired) { %><span class="badge badge-note">сгорело</span><% } else { %><span class="badge badge-warn">действует</span><% } %></td>
-                  <td><% if (!w.revokedAt) { %><form method="post" action="<%= g %>/moderation-warnings/<%= w.id %>/revoke" data-no-guard data-confirm="Снять предупреждение #<%= w.id %>? Оно останется в истории." data-confirm-ok="Снять"><input type="hidden" name="reason" value="Снято в панели" /><button class="btn btn-secondary" type="submit">Снять</button></form><% } %></td>
+                  <td><% if (!w.revokedAt) { %><form class="form-stack" method="post" action="<%= g %>/moderation-warnings/<%= w.id %>/revoke" data-no-guard data-confirm="Снять предупреждение #<%= w.id %>? Оно останется в истории." data-confirm-ok="Снять"><input type="hidden" name="reason" value="Снято в панели" /><button class="btn btn-secondary" type="submit">Снять</button></form><% } %></td>
                 </tr>
               <% }) %>
             </tbody>

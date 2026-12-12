@@ -39,7 +39,7 @@
             <% [['today', 'Истекают сегодня'], ['noreason', 'Без причины'], ['auto', 'Автомодом']].forEach(([k, t]) => { %><button type="button" class="chip" data-ft-chip="<%= k %>" aria-pressed="false"><%= t %> <span class="muted"><%= flagCount(k) %></span></button><% }) %>
           </div>
           <input type="search" class="ft-search" data-ft-search placeholder="Поиск: участник, причина" aria-label="Поиск по наказаниям" />
-          <form method="get" class="role-filter" action="#roles" data-no-guard>
+          <form method="get" class="form-stack role-filter" action="#roles" data-no-guard>
             <label for="r_user" class="sr-only">ID участника</label>
             <span class="role-filter-row"><input id="r_user" type="text" name="user" inputmode="numeric" pattern="[0-9]{15,25}" value="<%= q %>" placeholder="ID участника" /><button class="btn btn-secondary" type="submit">Найти</button></span>
           </form>
@@ -59,10 +59,10 @@
                   <td data-label="Дело"><% if (r.caseNumber) { %><a href="<%= g %>/moderation-case/<%= r.caseNumber %>">#<%= r.caseNumber %></a> <button type="button" class="copy-id" data-copy="<%= r.caseNumber %>" title="Скопировать номер дела" aria-label="Скопировать номер дела <%= r.caseNumber %>">⧉</button><% } else { %><%= r.shop ? 'магазин' : '—' %><% } %></td>
                   <td class="row-act rt-acts" data-label="">
                     <% if (r.act) { %>
-                      <form method="post" action="<%= r.act %>/extend" class="inline-extend" data-no-guard><input type="text" name="duration" placeholder="+1d" aria-label="На сколько продлить" size="5" /><button class="btn btn-sm btn-secondary" type="submit">Продлить</button></form>
-                      <form method="post" action="<%= r.act %>/lift" data-no-guard data-confirm="<%= r.ask %>" data-confirm-ok="Снять"><button class="btn btn-sm btn-secondary" type="submit">Снять</button></form>
+                      <form method="post" action="<%= r.act %>/extend" class="form-stack inline-extend" data-no-guard><input type="text" name="duration" placeholder="+1d" aria-label="На сколько продлить" size="5" /><button class="btn btn-sm btn-secondary" type="submit">Продлить</button></form>
+                      <form class="form-stack" method="post" action="<%= r.act %>/lift" data-no-guard data-confirm="<%= r.ask %>" data-confirm-ok="Снять"><button class="btn btn-sm btn-secondary" type="submit">Снять</button></form>
                     <% } else { %>
-                      <form method="post" action="<%= g %>/moderation-punishments/lift" data-no-guard data-confirm="<%= r.lift.ask %>" data-confirm-ok="<%= r.lift.ok %>"><input type="hidden" name="userId" value="<%= r.lift.userId %>" /><input type="hidden" name="kind" value="<%= r.lift.kind %>" /><button class="btn btn-sm btn-secondary" type="submit"><%= r.lift.ok %></button></form>
+                      <form class="form-stack" method="post" action="<%= g %>/moderation-punishments/lift" data-no-guard data-confirm="<%= r.lift.ask %>" data-confirm-ok="<%= r.lift.ok %>"><input type="hidden" name="userId" value="<%= r.lift.userId %>" /><input type="hidden" name="kind" value="<%= r.lift.kind %>" /><button class="btn btn-sm btn-secondary" type="submit"><%= r.lift.ok %></button></form>
                     <% } %>
                   </td>
                 </tr>

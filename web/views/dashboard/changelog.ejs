@@ -11,7 +11,7 @@
         <p class="page-intro">Что нового в боте и веб-панели. Бот может сам писать об обновлениях в канал вашего сервера.</p>
       </div>
 
-      <form method="post" action="/dashboard/<%= guild.id %>/changelog/channel" class="card">
+      <form method="post" action="/dashboard/<%= guild.id %>/changelog/channel" class="form-stack card">
         <h2>Новости об обновлениях<span class="sub">После каждого обновления бот пришлёт короткий список изменений</span></h2>
         <label>Канал</label>
         <select name="updatesChannelId">
@@ -20,11 +20,11 @@
             <% if (settings.updatesChannelId && !channels.some((c) => c.id === settings.updatesChannelId)) { %><option value="<%= settings.updatesChannelId %>" selected data-gone>Удалённый канал (ID: <%= settings.updatesChannelId %>)</option><% } %>
           </select>
         <div class="hint">Боту нужны права «Просмотр канала», «Отправлять сообщения» и «Встраивать ссылки». Старые записи при выборе канала не отправляются — только новые.</div>
-        <button class="btn" type="submit">Сохранить</button>
+        <button class="btn" type="submit" data-save>Сохранить</button>
       </form>
 
       <% if (settings.updatesChannelId && latest) { %>
-        <form method="post" action="/dashboard/<%= guild.id %>/changelog/send" class="card" data-no-guard>
+        <form method="post" action="/dashboard/<%= guild.id %>/changelog/send" class="form-stack card" data-no-guard>
           <h2>Отправить сейчас</h2>
           <p class="mt-0">Пришлёт в канал запись о текущей версии — бот v<%= latest.bot %> · панель v<%= latest.panel %>.</p>
           <button class="btn btn-secondary" type="submit">Отправить в канал</button>

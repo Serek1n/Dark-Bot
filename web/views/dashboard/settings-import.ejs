@@ -12,7 +12,7 @@
       </div>
       <% const g = '/dashboard/' + guild.id;
          const sel = (o) => (o.kind === 'channel' ? channels.filter((c) => o.type === undefined || c.type === o.type) : roles); %>
-      <form method="post" action="<%= g %>/settings/import" class="card set-section" data-no-guard>
+      <form method="post" action="<%= g %>/settings/import" class="form-stack card set-section" data-no-guard>
         <input type="hidden" name="mapDone" value="1" />
         <textarea name="json" hidden><%= json %></textarea>
         <% todo.forEach((o) => { const list = sel(o); %>

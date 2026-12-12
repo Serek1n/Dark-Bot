@@ -12,7 +12,7 @@
       </div>
       <% const n = (v) => fmtNum(Number(v)); const cn = (c) => c === 'crystals' ? settings.crystalName : settings.currencyName; %>
 
-      <form method="post" action="/dashboard/<%= guild.id %>/shop/settings" class="card set-section" data-api="shop.settings">
+      <form method="post" action="/dashboard/<%= guild.id %>/shop/settings" class="form-stack card set-section" data-api="shop.settings">
         <h2>Журнал покупок</h2>
         <div class="set-row">
           <div class="set-text"><label for="shopLogChannelId">Канал журнала покупок</label><p class="set-help">Бот пишет туда, кто и что купил. Не выбран — покупки видны только в таблице «Покупки» ниже</p></div>
@@ -22,7 +22,7 @@
             <% if (settings.shopLogChannelId && !channels.some((c) => c.id === settings.shopLogChannelId)) { %><option value="<%= settings.shopLogChannelId %>" selected data-gone>Удалённый канал (ID: <%= settings.shopLogChannelId %>)</option><% } %>
           </select></div>
         </div>
-        <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
       </form>
 
       <div class="card">
@@ -36,20 +36,20 @@
               — <%= n(it.price) %> <%= cn(it.currency) %>
               <span class="muted"> · <%= it.type === 'role' ? 'роль' + (it.durationSeconds ? ' на ' + termText(it.durationSeconds * 1000) : '') : 'предмет' %><%= it.stock !== null ? ' · осталось ' + it.stock : '' %><%= it.oncePerUser ? ' · один раз' : '' %><%= it.enabled ? '' : ' · скрыт' %></span>
             </summary>
-            <form method="post" action="/dashboard/<%= guild.id %>/shop/items/<%= it.id %>" data-no-guard>
+            <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/shop/items/<%= it.id %>" data-no-guard>
               <%- include('../partials/shop-fields', { it, roles, settings }) %>
               <div class="btn-row">
-                <button class="btn" type="submit">Сохранить товар</button>
+                <button class="btn" type="submit" data-save>Сохранить товар</button>
                 <button class="btn btn-danger" type="submit" form="shopdel-<%= it.id %>">Удалить</button>
               </div>
             </form>
-            <form id="shopdel-<%= it.id %>" method="post" action="/dashboard/<%= guild.id %>/shop/items/<%= it.id %>/delete" data-no-guard data-confirm="Удалить товар «<%= it.name %>»?" data-confirm-ok="Удалить"></form>
+            <form class="form-stack" id="shopdel-<%= it.id %>" method="post" action="/dashboard/<%= guild.id %>/shop/items/<%= it.id %>/delete" data-no-guard data-confirm="Удалить товар «<%= it.name %>»?" data-confirm-ok="Удалить"></form>
           </details>
         <% }) %>
       </div>
 
       <% if (items.length < maxItems) { %>
-      <form method="post" action="/dashboard/<%= guild.id %>/shop/items" class="card" id="shopAdd" data-drawer="Новый товар" data-no-guard>
+      <form method="post" action="/dashboard/<%= guild.id %>/shop/items" class="form-stack card" id="shopAdd" data-drawer="Новый товар" data-no-guard>
         <h2>Новый товар</h2>
         <%- include('../partials/shop-fields', { it: { name: '', description: '', price: 100, currency: 'coins', type: 'item', roleId: null, durationSeconds: null, oncePerUser: false, stock: null, minLevel: 0, deliveryMessage: '', enabled: true }, roles, settings }) %>
         <button class="btn" type="submit">Добавить</button>
@@ -72,7 +72,7 @@
                   <td><%= shopId ? 'магазин' + (it ? ': ' + it.name : '') : '/temprole' %></td>
                   <td><time datetime="<%= end.toISOString() %>" title="<%= end.toISOString() %>"><%= fmtDate(end, 'short') %></time></td>
                   <td>
-                    <form method="post" action="/dashboard/<%= guild.id %>/shop/terms/<%= t.id %>/revoke" data-no-guard data-confirm="Снять роль сейчас, не дожидаясь конца срока?" data-confirm-ok="Снять роль">
+                    <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/shop/terms/<%= t.id %>/revoke" data-no-guard data-confirm="Снять роль сейчас, не дожидаясь конца срока?" data-confirm-ok="Снять роль">
                       <button class="btn btn-danger" type="submit"<%= r && r.blocked ? ' disabled title="' + r.blocked + '"' : '' %>>Снять</button>
                     </form>
                   </td>
@@ -101,10 +101,10 @@
                   <td>
                     <div class="btn-row">
                       <% if (p.status === 'pending') { %>
-                        <form method="post" action="/dashboard/<%= guild.id %>/shop/purchases/<%= p.id %>/deliver" data-no-guard><button class="btn" type="submit">Выдано</button></form>
+                        <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/shop/purchases/<%= p.id %>/deliver" data-no-guard><button class="btn" type="submit">Выдано</button></form>
                       <% } %>
                       <% if (p.status !== 'refunded') { %>
-                        <form method="post" action="/dashboard/<%= guild.id %>/shop/purchases/<%= p.id %>/refund" data-no-guard data-confirm="Вернуть <%= n(p.price) %> <%= cn(p.currency) %> покупателю?<%= p.itemType === 'role' ? ' Роль будет снята.' : '' %>" data-confirm-ok="Вернуть"><button class="btn btn-danger" type="submit">Вернуть</button></form>
+                        <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/shop/purchases/<%= p.id %>/refund" data-no-guard data-confirm="Вернуть <%= n(p.price) %> <%= cn(p.currency) %> покупателю?<%= p.itemType === 'role' ? ' Роль будет снята.' : '' %>" data-confirm-ok="Вернуть"><button class="btn btn-danger" type="submit">Вернуть</button></form>
                       <% } %>
                     </div>
                   </td>

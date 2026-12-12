@@ -11,7 +11,7 @@
         <p class="page-intro">Куда бот присылает сообщение «Достижение разблокировано!», что в нём написано и сколько монет нужно для достижения «Капитал».</p>
       </div>
       <% const g = '/dashboard/' + guild.id; const mode = settings.achievementsNotify || 'auto'; %>
-      <form method="post" action="<%= g %>/achievements/settings" class="plain">
+      <form method="post" action="<%= g %>/achievements/settings" class="form-stack plain">
         <div class="card">
           <h2>Карточка достижения</h2>
           <div class="fld fld-inline">
@@ -92,7 +92,7 @@
             </div>
           </div>
         </div>
-        <button class="btn" type="submit">Сохранить</button>
+        <button class="btn" type="submit" data-save>Сохранить</button>
       </form>
     </main>
   </div>

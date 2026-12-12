@@ -63,7 +63,7 @@
         <p class="mt-0">Сейчас награды за чат, голос и <code>/daily</code> — <b><%= Math.round(report.rate * 100) %>%</b> от заданных.
           <% if (report.params.autoRate) { %>Раз в сутки банк сравнивает рост денег с целью (<%= target %>% в неделю): выше — награды на 10% меньше, меньше половины цели — на 5% больше. Ниже <%= report.params.minRate %>% они не опустятся.<% } else { %>Автоподстройка выключена в настройках раздела.<% } %></p>
         <% if (report.rate < 1) { %>
-          <form method="post" action="/dashboard/<%= guild.id %>/economy-bank/rate-reset" data-no-guard data-confirm="Вернуть награды к обычным (100%)?" data-confirm-ok="Вернуть"><button class="btn btn-secondary" type="submit">Вернуть 100%</button></form>
+          <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/economy-bank/rate-reset" data-no-guard data-confirm="Вернуть награды к обычным (100%)?" data-confirm-ok="Вернуть"><button class="btn btn-secondary" type="submit">Вернуть 100%</button></form>
         <% } %>
         <a class="card-link" href="/dashboard/<%= guild.id %>/economy">Цель и пределы — в настройках экономики →</a>
       </div>
@@ -82,7 +82,7 @@
           </div>
         <% } %>
         <div class="btn-row card-foot">
-          <form method="post" action="/dashboard/<%= guild.id %>/economy-bank/season-end" data-no-guard data-confirm="Завершить сезон сейчас? Монеты всех участников обнулятся, лучшие получат значки. Отменить нельзя." data-confirm-ok="Завершить сезон"><button class="btn btn-danger" type="submit">Завершить сезон сейчас</button></form>
+          <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/economy-bank/season-end" data-no-guard data-confirm="Завершить сезон сейчас? Монеты всех участников обнулятся, лучшие получат значки. Отменить нельзя." data-confirm-ok="Завершить сезон"><button class="btn btn-danger" type="submit">Завершить сезон сейчас</button></form>
         </div>
       </div>
       <% } %>

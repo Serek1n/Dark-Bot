@@ -52,12 +52,12 @@
       <div class="card" id="looks">
         <h2>Рамка карточки профиля</h2>
         <p class="muted">Видна на картинке команды /profile на всех серверах. Только внешний вид: на уровни, модерацию и экономику серверов не влияет. Когда Support Pack закончится, рамка пропадёт, а при продлении вернётся.</p>
-        <form method="post" action="/support-pack/frame" class="sp-frames">
+        <form method="post" action="/support-pack/frame" class="form-stack sp-frames">
           <label class="sp-frame"><input type="radio" name="frame" value=""<%= !looks.chosen ? ' checked' : '' %> /><span class="sp-frame-swatch sp-frame-none"></span><span>Без рамки</span></label>
           <% looks.frames.forEach((f) => { %>
             <label class="sp-frame<%= f.available ? '' : ' is-locked' %>"><input type="radio" name="frame" value="<%= f.key %>"<%= looks.chosen === f.key ? ' checked' : '' %><%= f.available ? '' : ' disabled' %> /><span class="sp-frame-swatch" data-frame="<%= f.key %>"></span><span><%= f.title %><% if (!f.available) { %> <small class="muted"><%= f.tier === 'plus' ? '· Support Pack+' : '· Support Pack' %></small><% } %></span></label>
           <% }) %>
-          <button class="btn btn-secondary" type="submit">Сохранить</button>
+          <button class="btn btn-secondary" type="submit" data-save>Сохранить</button>
         </form>
       </div>
     <% } %>
@@ -93,12 +93,12 @@
             <span><span class="muted">Почта для связи по покупкам:</span> <b><%= buyerEmail.email %></b></span>
             <a class="btn btn-secondary btn-sm" href="/wallet?email=edit#email">Изменить</a>
           <% } else { %>
-            <form method="post" action="/wallet/email" class="wl-email-form">
+            <form method="post" action="/wallet/email" class="form-stack wl-email-form">
               <label for="spEmail">Перед оплатой укажите почту</label>
               <span class="wl-email-row">
                 <input id="spEmail" type="email" name="email" required maxlength="254" autocomplete="email" value="<%= buyerEmail ? buyerEmail.email : '' %>" placeholder="name@example.com" />
                 <input type="hidden" name="pick" value="<%= pick %>" /><input type="hidden" name="back" value="support" />
-                <button class="btn" type="submit">Сохранить</button>
+                <button class="btn" type="submit" data-save>Сохранить</button>
               </span>
               <small class="muted">Нужна для чека, связи по покупке и возврату. Используем только для этого.</small>
             </form>
@@ -109,7 +109,7 @@
         <h3 class="econ-sub"><%= title %></h3>
         <div class="wl-tariffs">
           <% Object.entries(P).filter(([, p]) => Boolean(p.plus) === plus).forEach(([k, p]) => { const price = s[p.key]; const per = Math.round(price / p.months); %>
-            <form method="post" action="/support-pack/pay" class="wl-tariff<%= pick === k ? ' picked' : '' %>">
+            <form method="post" action="/support-pack/pay" class="form-stack wl-tariff<%= pick === k ? ' picked' : '' %>">
               <input type="hidden" name="pkg" value="<%= k %>" />
               <span class="wl-tariff-name"><%= p.months === 12 ? 'Год' : 'Месяц' %></span>
               <b class="wl-tariff-coins"><%= fmt(price) %> ₽</b>
@@ -118,7 +118,7 @@
             </form>
           <% }) %>
           <% if (me && s.coinRatio) { const cost = plus ? s.coinPlusMonth : s.coinMonth; const can = status && status.coinsLeft >= 1 && balance >= cost; %>
-            <form method="post" action="/support-pack/coins" class="wl-tariff">
+            <form method="post" action="/support-pack/coins" class="form-stack wl-tariff">
               <input type="hidden" name="key" value="<%= key %>-<%= plus ? 'p' : 's' %>" /><% if (plus) { %><input type="hidden" name="plus" value="1" /><% } %>
               <span class="wl-tariff-name">Месяц за DARK Coins</span>
               <b class="wl-tariff-coins"><%= fmt(cost) %> <small>DARK Coins</small></b>

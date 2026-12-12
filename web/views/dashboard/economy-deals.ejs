@@ -37,8 +37,8 @@
                   <td>
                     <% if (live) { %>
                       <div class="btn-row m-0">
-                        <form method="post" action="/dashboard/<%= guild.id %>/economy-deals/<%= d.id %>/resolve" data-no-guard data-confirm="Отдать <%= n(d.amount) %> продавцу?" data-confirm-ok="Продавцу"><input type="hidden" name="to" value="seller" /><button class="btn btn-secondary" type="submit">Продавцу</button></form>
-                        <form method="post" action="/dashboard/<%= guild.id %>/economy-deals/<%= d.id %>/resolve" data-no-guard data-confirm="Вернуть <%= n(d.amount) %> покупателю?" data-confirm-ok="Вернуть"><input type="hidden" name="to" value="buyer" /><button class="btn btn-danger" type="submit">Вернуть</button></form>
+                        <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/economy-deals/<%= d.id %>/resolve" data-no-guard data-confirm="Отдать <%= n(d.amount) %> продавцу?" data-confirm-ok="Продавцу"><input type="hidden" name="to" value="seller" /><button class="btn btn-secondary" type="submit">Продавцу</button></form>
+                        <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/economy-deals/<%= d.id %>/resolve" data-no-guard data-confirm="Вернуть <%= n(d.amount) %> покупателю?" data-confirm-ok="Вернуть"><input type="hidden" name="to" value="buyer" /><button class="btn btn-danger" type="submit">Вернуть</button></form>
                       </div>
                     <% } %>
                   </td>
@@ -51,7 +51,7 @@
       <% } %>
 
       <% if (giftsOn) { const unused = codes.filter((c) => !c.redeemedBy).length; %>
-      <form method="post" action="/dashboard/<%= guild.id %>/economy-deals/codes" class="card" data-no-guard>
+      <form method="post" action="/dashboard/<%= guild.id %>/economy-deals/codes" class="form-stack card" data-no-guard>
         <h2>Выпустить коды</h2>
         <p class="hint mt-0">Для конкурсов, партнёров и стримов. Каждый код можно забрать один раз командой <code>/gift redeem</code>.</p>
         <div class="fld-pair">
@@ -81,7 +81,7 @@
                   <td><code><%= c.code %></code></td>
                   <td class="econ-amt"><%= n(c.amount) %></td>
                   <td><%= c.redeemedBy ? name(c.redeemedBy) : '—' %></td>
-                  <td><% if (!c.redeemedBy) { %><form method="post" action="/dashboard/<%= guild.id %>/economy-deals/codes/<%= c.id %>/revoke" data-no-guard data-confirm="Отозвать код <%= c.code %>?" data-confirm-ok="Отозвать"><button class="btn btn-danger" type="submit">Отозвать</button></form><% } %></td>
+                  <td><% if (!c.redeemedBy) { %><form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/economy-deals/codes/<%= c.id %>/revoke" data-no-guard data-confirm="Отозвать код <%= c.code %>?" data-confirm-ok="Отозвать"><button class="btn btn-danger" type="submit">Отозвать</button></form><% } %></td>
                 </tr>
               <% }) %>
             </tbody>

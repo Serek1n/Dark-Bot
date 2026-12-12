@@ -163,6 +163,8 @@
 .chip.cm-chip.active { background: color-mix(in srgb, var(--ic, var(--ember)) 18%, transparent); border-color: color-mix(in srgb, var(--ic, var(--ember)) 55%, transparent); color: var(--paper); }
 .cm-tag-cat { display: inline-flex; align-items: center; gap: 6px; border-color: color-mix(in srgb, var(--ic) 35%, var(--hairline)); background: color-mix(in srgb, var(--ic) 10%, var(--panel-raised)); }
 .cm-tag-cat .cm-ic { color: var(--ic); }
+/* the category hues are pastel for the dark theme: on white they are darkened so the icons keep 3:1 */
+[data-theme="light"] :is(.chip.cm-chip, .cm-tag-cat, .cm-pick-item) .cm-ic { color: color-mix(in srgb, var(--ic, var(--fog)) 55%, #000); }
 .cm-meta span { display: inline-flex; align-items: center; gap: 5px; }
 .cm-meta .cm-ic { color: var(--fog-dim); }
 .cm-badge { display: inline-flex; align-items: center; gap: 5px; }
@@ -217,7 +219,7 @@
 .cm-rating-big { display: inline-flex; align-items: baseline; gap: 8px; }
 .cm-rating-big b { font-size: var(--fs-28); }
 .cm-rating-big small { color: var(--fog); font-size: var(--fs-13); }
-.cm-stars { color: #f0b132; letter-spacing: 1px; }
+.cm-stars { color: var(--star); letter-spacing: 1px; }
 .cm-stars.small { font-size: var(--fs-13); }
 .cm-dist { display: flex; flex-direction: column; gap: 4px; margin: 14px 0 6px; max-width: 420px; }
 .cm-dist-row { display: grid; grid-template-columns: 36px 1fr 32px; align-items: center; gap: 8px; font-size: var(--fs-13); }
@@ -661,7 +663,7 @@ html.lb-lock { overflow: hidden; }
 .cm-tariff[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
 .cm-sp-badge { display: inline-block; white-space: nowrap; padding: 1px 8px; border-radius: var(--r-pill); font-size: var(--fs-12); font-weight: 600; line-height: 1.6; color: var(--ember); background: var(--ember-tint); border: 1px solid var(--ember); vertical-align: 1px; }
 .cm-sp-alumni { color: var(--fog); background: var(--panel-raised); border-color: var(--hairline); }
-.cm-sp-plus { color: #fff; background: var(--ember); border-color: var(--ember); }
+.cm-sp-plus { color: var(--on-ember); background: var(--ember); border-color: var(--ember); }
 .sp-tag { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: var(--r-pill); font-size: var(--fs-13); background: var(--ember-tint); border: 1px solid var(--ember); color: inherit; text-decoration: none; }
 .sp-tag b { font-size: var(--fs-12); color: var(--ember); }
 .sp-tag-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; padding: 0; list-style: none; }

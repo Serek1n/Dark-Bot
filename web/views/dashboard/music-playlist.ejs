@@ -14,7 +14,7 @@
       <% if (fail) { %><div class="card mod-alert"><p class="m-0"><b>Не получилось:</b> <%= fail %></p></div><% } %>
       <div class="card">
         <h2>Треки</h2>
-        <form method="post" action="<%= base %>/add" class="mus-inline" data-no-guard>
+        <form method="post" action="<%= base %>/add" class="form-stack mus-inline" data-no-guard>
           <div class="mus-row"><input type="text" name="query" maxlength="300" placeholder="Ссылка или название трека; ссылка на плейлист добавит все" aria-label="Добавить трек" required /><button class="btn" type="submit">Добавить</button></div>
         </form>
         <% if (!rows.length) { %>
@@ -30,9 +30,9 @@
                   <td class="nowrap"><%= r.durationSec ? fmt(r.durationSec) : '—' %></td>
                   <td class="nowrap"><%= r.source === 'search' ? 'по названию' : r.source === 'soundcloud' ? 'SoundCloud' : 'YouTube' %></td>
                   <td class="nowrap mus-acts">
-                    <% if (i > 0) { %><form method="post" action="<%= base %>/move" data-no-guard><input type="hidden" name="from" value="<%= i + 1 %>" /><input type="hidden" name="to" value="<%= i %>" /><button class="btn btn-secondary" type="submit" aria-label="Выше">↑</button></form><% } %>
-                    <% if (i < rows.length - 1) { %><form method="post" action="<%= base %>/move" data-no-guard><input type="hidden" name="from" value="<%= i + 1 %>" /><input type="hidden" name="to" value="<%= i + 2 %>" /><button class="btn btn-secondary" type="submit" aria-label="Ниже">↓</button></form><% } %>
-                    <form method="post" action="<%= base %>/remove" data-no-guard><input type="hidden" name="number" value="<%= i + 1 %>" /><button class="btn btn-secondary" type="submit">Убрать</button></form>
+                    <% if (i > 0) { %><form class="form-stack" method="post" action="<%= base %>/move" data-no-guard><input type="hidden" name="from" value="<%= i + 1 %>" /><input type="hidden" name="to" value="<%= i %>" /><button class="btn btn-secondary" type="submit" aria-label="Выше">↑</button></form><% } %>
+                    <% if (i < rows.length - 1) { %><form class="form-stack" method="post" action="<%= base %>/move" data-no-guard><input type="hidden" name="from" value="<%= i + 1 %>" /><input type="hidden" name="to" value="<%= i + 2 %>" /><button class="btn btn-secondary" type="submit" aria-label="Ниже">↓</button></form><% } %>
+                    <form class="form-stack" method="post" action="<%= base %>/remove" data-no-guard><input type="hidden" name="number" value="<%= i + 1 %>" /><button class="btn btn-secondary" type="submit">Убрать</button></form>
                   </td>
                 </tr>
               <% }) %>
@@ -40,7 +40,7 @@
           </table></div>
         <% } %>
       </div>
-      <form method="post" action="<%= base %>/rename" class="card" data-no-guard>
+      <form method="post" action="<%= base %>/rename" class="form-stack card" data-no-guard>
         <h2>Название</h2>
         <div class="mus-row"><input type="text" name="name" maxlength="60" value="<%= p.name %>" aria-label="Название" required /><button class="btn" type="submit">Переименовать</button></div>
       </form>
@@ -48,12 +48,12 @@
         <h2>Поделиться</h2>
         <% if (p.shareCode) { %>
           <p class="mt-0">Код: <code><%= p.shareCode %></code> — по нему плейлист можно включить (<code>/playlist play name:<%= p.shareCode %></code>) и скопировать себе (<code>/playlist copy</code>).</p>
-          <form method="post" action="<%= base %>/share" data-no-guard><input type="hidden" name="on" value="0" /><button class="btn btn-secondary" type="submit">Закрыть доступ</button></form>
+          <form class="form-stack" method="post" action="<%= base %>/share" data-no-guard><input type="hidden" name="on" value="0" /><button class="btn btn-secondary" type="submit">Закрыть доступ</button></form>
         <% } else { %>
           <p class="hint mt-0">Сейчас плейлист видите только вы.</p>
-          <form method="post" action="<%= base %>/share" data-no-guard><input type="hidden" name="on" value="1" /><button class="btn" type="submit">Получить код</button></form>
+          <form class="form-stack" method="post" action="<%= base %>/share" data-no-guard><input type="hidden" name="on" value="1" /><button class="btn" type="submit">Получить код</button></form>
         <% } %>
-        <form class="mt-16" method="post" action="<%= base %>/delete" data-no-guard data-confirm="Удалить плейлист «<%= p.name %>» со всеми треками?" data-confirm-ok="Удалить"><button class="btn btn-danger" type="submit">Удалить плейлист</button></form>
+        <form class="form-stack mt-16" method="post" action="<%= base %>/delete" data-no-guard data-confirm="Удалить плейлист «<%= p.name %>» со всеми треками?" data-confirm-ok="Удалить"><button class="btn btn-danger" type="submit">Удалить плейлист</button></form>
       </div>
     </main>
   </div>

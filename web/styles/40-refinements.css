@@ -13,8 +13,6 @@
 .card > .hint { margin-top: 8px; }
 .card > div > .hint { margin-top: 8px; }
 .card > .checkbox-row + .hint { margin: 10px 2px 0; }
-label::first-letter { text-transform: uppercase; }
-.checkbox-row label::first-letter { text-transform: none; }
 
 /* Buttons never stretch across the whole form. */
 form > .btn[type=submit], form > button.btn { align-self: flex-start; }
@@ -97,7 +95,7 @@ body.has-save-bar .content { padding-bottom: 120px; }
 /* Economy stats */
 
 @media (max-width: 900px) { .grid-2 { grid-template-columns: minmax(0, 1fr); }  .stat-row { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 420px) { .stat-row { grid-template-columns: 1fr; } }
+@media (max-width: 420px) { .stat-row { grid-template-columns: 1fr; } } /* the only breakpoints of .stat-row: 2 columns to 900 px, 1 to 420 px */
 
 /* Final polish */
 .card h2::first-letter { text-transform: uppercase; }
@@ -169,7 +167,6 @@ label.rule input[type=checkbox] { flex-shrink: 0; margin: 0; }
 .callout b { color: var(--paper); font-weight: 500; }
 
 @media (max-width: 760px) {  .stat-box .value { font-size: var(--fs-24); } }
-@media (max-width: 420px) { .stat-row { grid-template-columns: 1fr 1fr; }  }
 
 form.plain { gap: 0; }
 .card h3 { font-family: var(--font-ui); font-size: var(--fs-14); font-weight: 600; color: var(--paper); margin: 0 0 10px; }
@@ -196,5 +193,5 @@ form.plain > .btn[type=submit] { margin: 2px 0 28px; }
 .theme-fab { position: fixed; top: 16px; right: 16px; z-index: 40; display: inline-flex; align-items: center; gap: 8px; width: auto; min-height: 38px; padding: 0 14px; border: 1px solid var(--hairline); background: var(--panel); color: var(--fog); border-radius: var(--r-pill); font: inherit; font-size: var(--fs-14); cursor: pointer; }
 .theme-fab:hover { color: var(--paper); }
 @media (prefers-reduced-motion: reduce) {
-   .rl, .nl { transition: none; }
+   .nl { transition: none; }
 }

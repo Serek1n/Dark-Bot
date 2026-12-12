@@ -11,7 +11,7 @@
         <p class="page-intro">Что бот делает с комнатами сам: передаёт комнату, когда владелец ушёл, и не даёт создавать комнаты слишком часто.</p>
       </div>
       <% const g = '/dashboard/' + guild.id; %>
-      <form method="post" action="<%= g %>/temp-voice/auto" class="plain" data-api="tempVoice.auto">
+      <form method="post" action="<%= g %>/temp-voice/auto" class="form-stack plain" data-api="tempVoice.auto">
         <div class="card">
           <h2>Передача комнаты</h2>
           <div class="rules">
@@ -27,7 +27,7 @@
           </div>
           <p class="hint">У каждого участника одна комната: если она уже есть, канал-создатель переносит его в неё. Слишком частый вход в канал-создатель отключает участника и пишет ему, сколько подождать.</p>
         </div>
-        <button class="btn" type="submit">Сохранить</button>
+        <button class="btn" type="submit" data-save>Сохранить</button>
       </form>
     </main>
   </div>

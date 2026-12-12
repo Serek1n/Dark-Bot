@@ -26,7 +26,7 @@
                     </select>
                   </div>
                   <div class="fld">
-                    <label for="m-hookurl">или ссылка вебхука</label>
+                    <label for="m-hookurl">Или ссылка вебхука</label>
                     <input type="text" id="m-hookurl" inputmode="url" autocomplete="off" placeholder="https://discord.com/api/webhooks/…" />
                   </div>
                 </div>
@@ -144,7 +144,7 @@
                   <div class="msg-item-main"><b><%= m.name %></b><span class="muted">изменено <time datetime="<%= new Date(m.updatedAt).toISOString() %>"><%= fmtDate(m.updatedAt, 'short') %></time></span></div>
                   <div class="msg-item-actions">
                     <button type="button" class="btn btn-secondary" data-open-saved="<%= m.id %>">Открыть</button>
-                    <form method="post" action="/dashboard/<%= guild.id %>/messages/saved/<%= m.id %>/delete" data-no-guard data-confirm="Удалить заготовку «<%= m.name %>»?" data-confirm-ok="Удалить"><button type="submit" class="btn btn-danger">Удалить</button></form>
+                    <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/messages/saved/<%= m.id %>/delete" data-no-guard data-confirm="Удалить заготовку «<%= m.name %>»?" data-confirm-ok="Удалить"><button type="submit" class="btn btn-danger">Удалить</button></form>
                   </div>
                 </div>
               <% }) %>
@@ -175,9 +175,9 @@
                   </div>
                   <div class="msg-item-actions">
                     <button type="button" class="btn btn-secondary" data-edit-schedule="<%= s.id %>">Изменить</button>
-                    <form method="post" action="/dashboard/<%= guild.id %>/messages/schedule/<%= s.id %>/test" data-no-guard><button type="submit" class="btn btn-secondary">Тест</button></form>
-                    <form method="post" action="/dashboard/<%= guild.id %>/messages/schedule/<%= s.id %>/toggle" data-no-guard><button type="submit" class="btn btn-secondary"><%= s.enabled ? 'Выключить' : 'Включить' %></button></form>
-                    <form method="post" action="/dashboard/<%= guild.id %>/messages/schedule/<%= s.id %>/delete" data-no-guard data-confirm="Удалить запись «<%= s.name %>»?" data-confirm-ok="Удалить"><button type="submit" class="btn btn-danger">Удалить</button></form>
+                    <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/messages/schedule/<%= s.id %>/test" data-no-guard><button type="submit" class="btn btn-secondary">Тест</button></form>
+                    <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/messages/schedule/<%= s.id %>/toggle" data-no-guard><button type="submit" class="btn btn-secondary"><%= s.enabled ? 'Выключить' : 'Включить' %></button></form>
+                    <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/messages/schedule/<%= s.id %>/delete" data-no-guard data-confirm="Удалить запись «<%= s.name %>»?" data-confirm-ok="Удалить"><button type="submit" class="btn btn-danger">Удалить</button></form>
                   </div>
                 </div>
               <% }) %>

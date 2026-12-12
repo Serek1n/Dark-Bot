@@ -87,7 +87,7 @@
   .stat-row.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ss-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ss-own-grid { grid-template-columns: minmax(0, 1fr); }
-  .ss-save-row { grid-template-columns: minmax(0, 1fr); }
+  .ss-save-row { flex-direction: column; align-items: stretch; } /* a flex row: one column of full width */
 }
 @media (max-width: 560px) {
   .ss-row { flex-wrap: wrap; }

@@ -52,7 +52,7 @@
           <div class="pf-rows"><% pending.forEach((c) => { %>
             <div class="pf-row">
               <div class="pf-row-main"><b><a href="/communities/<%= c.id %>" target="_blank" rel="noopener"><%= c.name %></a></b><span><%= c.shortDesc %></span><small class="muted">Сервер <%= c.guildId %> · отправлено <%= when(c.createdAt) %></small></div>
-              <form method="post" action="/platform/moderate" class="pf-decide">
+              <form method="post" action="/platform/moderate" class="form-stack pf-decide">
                 <input type="hidden" name="id" value="<%= c.id %>" /><input type="hidden" name="back" value="queue" />
                 <input type="text" name="note" maxlength="300" placeholder="Комментарий владельцу" aria-label="Комментарий" />
                 <span class="pf-btns"><button class="btn" type="submit" name="status" value="published">Опубликовать</button><button class="btn btn-secondary" type="submit" name="status" value="hidden">Скрыть</button><button class="btn btn-secondary pf-danger" type="submit" name="status" value="blocked">Заблокировать</button></span>
@@ -68,7 +68,7 @@
           <div class="pf-rows"><% reports.forEach((r) => { const c = byId.get(r.communityId); %>
             <div class="pf-row">
               <div class="pf-row-main"><b><% if (c) { %><a href="/communities/<%= c.id %>" target="_blank" rel="noopener"><%= c.name %></a><% } else { %>#<%= r.communityId %><% } %></b><span><%= r.reason %></span></div>
-              <span class="pf-btns"><% if (c) { %><form method="post" action="/platform/moderate"><input type="hidden" name="id" value="<%= c.id %>" /><input type="hidden" name="back" value="queue" /><button class="btn btn-secondary" type="submit" name="status" value="hidden">Скрыть сообщество</button></form><% } %><form method="post" action="/platform/reports/<%= r.id %>/close"><button class="btn btn-secondary" type="submit">Закрыть жалобу</button></form></span>
+              <span class="pf-btns"><% if (c) { %><form class="form-stack" method="post" action="/platform/moderate"><input type="hidden" name="id" value="<%= c.id %>" /><input type="hidden" name="back" value="queue" /><button class="btn btn-secondary" type="submit" name="status" value="hidden">Скрыть сообщество</button></form><% } %><form class="form-stack" method="post" action="/platform/reports/<%= r.id %>/close"><button class="btn btn-secondary" type="submit">Закрыть жалобу</button></form></span>
             </div>
           <% }) %></div>
         </div>
@@ -84,7 +84,7 @@
                 <span><%= r.text || '(только оценка)' %></span>
                 <% if (why.length) { %><small class="muted">Жалобы (<%= r.reports %>): <%= why.map((x) => x.reason).join(' · ') %></small><% } %>
               </div>
-              <form method="post" action="/platform/reviews/<%= r.id %>" class="pf-btns"><button class="btn btn-secondary" type="submit" name="action" value="hide">Скрыть</button><button class="btn btn-secondary" type="submit" name="action" value="dismiss">Жалобы необоснованны</button></form>
+              <form method="post" action="/platform/reviews/<%= r.id %>" class="form-stack pf-btns"><button class="btn btn-secondary" type="submit" name="action" value="hide">Скрыть</button><button class="btn btn-secondary" type="submit" name="action" value="dismiss">Жалобы необоснованны</button></form>
             </div>
           <% }) %></div>
         </div>
@@ -97,7 +97,7 @@
           <div class="pf-rows"><% spPending.forEach((t) => { %>
             <div class="pf-row">
               <div class="pf-row-main"><b>#<%= t.name %></b><span><%= t.servers.map((x) => x.name).join(', ') || '—' %></span><small class="muted">Голоса: за <%= t.yes %>, против <%= t.no %> · предложен <%= when(t.createdAt) %></small></div>
-              <form method="post" action="/platform/sptags/<%= t.id %>" class="pf-decide">
+              <form method="post" action="/platform/sptags/<%= t.id %>" class="form-stack pf-decide">
                 <input type="text" name="into" maxlength="24" placeholder="Объединить с тегом" aria-label="Объединить с тегом" />
                 <span class="pf-btns"><button class="btn" type="submit" name="action" value="approve">Принять</button><button class="btn btn-secondary" type="submit" name="action" value="merge">Объединить</button><button class="btn btn-secondary pf-danger" type="submit" name="action" value="reject">Отклонить</button></span>
               </form>
@@ -125,7 +125,7 @@
           <div class="pf-rows"><% held.forEach((p) => { %>
             <div class="pf-row">
               <div class="pf-row-main"><b><span class="pf-plus">+<%= fmt(p.amount) %></span> · <%= KIND[p.kind] || p.kind %></b><small class="muted"><%= who(p.wallet) %> · <%= p.status === 'held' ? 'на проверке: ' + (p.reason || '') : 'ожидает до ' + when(p.payAt) %></small></div>
-              <span class="pf-btns"><form method="post" action="/platform/pending/<%= p.id %>"><input type="hidden" name="approve" value="1" /><button class="btn" type="submit">Выдать</button></form><form method="post" action="/platform/pending/<%= p.id %>"><input type="hidden" name="approve" value="0" /><button class="btn btn-secondary pf-danger" type="submit">Отменить</button></form></span>
+              <span class="pf-btns"><form class="form-stack" method="post" action="/platform/pending/<%= p.id %>"><input type="hidden" name="approve" value="1" /><button class="btn" type="submit">Выдать</button></form><form class="form-stack" method="post" action="/platform/pending/<%= p.id %>"><input type="hidden" name="approve" value="0" /><button class="btn btn-secondary pf-danger" type="submit">Отменить</button></form></span>
             </div>
           <% }) %></div>
         </div>
@@ -153,7 +153,7 @@
               <td class="pf-act-col"><% if (open) { %><a class="btn btn-secondary" href="<%= base %>#c-<%= c.id %>">Отмена</a><% } else { %><a class="btn btn-secondary" href="<%= base %>&amp;decide=<%= c.id %>#c-<%= c.id %>">Изменить</a><% } %></td>
             </tr>
             <% if (open) { %><tr class="pf-decide-row"><td colspan="4">
-              <form method="post" action="/platform/moderate" class="pf-decide-inline">
+              <form method="post" action="/platform/moderate" class="form-stack pf-decide-inline">
                 <input type="hidden" name="id" value="<%= c.id %>" /><input type="hidden" name="back" value="catalog" />
                 <input type="text" name="note" maxlength="300" placeholder="Комментарий владельцу (необязательно)" aria-label="Комментарий владельцу" autofocus />
                 <span class="pf-btns">
@@ -173,7 +173,7 @@
           <div class="pf-rows"><% hiddenReviews.forEach((r) => { const c = byId.get(r.communityId); %>
             <div class="pf-row">
               <div class="pf-row-main"><b><span class="pf-stars"><%= '★'.repeat(r.rating) %></span> <%= name(r.userId) %> → <%= c ? c.name : '#' + r.communityId %></b><span><%= r.text || '(только оценка)' %></span></div>
-              <form method="post" action="/platform/reviews/<%= r.id %>" class="pf-btns"><button class="btn btn-secondary" type="submit" name="action" value="restore">Вернуть</button></form>
+              <form method="post" action="/platform/reviews/<%= r.id %>" class="form-stack pf-btns"><button class="btn btn-secondary" type="submit" name="action" value="restore">Вернуть</button></form>
             </div>
           <% }) %></div>
         </div>
@@ -186,7 +186,7 @@
         <div class="card">
           <h2>DARK Coins</h2>
           <% const isSrv = Boolean(userId && userId.startsWith('g')); %>
-          <form method="get" action="/platform" class="pf-find">
+          <form method="get" action="/platform" class="form-stack pf-find">
             <input type="hidden" name="tab" value="coins" />
             <span class="pf-seg" role="radiogroup" aria-label="Чей кошелёк">
               <label><input type="radio" name="kind" value="user" <%= isSrv ? '' : 'checked' %> /><span>Участник</span></label>
@@ -202,7 +202,7 @@
               <b class="pf-wallet-sum"><%= fmt(balance) %></b>
               <span class="muted">DARK Coins</span>
             </div>
-            <form method="post" action="/platform/coins">
+            <form class="form-stack" method="post" action="/platform/coins">
               <input type="hidden" name="userId" value="<%= userId %>" /><input type="hidden" name="key" value="<%= key %>" />
               <div class="fld-pair">
                 <div><label for="pfAmt">Сумма</label><input id="pfAmt" type="number" name="amount" min="1" max="10000000" required /></div>
@@ -212,14 +212,14 @@
               <input id="pfNote" type="text" name="note" maxlength="200" required placeholder="Например: награда за ивент платформы" />
               <button class="btn" type="submit">Провести</button>
             </form>
-            <form method="post" action="/platform/freeze" class="pf-freeze">
+            <form method="post" action="/platform/freeze" class="form-stack pf-freeze">
               <input type="hidden" name="userId" value="<%= userId %>" /><input type="hidden" name="frozen" value="<%= frozen ? '0' : '1' %>" />
               <span class="muted"><%= frozen ? 'Кошелёк заморожен: награды отменяются, тратить нельзя.' : 'Заморозка: награды отменяются, тратить нельзя.' %></span>
               <button class="btn <%= frozen ? 'btn-secondary' : 'btn-danger' %>" type="submit"><%= frozen ? 'Разморозить' : 'Заморозить' %></button>
             </form>
             <% if (spStatus) { const spDay = (d) => fmtDate(d, 'date');
                const spText = 'Support Pack: ' + (spStatus.active ? 'действует до ' + spDay(spStatus.until) : (spStatus.alumni ? 'Support Alumni, закончился ' + spDay(spStatus.until) : 'нет')) + (spStatus.plus ? '; Support Pack+ до ' + spDay(spStatus.plusUntil) : ''); %>
-              <form method="post" action="/platform/support" class="pf-freeze pf-sp">
+              <form method="post" action="/platform/support" class="form-stack pf-freeze pf-sp">
                 <input type="hidden" name="userId" value="<%= userId %>" />
                 <span class="muted"><%= spText.endsWith('.') ? spText : spText + '.' %></span>
                 <span class="pf-find-row pf-sp-row"><input type="number" name="months" min="1" max="24" value="1" aria-label="Месяцев" /><select name="plus" aria-label="Уровень"><option value="0">Support Pack</option><option value="1">Support Pack+</option></select><button class="btn btn-secondary" type="submit">Подарить месяцы</button></span>
@@ -279,7 +279,7 @@
             <span class="pf-cb-row"><code><%= callbackUrl %></code><button type="button" class="btn btn-secondary btn-sm" data-copy="<%= callbackUrl %>">Скопировать</button></span>
             <% if (!/^https:\/\//.test(callbackUrl)) { %><small class="pf-bad">WEB_BASE_URL должен начинаться с https:// — иначе Platega не сможет прислать колбэк.</small><% } %>
           </div>
-          <form method="post" action="/platform/payments/ping"><button class="btn btn-secondary" type="submit">Проверить подключение</button></form>
+          <form class="form-stack" method="post" action="/platform/payments/ping"><button class="btn btn-secondary" type="submit">Проверить подключение</button></form>
         </div>
         <div class="card">
           <h2>Требует внимания</h2>
@@ -294,7 +294,7 @@
         <h2>Заказы <span class="pf-count"><%= fmt(payTotal) %></span></h2>
         <div class="pf-pay-bar">
           <nav class="chips" aria-label="Статус заказа"><% PSL.forEach(([k, l]) => { %><a class="chip <%= pay.status === k ? 'active' : '' %>" href="<%= pq({ ps: k === 'all' ? '' : k }) %>"><%= l %></a><% }) %></nav>
-          <form method="get" action="/platform" class="pf-pay-find">
+          <form method="get" action="/platform" class="form-stack pf-pay-find">
             <input type="hidden" name="tab" value="payments" /><% if (pay.status !== 'all') { %><input type="hidden" name="ps" value="<%= pay.status %>" /><% } %>
             <input name="pu" type="text" inputmode="numeric" value="<%= pay.user %>" placeholder="ID покупателя в Discord" aria-label="ID покупателя" />
             <button class="btn btn-secondary" type="submit">Найти</button>
@@ -319,7 +319,7 @@
                   <td class="nowrap"><span class="badge <%= RCL[o.status] || '' %>"><%= RST[o.status] || o.status %></span></td>
                   <td class="nowrap"><%= o.paidAt ? when(o.paidAt) : '—' %></td>
                   <td class="muted pf-txid" title="<%= o.transactionId || '' %>"><%= o.transactionId ? o.transactionId.slice(0, 8) + '…' : '—' %></td>
-                  <td class="nowrap"><% if (o.status === 'created' && o.transactionId) { %><form method="post" action="/platform/payments/<%= o.id %>/check"><button class="btn btn-secondary btn-sm" type="submit">Проверить статус</button></form><% } %></td>
+                  <td class="nowrap"><% if (o.status === 'created' && o.transactionId) { %><form class="form-stack" method="post" action="/platform/payments/<%= o.id %>/check"><button class="btn btn-secondary btn-sm" type="submit">Проверить статус</button></form><% } %></td>
                 </tr>
               <% }) %>
             </tbody>
@@ -337,7 +337,7 @@
 
     <%# ---------- Настройки ---------- %>
     <section class="pf-panel"<%= cur === 'settings' ? '' : ' hidden' %>>
-      <form method="post" action="/platform/config" class="pf-config">
+      <form method="post" action="/platform/config" class="form-stack pf-config">
         <% const UNIT = { coins: 'монет', perDay: 'монет в день', days: 'дней', hours: 'ч', count: 'шт.' };
            const GROUPS = [
              ['Вход из каталога', 'Сервер получает монеты, когда к нему заходят из каталога', [['join', 'Награда серверу', 'coins'], ['joinDailyCap', 'Предел в день на сервер', 'coins'], ['joinMinAgeDays', 'Возраст аккаунта входящего', 'days']]],
@@ -415,7 +415,7 @@
             <% }) %>
           </div>
         </div>
-        <div class="pf-savebar"><span class="muted"><span class="pf-clean-note">Цены, пакеты и правила сохраняются вместе</span><span class="pf-dirty-note">Есть несохранённые изменения</span></span><button class="btn" type="submit">Сохранить настройки</button></div>
+        <div class="pf-savebar"><span class="muted"><span class="pf-clean-note">Цены, пакеты и правила сохраняются вместе</span><span class="pf-dirty-note">Есть несохранённые изменения</span></span><button class="btn" type="submit" data-save>Сохранить настройки</button></div>
       </form>
     </section>
     <% if (cur === 'lab' && lab) { %><section class="pf-panel" id="lab"><%- include('lab', { lab, rubPackages, fmt, hold: earn.holdHours }) %></section><% } %>

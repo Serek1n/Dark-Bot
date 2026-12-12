@@ -48,7 +48,7 @@
             </table></div>
           <% } %>
           <% if (canRestore) { %>
-            <form method="post" action="<%= g %>/audit/<%= e.id %>/restore" class="au-act" data-confirm="Вернуть раздел «<%= e.title %>» к виду до изменения #<%= e.id %>? Изменения, сделанные после него в этом разделе, тоже откатятся.">
+            <form method="post" action="<%= g %>/audit/<%= e.id %>/restore" class="form-stack au-act" data-confirm="Вернуть раздел «<%= e.title %>» к виду до изменения #<%= e.id %>? Изменения, сделанные после него в этом разделе, тоже откатятся.">
               <button class="btn btn-secondary btn-sm" type="submit">Восстановить версию до изменения</button>
             </form>
           <% } %>

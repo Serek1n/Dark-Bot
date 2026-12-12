@@ -131,16 +131,21 @@
     sel = 1; save(false); show();
   });
   $('[data-cb-reset]').addEventListener('click', function () {
-    if (!window.confirm('Убрать свою карточку и вернуть встроенную? Это можно отменить кнопкой «Отменить».')) return;
-    remember(); delete state[kind]; sel = -1; save(false); show();
+    window.darkConfirm('Убрать свою карточку и вернуть встроенную? Это можно отменить кнопкой «Отменить».', { ok: 'Убрать' }).then(function (yes) {
+      if (!yes) return;
+      remember(); delete state[kind]; sel = -1; save(false); show();
+    });
   });
   // ---- ready templates: they replace the card of the open kind (undo brings it back) ----
   $$('[data-cb-tpl]').forEach(function (b) {
     b.addEventListener('click', function () {
       var t = TEMPLATES[b.getAttribute('data-cb-tpl')]; if (!t || !t[kind]) return;
-      if (layout() && !window.confirm('Заменить карточку шаблоном «' + b.textContent + '»? Это можно отменить кнопкой «Отменить».')) return;
-      remember(); state[kind] = copy(t[kind]); sel = -1; save(false); show();
-      say('Шаблон «' + b.textContent + '» применён — меняйте что угодно.');
+      var apply = function () {
+        remember(); state[kind] = copy(t[kind]); sel = -1; save(false); show();
+        say('Шаблон «' + b.textContent + '» применён — меняйте что угодно.');
+      };
+      if (!layout()) return apply();
+      window.darkConfirm('Заменить карточку шаблоном «' + b.textContent + '»? Это можно отменить кнопкой «Отменить».', { ok: 'Заменить', danger: false }).then(function (yes) { if (yes) apply(); });
     });
   });
 
@@ -168,11 +173,14 @@
     var ok = o && typeof o === 'object' && Array.isArray(o.items) && isFinite(Number(o.w)) && isFinite(Number(o.h)) &&
       o.items.length <= MAX_ITEMS && o.items.every(function (it) { return it && typeof it === 'object' && TYPE_TITLES[it.type]; });
     if (!ok) { sayCode('Это не похоже на код карточки. Скопируйте его целиком кнопкой «Скопировать код».', true); return; }
-    if (layout() && !window.confirm('Заменить карточку кодом из поля? Это можно отменить кнопкой «Отменить».')) return;
-    remember();
-    state[kind] = { w: clamp(o.w, 200, 1400), h: clamp(o.h, 80, 1000), items: copy(o.items) };
-    sel = -1; save(false); show();
-    sayCode(o.kind && o.kind !== kind ? 'Код взят с другой карточки — проверьте, как она смотрится здесь.' : 'Код применён.');
+    var apply = function () {
+      remember();
+      state[kind] = { w: clamp(o.w, 200, 1400), h: clamp(o.h, 80, 1000), items: copy(o.items) };
+      sel = -1; save(false); show();
+      sayCode(o.kind && o.kind !== kind ? 'Код взят с другой карточки — проверьте, как она смотрится здесь.' : 'Код применён.');
+    };
+    if (!layout()) return apply();
+    window.darkConfirm('Заменить карточку кодом из поля? Это можно отменить кнопкой «Отменить».', { ok: 'Заменить', danger: false }).then(function (yes) { if (yes) apply(); });
   });
 
   ['w', 'h'].forEach(function (k) {

@@ -13,7 +13,7 @@
       <% const g = '/dashboard/' + guild.id;
          const when = (d) => fmtDate(d, 'numYear', settings);
          const chName = (id) => { const c = channels.find((x) => x.id === id); return c ? '#' + c.name : 'личные сообщения'; }; %>
-      <form method="post" action="<%= g %>/config/reminders" class="card set-section">
+      <form method="post" action="<%= g %>/config/reminders" class="form-stack card set-section">
         <h2>Правила</h2>
         <input type="hidden" name="_fields" value="maxPerUser,minMinutes,maxDays,dmOnly,stripMentions" />
         <div class="set-row">
@@ -36,12 +36,12 @@
           <div class="set-text"><label for="stripMentions">Убирать упоминания ролей</label><p class="set-help">@everyone и @here не срабатывают никогда; с этой настройкой — и упоминания ролей</p></div>
           <div class="set-ctl"><input type="checkbox" class="switch" id="stripMentions" name="stripMentions" <%= cfg.stripMentions ? 'checked' : '' %> /></div>
         </div>
-        <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
       </form>
 
       <div class="card">
         <h2>Ждут отправки <span class="muted"><%= total %></span></h2>
-        <form method="get" class="table-toolbar">
+        <form method="get" class="form-stack table-toolbar">
           <input type="search" name="q" class="tt-search" value="<%= q %>" placeholder="ID участника или слово из текста" aria-label="Найти напоминание" />
         </form>
         <% if (!rows.length) { %>
@@ -56,7 +56,7 @@
                   <td class="person"><%= (users[r.userId] || {}).name || r.userId %><small class="mono"><%= r.userId %></small></td>
                   <td><%= r.text.length > 140 ? r.text.slice(0, 140) + '…' : r.text %></td>
                   <td><%= chName(r.channelId) %></td>
-                  <td class="row-act"><form method="post" action="<%= g %>/reminders/<%= r.id %>/delete" data-no-guard data-confirm="Удалить напоминание? Участник его не получит." data-confirm-ok="Удалить"><button class="btn btn-sm btn-secondary" type="submit">Удалить</button></form></td>
+                  <td class="row-act"><form class="form-stack" method="post" action="<%= g %>/reminders/<%= r.id %>/delete" data-no-guard data-confirm="Удалить напоминание? Участник его не получит." data-confirm-ok="Удалить"><button class="btn btn-sm btn-secondary" type="submit">Удалить</button></form></td>
                 </tr>
               <% }) %>
             </tbody>

@@ -24,7 +24,7 @@
 <div class="card pf-sec" id="view-as">
   <h2>Смотреть как</h2>
   <p class="hint pf-note">Только для просмотра и только для вас: страницы открываются так, как их видит гость или владелец сервера без Support Pack, с ним или Support Alumni (у всех серверов сразу). Сохранение и оплата работают с настоящими данными. Сверху страницы — полоса с кнопкой «Выключить».</p>
-  <form method="get" action="/platform/view-as" class="lab-viewas">
+  <form method="get" action="/platform/view-as" class="form-stack lab-viewas">
     <label for="lab_as" class="lab-l1">Режим</label><label for="lab_back" class="lab-l2">Страница</label>
     <select id="lab_as" name="as" class="lab-s1"><% Object.entries(L.VIEWS).forEach(([k, l]) => { %><option value="<%= k %>" <%= lab.viewAs === k ? 'selected' : '' %>><%= l %></option><% }) %></select>
     <select id="lab_back" name="back" class="lab-s2">
@@ -43,7 +43,7 @@
   <p class="hint pf-note">Сценарий выполняет настоящие функции бота на копии базы, сделанной в момент запуска. Discord и Platega подменены: сообщения не отправляются, деньги не списываются, копия удаляется после запуска. Время в сценарии сдвигается само (вход через 10 минут, проверка через <%= hold %> ч, 90 дней). До <%= L.RUN_MS / 1000 %> с на запуск.</p>
   <div class="lab-scenarios">
     <% Object.entries(S).forEach(([k, s]) => { %>
-      <form method="post" action="/platform/lab/run" class="lab-scenario" id="lab-<%= k %>">
+      <form method="post" action="/platform/lab/run" class="form-stack lab-scenario" id="lab-<%= k %>">
         <input type="hidden" name="scenario" value="<%= k %>" />
         <b><%= s.title %></b>
         <span class="muted"><%= s.desc %></span>

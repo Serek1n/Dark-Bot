@@ -15,7 +15,7 @@
       <a class="chip <%= kind === 'panel' ? 'active' : '' %>" href="/designs/new?kind=panel">Тема панели</a>
     </nav>
 
-    <form method="get" action="/designs/new" class="card dz-start">
+    <form method="get" action="/designs/new" class="form-stack card dz-start">
       <input type="hidden" name="kind" value="<%= kind %>" />
       <label for="dz-from">Начать с</label>
       <span class="dz-start-row">
@@ -30,7 +30,7 @@
       <small class="muted">Поля ниже заполнятся выбранным оформлением — дальше меняйте что угодно. Несохранённые правки при загрузке пропадут.</small>
     </form>
 
-    <form method="post" action="/designs/new" class="dz-new" data-dz-new="<%= kind %>">
+    <form method="post" action="/designs/new" class="form-stack dz-new" data-dz-new="<%= kind %>">
       <input type="hidden" name="kind" value="<%= kind %>" />
       <input type="hidden" name="from" value="<%= from %>" />
       <div class="dz-editor">
@@ -48,9 +48,9 @@
             </div>
             <div class="dz-color-grid">
               <% [['accent', 'Акцент'], ['p_bg', 'Фон'], ['p_panel', 'Плитки'], ['p_paper', 'Текст'], ['p_fog', 'Подписи']].forEach(([k, l]) => { const val = v(k, ''); %>
-                <label class="dz-color"><span><%= l %></span>
-                  <span class="look-hex"><input type="color" value="<%= isHex(val) ? val : '#808080' %>" data-hex-pick tabindex="-1" aria-hidden="true" /><input type="text" name="<%= k %>" value="<%= val %>" maxlength="7" pattern="#[0-9a-fA-F]{6}" placeholder="как в теме" aria-label="<%= l %>" data-optional /></span>
-                </label>
+                <div class="dz-color"><label for="dzc-<%= k %>"><%= l %></label>
+                  <span class="look-hex"><input type="color" value="<%= isHex(val) ? val : '#808080' %>" data-hex-pick tabindex="-1" aria-hidden="true" /><input type="text" id="dzc-<%= k %>" name="<%= k %>" value="<%= val %>" maxlength="7" pattern="#[0-9a-fA-F]{6}" placeholder="как в теме" data-optional /></span>
+                </div>
               <% }) %>
             </div>
           </section>
@@ -110,9 +110,9 @@
             <p class="set-help">Полоса дел в журнале модерации и личных сообщений о наказаниях. Пусто — как на сервере.</p>
             <div class="dz-color-grid">
               <% [['m_warn', 'Предупреждение', A.SEVERITY_DEFAULTS.warn], ['m_mute', 'Мьют', A.SEVERITY_DEFAULTS.mute], ['m_ban', 'Бан и кик', A.SEVERITY_DEFAULTS.ban]].forEach(([k, l, def]) => { const val = v(k, ''); %>
-                <label class="dz-color"><span><%= l %></span>
-                  <span class="look-hex"><input type="color" value="<%= isHex(val) ? val : def %>" data-hex-pick tabindex="-1" aria-hidden="true" /><input type="text" name="<%= k %>" value="<%= val %>" maxlength="7" pattern="#[0-9a-fA-F]{6}" placeholder="<%= def %>" aria-label="<%= l %>" data-optional /></span>
-                </label>
+                <div class="dz-color"><label for="dzc-<%= k %>"><%= l %></label>
+                  <span class="look-hex"><input type="color" value="<%= isHex(val) ? val : def %>" data-hex-pick tabindex="-1" aria-hidden="true" /><input type="text" id="dzc-<%= k %>" name="<%= k %>" value="<%= val %>" maxlength="7" pattern="#[0-9a-fA-F]{6}" placeholder="<%= def %>" data-optional /></span>
+                </div>
               <% }) %>
             </div>
           </section>

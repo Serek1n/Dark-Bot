@@ -92,7 +92,7 @@
       });
       extra.appendChild(box);
     }
-    var ask = window.darkConfirm || function () { return Promise.resolve(window.confirm('Выключить модуль «' + m.title + '»?')); };
+    var ask = window.darkConfirm;
     return ask('Выключить модуль «' + m.title + '»?', { ok: 'Выключить', extra: extra }).then(function (yes) {
       if (!yes) return null;
       return Array.prototype.filter.call(extra.querySelectorAll('.mod-deps input'), function (c) { return c.checked; }).map(function (c) { return c.value; });

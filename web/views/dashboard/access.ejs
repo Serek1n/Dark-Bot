@@ -36,20 +36,20 @@
                 <span class="acc-scopes"><% if (preset) { %><span class="acc-status<%= e.changed ? ' is-changed' : '' %>">На основе пресета «<%= preset.name %>»<%= e.changed ? ' (изменено)' : '' %></span><%= e.sync ? ' · следует за пресетом' : '' %> · <% } %><%= scopesN(e.scopes.length) %></span>
                 <span class="acc-by muted"><%= e.updatedBy ? ((users[e.updatedBy] || {}).name || e.updatedBy) + ', ' : '' %><%= when(e.updatedAt) %></span>
               </summary>
-              <form method="post" action="<%= g %>/access/save" class="acc-form" data-no-guard>
+              <form method="post" action="<%= g %>/access/save" class="form-stack acc-form" data-no-guard>
                 <input type="hidden" name="targetType" value="<%= e.type %>" /><input type="hidden" name="targetId" value="<%= e.targetId %>" />
                 <% matrix(e.scopes) %>
                 <% if (preset && preset.own) { %><input type="hidden" name="_sync" value="1" /><label class="acc-sync"><input type="checkbox" name="syncWithPreset" <%= e.sync ? 'checked' : '' %> /> Обновлять права вместе с пресетом «<%= preset.name %>»</label><% } %>
-                <div class="set-actions"><button class="btn" type="submit">Сохранить права</button></div>
+                <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить права</button></div>
               </form>
-              <form method="post" action="<%= g %>/access/<%= e.id %>/delete" data-no-guard data-confirm="Снять все права этой записи? Доступ пропадёт на следующем открытии страницы." data-confirm-ok="Снять"><button class="btn btn-secondary btn-sm" type="submit">Снять все права</button></form>
+              <form class="form-stack" method="post" action="<%= g %>/access/<%= e.id %>/delete" data-no-guard data-confirm="Снять все права этой записи? Доступ пропадёт на следующем открытии страницы." data-confirm-ok="Снять"><button class="btn btn-secondary btn-sm" type="submit">Снять все права</button></form>
             </details>
           <% }) %>
           </div>
         <% } %>
       </div>
 
-      <form method="post" action="<%= g %>/access/save" class="card set-section" id="accessAdd" data-no-guard>
+      <form method="post" action="<%= g %>/access/save" class="form-stack card set-section" id="accessAdd" data-no-guard>
         <h2>Права под роль</h2>
         <p class="set-lead">Выберите пресет — права отметятся сами, их можно поправить. «+ Создать пресет прав» сохраняет отмеченное как пресет сервера: его можно применять к другим ролям и обновлять у всех сразу.</p>
         <div class="preset-row rp-bar" data-preset-scope="access_role" data-preset-fields="scopes" data-preset-form="accessAdd">
@@ -93,7 +93,7 @@
       </div>
       <script type="application/json" id="accPresetBound"><%- JSON.stringify(Object.fromEntries(presets.filter((p) => p.own).map((p) => [p.key, (bound[p.key] || []).filter((e) => e.sync).length]))).replace(/</g, '\\u003c') %></script>
 
-      <form method="post" action="<%= g %>/access/settings" class="card set-section">
+      <form method="post" action="<%= g %>/access/settings" class="form-stack card set-section">
         <h2>Безопасность</h2>
         <input type="hidden" name="_fields" value="panelStrict,panelAuditChannelId" />
         <div class="set-row">

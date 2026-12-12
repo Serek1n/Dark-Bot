@@ -59,8 +59,8 @@ const OPTIONS = {
       default: { title: 'Как в панели', css: '' },
       outline: { title: 'Только рамка', css: `${P} .card{background:transparent;box-shadow:none;border:1px solid var(--hairline)}` },
       flat: { title: 'Плоские, без рамки', css: `${P} .card{border-color:transparent;box-shadow:none}` },
-      float: { title: 'Парящие, с мягкой тенью', css: `${P} .card{border-color:transparent;box-shadow:0 24px 60px -28px rgba(0,0,0,.7),0 2px 6px rgba(0,0,0,.18)}` },
-      glass: { title: 'Стекло', css: `${P} .card{background:color-mix(in srgb,var(--panel) 62%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-color:color-mix(in srgb,var(--paper) 14%,transparent)}` },
+      float: { title: 'Парящие, с мягкой тенью', css: `${P} .card{border-color:transparent;box-shadow:0 24px 60px -28px var(--shadow-pop),0 2px 6px color-mix(in srgb,var(--shadow-pop) 36%,transparent)}` },
+      glass: { title: 'Стекло', css: `${P} .card{position:relative;isolation:isolate;background:color-mix(in srgb,var(--panel) 62%,transparent);border-color:color-mix(in srgb,var(--paper) 14%,transparent)}${P} .card::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}` },
       brutal: { title: 'Жирная рамка и жёсткая тень', css: `${P} .card{border:2px solid var(--paper);box-shadow:6px 6px 0 var(--ember)}` },
       accent: { title: 'Цветная полоса сверху', css: `${P} .card{border-top:3px solid var(--ember)}` }
     }
@@ -154,7 +154,10 @@ const OPTIONS = {
 // the text sizes of the panel (web/styles/00-tokens.css) scaled — the whole panel reads bigger or smaller
 const SIZES = [11, 12, 13, 14, 15, 16, 18, 20, 24, 28, 34, 48];
 const SCALE = { s: 0.92, l: 1.1, xl: 1.22 };
-for (const [k, s] of Object.entries(SCALE)) OPTIONS.size.options[k].css = `${P}{${SIZES.map((n) => `--fs-${n}:${Math.round(n * s * 10) / 10}px`).join(';')}}`;
+// bigger text needs taller fields and buttons, or the text is cut: the control heights grow with it (never shrink — 40/44 px
+// stay the least for a mouse and a finger)
+const heights = (s) => (s > 1 ? `;--h-control:${Math.round(44 * s)}px;--h-control-sm:${Math.round(36 * s)}px` : '');
+for (const [k, s] of Object.entries(SCALE)) OPTIONS.size.options[k].css = `${P}{${SIZES.map((n) => `--fs-${n}:${Math.round(n * s * 10) / 10}px`).join(';')}${heights(s)}}`;
 
 const KEYS = Object.keys(OPTIONS);
 const DEFAULTS = Object.fromEntries(KEYS.map((k) => [k, Object.keys(OPTIONS[k].options)[0]]));

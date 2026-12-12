@@ -236,8 +236,7 @@
         .catch(function () { toast('Нет связи с панелью', true); });
     };
     var ask = b.getAttribute('data-confirm-text') || 'Вернуть стандартные значения этого раздела? Ваши значения будут заменены.';
-    if (window.darkConfirm) window.darkConfirm(ask, { ok: 'Сбросить', danger: true }).then(function (yes) { if (yes) go(); });
-    else if (window.confirm(ask)) go();
+    window.darkConfirm(ask, { ok: 'Сбросить', danger: true }).then(function (yes) { if (yes) go(); });
   });
 })();
 

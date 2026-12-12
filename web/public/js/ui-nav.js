@@ -45,14 +45,17 @@
     var drawer = document.getElementById('navDrawer');
     var openers = document.querySelectorAll('[data-menu-open]');
     if (drawer) {
-      var lastFocus = null;
+      var lastFocus = null, unInert = null;
+      var modal = function () { return !drawer.classList.contains('is-rail'); }; // below 1024px the menu is a window over the page
       var open = function () {
         lastFocus = document.activeElement; drawer.hidden = false; document.documentElement.classList.add('nd-open');
+        if (modal() && window.darkFocus && !unInert) unInert = window.darkFocus.inertOthers(drawer);
         Array.prototype.forEach.call(openers, function (b) { b.setAttribute('aria-expanded', 'true'); });
         var cur = drawer.querySelector('.nd-nav a.active') || drawer.querySelector('.nd-nav a');
         if (cur) { cur.scrollIntoView({ block: 'center' }); cur.focus({ preventScroll: true }); }
       };
       var close = function () {
+        if (unInert) { unInert(); unInert = null; }
         drawer.hidden = true; document.documentElement.classList.remove('nd-open');
         Array.prototype.forEach.call(openers, function (b) { b.setAttribute('aria-expanded', 'false'); });
         if (lastFocus && lastFocus.focus) lastFocus.focus();
@@ -60,10 +63,18 @@
       Array.prototype.forEach.call(openers, function (b) { b.addEventListener('click', open); });
       Array.prototype.forEach.call(drawer.querySelectorAll('[data-menu-close]'), function (b) { b.addEventListener('click', close); });
       drawer.addEventListener('click', function (e) { if (e.target.closest('[data-quick-jump]')) close(); });
-      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !drawer.hidden) close(); });
+      document.addEventListener('keydown', function (e) {
+        if (drawer.hidden || !modal() || !document.documentElement.classList.contains('nd-open')) return;
+        if (e.key === 'Escape') close();
+        else if (window.darkFocus) window.darkFocus.trapTab(drawer, e); // Tab goes round inside the menu
+      });
+      // the screen grew to 1024px+ while the menu was open: it is a side rail now, the page is reachable again
+      if (window.matchMedia) {
+        var wide = window.matchMedia('(min-width: 1024px)');
+        var onWide = function () { if (wide.matches && unInert) { unInert(); unInert = null; } };
+        if (wide.addEventListener) wide.addEventListener('change', onWide); else if (wide.addListener) wide.addListener(onWide);
+      }
     }
-    var tabs = document.querySelector('.tb-tabs'); var on = tabs && tabs.querySelector('.is-on');
-    if (on && tabs.scrollWidth > tabs.clientWidth + 2) tabs.scrollLeft = on.offsetLeft - (tabs.clientWidth - on.offsetWidth) / 2;
     // the profile menu closes when clicking elsewhere
     var user = document.querySelector('.tb-user');
     if (user) document.addEventListener('click', function (e) { if (user.open && !user.contains(e.target)) user.open = false; });
@@ -181,11 +192,13 @@
     var m = /#find=([^&]+)/.exec(location.hash); if (!m) return;
     var want; try { want = decodeURIComponent(m[1]).toLowerCase().replace(/ё/g, 'е').trim(); } catch (e) { return; }
     var norm = function (el) { return (el.textContent || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim(); };
-    var cands = Array.prototype.slice.call(document.querySelectorAll('.content h2, .content .rule-text b, .content label'));
-    var exact = cands.filter(function (el) { var t = norm(el); return t === want || t.replace(/[:：]$/, '') === want || t.indexOf(want + ' ') === 0 || (el.tagName === 'H2' && t.indexOf(want) === 0); });
+    var cands = Array.prototype.slice.call(document.querySelectorAll('.content h2, .content .rule-text b, .content label, .content .set-text > .set-title, .content .card h3, .dz-h'));
+    var exact = cands.filter(function (el) { var t = norm(el); return t === want || t.replace(/[:：]$/, '') === want || t.indexOf(want + ' ') === 0 || (/^H[23]$/.test(el.tagName) && t.indexOf(want) === 0); });
     var el = exact[0] || cands.filter(function (x) { return norm(x).indexOf(want) !== -1; })[0];
     if (!el) return;
-    var target = el.closest('.rule') || el.closest('.card') && el.tagName === 'H2' && el.closest('.card') || el.parentElement;
+    // a setting row (.set-row) or a rule goes whole; a card's own title (h2, h3, .dz-h) lights its card
+    var heading = /^H[23]$/.test(el.tagName) || el.classList.contains('dz-h');
+    var target = el.closest('.rule') || el.closest('.set-row') || (heading && el.closest('.card, section')) || el.parentElement;
     var d = el.closest('details'); while (d) { d.open = true; d = d.parentElement && d.parentElement.closest('details'); }
     setTimeout(function () {
       target.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -257,7 +270,8 @@
   var tabs = document.querySelector('.content .mh-tabs');
   var head = tabs || document.querySelector('.content .page-header');
   var dock = top && top.querySelector('.tb-dock');
-  if (top) root.style.setProperty('--topbar-h', Math.round(top.getBoundingClientRect().height) + 'px');
+  var setTopH = function () { if (top) root.style.setProperty('--topbar-h', Math.round(top.getBoundingClientRect().height) + 'px'); };
+  setTopH(); window.addEventListener('resize', setTopH); // the bar is lower on a phone: sticky blocks and anchors follow it
   if (head && dock) {
     if (tabs) {
       tabs.querySelectorAll('a').forEach(function (a) {

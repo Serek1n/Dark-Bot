@@ -14,7 +14,7 @@
       </span>
     </header>
     <% const link = (patch) => { const o = Object.assign({ kind, price, sort, q: search }, patch); const p = Object.keys(o).filter((k) => o[k] && o[k] !== 'all' && !(k === 'sort' && o[k] === 'popular')).map((k) => k + '=' + encodeURIComponent(o[k])).join('&'); return '/designs' + (p ? '?' + p : ''); }; %>
-    <form class="cm-search dz-search" method="get" action="/designs" role="search">
+    <form class="form-stack cm-search dz-search" method="get" action="/designs" role="search">
       <input type="text" inputmode="search" name="q" value="<%= search %>" placeholder="Название дизайна" aria-label="Поиск дизайнов" />
       <% if (kind !== 'all') { %><input type="hidden" name="kind" value="<%= kind %>" /><% } %>
       <select name="price" aria-label="Цена"><option value="all">Любая цена</option><option value="free" <%= price === 'free' ? 'selected' : '' %>>Бесплатные</option><option value="paid" <%= price === 'paid' ? 'selected' : '' %>>Платные</option></select>

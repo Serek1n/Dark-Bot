@@ -127,7 +127,7 @@
             <div class="hh-head">
               <h2 id="health-title">Здоровье сервера</h2>
               <% if (!hr.items.length) { %><span class="hh-sum ok">Всё в порядке</span><% } else { %><span class="hh-sum <%= hr.bad ? 'bad' : 'warn' %>"><%= hr.bad ? 'Проблем: ' + hr.bad : 'Предупреждений: ' + hr.warn %><%= hr.bad && hr.warn ? ' · предупреждений: ' + hr.warn : '' %></span><% } %>
-              <% if (fixable) { %><form method="post" action="<%= g %>/health/fix" class="hh-fixall"><button class="btn btn-sm" type="submit">Исправить автоматически (<%= fixable %>)</button></form><% } %>
+              <% if (fixable) { %><form method="post" action="<%= g %>/health/fix" class="form-stack hh-fixall"><button class="btn btn-sm" type="submit">Исправить автоматически (<%= fixable %>)</button></form><% } %>
             </div>
             <% if (locals.healthFixed) { const hf = locals.healthFixed; %><p class="hh-note <%= hf.fail ? 'bad' : 'ok' %>" role="status">Исправлено: <%= hf.ok %>.<% if (hf.fail) { %> Не получилось: <%= hf.fail %> — <%= hf.why %><% } %></p><% } %>
             <% if (!hr.items.length) { %>
@@ -139,7 +139,7 @@
                     <span class="hh-dot" aria-hidden="true"></span>
                     <div class="hh-text"><b><%= i.area %>.</b> <%= i.text.replace(/<#(\d+)>/g, i.channelName ? '#' + i.channelName : '#канал') %><% if (i.steps) { %><small><%= i.steps %></small><% } %></div>
                     <div class="hh-acts">
-                      <% if (i.fix) { %><form method="post" action="<%= g %>/health/fix"><input type="hidden" name="key" value="<%= i.key %>" /><button class="btn btn-sm btn-secondary" type="submit"><%= i.fix.type === 'clear' ? 'Убрать из настроек' : 'Выдать права' %></button></form><% } %>
+                      <% if (i.fix) { %><form class="form-stack" method="post" action="<%= g %>/health/fix"><input type="hidden" name="key" value="<%= i.key %>" /><button class="btn btn-sm btn-secondary" type="submit"><%= i.fix.type === 'clear' ? 'Убрать из настроек' : 'Выдать права' %></button></form><% } %>
                       <% if (i.href && M.canOpen(locals.access, i.href)) { %><a class="btn btn-sm btn-secondary" href="<%= g %>/<%= i.href %>">Открыть</a><% } %>
                     </div>
                   </li>

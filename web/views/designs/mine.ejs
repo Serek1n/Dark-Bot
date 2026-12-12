@@ -22,8 +22,8 @@
             <li class="<%= on ? 'on' : '' %>">
               <a href="/designs/<%= d.id %>"><%- include('_swatch', { colors: D.dataOf(d) }) %></a>
               <span><b><a href="/designs/<%= d.id %>"><%= d.title %></a></b><small class="muted"><%= d.official ? 'от Dark' : (d.status === 'published' ? 'из галереи' : D.STATUS[d.status]) %></small></span>
-              <% if (on) { %><form method="post" action="/designs/panel/off"><button class="btn btn-secondary" type="submit">Выключить</button></form>
-              <% } else if (d.status !== 'rejected') { %><form method="post" action="/designs/<%= d.id %>/panel"><button class="btn btn-secondary" type="submit">Включить</button></form><% } %>
+              <% if (on) { %><form class="form-stack" method="post" action="/designs/panel/off"><button class="btn btn-secondary" type="submit">Выключить</button></form>
+              <% } else if (d.status !== 'rejected') { %><form class="form-stack" method="post" action="/designs/<%= d.id %>/panel"><button class="btn btn-secondary" type="submit">Включить</button></form><% } %>
             </li>
           <% }) %>
         </ul>
@@ -64,7 +64,7 @@
             <div class="dz-file">
               <img src="<%= f.url %>" alt="" loading="lazy" />
               <span><%= f.animated ? 'GIF' : 'Картинка' %> · <%= f.width %> × <%= f.height %><%= f.animated ? ' · кадров: ' + f.frames : '' %> · <%= (f.bytes / 1048576).toFixed(1).replace('.', ',') %> МБ<%= f.source === 'video' ? ' · из видео' : '' %></span>
-              <form method="post" action="/designs/media/delete"><input type="hidden" name="url" value="<%= f.url %>" /><button class="btn btn-secondary btn-sm" type="submit">Удалить</button></form>
+              <form class="form-stack" method="post" action="/designs/media/delete"><input type="hidden" name="url" value="<%= f.url %>" /><button class="btn btn-secondary btn-sm" type="submit">Удалить</button></form>
             </div>
           <% }) %>
         </div>

@@ -32,7 +32,7 @@
                   <td><%= a.targetName || a.targetId %></td>
                   <td class="nowrap"><% if (channel) { %>#<%= channel.name %><% } else { %><span class="gone-inline">Удалённый канал (ID: <span class="mono"><%= a.channelId %></span>)</span><% } %></td>
                   <td class="row-act">
-                    <form method="post" action="/dashboard/<%= guild.id %>/alerts/delete/<%= a.id %>" data-confirm="Удалить подписку на «<%= a.targetName || a.targetId %>»?" data-confirm-ok="Удалить">
+                    <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/alerts/delete/<%= a.id %>" data-confirm="Удалить подписку на «<%= a.targetName || a.targetId %>»?" data-confirm-ok="Удалить">
                       <button class="btn btn-danger btn-sm" type="submit">Удалить</button>
                     </form>
                   </td>
@@ -43,7 +43,7 @@
         <% } %>
       </section>
 
-      <form method="post" class="card" id="alertAdd" data-drawer="Новая подписка" data-no-guard>
+      <form method="post" class="form-stack card" id="alertAdd" data-drawer="Новая подписка" data-no-guard>
         <h2>Новая подписка</h2>
         <div class="fld fld-inline">
           <label for="alPlatform">Платформа</label>

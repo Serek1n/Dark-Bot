@@ -30,7 +30,7 @@
           <div><b><%= forumNow ? 'Подключено: #' + forumNow.name : forumGone ? 'Форум логов удалён' : 'Не подключено' %></b>
             <small><%= forumNow ? 'Бот пишет записи в темы этого форума.' : forumGone ? 'Логи не пишутся. Подключите другой форум или отключите логи.' : 'Выберите форум и нажмите «Подключить форум»: бот создаст теги, темы и вебхук.' %></small></div>
         </div>
-        <form method="post" class="log-conn-form" data-no-guard>
+        <form method="post" class="form-stack log-conn-form" data-no-guard>
           <input type="hidden" name="action" value="connect" />
           <div class="fld fld-inline">
             <label for="logForum">Форум для логов</label>
@@ -50,14 +50,14 @@
         <% } %>
         <% if (settings.logForumChannelId) { %>
           <div class="log-conn-acts">
-            <form method="post" data-no-guard><input type="hidden" name="logForumChannelId" value="<%= settings.logForumChannelId %>" /><button class="btn btn-secondary" type="submit" name="action" value="setup">Пересоздать недостающие темы</button></form>
-            <form method="post" data-no-guard><button class="btn btn-danger" type="submit" name="action" value="off" data-confirm="Отключить логи? Темы в форуме останутся, но бот перестанет в них писать." data-confirm-ok="Отключить">Отключить логи</button></form>
+            <form class="form-stack" method="post" data-no-guard><input type="hidden" name="logForumChannelId" value="<%= settings.logForumChannelId %>" /><button class="btn btn-secondary" type="submit" name="action" value="setup">Пересоздать недостающие темы</button></form>
+            <form class="form-stack" method="post" data-no-guard><button class="btn btn-danger" type="submit" name="action" value="off" data-confirm="Отключить логи? Темы в форуме останутся, но бот перестанет в них писать." data-confirm-ok="Отключить">Отключить логи</button></form>
           </div>
           <p class="hint">«Пересоздать недостающие темы» — если тему или вебхук удалили вручную в Discord.</p>
         <% } %>
       </section>
 
-      <form method="post" class="card logs-card">
+      <form method="post" class="form-stack card logs-card">
         <input type="hidden" name="action" value="save" />
         <h2>Что записывать</h2>
         <div class="switch-list">
@@ -92,7 +92,7 @@
         </div>
         <p class="hint">Например, модераторы. Входы, выходы и наказания всё равно записываются — они важны для безопасности.</p>
 
-        <button class="btn" type="submit">Сохранить</button>
+        <button class="btn" type="submit" data-save>Сохранить</button>
         <p class="hint">Сохранение меняет только эти настройки, в Discord ничего не создаётся. Изменения доходят до бота в течение полуминуты.</p>
       </form>
     </main>

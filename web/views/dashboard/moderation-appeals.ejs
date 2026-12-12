@@ -16,7 +16,7 @@
          const chip = { new: 'badge-note', review: 'badge-mute', info: 'badge-warn', approved: 'badge-unban', rejected: 'badge-ban' };
          const ST = { new: 'Новые', review: 'На рассмотрении', info: 'Ждут ответа автора', approved: 'Одобренные', rejected: 'Отклонённые', all: 'Все' }; %>
       <% if (error) { %><%- include('../partials/flash', { error: true, text: error, param: 'err' }) %><% } %>
-      <form method="post" action="<%= g %>/moderation/appeals" class="card">
+      <form method="post" action="<%= g %>/moderation/appeals" class="form-stack card">
         <h2>Приём апелляций</h2>
         <div class="rules">
           <label class="rule"><span class="rule-text"><b>Принимать апелляции</b><span>Выключено — форма скажет, что на этом сервере апелляции не принимаются.</span></span><input type="checkbox" name="appealsEnabled" <%= AP.isOn(settings) ? 'checked' : '' %> /></label>
@@ -38,7 +38,7 @@
             <% channels.forEach((c) => { %><option value="<%= c.id %>" <%= settings.appealsChannelId === c.id ? 'selected' : '' %>>#<%= c.name %></option><% }) %>
           </select>
         </div>
-        <button class="btn" type="submit">Сохранить</button>
+        <button class="btn" type="submit" data-save>Сохранить</button>
       </form>
       <div class="card">
         <h2>Сводка</h2>
@@ -59,7 +59,7 @@
       </div>
       <% const agKinds = AG.cfgOf(settings).kinds; const MODE = { off: 'Выключен', instant: 'Сразу при наказании', moderator: 'По пропуску модератора' };
          const STRICTL = { off: 'Ничего не делать', notify: 'Сообщить модераторам', kick: 'Выгнать' }; %>
-      <form method="post" action="<%= g %>/moderation/appeal-guild" class="card set-section" id="appeal-guild">
+      <form method="post" action="<%= g %>/moderation/appeal-guild" class="form-stack card set-section" id="appeal-guild">
         <h2>Сервер апелляций</h2>
         <p class="set-lead">Отдельный сервер, где наказанный (прежде всего забаненный) может поговорить с командой. Вход — по личному одноразовому приглашению.</p>
         <div class="set-row">
@@ -105,7 +105,7 @@
         <% } else if (settings.appealGuildId && !agInfo) { %>
           <p class="hint">Бот не видит этот сервер — каналы и роли появятся, когда он там будет.</p>
         <% } %>
-        <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
       </form>
       <% if (passes.length || settings.appealGuildMode === 'moderator') { const PS = { requested: 'Ждёт решения', approving: 'Выдаётся', issued: 'Приглашение выдано', joined: 'На сервере', rejected: 'Отклонён', closed: 'Закрыт' }; %>
         <div class="card" id="passes">
@@ -126,8 +126,8 @@
                     <td class="nowrap"><span class="badge <%= x.status === 'requested' ? 'badge-note' : x.status === 'rejected' ? 'badge-ban' : 'badge-unban' %>"><%= expired ? 'Приглашение истекло' : (PS[x.status] || x.status) %></span><% if (x.approvedBy && x.status !== 'requested') { %> <span class="muted"><%= name(x.approvedBy) %></span><% } %></td>
                     <td class="nowrap">
                       <% if (x.status === 'requested') { %><div class="pass-actions">
-                        <form method="post" action="<%= g %>/moderation-appeals/pass/<%= x.id %>/approve" class="inline-extend" data-no-guard><button class="btn btn-sm" type="submit">Пропустить</button></form>
-                        <form method="post" action="<%= g %>/moderation-appeals/pass/<%= x.id %>/reject" class="inline-extend pass-reject" data-no-guard><input type="text" name="reason" required minlength="3" maxlength="300" placeholder="Причина отказа" aria-label="Причина отказа" /><button class="btn btn-sm btn-secondary" type="submit">Отклонить</button></form>
+                        <form method="post" action="<%= g %>/moderation-appeals/pass/<%= x.id %>/approve" class="form-stack inline-extend" data-no-guard><button class="btn btn-sm" type="submit">Пропустить</button></form>
+                        <form method="post" action="<%= g %>/moderation-appeals/pass/<%= x.id %>/reject" class="form-stack inline-extend pass-reject" data-no-guard><input type="text" name="reason" required minlength="3" maxlength="300" placeholder="Причина отказа" aria-label="Причина отказа" /><button class="btn btn-sm btn-secondary" type="submit">Отклонить</button></form>
                       </div><% } %>
                     </td>
                   </tr>

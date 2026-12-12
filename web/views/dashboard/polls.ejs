@@ -28,7 +28,7 @@
                   <td><%= p.anonymous ? 'анонимно, кнопками' : 'реакциями' %><%= p.multi === false ? ' · один ответ' : '' %></td>
                   <td class="nowrap"><%= forever ? 'без срока' : (p.ended ? 'подведены ' : '') + when(p.endsAt) %></td>
                   <td><%= p.authorId ? ((users[p.authorId] || {}).name || p.authorId) : '—' %></td>
-                  <td class="row-act"><% if (!p.ended) { %><form method="post" action="<%= g %>/polls/<%= p.id %>/end" data-no-guard data-confirm="Завершить голосование «<%= p.question %>» сейчас и отправить итоги?" data-confirm-ok="Завершить"><button class="btn btn-sm btn-secondary" type="submit">Завершить</button></form><% } %></td>
+                  <td class="row-act"><% if (!p.ended) { %><form class="form-stack" method="post" action="<%= g %>/polls/<%= p.id %>/end" data-no-guard data-confirm="Завершить голосование «<%= p.question %>» сейчас и отправить итоги?" data-confirm-ok="Завершить"><button class="btn btn-sm btn-secondary" type="submit">Завершить</button></form><% } %></td>
                 </tr>
               <% }) %>
             </tbody>
@@ -36,7 +36,7 @@
         <% } %>
       </div>
 
-      <form method="post" action="<%= g %>/config/polls" class="card set-section">
+      <form method="post" action="<%= g %>/config/polls" class="form-stack card set-section">
         <h2>Правила</h2>
         <input type="hidden" name="_fields" value="creatorRoles,defaultMinutes,maxDays,maxOptions,multi,anonymous,thread" />
         <div class="set-row stacked">
@@ -67,7 +67,7 @@
           <div class="set-text"><label for="thread">Ветка для обсуждения</label><p class="set-help">Под каждым голосованием бот открывает ветку</p></div>
           <div class="set-ctl"><input type="checkbox" class="switch" id="thread" name="thread" <%= cfg.thread ? 'checked' : '' %> /></div>
         </div>
-        <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
       </form>
 
       <section class="card set-section">

@@ -86,7 +86,7 @@
             <% } else if (!userId) { %>
               <a class="btn" href="/auth/login?returnTo=<%= encodeURIComponent('/designs/' + d.id) %>">Войти, чтобы взять</a>
             <% } else { %>
-              <form method="post" action="/designs/<%= d.id %>/take" class="dz-take">
+              <form method="post" action="/designs/<%= d.id %>/take" class="form-stack dz-take">
                 <% if (offer.via === 'free') { %><button class="btn" type="submit">Взять бесплатно</button>
                 <% } else if (offer.via === 'plus') { %><button class="btn" type="submit">Взять с Support Pack+</button><small class="muted">Для вас бесплатно.<% if (offer.authorShare) { %> Автор всё равно получит <%= fmtNum(offer.authorShare) %> DARK Coins — их платит платформа.<% } %></small>
                 <% } else { %><button class="btn" type="submit"<%= balance < offer.price ? ' disabled' : '' %>>Купить за <%= fmtNum(offer.price) %> DARK Coins</button>
@@ -98,7 +98,7 @@
           <% } else if (d.kind === 'bot') { %>
             <h2 class="dz-h">Поставить на сервер</h2>
             <% if (servers.length) { %>
-              <form method="post" action="/designs/<%= d.id %>/install" class="dz-install">
+              <form method="post" action="/designs/<%= d.id %>/install" class="form-stack dz-install">
                 <select name="guildId" aria-label="Сервер" required>
                   <% servers.forEach((s) => { %><option value="<%= s.id %>" <%= installed === s.id ? 'selected' : '' %>><%= s.name %></option><% }) %>
                 </select>
@@ -113,9 +113,9 @@
           <% } else { %>
             <% if (panelOn) { %>
               <p>Эта тема у вас включена.</p>
-              <form method="post" action="/designs/panel/off"><button class="btn btn-secondary" type="submit">Вернуть обычную тему</button></form>
+              <form class="form-stack" method="post" action="/designs/panel/off"><button class="btn btn-secondary" type="submit">Вернуть обычную тему</button></form>
             <% } else { %>
-              <form method="post" action="/designs/<%= d.id %>/panel"><button class="btn" type="submit">Включить тему панели</button></form>
+              <form class="form-stack" method="post" action="/designs/<%= d.id %>/panel"><button class="btn" type="submit">Включить тему панели</button></form>
             <% } %>
           <% } %>
         </div>
@@ -123,7 +123,7 @@
         <% if (isAuthor && d.status !== 'hidden') { %>
           <div class="card">
             <p class="muted dz-small">Это ваш дизайн<%= d.price ? " за " + fmtNum(d.price) + " DARK Coins" : ', бесплатный' %>. Снять его из галереи можно в любой момент — у тех, кто его уже взял, он останется.</p>
-            <form method="post" action="/designs/<%= d.id %>/withdraw"><button class="btn btn-secondary" type="submit">Снять из галереи</button></form>
+            <form class="form-stack" method="post" action="/designs/<%= d.id %>/withdraw"><button class="btn btn-secondary" type="submit">Снять из галереи</button></form>
           </div>
         <% } %>
 
@@ -131,7 +131,7 @@
           <div class="card dz-mod" id="moderation">
             <h2 class="dz-h">Проверка</h2>
             <p class="muted dz-small">Цена: <%= d.price ? fmtNum(d.price) + ' DARK Coins' : 'бесплатно' %>. Отправлен <%= fmtDate(d.createdAt, 'num') %>.<% if (d.kind === 'bot' && data.card && data.card.bgImageUrl) { %> Фоновая картинка: <a href="<%= data.card.bgImageUrl %>" rel="noopener noreferrer nofollow" target="_blank"><%= data.card.bgImageUrl.slice(0, 60) %></a>.<% } %></p>
-            <form method="post" action="/designs/<%= d.id %>/moderate" class="dz-mod-form">
+            <form method="post" action="/designs/<%= d.id %>/moderate" class="form-stack dz-mod-form">
               <% if (d.status !== 'published') { %><button class="btn" type="submit" name="decision" value="publish">Опубликовать</button><% } %>
               <label class="dz-small" for="dz-reason">Причина (для отказа или скрытия — её увидит автор)</label>
               <input type="text" id="dz-reason" name="reason" maxlength="300" placeholder="Например: текст на карточке не читается" />

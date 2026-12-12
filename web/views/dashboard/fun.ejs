@@ -12,7 +12,7 @@
       </div>
       <% const g = '/dashboard/' + guild.id; const cur = settings.currencyName || 'монет';
          const GAMES = [['dice', 'Кубик', '/dice'], ['coinflip', 'Монетка', '/coinflip'], ['8ball', 'Шар предсказаний', '/8ball'], ['rps', 'Камень, ножницы, бумага', '/rps'], ['tictactoe', 'Крестики-нолики', '/tictactoe'], ['blackjack', 'Блэкджек', '/blackjack']]; %>
-      <form method="post" action="<%= g %>/config/fun" class="card set-section">
+      <form method="post" action="<%= g %>/config/fun" class="form-stack card set-section">
         <h2>Игры</h2>
         <input type="hidden" name="_fields" value="dice,coinflip,8ball,rps,tictactoe,blackjack,cooldownSec,ephemeral" />
         <% GAMES.forEach(([k, t, c]) => { %>
@@ -29,10 +29,10 @@
           <div class="set-text"><label for="ephemeral">Результат видит только игрок</label><p class="set-help">Выключено — результат виден всем в канале</p></div>
           <div class="set-ctl"><input type="checkbox" class="switch" id="ephemeral" name="ephemeral" <%= cfg.ephemeral ? 'checked' : '' %> /></div>
         </div>
-        <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
       </form>
 
-      <form method="post" action="<%= g %>/config/fun" class="card set-section" id="pvp">
+      <form method="post" action="<%= g %>/config/fun" class="form-stack card set-section" id="pvp">
         <h2>Дуэли</h2>
         <p class="set-lead">Участник вызывает другого: <code>/rps opponent:@ник</code>, <code>/coinflip</code>, <code>/dice</code>, <code>/tictactoe</code>. Принять вызов может только соперник. Ставки обоих замораживаются при принятии и уходят победителю (минус налог в казну); при ничьей возвращаются обоим.</p>
         <input type="hidden" name="_fields" value="pvp,pvpInviteSec,pvpMoveSec,pvpTimeout" />
@@ -55,10 +55,10 @@
             <option value="forfeit" <%= cfg.pvpTimeout === 'forfeit' ? 'selected' : '' %>>Победа тому, кто походил</option>
           </select></div>
         </div>
-        <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
       </form>
 
-      <form method="post" action="<%= g %>/config/fun" class="card set-section">
+      <form method="post" action="<%= g %>/config/fun" class="form-stack card set-section">
         <h2>Ставки</h2>
         <p class="set-lead">В <code>/coinflip</code>, <code>/rps</code>, <code>/blackjack</code> и дуэлях можно поставить <%= cur %> сервера: ставка списывается, выигрыш возвращает её с коэффициентом, налог с прибыли уходит в казну.<% if (!economyOn) { %> <b>Модуль «Экономика» выключен — ставки не работают, пока его не включат.</b><% } %></p>
         <input type="hidden" name="_fields" value="bets,betMin,betMax,dailyWinCap,taxPct,coinflipPayout,rpsPayout,blackjackPayout" />
@@ -90,10 +90,10 @@
           <div class="set-text"><label for="blackjackPayout">Выплата за победу в блэкджеке</label><p class="set-help">Ничья с дилером возвращает ставку</p></div>
           <div class="set-ctl"><input type="number" id="blackjackPayout" name="blackjackPayout" min="100" max="1000" step="5" value="<%= cfg.blackjackPayout %>" /> <span class="set-unit">%</span></div>
         </div>
-        <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
       </form>
 
-      <form method="post" action="<%= g %>/config/fun" class="card set-section">
+      <form method="post" action="<%= g %>/config/fun" class="form-stack card set-section">
         <h2>Ответы шара предсказаний</h2>
         <p class="set-lead">По одному ответу в строке. Если все три списка пусты, шар отвечает стандартными 20 фразами. Цвет ответа — по списку: зелёный, жёлтый, красный.</p>
         <input type="hidden" name="_fields" value="answersGood,answersMaybe,answersBad" />
@@ -103,7 +103,7 @@
             <div class="set-ctl"><textarea id="<%= k %>" name="<%= k %>" rows="4" placeholder="<%= ANSWERS.filter((a) => a[1] === mood).slice(0, 3).map((a) => a[0]).join('\n') %>"><%= cfg[k].join('\n') %></textarea></div>
           </div>
         <% }) %>
-        <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
       </form>
 
       <section class="card set-section" id="top">

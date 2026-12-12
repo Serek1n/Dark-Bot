@@ -23,7 +23,7 @@
             <span class="sp-tag">#<%= t.name %></span>
             <span class="muted">за <%= t.yes %> · против <%= t.no %> · <%= t.servers.map((x) => x.name).join(', ') || '—' %> · <%= when(t.createdAt) %></span>
             <% if (plus && !own) { %>
-              <form method="post" action="/support-pack/tags/<%= t.id %>">
+              <form class="form-stack" method="post" action="/support-pack/tags/<%= t.id %>">
                 <button class="btn<%= t.myVote > 0 ? '' : ' btn-secondary' %>" type="submit" name="vote" value="yes" aria-pressed="<%= t.myVote > 0 %>">За</button>
                 <button class="btn<%= t.myVote < 0 ? ' btn-danger' : ' btn-secondary' %>" type="submit" name="vote" value="no" aria-pressed="<%= t.myVote < 0 %>">Против</button>
               </form>

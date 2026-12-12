@@ -7,10 +7,10 @@
             <p class="set-help">Текст должен читаться: контрастность текста к фону — не меньше 7:1, второстепенного — 4,5:1, акцента — 3:1. Форма подсказывает сразу.</p>
             <div class="dz-color-grid">
               <% Object.entries(D.PANEL_KEYS).forEach(([k, l]) => { const val = v('c_' + k, D.PANEL_DEFAULT[k]); %>
-                <label class="dz-color<%= fe[k] ? ' has-error' : '' %>"><span><%= l %></span>
-                  <span class="look-hex"><input type="color" value="<%= isHex(val) ? val : D.PANEL_DEFAULT[k] %>" data-hex-pick tabindex="-1" aria-hidden="true" /><input type="text" name="c_<%= k %>" value="<%= val %>" maxlength="7" pattern="#[0-9a-fA-F]{6}" required aria-label="<%= l %>" /></span>
+                <div class="dz-color<%= fe[k] ? ' has-error' : '' %>"><label for="dzc-c_<%= k %>"><%= l %></label>
+                  <span class="look-hex"><input type="color" value="<%= isHex(val) ? val : D.PANEL_DEFAULT[k] %>" data-hex-pick tabindex="-1" aria-hidden="true" /><input type="text" id="dzc-c_<%= k %>" name="c_<%= k %>" value="<%= val %>" maxlength="7" pattern="#[0-9a-fA-F]{6}" required /></span>
                   <%- err(k) %>
-                </label>
+                </div>
               <% }) %>
             </div>
           </section>
@@ -20,10 +20,10 @@
             <p class="set-help">Сообщения об успехе, предупреждения и ошибки. Пусто — как в панели.</p>
             <div class="dz-color-grid">
               <% Object.entries(D.PANEL_STATES).forEach(([k, l]) => { const val = v('c_' + k, ''); %>
-                <label class="dz-color<%= fe[k] ? ' has-error' : '' %>"><span><%= l %></span>
-                  <span class="look-hex"><input type="color" value="<%= isHex(val) ? val : D.PANEL_STATES_DEFAULT[k] %>" data-hex-pick tabindex="-1" aria-hidden="true" /><input type="text" name="c_<%= k %>" value="<%= val %>" maxlength="7" pattern="#[0-9a-fA-F]{6}" placeholder="<%= D.PANEL_STATES_DEFAULT[k] %>" aria-label="<%= l %>" data-optional /></span>
+                <div class="dz-color<%= fe[k] ? ' has-error' : '' %>"><label for="dzc-c_<%= k %>"><%= l %></label>
+                  <span class="look-hex"><input type="color" value="<%= isHex(val) ? val : D.PANEL_STATES_DEFAULT[k] %>" data-hex-pick tabindex="-1" aria-hidden="true" /><input type="text" id="dzc-c_<%= k %>" name="c_<%= k %>" value="<%= val %>" maxlength="7" pattern="#[0-9a-fA-F]{6}" placeholder="<%= D.PANEL_STATES_DEFAULT[k] %>" data-optional /></span>
                   <%- err(k) %>
-                </label>
+                </div>
               <% }) %>
             </div>
           </section>
@@ -56,10 +56,10 @@
                 </label>
               <% }) %>
               <% const e2 = v('c_ember2', ''); %>
-              <label class="dz-color<%= fe.ember2 ? ' has-error' : '' %>"><span>Второй акцент — для градиентов и свечения</span>
-                <span class="look-hex"><input type="color" value="<%= isHex(e2) ? e2 : '#ff5fae' %>" data-hex-pick tabindex="-1" aria-hidden="true" /><input type="text" name="c_ember2" value="<%= e2 %>" maxlength="7" pattern="#[0-9a-fA-F]{6}" placeholder="как акцент" aria-label="Второй акцент" data-optional /></span>
+              <div class="dz-color<%= fe.ember2 ? ' has-error' : '' %>"><label for="dzc-c_ember2">Второй акцент — для градиентов и свечения</label>
+                <span class="look-hex"><input type="color" value="<%= isHex(e2) ? e2 : '#ff5fae' %>" data-hex-pick tabindex="-1" aria-hidden="true" /><input type="text" id="dzc-c_ember2" name="c_ember2" value="<%= e2 %>" maxlength="7" pattern="#[0-9a-fA-F]{6}" placeholder="как акцент" aria-label="Второй акцент" data-optional /></span>
                 <%- err('ember2') %>
-              </label>
+              </div>
             </div>
             <small class="muted">Меню справа и сверху — на широких экранах; на телефоне меню всегда открывается кнопкой «≡». Плитки — на страницах настроек модулей; большие поля (тексты сообщений, списки) всегда идут во всю ширину, на телефоне плитки встают в один столбец.</small>
           </section>
@@ -92,10 +92,10 @@
             <label class="dz-check"><input type="checkbox" name="light_on" value="1" <%= v('light_on', '') === '1' ? 'checked' : '' %> data-light-on /><span>Своя светлая тема — когда в панели включена светлая</span></label>
             <div class="dz-color-grid" data-light-grid <%= v('light_on', '') === '1' ? '' : 'hidden' %>>
               <% Object.entries(D.PANEL_KEYS).forEach(([k, l]) => { const val = v('l_' + k, D.LIGHT_DEFAULT[k]); %>
-                <label class="dz-color<%= fe['l_' + k] ? ' has-error' : '' %>"><span><%= l %></span>
-                  <span class="look-hex"><input type="color" value="<%= isHex(val) ? val : D.LIGHT_DEFAULT[k] %>" data-hex-pick tabindex="-1" aria-hidden="true" /><input type="text" name="l_<%= k %>" value="<%= val %>" maxlength="7" pattern="#[0-9a-fA-F]{6}" aria-label="Светлая тема: <%= l %>" /></span>
+                <div class="dz-color<%= fe['l_' + k] ? ' has-error' : '' %>"><label for="dzc-l_<%= k %>"><%= l %></label>
+                  <span class="look-hex"><input type="color" value="<%= isHex(val) ? val : D.LIGHT_DEFAULT[k] %>" data-hex-pick tabindex="-1" aria-hidden="true" /><input type="text" id="dzc-l_<%= k %>" name="l_<%= k %>" value="<%= val %>" maxlength="7" pattern="#[0-9a-fA-F]{6}" aria-label="Светлая тема: <%= l %>" /></span>
                   <%- err('l_' + k) %>
-                </label>
+                </div>
               <% }) %>
             </div>
           </section>

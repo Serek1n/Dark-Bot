@@ -38,7 +38,7 @@
             <% holds.forEach((h) => { %>
               <tr>
                 <td><%= name(h.fromId) %></td><td><%= name(h.toId) %></td><td class="econ-amt"><%= n(h.amount) %> <%= cur(h.currency) %></td><td><%= dateOf(h.releaseAt) %></td>
-                <td><form method="post" action="/dashboard/<%= guild.id %>/economy-journal/hold/<%= h.id %>/return" data-no-guard data-confirm="Вернуть перевод отправителю?" data-confirm-ok="Вернуть"><button class="btn btn-danger" type="submit">Вернуть</button></form></td>
+                <td><form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/economy-journal/hold/<%= h.id %>/return" data-no-guard data-confirm="Вернуть перевод отправителю?" data-confirm-ok="Вернуть"><button class="btn btn-danger" type="submit">Вернуть</button></form></td>
               </tr>
             <% }) %>
           </tbody>
@@ -49,7 +49,7 @@
 
       <div class="card">
         <h2>Операции <span class="muted">· <%= n(total) %></span></h2>
-        <form method="get" class="econ-filters" data-no-guard>
+        <form method="get" class="form-stack econ-filters" data-no-guard>
           <div class="fld"><label for="f_user">ID участника</label><input id="f_user" type="text" name="user" inputmode="numeric" pattern="[0-9]{15,25}" value="<%= f.user %>" placeholder="Все" /></div>
           <div class="fld fld-inline"><label for="f_kind">Операция</label><select id="f_kind" name="kind"><option value="">Все</option><% Object.entries(KIND_LABELS).filter(([k]) => !['chat', 'voice', 'level'].includes(k)).forEach(([k, l]) => { %><option value="<%= k %>" <%= f.kind === k ? 'selected' : '' %>><%= l %></option><% }) %></select></div>
           <div class="fld fld-inline"><label for="f_days">За сколько дней</label><select id="f_days" name="days"><% [1, 7, 30, 90, 365].forEach((d) => { %><option value="<%= d %>" <%= f.days === d ? 'selected' : '' %>><%= d %></option><% }) %></select></div>

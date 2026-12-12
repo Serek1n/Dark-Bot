@@ -13,7 +13,7 @@
       if (sel.querySelector('option[value="' + g.id + '"]')) return;
       var o = document.createElement('option');
       o.value = g.id; o.setAttribute('data-gone', g.kind); o.selected = true; o.defaultSelected = true;
-      o.textContent = (g.kind === 'role' ? 'Удалённая роль' : 'Удалённый канал') + ' (ID: ' + g.id + ')';
+      o.textContent = window.darkFmt(g.kind === 'role' ? 'Удалённая роль (ID: {0})' : 'Удалённый канал (ID: {0})', g.id);
       sel.appendChild(o);
     });
   });
@@ -111,7 +111,8 @@
     var search = document.createElement('input'); search.type = 'search'; search.className = 'ms-search'; search.autocomplete = 'off';
     search.placeholder = kind === 'channels' ? 'Поиск каналов…' : 'Поиск ролей…';
     search.setAttribute('aria-label', search.placeholder);
-    var list = document.createElement('div'); list.className = 'ms-list'; list.hidden = true; list.setAttribute('role', 'listbox'); list.setAttribute('aria-multiselectable', 'true');
+    // a group of real checkboxes (not a listbox: it holds group captions and checkboxes, which a listbox may not)
+    var list = document.createElement('div'); list.className = 'ms-list'; list.hidden = true; list.setAttribute('role', 'group'); list.setAttribute('aria-label', kind === 'channels' ? 'Каналы' : 'Роли');
     var empty = document.createElement('div'); empty.className = 'ms-none'; empty.textContent = 'Ничего не найдено';
     box.parentNode.insertBefore(wrap, box);
     wrap.appendChild(tokens); wrap.appendChild(search); wrap.appendChild(list);
@@ -152,7 +153,24 @@
     search.addEventListener('focus', open);
     search.addEventListener('click', open);
     search.addEventListener('input', function () { open(); filter(); });
-    search.addEventListener('keydown', function (e) { if (e.key === 'Escape') { close(); search.blur(); } if (e.key === 'Enter') e.preventDefault(); });
+    // the visible checkboxes, in order: ↓ from the search goes into the list, ↑/↓ move in it, ↑ from the first goes back
+    function boxes() { return items.filter(function (l) { return !l.hidden; }).map(function (l) { return l.querySelector('input'); }); }
+    search.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { close(); search.blur(); }
+      if (e.key === 'Enter') e.preventDefault();
+      if (e.key === 'ArrowDown') { e.preventDefault(); open(); var b = boxes(); if (b.length) b[0].focus(); }
+    });
+    list.addEventListener('keydown', function (e) {
+      var b = boxes(), at = b.indexOf(document.activeElement);
+      if (at === -1) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        var next = at + (e.key === 'ArrowDown' ? 1 : -1);
+        if (next < 0) search.focus(); else if (next < b.length) b[next].focus();
+      } else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); b[e.key === 'Home' ? 0 : b.length - 1].focus(); }
+      else if (e.key === 'Escape') { e.preventDefault(); close(); search.focus(); }
+      if (document.activeElement && document.activeElement.scrollIntoView && b.indexOf(document.activeElement) >= 0) document.activeElement.closest('label').scrollIntoView({ block: 'nearest' });
+    });
     tokens.addEventListener('click', function (e) { if (!e.target.closest('.ms-x')) search.focus(); });
     list.addEventListener('change', draw);
     document.addEventListener('pointerdown', function (e) { if (!wrap.contains(e.target)) close(); });
@@ -162,9 +180,12 @@
   // 7a) Names for screen readers. A caption written next to its field (not around it and without "for") is tied to that
   //     field here, once, for every page; table headers say that they head a column. Runs before the lists below are
   //     rebuilt, so the custom dropdown finds its caption too.
-  (function () {
-    var n = 0, FIELD = 'input:not([type=hidden]):not([type=submit]):not([type=button]), select, textarea';
-    Array.prototype.forEach.call(document.querySelectorAll('label:not([for])'), function (lab) {
+  var labelN = 0, FIELD = 'input:not([type=hidden]):not([type=submit]):not([type=button]), select, textarea';
+  // also for parts drawn later by scripts (the message builder, the add forms): see the MutationObserver at the end
+  function bindLabels(root) {
+    var labs = root.matches && root.matches('label:not([for])') ? [root] : [];
+    Array.prototype.push.apply(labs, root.querySelectorAll ? root.querySelectorAll('label:not([for])') : []);
+    labs.forEach(function (lab) {
       if (lab.querySelector(FIELD)) return; // wraps its field: already tied
       var el = lab.nextElementSibling, field = null;
       for (var steps = 0; el && steps < 4 && !field; steps++, el = el.nextElementSibling) {
@@ -172,9 +193,12 @@
         field = el.matches(FIELD) ? el : el.querySelector(FIELD);
       }
       if (!field || (field.labels && field.labels.length)) return;
-      if (!field.id) field.id = 'fld' + (++n);
+      if (!field.id) { do { field.id = 'fld' + (++labelN); } while (document.querySelectorAll('#' + field.id).length > 1); }
       lab.htmlFor = field.id;
     });
+  }
+  (function () {
+    bindLabels(document);
     Array.prototype.forEach.call(document.querySelectorAll('thead th:not([scope])'), function (th) { th.setAttribute('scope', 'col'); });
     // On a phone a table row becomes a card: every cell says which column it belongs to (CSS shows it as a caption).
     Array.prototype.forEach.call(document.querySelectorAll('.content table, .cm-page table'), function (t) {
@@ -186,7 +210,7 @@
       Array.prototype.forEach.call(t.tBodies, function (tb) {
         Array.prototype.forEach.call(tb.rows, function (tr) {
           var col = 0;
-          Array.prototype.forEach.call(tr.cells, function (td) { if (names[col] && !td.hasAttribute('data-label')) td.setAttribute('data-label', names[col]); var fld = names[col] && td.querySelector('input:not([type=hidden]), select, textarea'); if (fld && !(fld.labels && fld.labels.length) && !fld.getAttribute('aria-label')) fld.setAttribute('aria-label', names[col]); if (td.colSpan > 1) td.classList.add('rt-wide'); if (/^(№|#)$/.test(names[col] || '')) td.classList.add('rt-head'); else if (!td.children.length && /^[\s—–-]*$/.test(td.textContent)) td.classList.add('rt-empty'); col += td.colSpan || 1; });
+          Array.prototype.forEach.call(tr.cells, function (td) { if (names[col] && !td.hasAttribute('data-label')) td.setAttribute('data-label', names[col]); var fld = names[col] && td.querySelector('input:not([type=hidden]), select, textarea'); if (fld && !(fld.labels && fld.labels.length) && !fld.getAttribute('aria-label')) fld.setAttribute('aria-label', names[col]); if (td.colSpan > 1) td.classList.add('rt-wide'); if (/^(№|#|No\.?)$/i.test(names[col] || '')) td.classList.add('rt-head'); else if (!td.children.length && /^[\s—–-]*$/.test(td.textContent)) td.classList.add('rt-empty'); col += td.colSpan || 1; });
         });
       });
       t.classList.add('rt');
@@ -205,7 +229,7 @@
     category: '<path d="M3 5.5C3 4.9 3.4 4.5 4 4.5H8L9.5 6H16C16.6 6 17 6.4 17 7V14.5C17 15.1 16.6 15.5 16 15.5H4C3.4 15.5 3 15.1 3 14.5Z"/>'
   };
   function chIcon(kind) { return '<svg class="ch-ic" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + CH_ICON[kind] + '</svg>'; }
-  var openSelect = null;
+  var openSelect = null, fsCount = 0;
   function fancySelect(sel) {
     if (sel.dataset.fs || sel.multiple || sel.size > 1 || sel.closest('[data-native], .ms')) return;
     sel.dataset.fs = '1';
@@ -226,6 +250,8 @@
     // no card that clips its content and no animated block can cover or cut it.
     var pop = document.createElement('div'); pop.className = 'fs-pop'; pop.hidden = true;
     document.body.appendChild(pop);
+    var listId = 'fs' + (++fsCount) + '-list'; // unique on the page: the options are fs<N>-list-o<k>
+    btn.setAttribute('aria-controls', listId);
     var items = [], active = -1, search = null;
     function label() {
       var o = sel.options[sel.selectedIndex];
@@ -242,34 +268,41 @@
         var f = document.createElement('div'); f.className = 'fs-search';
         search = document.createElement('input'); search.type = 'search'; search.placeholder = 'Поиск…'; search.autocomplete = 'off'; search.setAttribute('aria-label', 'Поиск в списке');
         f.appendChild(search); pop.appendChild(f);
+        search.setAttribute('aria-controls', listId); search.setAttribute('aria-autocomplete', 'list');
         search.addEventListener('input', filter);
         search.addEventListener('keydown', keys);
       } else search = null;
-      var list = document.createElement('div'); list.className = 'fs-list'; list.setAttribute('role', 'listbox'); pop.appendChild(list);
+      var list = document.createElement('div'); list.className = 'fs-list'; list.id = listId; list.setAttribute('role', 'listbox'); pop.appendChild(list);
+      if (btn.getAttribute('aria-labelledby')) list.setAttribute('aria-labelledby', btn.getAttribute('aria-labelledby').split(' ')[0]);
+      else if (btn.getAttribute('aria-label')) list.setAttribute('aria-label', btn.getAttribute('aria-label'));
       var lastGroup = null;
       opts.forEach(function (o) {
         var g = o.parentElement && o.parentElement.tagName === 'OPTGROUP' ? o.parentElement.label : '';
         if (g && g !== lastGroup) { var h = document.createElement('div'); h.className = 'fs-group'; h.textContent = g; list.appendChild(h); }
         lastGroup = g;
-        var it = document.createElement('div'); it.className = 'fs-opt'; it.setAttribute('role', 'option');
+        var it = document.createElement('div'); it.className = 'fs-opt'; it.setAttribute('role', 'option'); it.id = listId + '-o' + items.length;
         it.textContent = o.textContent.trim();
         if (o.getAttribute('data-color')) { var dot = document.createElement('i'); dot.className = 'fs-dot'; dot.style.background = o.getAttribute('data-color'); it.insertBefore(dot, it.firstChild); }
         if (o.hasAttribute('data-gone')) it.classList.add('gone');
         if (o.getAttribute('data-ch') && CH_ICON[o.getAttribute('data-ch')]) { it.textContent = it.textContent.replace(/^#\s*/, ''); it.insertAdjacentHTML('afterbegin', chIcon(o.getAttribute('data-ch'))); }
         if (o.disabled) { it.classList.add('off'); it.setAttribute('aria-disabled', 'true'); }
-        if (o.selected) { it.classList.add('sel'); it.setAttribute('aria-selected', 'true'); }
+        it.setAttribute('aria-selected', o.selected ? 'true' : 'false');
+        if (o.selected) it.classList.add('sel');
         if (o.value === '') it.classList.add('none');
         it.addEventListener('mousedown', function (e) { e.preventDefault(); });
         it.addEventListener('click', function () { if (!o.disabled) choose(o); });
-        it.addEventListener('mousemove', function () { setActive(items.indexOf(entry)); });
+        it.addEventListener('mousemove', function () { var k = items.indexOf(entry); if (k !== active) setActive(k, false); }); // the mouse marks, it does not scroll
         var entry = { el: it, o: o }; items.push(entry); list.appendChild(it);
       });
       var none = document.createElement('div'); none.className = 'fs-nothing'; none.textContent = 'Ничего не найдено'; none.hidden = true; list.appendChild(none);
     }
     function visible() { return items.filter(function (x) { return !x.el.hidden && !x.o.disabled; }); }
-    function setActive(i) {
+    function setActive(i, scroll) {
       items.forEach(function (x, k) { x.el.classList.toggle('act', k === i); });
-      active = i; var x = items[i]; if (x && x.el.scrollIntoView) x.el.scrollIntoView({ block: 'nearest' });
+      active = i; var x = items[i];
+      // the screen reader follows the marked option while the focus stays on the button (or the search box)
+      [btn, search].forEach(function (el) { if (!el) return; if (x && !pop.hidden) el.setAttribute('aria-activedescendant', x.el.id); else el.removeAttribute('aria-activedescendant'); });
+      if (x && scroll !== false && x.el.scrollIntoView) x.el.scrollIntoView({ block: 'nearest' });
     }
     function filter() {
       var q = search.value.trim().toLowerCase().replace(/ё/g, 'е');
@@ -299,9 +332,10 @@
       build(); pop.hidden = false; place(); wrap.classList.add('open'); btn.setAttribute('aria-expanded', 'true'); openSelect = close;
       window.addEventListener('scroll', follow, true); window.addEventListener('resize', follow);
       var cur = items.findIndex(function (x) { return x.o.selected; }); setActive(cur);
-      if (search) search.focus();
+      // a touch screen: no jump into the search box, or the on-screen keyboard would cover the list at once
+      if (search && !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)) search.focus();
     }
-    function close() { pop.hidden = true; wrap.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); if (openSelect === close) openSelect = null; window.removeEventListener('scroll', follow, true); window.removeEventListener('resize', follow); }
+    function close() { pop.hidden = true; btn.removeAttribute('aria-activedescendant'); wrap.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); if (openSelect === close) openSelect = null; window.removeEventListener('scroll', follow, true); window.removeEventListener('resize', follow); }
     function choose(o) {
       var changed = sel.value !== o.value;
       setValue.call(sel, o.value); label(); close(); btn.focus();
@@ -312,6 +346,7 @@
       if (e.key === 'ArrowDown') { e.preventDefault(); if (pop.hidden) open(); else step(1); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); if (pop.hidden) open(); else step(-1); }
       else if (e.key === 'Enter' || (e.key === ' ' && e.target === btn)) { e.preventDefault(); if (pop.hidden) open(); else if (items[active]) choose(items[active].o); }
+      else if ((e.key === 'Home' || e.key === 'End') && !pop.hidden && (e.target === btn || !search || !search.value)) { e.preventDefault(); var v2 = visible(); if (v2.length) setActive(items.indexOf(v2[e.key === 'Home' ? 0 : v2.length - 1])); }
       else if (e.key === 'Escape' && !pop.hidden) { e.preventDefault(); e.stopPropagation(); close(); btn.focus(); }
       else if (e.key === 'Tab') close();
       else if (!search && e.key.length === 1 && !pop.hidden) { var ch = e.key.toLowerCase(); var v = visible(); var hit = v.filter(function (x) { return x.el.textContent.trim().toLowerCase().indexOf(ch) === 0; })[0]; if (hit) setActive(items.indexOf(hit)); }
@@ -336,12 +371,13 @@
     if (sel.form) sel.form.addEventListener('reset', function () { setTimeout(label, 0); });
     label();
   }
-  var fine = !window.matchMedia || window.matchMedia('(pointer: fine)').matches;
-  if (fine) document.querySelectorAll('.content select, .topbar select').forEach(fancySelect);
-  window.darkFancySelect = function (root) { if (fine) (root || document).querySelectorAll('.content select').forEach(fancySelect); };
+  // on every kind of screen: a touch laptop or a tablet keeps the search, the channel icons and the role colours
+  // (on a touch screen the options are taller, 30-components.css)
+  document.querySelectorAll('.content select, .topbar select').forEach(fancySelect);
+  window.darkFancySelect = function (root) { (root || document).querySelectorAll('.content select').forEach(fancySelect); };
   if (window.MutationObserver) {
     new MutationObserver(function (list) {
-      list.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType !== 1) return; if (n.matches && n.matches('input[type=number]')) stepper(n); if (n.querySelectorAll) n.querySelectorAll('input[type=number]').forEach(stepper); if (n.matches && n.matches('.pick')) multiPick(n); if (n.querySelectorAll) n.querySelectorAll('.pick').forEach(multiPick); if (fine && n.closest && n.closest('.content')) { if (n.matches('select')) fancySelect(n); if (n.querySelectorAll) n.querySelectorAll('select').forEach(fancySelect); } }); });
+      list.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType !== 1) return; if (n.matches && n.matches('input[type=number]')) stepper(n); if (n.querySelectorAll) n.querySelectorAll('input[type=number]').forEach(stepper); bindLabels(n); if (n.matches && n.matches('.pick')) multiPick(n); if (n.querySelectorAll) n.querySelectorAll('.pick').forEach(multiPick); if (n.closest && n.closest('.content')) { if (n.matches('select')) fancySelect(n); if (n.querySelectorAll) n.querySelectorAll('select').forEach(fancySelect); } }); });
     }).observe(document.body, { childList: true, subtree: true });
   }
 })();
@@ -358,8 +394,11 @@
     note.className = 'gone-note'; note.setAttribute('role', 'note');
     note.textContent = role ? 'Сохранённая роль удалена в Discord — эта настройка сейчас не работает. Выберите другую роль и сохраните.'
       : 'Сохранённый канал удалён в Discord — эта настройка сейчас не работает. Выберите другой канал и сохраните.';
-    var box = sel.closest('.set-ctl, .fld, div') || sel.parentNode;
-    box.appendChild(note);
+    // a dressed list sits in its .fs wrapper: the note goes after the wrapper, into the field's own box, so the button
+    // keeps its width and the row its alignment
+    var host = sel.closest('.fs') || sel;
+    var box = host.parentElement && host.parentElement.closest('.set-ctl, .fld');
+    if (box) box.appendChild(note); else host.insertAdjacentElement('afterend', note);
     sel.addEventListener('change', function () { if (!o.selected) note.remove(); });
   });
 })();

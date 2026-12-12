@@ -128,10 +128,12 @@
 
   // ---------- editor: embeds and buttons ----------
   var embedsBox = $('#m-embeds'); var buttonsBox = $('#m-buttons');
+  // the id of a field from its path in the message (f-embeds-0-title): unique, so every caption has its own field
+  function fid(k) { return 'f-' + k.replace(/\./g, '-'); }
   function input(k, label, opts) {
     opts = opts || {};
     var v = getPath(state, k);
-    var id = 'f-' + k.replace(/\./g, '-');
+    var id = fid(k);
     var tag = opts.area ? '<textarea id="' + id + '" data-md data-k="' + k + '" rows="' + (opts.rows || 3) + '"' + (opts.max ? ' maxlength="' + opts.max + '"' : '') + ' placeholder="' + esc(opts.ph || '') + '">' + esc(v) + '</textarea>'
       : '<input type="' + (opts.type || 'text') + '" id="' + id + '" data-k="' + k + '" value="' + esc(opts.type === 'datetime-local' ? localInput(v) : v) + '"' + (opts.max ? ' maxlength="' + opts.max + '"' : '') + ' placeholder="' + esc(opts.ph || '') + '" />';
     return '<div class="' + (opts.cls || '') + '"><label for="' + id + '">' + esc(label) + (opts.max ? ' <span class="muted" data-counter="' + k + '"></span>' : '') + '</label>' + tag + '</div>';
@@ -202,14 +204,14 @@
         (b.items.length < 10 ? '<button type="button" class="btn btn-secondary" data-act="v2-item-add" data-list="' + path + '.items" data-type="img">+ Картинка</button>' : '');
     } else if (b.t === 'section') {
       body = input(path + '.text', 'Текст', { area: true, rows: 3, max: 4000 }) +
-        '<div class="fld-pair"><div><label>Справа от текста</label><select data-k="' + path + '.acc"><option value="thumb" ' + (b.acc !== 'button' ? 'selected' : '') + '>картинка</option><option value="button" ' + (b.acc === 'button' ? 'selected' : '') + '>кнопка-ссылка</option></select></div>' +
+        '<div class="fld-pair"><div><label for="' + fid(path + '.acc') + '">' + 'Справа от текста' + '</label><select id="' + fid(path + '.acc') + '" data-k="' + path + '.acc"><option value="thumb" ' + (b.acc !== 'button' ? 'selected' : '') + '>картинка</option><option value="button" ' + (b.acc === 'button' ? 'selected' : '') + '>кнопка-ссылка</option></select></div>' +
         input(path + '.url', b.acc === 'button' ? 'Ссылка кнопки' : 'Картинка (ссылка https)', { ph: 'https://' }) + '</div>' +
         (b.acc === 'button' ? input(path + '.label', 'Текст кнопки', { max: 80 }) : '');
     } else if (b.t === 'buttons') {
       body = b.items.map(function (it, i) { return '<div class="v2-item">' + input(path + '.items.' + i + '.label', 'Текст', { max: 80 }) + input(path + '.items.' + i + '.url', 'Ссылка', { ph: 'https://' }) + '<button type="button" class="btn-link danger" data-act="v2-item-del" data-path="' + path + '.items.' + i + '" aria-label="Убрать">✕</button></div>'; }).join('') +
         (b.items.length < 5 ? '<button type="button" class="btn btn-secondary" data-act="v2-item-add" data-list="' + path + '.items" data-type="btn">+ Кнопка</button>' : '');
     } else if (b.t === 'container') {
-      body = '<div class="msg-inline"><div class="me-color"><label>Цвет полосы</label><div class="msg-inline"><input type="color" data-vcolor="' + path + '" value="' + (hexOk(b.color) ? b.color : '#9a93ff') + '" aria-label="Цвет" /><input type="text" class="me-hex" data-k="' + path + '.color" value="' + esc(b.color) + '" placeholder="без цвета" maxlength="7" /></div></div>' +
+      body = '<div class="msg-inline"><div class="me-color"><label for="' + fid(path + '.color') + '">' + 'Цвет полосы' + '</label><div class="msg-inline"><input type="color" data-vcolor="' + path + '" value="' + (hexOk(b.color) ? b.color : '#9a93ff') + '" aria-label="Цвет" /><input type="text" class="me-hex" id="' + fid(path + '.color') + '" data-k="' + path + '.color" value="' + esc(b.color) + '" placeholder="без цвета" maxlength="7" /></div></div>' +
         '<label class="msg-check"><input type="checkbox" data-k="' + path + '.spoiler" ' + (b.spoiler ? 'checked' : '') + ' /> под спойлером</label></div>' +
         '<div class="v2-children">' + b.children.map(function (c, i) { return blockHtml(c, path + '.children.' + i, true); }).join('') + '</div>' +
         '<div class="v2-add v2-add-in">' + addBar(path + '.children', true) + '</div>';
@@ -455,7 +457,7 @@
   }
   function openSaved(id) {
     api('/saved/' + id, undefined, 'GET').then(function (r) {
-      if (!r.ok) return alert(r.error);
+      if (!r.ok) return window.flashToast ? window.flashToast(r.error || 'Не удалось открыть', true) : status($('#m-status'), r.error, true);
       state = fromMessage(r.state.message || {}); setTarget(r.state.target || {});
       savedId = r.id; $('#m-savename').value = r.name; syncSaveButtons();
       renderAll(); showTab('editor'); history.replaceState(null, '', '#editor');
@@ -496,7 +498,7 @@
   }
   function editSchedule(id) {
     api('/schedule/' + id, undefined, 'GET').then(function (r) {
-      if (!r.ok) return alert(r.error);
+      if (!r.ok) return window.flashToast ? window.flashToast(r.error || 'Не удалось открыть', true) : status($('#m-status'), r.error, true);
       scheduleId = r.id; state = fromMessage(r.message); setTarget(r.target); renderAll();
       if (r.target.mode === 'webhook' && r.hasUrl) status($('#m-status'), 'Ссылка вебхука сохранена в записи. Оставьте поле пустым, чтобы не менять её.');
       $('#s-name').value = r.name; $('#s-tz').value = r.timezone; kindSel.value = r.rule.kind || 'once';

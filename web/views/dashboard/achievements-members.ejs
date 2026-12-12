@@ -15,7 +15,7 @@
          const u = userId ? (users[userId] || { name: userId, avatar: '' }) : null; %>
       <div class="card">
         <h2>Найти участника</h2>
-        <form method="get" action="<%= g %>/achievements-members" class="ach-find" data-no-guard>
+        <form method="get" action="<%= g %>/achievements-members" class="form-stack ach-find" data-no-guard>
           <input name="user" type="text" inputmode="numeric" placeholder="ID участника или упоминание" value="<%= userId || '' %>" aria-label="ID участника" />
           <button class="btn" type="submit">Показать</button>
         </form>
@@ -54,9 +54,9 @@
                   <td class="nowrap"><%= x.has ? when(x.at) : '—' %></td>
                   <td class="nowrap">
                     <% if (x.has) { %>
-                      <form method="post" action="<%= g %>/achievements/revoke" data-no-guard data-confirm="Забрать достижение? Награду бот не забирает. Если условие выполнено, оно откроется снова." data-confirm-ok="Забрать"><input type="hidden" name="userId" value="<%= userId %>" /><input type="hidden" name="key" value="<%= x.a.key %>" /><button class="btn btn-secondary" type="submit">Забрать</button></form>
+                      <form class="form-stack" method="post" action="<%= g %>/achievements/revoke" data-no-guard data-confirm="Забрать достижение? Награду бот не забирает. Если условие выполнено, оно откроется снова." data-confirm-ok="Забрать"><input type="hidden" name="userId" value="<%= userId %>" /><input type="hidden" name="key" value="<%= x.a.key %>" /><button class="btn btn-secondary" type="submit">Забрать</button></form>
                     <% } else { %>
-                      <form method="post" action="<%= g %>/achievements/grant" data-no-guard><input type="hidden" name="userId" value="<%= userId %>" /><input type="hidden" name="key" value="<%= x.a.key %>" /><button class="btn" type="submit">Выдать</button></form>
+                      <form class="form-stack" method="post" action="<%= g %>/achievements/grant" data-no-guard><input type="hidden" name="userId" value="<%= userId %>" /><input type="hidden" name="key" value="<%= x.a.key %>" /><button class="btn" type="submit">Выдать</button></form>
                     <% } %>
                   </td>
                 </tr>

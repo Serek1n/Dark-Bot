@@ -20,7 +20,7 @@
       </div>
 
 <% if (tab === 'leveling') { %>
-      <form method="post" action="/dashboard/<%= guild.id %>/leveling" class="set-page" data-api="leveling.accrual">
+      <form method="post" action="/dashboard/<%= guild.id %>/leveling" class="form-stack set-page" data-api="leveling.accrual">
         <input type="hidden" name="_section" value="accrual" />
         <section class="card set-section">
           <h2>Сообщения в чате</h2>
@@ -65,7 +65,7 @@
             <div class="set-ctl"><input type="checkbox" class="switch" id="voiceSkipMuted" name="voiceSkipMuted" <%= settings.voiceSkipMuted !== false && settings.voiceSkipMuted !== 0 ? 'checked' : '' %> /></div>
           </div>
           <div class="set-actions">
-            <button class="btn" type="submit">Сохранить</button>
+            <button class="btn" type="submit" data-save>Сохранить</button>
             <button class="btn btn-secondary set-reset" type="button" data-reset-section="leveling.accrual">Сбросить к стандартным</button>
           </div>
         </section>
@@ -73,7 +73,7 @@
 <% } %>
 
 <% if (tab === 'leveling-rewards') { %>
-      <form method="post" action="/dashboard/<%= guild.id %>/leveling" class="card set-section" data-api="leveling.rewards">
+      <form method="post" action="/dashboard/<%= guild.id %>/leveling" class="form-stack card set-section" data-api="leveling.rewards">
         <input type="hidden" name="_section" value="rewards" />
         <h2>Награды за новый уровень</h2>
         <div class="set-row">
@@ -84,14 +84,14 @@
           <div class="set-text"><label for="levelRolesReplace">Оставлять только самую высокую роль</label><p class="set-help">Предыдущие роли за уровни снимаются. Выключено — участник сохраняет все полученные</p></div>
           <div class="set-ctl"><input type="checkbox" class="switch" id="levelRolesReplace" name="levelRolesReplace" <%= settings.levelRolesReplace ? 'checked' : '' %> /></div>
         </div>
-        <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
       </form>
 
       <%- include('../partials/level-roles-cards') %>
 <% } %>
 
 <% if (tab === 'leveling-notify') { %>
-      <form method="post" action="/dashboard/<%= guild.id %>/leveling" class="set-page">
+      <form method="post" action="/dashboard/<%= guild.id %>/leveling" class="form-stack set-page">
         <input type="hidden" name="_section" value="notify" />
         <section class="card set-section">
           <h2>Когда поздравлять</h2>
@@ -145,11 +145,11 @@
           <div class="set-row stacked">
             <%- include('../partials/embed-editor', { prefix: 'levelUpEmbedData', data: settings.levelUpEmbedData, textFor: 'levelUpMessage', hint: 'Свой дизайн вместо стандартной рамки. Текст поздравления пойдёт над эмбедом; в полях работают те же {user}, {level}, {role}…' }) %>
           </div>
-          <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+          <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
         </section>
       </form>
 
-      <form method="post" action="/dashboard/<%= guild.id %>/leveling/public" class="card set-section" id="public-top" data-api="leveling.public">
+      <form method="post" action="/dashboard/<%= guild.id %>/leveling/public" class="form-stack card set-section" id="public-top" data-api="leveling.public">
         <h2>Публичный рейтинг</h2>
         <div class="set-row">
           <div class="set-text"><label for="leaderboardPublic">Опубликовать рейтинг</label><p class="set-help">Топ-100 по опыту по ссылке без входа в панель: имена, аватарки и уровни</p></div>
@@ -162,7 +162,7 @@
         <div class="set-row stacked" data-depends="leaderboardPublic">
           <div class="set-text"><span class="set-title">Ссылка</span><p class="set-help"><a href="<%= publicUrl %>" target="_blank" rel="noopener" class="mono"><%= publicUrl %></a></p></div>
         </div>
-        <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
       </form>
 <% } %>
 

@@ -29,13 +29,13 @@
             </div>
           </div>
           <div class="btn-row mus-ctl">
-            <form method="post" action="<%= g %>/music/control" data-no-guard data-ml-form><input type="hidden" name="action" value="toggle" /><button class="btn btn-secondary" type="submit" data-ml="toggle"><%= n.paused ? '▶ Продолжить' : '⏸ Пауза' %></button></form>
-            <form method="post" action="<%= g %>/music/control" data-no-guard data-ml-form><input type="hidden" name="action" value="skip" /><button class="btn btn-secondary" type="submit">⏭ Дальше</button></form>
-            <form method="post" action="<%= g %>/music/control" data-no-guard data-ml-form><input type="hidden" name="action" value="shuffle" /><button class="btn btn-secondary" type="submit">🔀 Перемешать</button></form>
-            <form method="post" action="<%= g %>/music/control" data-no-guard data-ml-form data-confirm="Остановить музыку и очистить очередь?" data-confirm-ok="Остановить"><input type="hidden" name="action" value="stop" /><button class="btn btn-danger" type="submit">⏹ Стоп</button></form>
+            <form class="form-stack" method="post" action="<%= g %>/music/control" data-no-guard data-ml-form><input type="hidden" name="action" value="toggle" /><button class="btn btn-secondary" type="submit" data-ml="toggle"><%= n.paused ? '▶ Продолжить' : '⏸ Пауза' %></button></form>
+            <form class="form-stack" method="post" action="<%= g %>/music/control" data-no-guard data-ml-form><input type="hidden" name="action" value="skip" /><button class="btn btn-secondary" type="submit">⏭ Дальше</button></form>
+            <form class="form-stack" method="post" action="<%= g %>/music/control" data-no-guard data-ml-form><input type="hidden" name="action" value="shuffle" /><button class="btn btn-secondary" type="submit">🔀 Перемешать</button></form>
+            <form class="form-stack" method="post" action="<%= g %>/music/control" data-no-guard data-ml-form data-confirm="Остановить музыку и очистить очередь?" data-confirm-ok="Остановить"><input type="hidden" name="action" value="stop" /><button class="btn btn-danger" type="submit">⏹ Стоп</button></form>
           </div>
           <div class="mus-opts">
-            <form method="post" action="<%= g %>/music/control" class="fld fld-inline" data-no-guard data-ml-form data-ml-auto>
+            <form method="post" action="<%= g %>/music/control" class="form-stack fld fld-inline" data-no-guard data-ml-form data-ml-auto>
               <input type="hidden" name="action" value="loop" />
               <label for="mus_loop">Повтор</label>
               <select id="mus_loop" name="mode" data-ml="loop">
@@ -45,14 +45,14 @@
                 <option value="playlist" <%= n.loop === 'playlist' ? 'selected' : '' %><%= n.playlist ? '' : ' disabled' %>>Плейлист</option>
               </select>
             </form>
-            <form method="post" action="<%= g %>/music/control" class="fld fld-inline mus-vol" data-no-guard data-ml-form data-ml-auto>
+            <form method="post" action="<%= g %>/music/control" class="form-stack fld fld-inline mus-vol" data-no-guard data-ml-form data-ml-auto>
               <input type="hidden" name="action" value="volume" />
               <label for="mus_vol">Громкость</label>
               <input type="range" id="mus_vol" name="volume" min="0" max="150" step="5" value="<%= n.volume %>" data-ml="volume" />
               <output for="mus_vol" data-ml="volout"><%= n.volume %>%</output>
             </form>
           </div>
-          <form method="post" action="<%= g %>/music/queue/add" class="mus-inline" data-no-guard data-ml-form>
+          <form method="post" action="<%= g %>/music/queue/add" class="form-stack mus-inline" data-no-guard data-ml-form>
             <label for="mus_add">Добавить в очередь</label>
             <div class="mus-row"><input id="mus_add" type="text" name="query" maxlength="300" placeholder="Ссылка или название трека" required /><button class="btn" type="submit">Добавить</button></div>
           </form>
@@ -66,7 +66,7 @@
         <p class="hint mus-live-note" data-ml="status" role="status" aria-live="polite"></p>
       </section>
 
-      <form method="post" action="<%= g %>/config/music" class="card set-section" id="dj">
+      <form method="post" action="<%= g %>/config/music" class="form-stack card set-section" id="dj">
         <h2>DJ и голосование</h2>
         <input type="hidden" name="_fields" value="djRoleId,djOnly,voteSkip,voteSkipPct" />
         <div class="set-row">
@@ -85,7 +85,7 @@
           <div class="set-text"><label for="voteSkipPct">Нужно голосов</label><p class="set-help">Доля слушателей в канале, с округлением вверх</p></div>
           <div class="set-ctl"><input type="number" id="voteSkipPct" name="voteSkipPct" min="10" max="100" step="5" value="<%= cfg.voteSkipPct %>" /> <span class="set-unit">%</span></div>
         </div>
-        <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
       </form>
 
       <section class="card" id="server" aria-labelledby="srvPlH">
@@ -98,12 +98,12 @@
               <div class="mini-row mus-pl">
                 <a class="person" href="<%= g %>/music/playlist/<%= p.id %>"><span><b><%= p.name %></b></span></a>
                 <span class="val"><%= p.count %> тр.</span>
-                <form method="post" action="<%= g %>/music/server-playlists/<%= p.id %>/enqueue" data-no-guard data-ml-form><button class="btn btn-sm btn-secondary" type="submit" title="Добавить треки в очередь того, что играет">В очередь</button></form>
+                <form class="form-stack" method="post" action="<%= g %>/music/server-playlists/<%= p.id %>/enqueue" data-no-guard data-ml-form><button class="btn btn-sm btn-secondary" type="submit" title="Добавить треки в очередь того, что играет">В очередь</button></form>
               </div>
             <% }) %>
           </div>
         <% } %>
-        <form method="post" action="<%= g %>/music/server-playlists" class="mus-inline" data-no-guard>
+        <form method="post" action="<%= g %>/music/server-playlists" class="form-stack mus-inline" data-no-guard>
           <label for="srv_name">Новый плейлист сервера</label>
           <div class="mus-row"><input id="srv_name" type="text" name="name" maxlength="60" placeholder="Название" required />
             <button class="btn btn-secondary" type="submit">Создать</button>
@@ -125,11 +125,11 @@
       </div>
       <div class="card">
         <h2>Новый плейлист</h2>
-        <form method="post" action="<%= g %>/music/playlists" class="mus-inline mt-0" data-no-guard>
+        <form method="post" action="<%= g %>/music/playlists" class="form-stack mus-inline mt-0" data-no-guard>
           <label for="pl_name">Название</label>
           <div class="mus-row"><input id="pl_name" type="text" name="name" maxlength="60" placeholder="Название" required /><button class="btn" type="submit">Создать</button></div>
         </form>
-        <form method="post" action="<%= g %>/music/import" class="mus-inline" data-no-guard>
+        <form method="post" action="<%= g %>/music/import" class="form-stack mus-inline" data-no-guard>
           <label for="pl_url">Импорт по ссылке</label>
           <div class="mus-row"><input id="pl_url" type="text" inputmode="url" name="url" maxlength="300" placeholder="Плейлист или альбом: YouTube, SoundCloud, Spotify, Apple Music" required /><button class="btn btn-secondary" type="submit">Импорт</button></div>
           <input type="text" name="name" maxlength="60" placeholder="Название (по умолчанию — как в источнике)" aria-label="Название импорта" />

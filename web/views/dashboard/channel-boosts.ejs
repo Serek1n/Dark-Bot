@@ -16,7 +16,7 @@
       <% } %>
 
 
-      <form method="post" action="/dashboard/<%= guild.id %>/channel-boosts/modes" class="card">
+      <form method="post" action="/dashboard/<%= guild.id %>/channel-boosts/modes" class="form-stack card">
         <h2>Как множители складываются</h2>
         <% const roleModeText = { largest: 'Самый большой из ролей участника', smallest: 'Самый маленький из ролей', highest: 'У самой высокой роли с бонусом', add: 'Сумма: каждая роль добавляет свой бонус сверх ×1 (×1,5 и ×2 = ×2,5)', multiply: 'Произведение (×1,5 и ×2 = ×3)' }; %>
         <% const stackText = { multiply: 'Перемножаются (канал ×2 и роль ×1,5 = ×3)', add: 'Складываются (канал ×2 и роль ×1,5 = ×2,5)', largest: 'Действует больший из двух', channel: 'Бонус канала важнее: роль считается только там, где у канала бонуса нет', role: 'Бонус роли важнее: канал считается только у тех, у кого нет бонусной роли' }; %>
@@ -29,7 +29,7 @@
           <select name="boostStacking"><% STACK_MODES.forEach(m => { %><option value="<%= m %>" <%= (settings.boostStacking || 'multiply') === m ? 'selected' : '' %>><%= stackText[m] %></option><% }) %></select>
         </div>
         <div class="hint">Итог не больше ×20. Множители действуют и на сообщения, и на голосовые каналы.</div>
-        <button class="btn" type="submit">Сохранить</button>
+        <button class="btn" type="submit" data-save>Сохранить</button>
       </form>
 
       <div class="card" id="chList">
@@ -50,7 +50,7 @@
                   <td class="nowrap" data-ft-v="<%= r.xp %>"><span class="badge <%= r.xp === 0 ? 'badge-ban' : r.xp > 1 ? 'badge-unban' : 'badge-mute' %>">×<%= String(r.xp).replace('.', ',') %></span></td>
                   <td class="nowrap" data-ft-v="<%= r.coins %>"><span class="badge <%= r.coins === 0 ? 'badge-ban' : r.coins > 1 ? 'badge-unban' : 'badge-mute' %>">×<%= String(r.coins).replace('.', ',') %></span></td>
                   <td class="nowrap text-right">
-                    <form class="d-inline" method="post" action="/dashboard/<%= guild.id %>/channel-boosts/delete/<%= r.id %>" data-no-guard>
+                    <form class="form-stack d-inline" method="post" action="/dashboard/<%= guild.id %>/channel-boosts/delete/<%= r.id %>" data-no-guard>
                       <button class="btn btn-secondary" type="submit">Убрать</button>
                     </form>
                   </td>
@@ -77,7 +77,7 @@
                   <td class="nowrap" data-ft-v="<%= r.xp %>"><span class="badge <%= r.xp === 0 ? 'badge-ban' : r.xp > 1 ? 'badge-unban' : 'badge-mute' %>">×<%= String(r.xp).replace('.', ',') %></span></td>
                   <td class="nowrap" data-ft-v="<%= r.coins %>"><span class="badge <%= r.coins === 0 ? 'badge-ban' : r.coins > 1 ? 'badge-unban' : 'badge-mute' %>">×<%= String(r.coins).replace('.', ',') %></span></td>
                   <td class="nowrap text-right">
-                    <form class="d-inline" method="post" action="/dashboard/<%= guild.id %>/channel-boosts/roles/delete/<%= r.id %>" data-no-guard>
+                    <form class="form-stack d-inline" method="post" action="/dashboard/<%= guild.id %>/channel-boosts/roles/delete/<%= r.id %>" data-no-guard>
                       <button class="btn btn-secondary" type="submit">Убрать</button>
                     </form>
                   </td>
@@ -88,7 +88,7 @@
         <% } %>
       </div>
 
-      <form method="post" class="card" id="chAdd" data-drawer="Бонус канала или категории">
+      <form method="post" class="form-stack card" id="chAdd" data-drawer="Бонус канала или категории">
         <h2>Бонус канала<span class="sub">Если для канала уже есть бонус, он заменится</span></h2>
         <div class="fld fld-inline">
           <label>Канал или категория</label>
@@ -112,7 +112,7 @@
         <div class="hint">Примеры: <b>2</b> — в два раза больше, <b>1,5</b> — на половину больше, <b>0,5</b> — вдвое меньше, <b>0</b> — не начислять. От 0 до <%= MAX_BOOST %>. Множитель считается от обычных значений: <a class="c-accent" href="/dashboard/<%= guild.id %>/leveling">страница «Уровни»</a>.</div>
         <button class="btn" type="submit">Добавить</button>
       </form>
-      <form method="post" action="/dashboard/<%= guild.id %>/channel-boosts/roles" class="card" id="roleAdd" data-drawer="Бонус роли">
+      <form method="post" action="/dashboard/<%= guild.id %>/channel-boosts/roles" class="form-stack card" id="roleAdd" data-drawer="Бонус роли">
         <h2>Бонус роли<span class="sub">Например, бустерам ×1,5, а роли «Мут» ×0</span></h2>
         <div class="fld fld-inline">
           <label>Роль</label>

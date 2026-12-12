@@ -10,7 +10,7 @@
         <h1>Роли по реакциям</h1>
         <p class="page-intro">Участник получает роль, поставив реакцию на сообщение — и теряет её, убрав реакцию.</p>
       </div>
-      <form method="post" class="card" id="rrAdd" data-drawer="Новая роль за реакцию">
+      <form method="post" class="form-stack card" id="rrAdd" data-drawer="Новая роль за реакцию">
         <h2>Новая роль за реакцию</h2>
         <div class="fld fld-inline">
           <label>Канал с сообщением</label>
@@ -77,7 +77,7 @@
                   <td><%= rr.emoji %></td>
                   <td>@<%= role ? role.name : rr.roleId %><% let ex = []; try { ex = JSON.parse(rr.extraRoleIds || '[]'); } catch (e) {} ex.forEach(id => { const x = roles.find(r => r.id === id); %>, @<%= x ? x.name : id %><% }) %><% if (rr.mode && rr.mode !== 'normal') { %> <span class="badge badge-mute"><%= rr.mode === 'single' ? 'одна из сообщения' : 'обратный' %></span><% } %></td>
                   <td>
-                    <form method="post" action="/dashboard/<%= guild.id %>/reaction-roles/delete/<%= rr.id %>">
+                    <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/reaction-roles/delete/<%= rr.id %>">
                       <button class="btn btn-danger" type="submit">Удалить</button>
                     </form>
                   </td>

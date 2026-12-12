@@ -31,8 +31,8 @@
         </dl>
         <% if (pun || tempRole) { const base = pun ? `${g}/moderation-punishments/role/${pun.id}` : `${g}/moderation-punishments/temprole/${tempRole.id}`; %>
           <div class="case-actions">
-            <form method="post" action="<%= base %>/extend" class="inline-extend" data-no-guard><input type="text" name="duration" placeholder="+1d" aria-label="На сколько продлить" size="5" required /><button class="btn btn-secondary" type="submit">Продлить</button></form>
-            <form method="post" action="<%= base %>/lift" data-no-guard data-confirm="Снять наказание сейчас?" data-confirm-ok="Снять"><button class="btn btn-secondary" type="submit">Снять</button></form>
+            <form method="post" action="<%= base %>/extend" class="form-stack inline-extend" data-no-guard><input type="text" name="duration" placeholder="+1d" aria-label="На сколько продлить" size="5" required /><button class="btn btn-secondary" type="submit">Продлить</button></form>
+            <form class="form-stack" method="post" action="<%= base %>/lift" data-no-guard data-confirm="Снять наказание сейчас?" data-confirm-ok="Снять"><button class="btn btn-secondary" type="submit">Снять</button></form>
           </div>
         <% } %>
       </section>
@@ -45,15 +45,15 @@
             <% notes.forEach((n) => { %><li><span class="badge"><%= NOTE[n.kind] || n.kind %></span> <%= n.text %> <span class="muted">· <%= who(n.authorId) %> · <%= when(n.createdAt) %></span></li><% }) %>
           </ul>
         <% } %>
-        <form method="post" action="<%= g %>/moderation-case/<%= entry.caseNumber %>/note" class="case-form" data-no-guard>
+        <form method="post" action="<%= g %>/moderation-case/<%= entry.caseNumber %>/note" class="form-stack case-form" data-no-guard>
           <label for="c_note">Новая заметка</label>
           <textarea id="c_note" name="text" maxlength="900" rows="2" required placeholder="Видна только модераторам"></textarea>
           <button class="btn" type="submit">Добавить заметку</button>
         </form>
-        <form method="post" action="<%= g %>/moderation-case/<%= entry.caseNumber %>/reason" class="case-form" data-no-guard>
+        <form method="post" action="<%= g %>/moderation-case/<%= entry.caseNumber %>/reason" class="form-stack case-form" data-no-guard>
           <label for="c_reason">Изменить причину</label>
           <input id="c_reason" type="text" name="text" maxlength="500" required value="<%= entry.reason || '' %>" />
-          <button class="btn btn-secondary" type="submit">Сохранить причину</button>
+          <button class="btn btn-secondary" type="submit" data-save>Сохранить причину</button>
         </form>
         <p class="hint">Старая причина остаётся в заметках.</p>
       </section>

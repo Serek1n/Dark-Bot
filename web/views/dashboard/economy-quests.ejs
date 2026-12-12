@@ -20,7 +20,7 @@
         <div><b><%= Number(week.coins || 0) %></b><span><%= cur.coins %> выдано за неделю</span></div>
       </div>
 
-      <form method="post" action="<%= g %>/config/quests" class="card set-section">
+      <form method="post" action="<%= g %>/config/quests" class="form-stack card set-section">
         <h2>Задания</h2>
         <input type="hidden" name="_fields" value="enabled,daily,weekly,tMessages,tVoice,tPvp,tGifts" />
         <div class="set-row">
@@ -41,10 +41,10 @@
             <div class="set-ctl"><input type="checkbox" class="switch" id="q-<%= k %>" name="<%= k %>" <%= cfg[k] ? 'checked' : '' %> /></div>
           </div>
         <% }) %>
-        <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
       </form>
 
-      <form method="post" action="<%= g %>/config/quests" class="card set-section">
+      <form method="post" action="<%= g %>/config/quests" class="form-stack card set-section">
         <h2>Награды</h2>
         <p class="set-lead">За лёгкое задание дня. Среднее — ×1,5, трудное — ×2; задания недели — ещё × множитель.</p>
         <input type="hidden" name="_fields" value="coins,crystals,xp,weeklyMult" />
@@ -64,7 +64,7 @@
           <div class="set-text"><label for="qMult">Множитель недели</label></div>
           <div class="set-ctl"><input type="number" id="qMult" name="weeklyMult" min="1" max="20" value="<%= cfg.weeklyMult %>" /> <span class="set-unit">×</span></div>
         </div>
-        <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
       </form>
 
       <section class="card" aria-labelledby="qsSample">

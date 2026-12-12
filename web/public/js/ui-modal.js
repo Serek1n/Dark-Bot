@@ -1,6 +1,43 @@
 // Windows over the page: the confirmation dialog (window.darkConfirm), notices (window.flashToast) and the slide-over
 // drawer for add forms.
 
+// Shared by the windows over the page (here and in ui-nav.js): what Tab can reach inside a window, a Tab loop that keeps
+// the focus inside it, and «inert» on the rest of the page while it is open (a screen reader and Tab do not reach it).
+(function () {
+  var SEL = 'a[href], button:not([disabled]), input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
+  function focusables(root) {
+    return Array.prototype.filter.call(root.querySelectorAll(SEL), function (el) {
+      if (el.matches('select.fs-native')) return false; // the native list behind a custom one: its visible .fs-btn takes the focus
+      if (el.closest('[inert]') || el.closest('[hidden]')) return false;
+      return el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+    });
+  }
+  function trapTab(root, e) {
+    if (e.key !== 'Tab') return;
+    var items = focusables(root);
+    if (!items.length) { e.preventDefault(); return; }
+    var first = items[0], last = items[items.length - 1], at = items.indexOf(document.activeElement);
+    if (at === -1) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+    else if (e.shiftKey && at === 0) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && at === items.length - 1) { e.preventDefault(); first.focus(); }
+  }
+  // inert on everything on the page but the given windows: the siblings of each window and of every block around it,
+  // up to <body> (a window may sit inside the page layout, like the side menu); the returned function takes it off again
+  function inertOthers(keep) {
+    var list = [].concat(keep).filter(Boolean);
+    var hidden = [];
+    var keeps = function (el) { return list.some(function (k) { return k === el || el.contains(k); }); };
+    var skip = function (el) { return el.tagName === 'SCRIPT' || el.inert || el.classList.contains('toast-stack'); }; // notices stay readable
+    var levels = [];
+    list.forEach(function (k) { for (var el = k; el && el !== document.body && el.parentElement; el = el.parentElement) if (levels.indexOf(el.parentElement) < 0) levels.push(el.parentElement); });
+    levels.forEach(function (parent) {
+      Array.prototype.forEach.call(parent.children, function (el) { if (keeps(el) || skip(el) || levels.indexOf(el) >= 0) return; el.inert = true; hidden.push(el); });
+    });
+    return function () { hidden.forEach(function (el) { el.inert = false; }); };
+  }
+  window.darkFocus = { focusables: focusables, trapTab: trapTab, inertOthers: inertOthers };
+})();
+
 // Confirmation in the panel's own window.
 (function () {
   // 10) Confirmation in the panel's own window instead of the browser's grey box: it says what will happen, the
@@ -20,20 +57,19 @@
       yes.textContent = opts.ok || 'Да'; no.textContent = opts.cancel || 'Отмена';
       if (opts.danger !== false) yes.classList.add('btn-danger');
       document.body.appendChild(box);
-      var hidden = [];
-      Array.prototype.forEach.call(document.body.children, function (el) { if (el !== box && el.tagName !== 'SCRIPT' && !el.inert) { el.inert = true; hidden.push(el); } });
+      var restore = window.darkFocus.inertOthers(box);
       requestAnimationFrame(function () { box.classList.add('in'); });
       no.focus();
       function done(v) {
         if (askOpen !== done) return; askOpen = null;
-        hidden.forEach(function (el) { el.inert = false; });
+        restore();
         box.remove(); document.removeEventListener('keydown', key, true);
         if (opener && opener.focus && document.contains(opener)) opener.focus();
         resolve(v);
       }
       function key(e) {
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); }
-        else if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === yes ? no : yes).focus(); }
+        else window.darkFocus.trapTab(box, e); // every control of the window, the extra part (opts.extra) included
       }
       askOpen = done;
       yes.addEventListener('click', function () { done(true); });
@@ -132,10 +168,11 @@
   if (!forms.length) return;
   var back = document.createElement('div'); back.className = 'drawer-back'; back.hidden = true;
   document.body.appendChild(back);
-  var opened = null, returnTo = null;
+  var opened = null, returnTo = null, unInert = null;
   function close() {
     if (!opened) return;
     var d = opened; opened = null;
+    if (unInert) { unInert(); unInert = null; }
     d.classList.remove('open'); back.classList.remove('open'); document.body.classList.remove('drawer-on');
     setTimeout(function () { d.hidden = true; back.hidden = true; }, 200);
     if (returnTo && returnTo.focus) returnTo.focus();
@@ -147,8 +184,11 @@
     requestAnimationFrame(function () { d.classList.add('open'); back.classList.add('open'); });
     document.body.classList.add('drawer-on');
     opened = d;
-    var first = d.querySelector('input:not([type=hidden]):not([disabled]), select, textarea');
-    setTimeout(function () { (first || d.querySelector('.drawer-close')).focus(); }, 60);
+    unInert = window.darkFocus.inertOthers([d, back]);
+    setTimeout(function () {
+      var first = window.darkFocus.focusables(d).filter(function (el) { return el.matches('input, select, textarea, .fs-btn'); })[0];
+      (first || d.querySelector('.drawer-close')).focus();
+    }, 60);
   }
   var byId = {};
   forms.forEach(function (f) {
@@ -189,11 +229,6 @@
   document.addEventListener('keydown', function (e) {
     if (!opened) return;
     if (e.key === 'Escape') { e.preventDefault(); close(); return; }
-    if (e.key !== 'Tab') return;
-    var items = opened.querySelectorAll('a[href], button:not([disabled]), input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled])');
-    if (!items.length) return;
-    var first = items[0], last = items[items.length - 1];
-    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    window.darkFocus.trapTab(opened, e);
   });
 })();

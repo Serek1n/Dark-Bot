@@ -19,7 +19,7 @@
           <a class="chip <%= !action ? 'active' : '' %>" href="<%= g %>/moderation-log<%= q({ action: '', page: '' }) %>">Все</a>
           <% Object.keys(actionRu).forEach(k => { %><a class="chip <%= action === k ? 'active' : '' %>" href="<%= g %>/moderation-log<%= q({ action: k, page: '' }) %>"><%= actionRu[k] %></a><% }) %>
         </div>
-        <form method="get" class="econ-filters mod-userfilter" data-no-guard>
+        <form method="get" class="form-stack econ-filters mod-userfilter" data-no-guard>
           <% if (action) { %><input type="hidden" name="action" value="<%= action %>" /><% } %>
           <div class="fld"><label for="l_user">ID участника или модератора</label><input id="l_user" type="text" name="user" inputmode="numeric" pattern="[0-9]{15,25}" value="<%= user %>" placeholder="Все" /></div>
           <button class="btn" type="submit">Показать</button>

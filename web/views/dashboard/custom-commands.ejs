@@ -11,13 +11,13 @@
         <p class="page-intro">Правило — это «когда → при каких условиях → что сделать»: ответить на !команду или ключевое слово, встретить новичка, отреагировать на выданную роль; выдать роль, опыт и монеты, открыть приватную ветку.</p>
       </div>
 
-      <form method="post" action="/dashboard/<%= guild.id %>/custom-commands/prefix" class="card set-section" data-api="customCommands.prefix">
+      <form method="post" action="/dashboard/<%= guild.id %>/custom-commands/prefix" class="form-stack card set-section" data-api="customCommands.prefix">
         <h2>Префикс</h2>
         <div class="set-row">
           <div class="set-text"><label for="ccPrefix">Знак перед командой</label><p class="set-help">С префиксом «!» команда «правила» вызывается сообщением <code>!правила</code>. До 3 знаков, без пробелов. Слеш-команды бота (/profile, /shop…) от префикса не зависят</p></div>
           <div class="set-ctl"><input class="maxw-96" type="text" id="ccPrefix" name="prefix" value="<%= settings.prefix %>" maxlength="3" required pattern="\S+" /></div>
         </div>
-        <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
       </form>
 
       <% const E = edit || { kind: 'command', key: '', response: '', embed: null, conditions: { roles: [], notRoles: [], channels: [], minBalance: 0 }, actions: { reply: true, channelId: null, giveRole: null, takeRole: null, xp: 0, coins: 0, thread: false, threadName: '', delayMin: 0, else: null }, cooldownSec: 3, enabled: true };
@@ -29,7 +29,7 @@
          const postCh = channels.filter((c) => [0, 5].includes(c.type));
          const roleItems = roles.map((r) => ({ id: r.id, label: r.name }));
          const p = settings.prefix || '!'; %>
-      <form method="post" action="/dashboard/<%= guild.id %>/custom-commands" class="card cc-form" id="ccAdd"<% if (!edit) { %> data-drawer="Новое правило"<% } %>>
+      <form method="post" action="/dashboard/<%= guild.id %>/custom-commands" class="form-stack card cc-form" id="ccAdd"<% if (!edit) { %> data-drawer="Новое правило"<% } %>>
         <h2><%= edit ? 'Изменить правило' : 'Новое правило' %></h2>
         <% if (edit) { %><input type="hidden" name="id" value="<%= edit.id %>" /><% } %>
         <div class="cc-scheme" data-cc-scheme data-prefix="<%= p %>" aria-live="polite" aria-label="Схема правила"></div>
@@ -104,7 +104,7 @@
           <small class="hint">Ветка «иначе» тоже ждёт перезарядку. Опыт и монеты в ней не начисляются.</small>
         </fieldset>
         <div class="set-actions">
-          <button class="btn" type="submit"><%= edit ? 'Сохранить правило' : 'Добавить правило' %></button>
+          <button class="btn" type="submit"<%- edit ? ' data-save' : '' %>><%= edit ? 'Сохранить правило' : 'Добавить правило' %></button>
           <% if (edit) { %><a class="btn btn-secondary" href="/dashboard/<%= guild.id %>/custom-commands">Отмена</a><% } %>
         </div>
       </form>
@@ -137,9 +137,9 @@
                   <td><%= cond.length ? cond.join('; ') : '—' %></td>
                   <td><%= act.join(', ') %><% if (els.length) { %><br /><small class="muted">иначе: <%= els.join(', ') %></small><% } %><% if (c.cooldownSec > 3) { %> <small class="muted">· раз в <%= c.cooldownSec %> с</small><% } %></td>
                   <td class="cc-row-act">
-                    <form method="post" action="/dashboard/<%= guild.id %>/custom-commands/toggle/<%= c.id %>"><button class="btn btn-sm btn-secondary" type="submit" aria-pressed="<%= c.enabled ? 'true' : 'false' %>"><%= c.enabled ? 'Выключить' : 'Включить' %></button></form>
+                    <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/custom-commands/toggle/<%= c.id %>"><button class="btn btn-sm btn-secondary" type="submit" aria-pressed="<%= c.enabled ? 'true' : 'false' %>"><%= c.enabled ? 'Выключить' : 'Включить' %></button></form>
                     <a class="btn btn-sm btn-secondary" href="/dashboard/<%= guild.id %>/custom-commands?edit=<%= c.id %>#ccAdd">Изменить</a>
-                    <form method="post" action="/dashboard/<%= guild.id %>/custom-commands/delete/<%= c.id %>" data-confirm="Удалить это правило?"><button class="btn btn-sm btn-danger" type="submit">Удалить</button></form>
+                    <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/custom-commands/delete/<%= c.id %>" data-confirm="Удалить это правило?"><button class="btn btn-sm btn-danger" type="submit">Удалить</button></form>
                   </td>
                 </tr>
               <% }) %>

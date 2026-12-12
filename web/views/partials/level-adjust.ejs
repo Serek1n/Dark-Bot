@@ -1,5 +1,5 @@
 <%# The one editor of a member's level: open on «Данные и участники», in a drawer on «Лидерборд» (drawer: true). %>
-<form method="post" action="/dashboard/<%= guild.id %>/leveling/adjust" class="card" id="adjust"<%- locals.drawer ? ' data-drawer="Изменить уровень участника"' : '' %> data-no-guard data-confirm="Изменить уровень участника? Роли за уровни будут выданы или сняты сразу." data-confirm-ok="Изменить" data-confirm-soft>
+<form method="post" action="/dashboard/<%= guild.id %>/leveling/adjust" class="form-stack card" id="adjust"<%- locals.drawer ? ' data-drawer="Изменить уровень участника"' : '' %> data-no-guard data-confirm="Изменить уровень участника? Роли за уровни будут выданы или сняты сразу." data-confirm-ok="Изменить" data-confirm-soft>
   <input type="hidden" name="back" value="<%= locals.drawer ? 'leaderboard' : 'leveling-data' %>" />
   <h2>Изменить уровень участника</h2>
   <p class="set-help">Участник окажется в начале нужного уровня, роли за уровни обновятся сразу. Кристаллы за такое изменение не выдаются.</p>

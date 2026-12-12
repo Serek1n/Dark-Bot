@@ -14,7 +14,7 @@
       <% if (!id && own >= MAX_OWN) { %>
         <div class="card mod-alert"><p class="m-0">Своих достижений уже <b><%= own %></b> — это предел. Удалите ненужные в каталоге.</p></div>
       <% } else { %>
-      <form method="post" action="<%= g %>/achievements/save" class="plain">
+      <form method="post" action="<%= g %>/achievements/save" class="form-stack plain">
         <% if (id) { %><input type="hidden" name="id" value="<%= id %>" /><% } %>
         <div class="card">
           <h2>Как выглядит</h2>
@@ -81,7 +81,7 @@
             <p class="hint">Так участник увидит карточку. После сохранения обновите страницу.</p>
           </div>
         <% } %>
-        <button class="btn" type="submit"><%= id ? 'Сохранить' : 'Создать' %></button>
+        <button class="btn" type="submit"<%- id ? ' data-save' : '' %>><%= id ? 'Сохранить' : 'Создать' %></button>
       </form>
       <% } %>
     </main>

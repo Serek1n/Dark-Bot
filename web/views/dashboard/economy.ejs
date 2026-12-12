@@ -18,7 +18,7 @@
         <div class="stat-box"><div class="value"><%= n(stats.holders) %></div><div class="label">Участников с деньгами</div></div>
       </div>
       <% const A = locals.A || (() => ''); %>
-      <form method="post" class="set-page" data-api="economy.currency">
+      <form method="post" class="form-stack set-page" data-api="economy.currency">
         <section class="card set-section">
           <h2>Валюты</h2>
           <div class="set-row">
@@ -45,13 +45,13 @@
             <div class="set-ctl"><input type="number" id="dailyStreakMax" name="dailyStreakMax" value="<%= settings.dailyStreakMax %>" <%- A('economy.currency', 'dailyStreakMax') %> /><span class="set-unit">дней</span></div>
           </div>
           <div class="set-actions">
-            <button class="btn" type="submit">Сохранить</button>
+            <button class="btn" type="submit" data-save>Сохранить</button>
             <button class="btn btn-secondary set-reset" type="button" data-reset-section="economy.currency">Сбросить к стандартным</button>
           </div>
         </section>
       </form>
 
-      <form method="post" data-econ-form>
+      <form class="form-stack" method="post" data-econ-form>
         <div class="card econ-setup">
           <h2>Как устроена экономика</h2>
           <div class="preset-row" data-preset-scope="economy"><span class="muted">Свои пресеты экономики:</span></div>
@@ -115,7 +115,7 @@
           <% if (bev.plan) { %><p class="hint">Новые разделы: <%= bev.plan %>.</p><% } %>
           <a class="card-link" href="/dashboard/<%= guild.id %>/events">Что присылать, куда и в каком порядке — в модуле «События бота» →</a>
         </div>
-        <button class="btn" type="submit">Сохранить</button>
+        <button class="btn" type="submit" data-save>Сохранить</button>
       </form>
 
       <div class="card">
@@ -132,7 +132,7 @@
         <a class="card-link" href="/dashboard/<%= guild.id %>/economy-journal">Журнал всех операций →</a>
       </div>
 
-      <form method="post" action="/dashboard/<%= guild.id %>/economy/grant" class="card set-tools" id="grant" data-no-guard data-confirm="Изменить баланс участника? Вернуть прежнее значение можно только обратной операцией." data-confirm-ok="Изменить" data-confirm-soft>
+      <form method="post" action="/dashboard/<%= guild.id %>/economy/grant" class="form-stack card set-tools" id="grant" data-no-guard data-confirm="Изменить баланс участника? Вернуть прежнее значение можно только обратной операцией." data-confirm-ok="Изменить" data-confirm-soft>
         <h2>Начислить или списать вручную</h2>
         <div class="fld">
           <label>ID участника</label>

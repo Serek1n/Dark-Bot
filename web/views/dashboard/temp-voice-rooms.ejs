@@ -10,7 +10,7 @@
         <h1>Создание комнат</h1>
         <p class="page-intro">Комната создаётся, когда кто-то заходит в канал-создатель, владелец переносится в неё, а пустая комната удаляется сама.</p>
       </div>
-      <form method="post" action="/dashboard/<%= guild.id %>/temp-voice" class="card">
+      <form method="post" action="/dashboard/<%= guild.id %>/temp-voice" class="form-stack card">
         <div class="fld fld-inline">
           <label>Канал «Зайди, чтобы создать комнату»</label>
           <select name="tempVoiceJoinChannelId">
@@ -63,7 +63,7 @@
           <div class="trig-list" data-cv-items><% triggers.forEach((t) => trig(t)) %></div>
           <template data-cv-template><% trig({ channelId: '', categoryId: '', name: '', limit: 0, kind: 'voice' }) %></template>
         </div>
-        <button class="btn" type="submit">Сохранить</button>
+        <button class="btn" type="submit" data-save>Сохранить</button>
       </form>
 
     </main>

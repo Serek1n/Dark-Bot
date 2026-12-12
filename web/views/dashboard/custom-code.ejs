@@ -22,7 +22,7 @@
       <% if (formError) { %><div class="callout callout-danger" role="alert"><%= formError %></div><% } %>
 
       <% if (F) { %>
-      <form method="post" action="/dashboard/<%= guild.id %>/custom-code" class="card sc-form" id="scForm" data-prefix="<%= p %>">
+      <form method="post" action="/dashboard/<%= guild.id %>/custom-code" class="form-stack card sc-form" id="scForm" data-prefix="<%= p %>">
         <h2><%= F.id ? 'Изменить скрипт' : 'Новый скрипт' %></h2>
         <% if (F.id) { %><input type="hidden" name="id" value="<%= F.id %>" /><% } %>
         <input type="hidden" name="mode" value="<%= mode %>" data-sc-mode />
@@ -91,7 +91,7 @@
         </fieldset>
 
         <div class="set-actions">
-          <button class="btn" type="submit"><%= F.id ? 'Сохранить' : 'Добавить скрипт' %></button>
+          <button class="btn" type="submit"<%- F.id ? ' data-save' : '' %>><%= F.id ? 'Сохранить' : 'Добавить скрипт' %></button>
           <a class="btn btn-secondary" href="/dashboard/<%= guild.id %>/custom-code">Отмена</a>
         </div>
       </form>
@@ -122,9 +122,9 @@
                   <td data-label="Запуски"><div><%= s.runs || 0 %><% if (s.fails) { %> · <span class="cc-run-err">ошибок <%= s.fails %></span><% } %>
                     <% if (s.lastError) { %><br /><small class="muted mono"><%= s.lastError %></small><% } %></div></td>
                   <td class="cc-row-act">
-                    <form method="post" action="/dashboard/<%= guild.id %>/custom-code/toggle/<%= s.id %>"><button class="btn btn-sm btn-secondary" type="submit" aria-pressed="<%= s.enabled ? 'true' : 'false' %>"><%= s.enabled ? 'Выключить' : 'Включить' %></button></form>
+                    <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/custom-code/toggle/<%= s.id %>"><button class="btn btn-sm btn-secondary" type="submit" aria-pressed="<%= s.enabled ? 'true' : 'false' %>"><%= s.enabled ? 'Выключить' : 'Включить' %></button></form>
                     <a class="btn btn-sm btn-secondary" href="/dashboard/<%= guild.id %>/custom-code?edit=<%= s.id %>#scForm">Изменить</a>
-                    <form method="post" action="/dashboard/<%= guild.id %>/custom-code/delete/<%= s.id %>" data-confirm="Удалить скрипт «<%= s.name %>»?"><button class="btn btn-sm btn-danger" type="submit">Удалить</button></form>
+                    <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/custom-code/delete/<%= s.id %>" data-confirm="Удалить скрипт «<%= s.name %>»?"><button class="btn btn-sm btn-danger" type="submit">Удалить</button></form>
                   </td>
                 </tr>
               <% }) %>
@@ -162,7 +162,7 @@
       <div class="card" id="scStore">
         <h2>Данные кода</h2>
         <p class="set-help">То, что скрипты сохранили через <code>store</code>: <%= storeInfo.keys %> из <%= limits.STORE_KEYS %> ключей, <%= Math.ceil(storeInfo.bytes / 1000) %> из <%= limits.STORE_BYTES / 1000 %> КБ. Общие для всех скриптов сервера.</p>
-        <% if (storeInfo.keys) { %><form method="post" action="/dashboard/<%= guild.id %>/custom-code/store/clear" data-confirm="Стереть все данные скриптов? Счётчики и сохранённые значения обнулятся."><button class="btn btn-sm btn-danger" type="submit">Стереть данные</button></form><% } %>
+        <% if (storeInfo.keys) { %><form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/custom-code/store/clear" data-confirm="Стереть все данные скриптов? Счётчики и сохранённые значения обнулятся."><button class="btn btn-sm btn-danger" type="submit">Стереть данные</button></form><% } %>
       </div>
 
       <div class="card sc-docs" id="scDocs">

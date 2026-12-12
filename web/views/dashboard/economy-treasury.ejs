@@ -26,7 +26,7 @@
       <% } %>
 
       <% if (trOn) { %>
-      <form method="post" action="/dashboard/<%= guild.id %>/economy-treasury/vote" class="card" data-no-guard>
+      <form method="post" action="/dashboard/<%= guild.id %>/economy-treasury/vote" class="form-stack card" data-no-guard>
         <h2>Голосование: на что потратить</h2>
         <p class="hint mt-0">Отметьте два или три варианта — бот опубликует голосование в канале событий и сам выполнит то, что победит.</p>
         <div class="rules">
@@ -59,7 +59,7 @@
         <button class="btn" type="submit"<%= hasChannel ? '' : ' disabled' %>>Начать голосование</button>
       </form>
       <div class="panel-grid-2">
-      <form method="post" action="/dashboard/<%= guild.id %>/economy-treasury/split" class="card" data-no-guard data-confirm="Раздать деньги из казны всем активным участникам?" data-confirm-ok="Раздать">
+      <form method="post" action="/dashboard/<%= guild.id %>/economy-treasury/split" class="form-stack card" data-no-guard data-confirm="Раздать деньги из казны всем активным участникам?" data-confirm-ok="Раздать">
         <h2>Раздать сейчас</h2>
         <p class="hint mt-0">Без голосования: поровну всем, кто писал или сидел в голосовых за последнюю неделю (сейчас <%= n(activeCount) %>).</p>
         <div class="fld fld-inline">
@@ -68,7 +68,7 @@
         </div>
         <button class="btn" type="submit"<%= treasury > 0 ? '' : ' disabled' %>>Раздать</button>
       </form>
-      <form method="post" action="/dashboard/<%= guild.id %>/economy-treasury/giveaway" class="card" data-no-guard>
+      <form method="post" action="/dashboard/<%= guild.id %>/economy-treasury/giveaway" class="form-stack card" data-no-guard>
         <h2>Розыгрыш из казны</h2>
         <div class="fld-pair">
           <div class="fld fld-inline"><label for="give_amount">Приз каждому</label><input id="give_amount" type="number" name="amount" min="1" value="<%= Math.max(1, Math.floor(treasury / 2)) %>" /></div>
@@ -84,7 +84,7 @@
       <% } %>
 
       <% if (goalsOn) { %>
-      <form method="post" action="/dashboard/<%= guild.id %>/economy-treasury/goal" class="card" id="goalAdd" data-drawer="Новая общая цель" data-no-guard>
+      <form method="post" action="/dashboard/<%= guild.id %>/economy-treasury/goal" class="form-stack card" id="goalAdd" data-drawer="Новая общая цель" data-no-guard>
         <h2>Новая общая цель</h2>
         <div class="fld">
           <label for="goal_title">Название</label>
@@ -130,12 +130,12 @@
             <% if (g.status === 'open') { %>
               <div class="btn-row">
                 <% if (trOn) { %>
-                  <form method="post" action="/dashboard/<%= guild.id %>/economy-treasury/goal/<%= g.id %>/fund" data-no-guard class="econ-fund">
+                  <form method="post" action="/dashboard/<%= guild.id %>/economy-treasury/goal/<%= g.id %>/fund" data-no-guard class="form-stack econ-fund">
                     <input type="number" name="amount" min="1" value="<%= Math.max(1, Math.min(treasury, g.target - g.raised)) %>" aria-label="Сколько вложить из казны" />
                     <button class="btn btn-secondary" type="submit"<%= treasury > 0 ? '' : ' disabled' %>>Вложить из казны</button>
                   </form>
                 <% } %>
-                <form method="post" action="/dashboard/<%= guild.id %>/economy-treasury/goal/<%= g.id %>/cancel" data-no-guard data-confirm="Отменить цель «<%= g.title %>»? Все вложения вернутся." data-confirm-ok="Отменить цель"><button class="btn btn-danger" type="submit">Отменить</button></form>
+                <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/economy-treasury/goal/<%= g.id %>/cancel" data-no-guard data-confirm="Отменить цель «<%= g.title %>»? Все вложения вернутся." data-confirm-ok="Отменить цель"><button class="btn btn-danger" type="submit">Отменить</button></form>
               </div>
             <% } %>
           </div>

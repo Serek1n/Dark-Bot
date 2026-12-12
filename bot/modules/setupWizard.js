@@ -98,7 +98,7 @@ function steps(guild, settings, profileKey, { createChannels = true } = {}) {
   // the ladder of punishments (only an empty one is filled)
   const mod = mc.read(settings, 'mod');
   const ladder = LADDERS[p.ladder];
-  out.push({ key: 'ladder', group: 'moderation', text: `Лестница наказаний: ${ladder.map(([at, a, m]) => `${at} пред. → ${ACTION[a]}${m && a !== 'ban' && a !== 'kick' ? ' ' + mins(m) : ''}`).join(', ')}`,
+  out.push({ key: 'ladder', group: 'moderation', text: `Лестница наказаний: ${ladder.map(([at, a, m]) => `${at} пред. → ${require('../../i18n').t(ACTION[a])}${m && a !== 'ban' && a !== 'kick' ? ' ' + mins(m) : ''}`).join(', ')}`,
     change: !mod.ladder.length,
     run: (s) => {
       if (mc.read(s, 'mod').ladder.length) return;
