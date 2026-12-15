@@ -176,10 +176,10 @@ input[type=search]:focus { outline: none; border-color: var(--ember); box-shadow
 }
 @media (prefers-reduced-motion: no-preference) { .pv-body { animation: rise .16s ease both; } }
 
-/* ---------- App shell on wide screens: a fixed side menu (244 px; 64 px folded, only by its button) ---------- */
+/* ---------- App shell on wide screens: a fixed side menu (264 px; 64 px folded, only by its button) ---------- */
 .sb-toggle { display: none; }
 @media (min-width: 1024px) {
-  .with-nav > .nav-drawer { display: block; position: fixed; inset: var(--viewas-h, 0px) auto 0 0; width: 244px; z-index: 45; }
+  .with-nav > .nav-drawer { display: block; position: fixed; inset: var(--viewas-h, 0px) auto 0 0; width: 264px; z-index: 45; }
   .with-nav > .nav-drawer .nd-backdrop { display: none; }
   .with-nav > .nav-drawer .nd-panel { position: absolute; inset: 0; width: 100%; animation: none; border-right: 1px solid var(--hairline); background: var(--rail); }
   .with-nav > .nav-drawer .nd-head { height: 60px; padding: 0 12px; }
@@ -203,7 +203,7 @@ input[type=search]:focus { outline: none; border-color: var(--ember); box-shadow
   .with-nav > .nav-drawer .nd-foot { padding: 8px 12px; }
   .with-nav > .nav-drawer .nd-foot-link { font-size: var(--fs-12); padding: 4px 6px; }
   .with-nav > .nav-drawer .nd-foot > :not(:last-child) { display: none; }
-  .app-layout.with-nav { padding-left: 244px; }
+  .app-layout.with-nav { padding-left: 264px; }
   .app-layout.with-nav .tb-groups, .app-layout.with-nav .topbar .tb-guild { display: none; }
   .app-layout.with-nav .tb-row { max-width: none; justify-content: flex-end; }
 

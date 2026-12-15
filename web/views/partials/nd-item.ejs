@@ -1,0 +1,12 @@
+<%# one module of the side menu (partials/sidebar.ejs): its row with the switch and, on its own pages, the module's pages.
+   data-nd-home and data-nd-order remember its place, so js/modules.js can move it to «Отключённые модули» and back. %>
+<% const here = curMods.some((c) => c.key === m.key); %>
+<div class="nd-item" data-nd-item="<%= m.key %>" data-nd-home="<%= g.id %>" data-nd-order="<%= order %>">
+  <div class="nd-mod<%= m.on ? ' is-on' : ' is-off' %>" data-mod-row="<%= m.key %>">
+    <a href="<%= modHref(m) %>" class="<%= here && m.page === active ? 'active' : '' %>" title="<%= m.title %> — <%= m.desc %>" data-kw="<%= g.title %> <%= m.keywords %> <%= m.parts.map((x) => x.title).join(' ') %>"><%- M.icon(m.key, 17) %><span class="nl"><b><%= m.title %></b></span></a>
+    <%- modSwitch(m, 'sm') %>
+  </div>
+  <% if (here) m.pages.slice(1).filter((p) => M.PAGE_LABELS[p] && M.pageVisible(p, settings)).forEach((p) => { %>
+    <a href="/dashboard/<%= gid %>/<%= p %>" class="nd-sub<%= active === p ? ' active' : '' %>" title="<%= M.PAGE_LABELS[p] %> — <%= m.title %>"><span class="nl"><b><%= M.PAGE_LABELS[p] %></b></span></a>
+  <% }) %>
+</div>

@@ -8696,5 +8696,6 @@
  "Ваша ссылка": "Your link",
  "Пришли по ссылке": "Came via the link",
  "Не больше ⟦0⟧ наград за серверы в месяц (осталось ⟦1⟧). Не засчитываются: свои аккаунты, люди, которые уже пользовались Dark, аккаунты Discord младше ⟦2⟧ дней и серверы, где бот уже был.": "At most ⟦0⟧ server rewards per month (⟦1⟧ left). Not counted: your own accounts, people who have already used Dark, Discord accounts younger than ⟦2⟧ days and servers where the bot already was.",
- "откуда вы впервые пришли на сайт (метка рекламной ссылки, ссылка-приглашение или адрес другого сайта) и кто вас пригласил — в файлах cookie на 30 дней. В заказе сохраняется только название источника, в приглашении — кто кого пригласил (для награды пригласившему).": "where you first came to the site from (an ad link tag, an invitation link or another site address) and who invited you — in cookies for 30 days. An order keeps only the source name, an invitation keeps who invited whom (for the inviter’s reward)."
+ "откуда вы впервые пришли на сайт (метка рекламной ссылки, ссылка-приглашение или адрес другого сайта) и кто вас пригласил — в файлах cookie на 30 дней. В заказе сохраняется только название источника, в приглашении — кто кого пригласил (для награды пригласившему).": "where you first came to the site from (an ad link tag, an invitation link or another site address) and who invited you — in cookies for 30 days. An order keeps only the source name, an invitation keeps who invited whom (for the inviter’s reward).",
+ "Отключённые модули": "Disabled modules"
 }

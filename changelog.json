@@ -1,6 +1,27 @@
 [
  {
   "bot": "3.71.0",
+  "panel": "3.99.0",
+  "date": "2026-12-15",
+  "botChanges": [],
+  "panelChanges": [
+   "Боковое меню шире: длинные названия модулей видны целиком, в две строки.",
+   "Выключенные модули уходят в плашку «Отключённые модули» внизу меню.",
+   "Включённый модуль плавно возвращается на своё место в группе.",
+   "Плашка сворачивается и запоминает, открыта она или нет."
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "The side menu is wider: long module names show in full, on two lines.",
+    "Switched-off modules move to a «Disabled modules» block at the bottom of the menu.",
+    "A switched-on module slides back to its place in its group.",
+    "The block folds and remembers whether it was open."
+   ]
+  }
+ },
+ {
+  "bot": "3.71.0",
   "panel": "3.98.0",
   "date": "2026-12-15",
   "botChanges": [

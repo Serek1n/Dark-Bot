@@ -116,20 +116,27 @@
         <a href="/communities" title="Сообщества — публичный каталог серверов"><%- M.icon('listing', 17) %><span class="nl"><b>Сообщества</b><small>Публичный каталог серверов</small></span></a>
         <a href="/designs" title="Дизайны — готовое оформление бота и темы панели"><%- M.icon('appearance', 17) %><span class="nl"><b>Дизайны</b><small>Готовое оформление и темы панели</small></span></a>
       </div>
-      <% mods.groups.forEach((g) => { %>
-        <div class="nd-group">
+      <%# every module sits in its group while it is on; a switched-off one moves to «Отключённые модули» (js/modules.js
+          moves it back and forth with an animation, data-nd-home and data-nd-order remember its place) %>
+      <% const ndArgs = (m, g, order) => ({ m, g, order, curMods, active, gid, M, modHref, modSwitch, settings: locals.settings });
+         let order = 0; const offs = []; %>
+      <% mods.groups.forEach((g) => { const items = g.modules.map((m) => ({ m, i: order++ })); %>
+        <div class="nd-group" data-nd-group="<%= g.id %>"<%- items.some((x) => !x.m.switchable || x.m.on) ? '' : ' hidden' %>>
           <div class="nd-group-label"><%= g.title %></div>
-          <% g.modules.forEach((m) => { %>
-            <div class="nd-mod<%= m.on ? ' is-on' : ' is-off' %>" data-mod-row="<%= m.key %>">
-              <a href="<%= modHref(m) %>" class="<%= curMods.some((c) => c.key === m.key) && m.page === active ? 'active' : '' %>" title="<%= m.title %> — <%= m.desc %>" data-kw="<%= g.title %> <%= m.keywords %> <%= m.parts.map((x) => x.title).join(' ') %>"><%- M.icon(m.key, 17) %><span class="nl"><b><%= m.title %></b></span></a>
-              <%- modSwitch(m, 'sm') %>
-            </div>
-            <% if (curMods.some((c) => c.key === m.key)) m.pages.slice(1).filter((p) => M.PAGE_LABELS[p] && M.pageVisible(p, locals.settings)).forEach((p) => { %>
-              <a href="/dashboard/<%= gid %>/<%= p %>" class="nd-sub<%= active === p ? ' active' : '' %>" title="<%= M.PAGE_LABELS[p] %> — <%= m.title %>"><span class="nl"><b><%= M.PAGE_LABELS[p] %></b></span></a>
-            <% }) %>
-          <% }) %>
+          <div class="nd-list">
+          <% items.forEach(({ m, i }) => { if (m.switchable && !m.on) { offs.push({ m, g, i }); return; } %><%- include('nd-item', ndArgs(m, g, i)) %><% }) %>
+          </div>
         </div>
       <% }) %>
+      <% const curOff = curMods.some((c) => c.switchable && !c.on); %>
+      <div class="nd-group nd-off" data-nd-off<%- offs.length ? '' : ' hidden' %>>
+        <button type="button" class="nd-off-head" data-nd-off-toggle aria-expanded="<%= curOff ? 'true' : 'false' %>" aria-controls="ndOffList" title="Отключённые модули">
+          <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="14" height="4" rx="1.5"/><path d="M4.500 8v6.500a1.500 1.500 0 001.500 1.500h8a1.500 1.500 0 001.500-1.500V8M8.500 11h3"/></svg>
+          <span class="nl"><b>Отключённые модули</b></span><span class="nd-off-count" data-nd-off-count><%= offs.length %></span>
+          <svg class="nd-off-chev" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8l4 4 4-4"/></svg>
+        </button>
+        <div class="nd-off-body" id="ndOffList"<%- curOff ? '' : ' hidden' %>><div class="nd-list" data-nd-off-list><% offs.forEach(({ m, g, i }) => { %><%- include('nd-item', ndArgs(m, g, i)) %><% }) %></div></div>
+      </div>
       <div class="nd-group nd-system">
         <div class="nd-group-label"><%= mods.system.title %></div>
         <% mods.system.modules.forEach((m) => { const here = curMods[0] && curMods[0].key === m.key; %>

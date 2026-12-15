@@ -63,9 +63,80 @@
     if (byKey[key]) byKey[key].on = on;
     document.querySelectorAll('[data-mod-switch="' + key + '"]').forEach(function (i) { i.checked = on; });
     document.querySelectorAll('[data-mod-row="' + key + '"]').forEach(function (r) { r.classList.toggle('is-on', on); r.classList.toggle('is-off', !on); });
+    navMove(key, on);
     document.querySelectorAll('[data-mod-pill="' + key + '"]').forEach(function (p) { p.textContent = on ? 'Включён' : 'Выключен'; p.classList.toggle('off', !on); });
     var count = MODS.filter(function (m) { return m.on; }).length;
     document.querySelectorAll('[data-mods-count]').forEach(function (c) { c.textContent = count; });
+  }
+
+  // ---- the side menu: a switched-off module moves to «Отключённые модули», a switched-on one back to its group ----
+  var offBox = document.querySelector('[data-nd-off]');
+  var offList = offBox && offBox.querySelector('[data-nd-off-list]');
+  var offHead = offBox && offBox.querySelector('[data-nd-off-toggle]');
+  var offBody = offBox && offBox.querySelector('.nd-off-body');
+  var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var OPEN_KEY = 'dark-nav-off-open';
+  function store(v) { try { if (v == null) localStorage.removeItem(OPEN_KEY); else localStorage.setItem(OPEN_KEY, v); } catch (_) { /* no storage */ } }
+  function stored() { try { return localStorage.getItem(OPEN_KEY); } catch (_) { return null; } }
+  function offOpen() { return offHead && offHead.getAttribute('aria-expanded') === 'true'; }
+  function setOffOpen(open, animate) {
+    if (!offHead) return;
+    offHead.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) {
+      offBody.hidden = false;
+      if (animate && !calm) { offBody.classList.add('is-closing'); void offBody.offsetHeight; }
+      offBody.classList.remove('is-closing');
+    } else if (animate && !calm) {
+      offBody.classList.add('is-closing');
+      setTimeout(function () { if (!offOpen()) offBody.hidden = true; }, 240);
+    } else { offBody.hidden = true; }
+  }
+  function syncOff() {
+    if (!offBox) return;
+    var n = offList.querySelectorAll('[data-nd-item]').length;
+    var c = offBox.querySelector('[data-nd-off-count]');
+    if (c && String(n) !== c.textContent) { c.textContent = n; c.classList.remove('is-bump'); void c.offsetWidth; c.classList.add('is-bump'); }
+    offBox.hidden = n === 0;
+    document.querySelectorAll('[data-nd-group]').forEach(function (g) { g.hidden = !g.querySelector('[data-nd-item]'); });
+  }
+  if (offHead) {
+    if (offHead.getAttribute('aria-expanded') !== 'true' && stored() === '1') setOffOpen(true, false);
+    offHead.addEventListener('click', function () { var open = !offOpen(); setOffOpen(open, true); store(open ? '1' : null); });
+  }
+  // the item leaves its place (its height folds), then unfolds in the other list
+  function navMove(key, on) {
+    var item = document.querySelector('[data-nd-item="' + key + '"]');
+    if (!item || !offList) return;
+    var target = on ? document.querySelector('[data-nd-group="' + item.getAttribute('data-nd-home') + '"] .nd-list') : offList;
+    if (!target || item.parentNode === target) return;
+    var order = Number(item.getAttribute('data-nd-order'));
+    function insert() {
+      var before = null;
+      Array.prototype.some.call(target.querySelectorAll(':scope > [data-nd-item]'), function (x) { if (Number(x.getAttribute('data-nd-order')) > order) { before = x; return true; } return false; });
+      target.insertBefore(item, before);
+      if (on) { var g = target.closest('[data-nd-group]'); if (g) g.hidden = false; }
+      if (!on) offBox.hidden = false;
+    }
+    if (calm) { insert(); syncOff(); return; }
+    var h = item.offsetHeight;
+    item.style.height = h + 'px';
+    item.classList.add('is-moving');
+    void item.offsetHeight;
+    item.style.height = '0px';
+    item.classList.add('is-gone');
+    setTimeout(function () {
+      insert();
+      var shown = target.offsetParent !== null; // the closed «Отключённые модули» list: just the counter moves
+      syncOff();
+      if (!shown) { item.classList.remove('is-moving', 'is-gone'); item.style.height = ''; return; }
+      var full = item.scrollHeight;
+      void item.offsetHeight;
+      item.style.height = full + 'px';
+      item.classList.remove('is-gone');
+      item.classList.add('is-arrived');
+      setTimeout(function () { item.classList.remove('is-moving'); item.style.height = ''; }, 260);
+      setTimeout(function () { item.classList.remove('is-arrived'); }, 950);
+    }, 240);
   }
 
   function toast(text, bad) { if (window.flashToast) window.flashToast(text, bad); }
