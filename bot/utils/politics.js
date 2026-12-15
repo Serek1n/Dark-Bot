@@ -18,7 +18,7 @@ const FORMS = {
   кремл: '(?:ь|я|ю|ем|е|евск\\p{L}*)'
 };
 
-const norm = (t) => String(t || '').toLowerCase().replace(/ё/g, 'е');
+const norm = (t) => require('./textFold').base(t); // lower case, «ё» as «е», styled letters and invisible characters out
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '[^\\p{L}\\d]{1,3}');
 const STEM_RE = new RegExp(`(?:^|[^\\p{L}\\d])(?:${STEMS.map(esc).join('|')})`, 'u');
 const WHOLE_RE = new RegExp(`(?:^|[^\\p{L}\\d])(?:${[...WHOLE.map(esc), ...Object.entries(FORMS).map(([w, end]) => esc(w) + end)].join('|')})(?:$|[^\\p{L}\\d])`, 'u');

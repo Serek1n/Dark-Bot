@@ -1,5 +1,32 @@
 [
  {
+  "bot": "4.0.0",
+  "panel": "4.0.0",
+  "date": "2026-12-15",
+  "botChanges": [
+   "Фильтр мата ловит слова с повтором букв, особыми шрифтами и знаками вместо букв.",
+   "Свои запрещённые слова тоже ловятся в таком виде, а короче слова не срабатывают.",
+   "Фильтры кодов и политики не обходятся невидимыми символами и широкими цифрами.",
+   "Тикеты не копят в памяти каналы закрытых обращений."
+  ],
+  "panelChanges": [
+   "Изменения владельца бота на вашем сервере видны в журнале панели.",
+   "Тестовый вход для проверки оплаты никогда не получает права владельца бота."
+  ],
+  "en": {
+   "botChanges": [
+    "The profanity filter catches repeated letters, styled fonts and symbols for letters.",
+    "Your banned words are caught in those forms too; a shorter word does not match.",
+    "Code and politics filters ignore invisible characters and wide digits.",
+    "Tickets no longer keep closed ticket channels in memory."
+   ],
+   "panelChanges": [
+    "Changes by the bot's owner on your server show in the panel log.",
+    "The test login for payment review never gets the bot owner's rights."
+   ]
+  }
+ },
+ {
   "bot": "3.72.0",
   "panel": "3.102.0",
   "date": "2026-12-15",

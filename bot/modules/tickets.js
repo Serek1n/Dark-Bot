@@ -101,6 +101,8 @@ async function noteActivity(message) {
   const now = Date.now();
   if (now - (touched.get(id) || 0) < 60_000) return;
   touched.set(id, now);
+  // closed tickets leave their channels here: entries older than a minute mean nothing any more
+  if (touched.size > 2000) for (const [k, at] of touched) if (now - at >= 60_000) touched.delete(k);
   await Ticket.update({ lastActivityAt: new Date(now), warnedAt: null }, { where: { channelId: id, status: 'open' } }).catch(() => {});
 }
 

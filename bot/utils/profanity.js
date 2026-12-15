@@ -3,12 +3,14 @@
 // a bad one ("хлеб", "требует", "class") are left alone.
 
 // Letters of other alphabets that look like Cyrillic ones: "хyй" with a Latin y is still caught.
+const { variants } = require('./textFold');
+
 const LOOKALIKES = { a: 'а', e: 'е', o: 'о', p: 'р', c: 'с', x: 'х', y: 'у', k: 'к', m: 'м', t: 'т', h: 'н', b: 'в' };
 
 const START = '(?<![\\p{L}\\p{N}])';
 const RU_PREFIX = '(?:за|вы|съ|у|по|на|об|от|до|раз|рас|под|при|пере|вз|с|вс|не|ни|о)?';
 const RU = [
-  RU_PREFIX + '(?:ху[йяе]|хуи(?!н)|пизд)', 'бля(?:д|т|х)',
+  RU_PREFIX + '(?:ху[йяе]|хуи(?!н)|пизд)', 'бля(?:д|т|х)', 'бладь',
   RU_PREFIX + '(?:еба[нтл]|ебну|ебис|ебуч|ебыр|ебл[оа]|ебош|ебак|ебан)',
   '[её]бан', 'уеб(?:ок|ан|ищ)', 'пид[оа]р', 'пидр(?:ил|ы)', 'гандон', 'гондон', 'залуп', 'мудак', 'мудил', 'мудач', 'шлюх',
   'су(?:ка|ки|ке|ку|чк|чар|кин)', 'дроч(?:и|е|у)', 'долбо[её]б', 'членосос', 'хуесос'
@@ -27,13 +29,15 @@ function foldToCyrillic(text) {
   return text.replace(/[a-z]/g, (ch) => LOOKALIKES[ch] || ch);
 }
 
-/** True when the text has an obscene word. Spaces/dots between letters ("х у й") are not guessed. */
+/**
+ * True when the text has an obscene word: in any form of bot/utils/textFold.js (styled letters, look-alikes from another
+ * alphabet, @ and 0 for letters, a letter typed many times). Spaces/dots between letters ("х у й") are not guessed.
+ */
 function containsProfanity(text) {
-  const clean = String(text || '').replace(INVISIBLE, '').replace(new RegExp(`[${MARKS}]`, 'g'), '').toLowerCase();
-  if (!clean) return false;
-  if (EN.some((re) => re.test(clean))) return true;
-  const ru = foldToCyrillic(clean).replace(/ё/g, 'е');
-  return RU.some((re) => re.test(ru) || re.test(clean));
+  const forms = variants(String(text || '').replace(INVISIBLE, ''));
+  if (!forms.length) return false;
+  if (forms.some((f) => EN.some((re) => re.test(f)))) return true;
+  return forms.some((f) => { const ru = foldToCyrillic(f); return RU.some((re) => re.test(ru) || re.test(f)); });
 }
 
 /** Three combining marks in a row, or a mark on most letters, never happen in normal writing. */

@@ -18,9 +18,11 @@ async function panelAudit(req, res, next) {
   res.on('finish', () => {
     logger.info(`Panel: user=${req.user?.id || '-'} ${req.method} ${path} -> ${res.statusCode}`);
     if (!m || !req.access || res.statusCode >= 400) return;
-    // a change made with delegated rights (not the owner or an administrator) goes into the server's panel log too
-    if (!req.access.full && !/^\/access/.test(m[2] || '')) {
-      require('../utils/audit').record(m[1], req.user?.id || null, 'change', `${req.method} ${m[2] || '/'}`).catch(() => {});
+    // a change made with delegated rights (not the owner or an administrator) goes into the server's panel log too, and so
+    // does every change made by an owner of the bot (BOT_OWNER_IDS): the server sees that someone from outside changed it
+    const byBotOwner = Boolean(req.guildAccess?.viaOwnerOverride);
+    if (byBotOwner || (!req.access.full && !/^\/access/.test(m[2] || ''))) {
+      require('../utils/audit').record(m[1], req.user?.id || null, 'change', `${byBotOwner ? 'Владелец бота: ' : ''}${req.method} ${m[2] || '/'}`).catch(() => {});
     }
     if (before) {
       const H = require('../utils/configHistory');

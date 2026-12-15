@@ -28,7 +28,7 @@ const GLYPH = /卐|࿕|࿗/; // the right-facing swastika (卍 is also the Buddh
 
 /** Does the text carry a neo-nazi code or slogan? */
 function containsExtremist(text) {
-  const raw = String(text || '');
+  const raw = require('./textFold').base(text); // styled digits and letters (１４８８), invisible characters, marks
   if (!raw) return false;
   if (CODE.test(raw) || GLYPH.test(raw)) return true;
   const f = fold(raw);

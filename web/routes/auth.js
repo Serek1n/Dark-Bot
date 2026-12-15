@@ -32,7 +32,13 @@ router.get(
 // A test access for the payment provider's moderators (who have no account on our servers): with DEMO_LOGIN_KEY in .env
 // (at least 24 characters), /auth/demo/<key> signs in as a separate test user. It has no servers to manage and is never
 // a platform owner: it sees the wallet, the tariffs, payment and the catalog — what an ordinary person sees.
-const DEMO_ID = () => (/^\d{17,20}$/.test(String(process.env.DEMO_USER_ID || '')) ? String(process.env.DEMO_USER_ID) : '100000000000000777');
+// DEMO_USER_ID may not be the ID of an owner of the bot: the test access would then open every server and «Платформа DARK».
+const DEMO_FALLBACK = '100000000000000777';
+const DEMO_ID = () => {
+  const id = String(process.env.DEMO_USER_ID || '');
+  const owners = (process.env.BOT_OWNER_IDS || '').split(',').map((s) => s.trim()).filter(Boolean);
+  return /^\d{17,20}$/.test(id) && !owners.includes(id) ? id : DEMO_FALLBACK;
+};
 function demoKeyOk(given) {
   const key = String(process.env.DEMO_LOGIN_KEY || '');
   if (key.length < 24) return false;
@@ -72,3 +78,4 @@ router.post('/logout', logout);
 module.exports = router;
 module.exports.safeNext = safeNext;
 module.exports.demoKeyOk = demoKeyOk;
+module.exports.demoId = DEMO_ID;

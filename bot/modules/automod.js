@@ -5,6 +5,7 @@ const { recordAndAnnounce } = require('../utils/modlog');
 const { MINUTE, MAX_TIMEOUT } = require('../utils/duration');
 const logger = require('../utils/logger');
 const { containsProfanity, isZalgo } = require('../utils/profanity');
+const fold = require('../utils/textFold');
 const { containsExtremist } = require('../utils/extremist');
 const { containsPolitics } = require('../utils/politics');
 
@@ -72,15 +73,22 @@ const wordRegexCache = new Map();
 function wordRegex(word) {
   let re = wordRegexCache.get(word);
   if (!re) {
-    re = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegex(word)}`, 'iu');
+    // a letter typed more times than in the word still matches: «казино» catches «кааазино», «ссора» does not catch «сора»
+    const body = [...word.matchAll(/(.)\1*/gsu)].map(([run, ch]) => (/\p{L}/u.test(ch) ? `${escapeRegex(ch)}{${[...run].length},}` : escapeRegex(run))).join('');
+    re = new RegExp(`(?<![\\p{L}\\p{N}])${body}`, 'iu');
     wordRegexCache.set(word, re);
     if (wordRegexCache.size > 2000) wordRegexCache.clear();
   }
   return re;
 }
 
+// Each word is looked for in every form of the text (bot/utils/textFold.js): styled letters, look-alikes from another
+// alphabet, symbols for letters and a letter typed many times do not hide it. The word itself is cleaned the same way.
 function checkBannedWords(settings, content) {
-  return json(settings.automodBannedWords).some((word) => word && wordRegex(String(word).trim()).test(content));
+  const words = json(settings.automodBannedWords).map((w) => fold.base(String(w || '').trim())).filter(Boolean);
+  if (!words.length) return false;
+  const forms = fold.variants(content);
+  return words.some((word) => { const re = wordRegex(word); return forms.some((f) => re.test(f)); });
 }
 
 function checkInvite(settings, content) {
