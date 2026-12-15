@@ -137,6 +137,30 @@ html[data-theme="light"] .hm-tool .t-to-dark { display: inline; }
 .home .home-offer-title { font-size: var(--fs-34); letter-spacing: -.02em; text-align: left; font-weight: 750; }
 .home .home-offer-lead { text-align: left; margin: 0 0 8px; color: var(--fog); }
 .home .home-offer-cta { justify-content: flex-start; }
+/* the prices in the home page's look: the same cards, headings and questions as the rest of the page */
+.home .home-offer .pr-section { margin-top: 48px; }
+.home .home-offer .pr-section > h2 { margin: 0 0 16px; color: var(--paper); font-size: var(--fs-24); font-weight: 750; letter-spacing: -.015em; }
+.home .home-offer .pr-lead { margin: -6px 0 18px; color: var(--fog); font-size: var(--fs-15); line-height: 1.6; }
+.home .pr-kinds { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+.home .pr-kind { gap: 8px; padding: 22px; border: 1px solid var(--hairline); border-radius: var(--r-container); background: var(--panel); transition: transform .2s ease, border-color .2s ease; }
+.home .pr-kind-ic { width: 44px; height: 44px; margin-bottom: 6px; }
+.home .pr-kind > b { font-size: var(--fs-18); }
+.home .pr-kind-price { margin-top: 10px; padding-top: 14px; border-top: 1px solid var(--hairline-soft); }
+.home .pr-kind-price b { font-size: var(--fs-24); font-weight: 750; font-variant-numeric: tabular-nums; }
+.home .pr-term { display: inline-flex; margin: 14px 0 0; padding: 8px 14px; border-radius: var(--r-pill); background: var(--ember-tint); color: var(--paper); font-size: var(--fs-13); }
+.home .home-offer .cm-tariffs { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin: 0; }
+.home .home-offer .cm-tariff { gap: 6px; padding: 22px; border: 1px solid var(--hairline); border-radius: var(--r-container); background: var(--panel); cursor: default; transition: transform .2s ease, border-color .2s ease; }
+.home .cm-tariff-name { font-size: var(--fs-14); color: var(--fog); font-weight: 600; }
+.home .cm-tariff-coins { font-size: var(--fs-28); font-weight: 780; letter-spacing: -.015em; color: var(--paper); font-variant-numeric: tabular-nums; }
+.home .cm-tariff-coins small { display: block; margin-top: 2px; font-size: var(--fs-13); letter-spacing: 0; }
+.home .cm-tariff-note { margin-top: 4px; padding: 6px 10px; border-radius: var(--r-8); background: var(--ember-tint); color: var(--paper); }
+.home .cm-tariff-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 16px; }
+.home .cm-tariff-price { margin: 0; color: var(--paper); font-size: var(--fs-20); font-weight: 750; font-variant-numeric: tabular-nums; }
+.home .cm-tariff .btn { margin: 0; min-height: 40px; padding: 0 18px; }
+.home #support-pack .cm-tariffs { grid-template-columns: repeat(auto-fit, minmax(260px, 360px)); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .home .pr-kind:hover, .home .home-offer .cm-tariff:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--ember) 45%, var(--hairline)); }
+}
 
 /* contacts */
 .hm-contacts { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 48px; align-items: center; padding: 32px; border: 1px solid var(--hairline); border-radius: var(--r-container); background: var(--panel); }
@@ -193,6 +217,7 @@ html[data-theme="light"] .hm-tool .t-to-dark { display: inline; }
   .hm-cats { grid-template-columns: 1fr 1fr; }
   .hm-contacts { padding: 22px; }
   .home .home-offer { padding: 0 16px; }
+  .home .home-offer .cm-tariffs, .home #support-pack .cm-tariffs { grid-template-columns: 1fr; }
   .home .feature-panel { padding: 20px; }
   .hm-enter.btn { padding: 0 12px; }
   .hm-top-in { gap: 0 8px; }

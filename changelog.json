@@ -1,6 +1,25 @@
 [
  {
   "bot": "3.72.0",
+  "panel": "3.101.0",
+  "date": "2026-12-15",
+  "botChanges": [],
+  "panelChanges": [
+   "Тарифы на главной в общем стиле страницы: крупные цены, все тарифы в один ряд.",
+   "У месячного Support Pack видна цена первого месяца для новых владельцев.",
+   "Вопросы об оплате раскрываются плавно, как частые вопросы."
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "Prices on the home page match the page: large prices, all plans in one row.",
+    "The monthly Support Pack shows the first-month price for new owners.",
+    "Payment questions open smoothly, like the frequent questions."
+   ]
+  }
+ },
+ {
+  "bot": "3.72.0",
   "panel": "3.100.0",
   "date": "2026-12-15",
   "botChanges": [
