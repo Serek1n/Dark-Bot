@@ -1,6 +1,21 @@
 [
  {
   "bot": "3.72.0",
+  "panel": "3.102.0",
+  "date": "2026-12-15",
+  "botChanges": [],
+  "panelChanges": [
+   "На главной в тарифах есть Support Pack+ на месяц и на год, с выделенными карточками."
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "The home page prices include Support Pack+ for a month and a year, with highlighted cards."
+   ]
+  }
+ },
+ {
+  "bot": "3.72.0",
   "panel": "3.101.0",
   "date": "2026-12-15",
   "botChanges": [],

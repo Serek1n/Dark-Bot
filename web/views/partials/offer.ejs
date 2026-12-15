@@ -48,10 +48,11 @@
     <% if (locals.sp) { %>
       <section class="pr-section" id="support-pack" aria-labelledby="pr-sp" <%= rv %>>
         <h2 id="pr-sp">Support Pack</h2>
-        <p class="muted pr-lead">Подписка владельца сервера: продвижение в обмене рекламой до 90%, тарифы «Партнёр» и «Витрина», до шести категорий и значок на карточке сервера. Цена указана полностью; подписка не продлевается автоматически.</p>
+        <p class="muted pr-lead">Подписка владельца сервера: продвижение в обмене рекламой до 90%, тарифы «Партнёр» и «Витрина», до шести категорий и значок на карточке сервера. Support Pack+ — всё то же и больше: выше приоритет в подборках, больше категорий, наценка на показы, свой значок и все дизайны бесплатно. Цена указана полностью; подписка не продлевается автоматически.</p>
         <div class="cm-tariffs">
-          <% [['sp_month', 'Support Pack · месяц', sp.rubMonth, '30 дней'], ['sp_year', 'Support Pack · год', sp.rubYear, '12 месяцев по 30 дней']].forEach(([k, title, rub, term]) => { %>
-            <div class="cm-tariff">
+          <% [['sp_month', 'Support Pack · месяц', sp.rubMonth, '30 дней'], ['sp_year', 'Support Pack · год', sp.rubYear, '12 месяцев по 30 дней'],
+              ['spp_month', 'Support Pack+ · месяц', sp.rubPlusMonth, '30 дней'], ['spp_year', 'Support Pack+ · год', sp.rubPlusYear, '12 месяцев по 30 дней']].filter(([, , rub]) => rub > 0).forEach(([k, title, rub, term]) => { %>
+            <div class="cm-tariff<%= k.startsWith('spp_') ? ' cm-tariff-plus' : '' %>">
               <span class="cm-tariff-name"><%= title %></span>
               <b class="cm-tariff-coins"><%= term %></b>
               <% if (k === 'sp_month' && sp.rubTrial > 0 && sp.rubTrial < sp.rubMonth) { %><span class="cm-tariff-note">Первый месяц — <%= fmt(sp.rubTrial) %> ₽, если Support Pack у вас ещё не было</span><% } %>

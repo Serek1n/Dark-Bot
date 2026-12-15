@@ -273,7 +273,7 @@ const ejs = require('ejs');
     const html = await ejs.renderFile(path.join(__dirname, '..', 'web', 'views', 'login.ejs'), { user: null, season: null, offer });
     const hero = html.indexOf('class="hm-hero"'); const sec = html.indexOf('id="offer"');
     assert(sec > hero && html.includes('href="#offer"'), 'the offer is a section after the first screen, linked from it');
-    for (const t of ['бесплатны', 'Поднятие', 'DARK Coins в день', '99 ₽', '>Купить<', 'За что я плачу?', 'Platega', 'href="/support"', 'Войти через Discord и купить', 'Support Pack · месяц', '199 ₽', 'Support Pack · год', 'href="/support-pack?pick=sp_month#buy"', 'не продлевается автоматически']) assert(html.includes(t), 'missing ' + t);
+    for (const t of ['бесплатны', 'Поднятие', 'DARK Coins в день', '99 ₽', '>Купить<', 'За что я плачу?', 'Platega', 'href="/support"', 'Войти через Discord и купить', 'Support Pack · месяц', '199 ₽', 'Support Pack · год', 'Support Pack+ · месяц', 'Support Pack+ · год', '399 ₽', 'href="/support-pack?pick=spp_month#buy"', 'href="/support-pack?pick=sp_month#buy"', 'не продлевается автоматически']) assert(html.includes(t), 'missing ' + t);
   });
   await test('catalog: a «Продвинуть сервер» button in the header leads to the promotion page; no price strip in the list', async () => {
     const cm = require('../bot/modules/communities');

@@ -6949,7 +6949,6 @@
  "Мои оплаты": "My payments",
  "Support Pack⟦0⟧⟦1⟧Каталог сообществ": "Support Pack⟦0⟧⟦1⟧Community catalog",
  "Одна оплата — не больше {0} ₽.": "One payment is at most {0} ₽.",
- "Подписка владельца сервера: продвижение в обмене рекламой до 90%, тарифы «Партнёр» и «Витрина», до шести категорий и значок на карточке сервера. Цена указана полностью; подписка не продлевается автоматически.": "A server owner's subscription: promotion in the ad exchange up to 90%, the «Partner» and «Showcase» tariffs, up to six categories and a badge on the server card. The price is complete; the subscription does not renew automatically.",
  "Support Pack · месяц": "Support Pack · month",
  "Support Pack · год": "Support Pack · year",
  "12 месяцев по 30 дней": "12 months of 30 days",
@@ -8705,5 +8704,8 @@
  "Dark · бот для Discord": "Dark · a Discord bot",
  "DARK Coins⟦0⟧⟦1⟧ ⟦2⟧⟦3⟧⟦4⟧ ₽⟦5⟧⟦6⟧Купить": "DARK Coins⟦0⟧⟦1⟧ ⟦2⟧⟦3⟧⟦4⟧ ₽⟦5⟧⟦6⟧Buy",
  "Первый месяц — ⟦0⟧ ₽, если Support Pack у вас ещё не было": "First month — ⟦0⟧ ₽ if you have never had Support Pack",
- "₽⟦0⟧⟦1⟧Купить": "₽⟦0⟧⟦1⟧Buy"
+ "₽⟦0⟧⟦1⟧Купить": "₽⟦0⟧⟦1⟧Buy",
+ "Подписка владельца сервера: продвижение в обмене рекламой до 90%, тарифы «Партнёр» и «Витрина», до шести категорий и значок на карточке сервера. Support Pack+ — всё то же и больше: выше приоритет в подборках, больше категорий, наценка на показы, свой значок и все дизайны бесплатно. Цена указана полностью; подписка не продлевается автоматически.": "A server owner's subscription: promotion in the ad exchange up to 90%, the «Partner» and «Showcase» tariffs, up to six categories and a badge on the server card. Support Pack+ has all of that and more: higher priority in picks, more categories, a markup on shows, its own badge and all designs free. The price is complete; the subscription does not renew automatically.",
+ "Support Pack+ · месяц": "Support Pack+ · month",
+ "Support Pack+ · год": "Support Pack+ · year"
 }
