@@ -179,7 +179,6 @@ input:hover, select:hover, textarea:hover { border-color: var(--fog-dim); }
 .feature-panel b { display: block; color: var(--paper); margin-bottom: 4px; font-size: var(--fs-15); }
 .feature-panel p { font-size: var(--fs-14); max-width: none; }
 .feature-more { display: inline-block; margin-top: 8px; font-size: var(--fs-14); color: var(--ember); }
-p.feature-hint { font-size: var(--fs-13); opacity: .8; }
 #f-levels:checked ~ .feature-panels #p-levels { display: block; }
 #f-levels:checked ~ .feature-list label[for="f-levels"] { color: var(--paper); border-color: var(--ember); background: var(--panel-raised); }
 #f-levels:focus-visible ~ .feature-list label[for="f-levels"] { outline: 2px solid var(--ember); outline-offset: 2px; }
@@ -189,9 +188,9 @@ p.feature-hint { font-size: var(--fs-13); opacity: .8; }
 #f-automod:checked ~ .feature-panels #p-automod { display: block; }
 #f-automod:checked ~ .feature-list label[for="f-automod"] { color: var(--paper); border-color: var(--ember); background: var(--panel-raised); }
 #f-automod:focus-visible ~ .feature-list label[for="f-automod"] { outline: 2px solid var(--ember); outline-offset: 2px; }
-#f-rr:checked ~ .feature-panels #p-rr { display: block; }
-#f-rr:checked ~ .feature-list label[for="f-rr"] { color: var(--paper); border-color: var(--ember); background: var(--panel-raised); }
-#f-rr:focus-visible ~ .feature-list label[for="f-rr"] { outline: 2px solid var(--ember); outline-offset: 2px; }
+#f-tickets:checked ~ .feature-panels #p-tickets { display: block; }
+#f-tickets:checked ~ .feature-list label[for="f-tickets"] { color: var(--paper); border-color: var(--ember); background: var(--panel-raised); }
+#f-tickets:focus-visible ~ .feature-list label[for="f-tickets"] { outline: 2px solid var(--ember); outline-offset: 2px; }
 #f-music:checked ~ .feature-panels #p-music { display: block; }
 #f-music:checked ~ .feature-list label[for="f-music"] { color: var(--paper); border-color: var(--ember); background: var(--panel-raised); }
 #f-music:focus-visible ~ .feature-list label[for="f-music"] { outline: 2px solid var(--ember); outline-offset: 2px; }
@@ -201,7 +200,6 @@ p.feature-hint { font-size: var(--fs-13); opacity: .8; }
 #f-communities:checked ~ .feature-panels #p-communities { display: block; }
 #f-communities:checked ~ .feature-list label[for="f-communities"] { color: var(--paper); border-color: var(--ember); background: var(--panel-raised); }
 #f-communities:focus-visible ~ .feature-list label[for="f-communities"] { outline: 2px solid var(--ember); outline-offset: 2px; }
-.feature-radio:checked ~ .feature-panels .feature-hint { display: none; }
 
 /* ============================================================
    Tables: mono tabular numbers, long text wrapping

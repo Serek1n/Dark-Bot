@@ -1,4 +1,4 @@
-// Features taken from Lacuna's documentation: templates (replacers), interactive messages, reaction roles v2, voice roles,
+// Features taken from Lacuna's documentation: templates (replacers), voice roles,
 // temporary roles, reports v2, durations.
 process.env.DATABASE_PATH = './data/test_lacuna.sqlite';
 const fs = require('fs'); const path = require('path'); const assert = require('assert');
@@ -61,39 +61,6 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     assert.strictEqual(parseDuration('abc'), null);
   });
 
-  const im = require('../bot/modules/interactive');
-  await test('interactive: toggle, add, remove and "one at a time"; the list sets exactly the chosen roles', async () => {
-    const rec = (o) => ({ kind: 'buttons', mode: 'toggle', exclusive: false, items: JSON.stringify([{ roleIds: [R1] }, { roleIds: [R2] }]), ...o });
-    const has = (ids) => (id) => ids.includes(id);
-    assert.deepStrictEqual(im.computeChanges(rec(), [0], has([])), { add: [R1], remove: [] });
-    assert.deepStrictEqual(im.computeChanges(rec(), [0], has([R1])), { add: [], remove: [R1] });
-    assert.deepStrictEqual(im.computeChanges(rec({ mode: 'add' }), [0], has([R1])), { add: [], remove: [] });
-    assert.deepStrictEqual(im.computeChanges(rec({ mode: 'remove' }), [1], has([R2])), { add: [], remove: [R2] });
-    assert.deepStrictEqual(im.computeChanges(rec({ exclusive: true }), [1], has([R1])), { add: [R2], remove: [R1] });
-    assert.deepStrictEqual(im.computeChanges(rec({ kind: 'select' }), [1], has([R1])), { add: [R2], remove: [R1] });
-  });
-
-  await test('interactive: buttons in rows of 5, list with min 0 / max 1 when exclusive, custom emoji parsed', async () => {
-    const items = Array.from({ length: 7 }, (_, i) => ({ label: 'b' + i, roleIds: [R1], style: 'success', emoji: i === 0 ? '<:fire:123456789012345678>' : '' }));
-    const p = im.payloadFor({ id: 9, kind: 'buttons', content: 'x', items: JSON.stringify(items) });
-    assert(p.components.length === 2 && p.components[0].toJSON().components.length === 5 && p.components[0].toJSON().components[0].custom_id === 'im:9:0');
-    assert.strictEqual(p.components[0].toJSON().components[0].emoji.id, '123456789012345678');
-    const l = im.payloadFor({ id: 9, kind: 'select', exclusive: true, content: 'x', items: JSON.stringify(items.slice(0, 3)) }).components[0].toJSON().components[0];
-    assert(l.min_values === 0 && l.max_values === 1 && l.options.length === 3);
-  });
-
-  await test('interactive: pressing a button changes the roles of the one who pressed', async () => {
-    const r = await db.InteractiveMessage.create({ guildId: G, channelId: CH, content: 'x', kind: 'buttons', mode: 'toggle', items: JSON.stringify([{ roleIds: [R1] }]) });
-    const roles = new Set(); const replies = [];
-    const member = { roles: { cache: { has: (id) => roles.has(id) }, add: async (id) => roles.add(id), remove: async (id) => roles.delete(id) } };
-    const guild = { roles: { cache: new Map([[R1, { id: R1, editable: true, managed: false }]]) }, members: { fetch: async () => member } };
-    const i = { customId: `im:${r.id}:0`, guildId: G, guild, member, user: { id: 'U' }, deferReply: async () => { i.deferred = true; }, editReply: async (p) => replies.push(p), reply: async (p) => replies.push(p) };
-    await im.handleInteractive(i);
-    assert(roles.has(R1) && replies[0].content.includes('Выданы'));
-    await im.handleInteractive({ ...i, deferred: false });
-    assert(!roles.has(R1), 'second press takes it away');
-  });
-
   const express = require('express');
   const app = express(); app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views'));
   app.use(express.urlencoded({ extended: true })); app.use(require('./ownerGuild').asOwner);
@@ -101,41 +68,14 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
   const server = app.listen(0); const base = `http://127.0.0.1:${server.address().port}/dashboard/${G}`;
   const post = (p, body) => fetch(base + p, { method: 'POST', body: new URLSearchParams(body), redirect: 'manual' }).then((r) => r.headers.get('location') || String(r.status));
 
-  await test('panel: an interactive message is published with its buttons; bad input refused; delete removes it in Discord too', async () => {
-    const body = new URLSearchParams({ channelId: CH, content: 'Выберите цвет', kind: 'buttons', mode: 'toggle', exclusive: 'on' });
-    for (const [l, r] of [['Красный', R1], ['Синий', R2], ['', '']]) { body.append('label', l); body.append('role', r); body.append('emoji', ''); body.append('style', 'primary'); body.append('description', ''); }
-    const loc = await fetch(base + '/interactive', { method: 'POST', body, redirect: 'manual' }).then((r) => r.headers.get('location'));
-    assert(loc.includes('saved'), loc);
-    const sent = posted.find(([u]) => u === `/channels/${CH}/messages`); assert(sent && sent[1].components[0].components.length === 2, 'two buttons, the empty row skipped');
-    const rec = await db.InteractiveMessage.findOne({ where: { guildId: G, messageId: 'MSG' + posted.length } }); assert(rec && rec.exclusive === true);
-    assert((await post('/interactive', { channelId: '899999999999999999', content: 'x', role: R1 })).includes('badchannel'));
-    assert((await post('/interactive', { channelId: CH, content: '', role: R1 })).includes('invalid'));
-    const page = await (await fetch(base + '/interactive')).text(); assert(page.includes('Выберите цвет') && page.includes('Опубликовать'));
-    assert((await post(`/interactive/${rec.id}/delete`, {})).includes('deleted') && deleted.some((u) => u.includes(rec.messageId)) && !(await db.InteractiveMessage.findByPk(rec.id)));
+  await test('panel: the removed role pages (reaction roles, buttons and menus) are gone', async () => {
+    for (const p of ['/reaction-roles', '/interactive']) assert.strictEqual((await fetch(base + p, { redirect: 'manual' })).status, 404, p);
+    assert(!db.ReactionRole && !db.InteractiveMessage, 'no models left');
   });
 
   await test('panel: template preview fills values for the person editing', async () => {
     const r = await fetch(base + '/replacers/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: '{user}, {- UPPER(ok) -} {- NUMDECL(3; день|дня|дней) -}' }) }).then((x) => x.json());
     assert(r.ok && r.text.endsWith('OK дня') && r.text.startsWith('@'), r.text);
-  });
-
-  await test('reaction roles v2: several roles, "one per message" and "reverse" modes', async () => {
-    const rr = require('../bot/modules/reactionRoles');
-    await db.ReactionRole.create({ guildId: G, channelId: CH, messageId: 'M1', emoji: '🔴', roleId: R1, extraRoleIds: JSON.stringify([R3]), mode: 'single' });
-    await db.ReactionRole.create({ guildId: G, channelId: CH, messageId: 'M1', emoji: '🔵', roleId: R2, mode: 'single' });
-    await db.ReactionRole.create({ guildId: G, channelId: CH, messageId: 'M2', emoji: '🔕', roleId: R2, mode: 'reverse' });
-    const roles = new Set([R2]); const removedReactions = [];
-    const member = { roles: { cache: { has: (id) => roles.has(id) }, add: async (r) => roles.add(r.id), remove: async (r) => roles.delete(r.id) } };
-    const roleObj = (id) => ({ id, editable: true, managed: false });
-    const guild = { roles: { cache: new Map([[R1, roleObj(R1)], [R2, roleObj(R2)], [R3, roleObj(R3)]]) }, members: { fetch: async () => member } };
-    const message = (id) => ({ id, channelId: CH, guild, client: { rest: { delete: async (route) => { if (route.includes('/reactions/')) removedReactions.push(route.split('/').pop()); } } } });
-    await rr.handleReactionRole({ message: message('M1'), emoji: { name: '🔴', id: null } }, { id: 'U' }, true);
-    assert(roles.has(R1) && roles.has(R3) && !roles.has(R2), [...roles].join());
-    assert.deepStrictEqual(removedReactions, ['U'], 'the other reaction was taken off');
-    await rr.handleReactionRole({ message: message('M2'), emoji: { name: '🔕', id: null } }, { id: 'U' }, false);
-    assert(roles.has(R2), 'reverse: removing the reaction gives the role back');
-    await rr.handleReactionRole({ message: message('M2'), emoji: { name: '🔕', id: null } }, { id: 'U' }, true);
-    assert(!roles.has(R2), 'reverse: the reaction takes it');
   });
 
   await test('voice roles: the role is held only while in voice (a given channel or any), never in AFK', async () => {

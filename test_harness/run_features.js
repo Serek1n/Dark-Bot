@@ -49,7 +49,7 @@ const express = require('express');
     assert((await run('mod')).ran && (await run('help')).ran, 'mod and help are never blocked');
     await setFlags({ musicEnabled: true, economyEnabled: true });
   });
-  await test('custom commands, welcome, reaction roles, temp rooms and alerts stay silent when off', async () => {
+  await test('custom commands, welcome, temp rooms and alerts stay silent when off; old role panel buttons answer', async () => {
     await db.CustomCommand.create({ guildId: G, trigger: 'hi', response: 'hello', createdBy: 'x' });
     const sent = [];
     const msg = { guild: { id: G, channels: { fetch: async () => null } }, author: { id: 'u', bot: false }, member: null, content: '!hi', channel: { send: async (x) => { sent.push(x); return {}; } }, client: { user: { id: 'b' } } };
@@ -64,11 +64,10 @@ const express = require('express');
     await setFlags({ welcomeEnabled: true });
     await require('../bot/events/guildMemberAdd').execute(member); assert(roles.length === 1 && welcome.length === 1, 'welcome did not run when on');
 
-    await db.ReactionRole.create({ guildId: G, channelId: 'c', messageId: 'M1', emoji: '👍', roleId: 'RR' });
-    const added = [];
-    const reaction = { partial: false, emoji: { id: null, name: '👍' }, message: { id: 'M1', guild: { id: G, members: { fetch: async () => ({ roles: { add: async (r) => added.push(r), remove: async () => {} } }) }, roles: { cache: new Map([['RR', { id: 'RR' }]]) } } } };
-    await setFlags({ reactionRolesEnabled: false }); await require('../bot/events/messageReactionAdd').execute(reaction, { id: 'u', bot: false }); assert(!added.length, 'reaction role ran while off');
-    await setFlags({ reactionRolesEnabled: true }); await require('../bot/events/messageReactionAdd').execute(reaction, { id: 'u', bot: false }); assert(added.length === 1, 'reaction role did not run when on');
+    // the removed role panels: an old button answers that it no longer works, quietly to the one who pressed it
+    const answers = [];
+    await require('../bot/events/interactionCreate').execute({ customId: 'im:5:0', guildId: G, user: { id: 'u' }, isChatInputCommand: () => false, isButton: () => true, isStringSelectMenu: () => false, isModalSubmit: () => false, isAutocomplete: () => false, isUserContextMenuCommand: () => false, isMessageContextMenuCommand: () => false, isContextMenuCommand: () => false, isAnySelectMenu: () => false, isMessageComponent: () => true, isRepliable: () => true, reply: async (x) => { answers.push(x); } });
+    assert(answers.length === 1 && answers[0].flags && /больше не работает/.test(JSON.stringify(answers[0].embeds)), 'an old role panel button gets a clear answer');
   });
   await test('the modules page lists every module with a switch; a switch saves at once, with the modules that need it', async () => {
     const app = express(); app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views')); app.use(express.urlencoded({ extended: true }));
@@ -101,13 +100,14 @@ const express = require('express');
     await sw('logs', { on: '1' });
     assert(await serverLog.getConfig(G), 'logs back on');
     // parts of a module: «Жалобы» inside «Жалобы и тикеты», «Голосовые роли» inside «Временные голосовые», «Магазин» inside
-    // «Экономика», «Интерактивные сообщения» inside «Роли по реакциям и кнопкам» — their own switches, no cards of their own
+    // «Экономика» — their own switches, no cards of their own
     const M = require('../web/modules');
     const st = M.moduleState(await db.GuildSettings.findOne({ where: { guildId: G } }));
     const cards = st.groups.flatMap((g) => g.modules.map((m) => m.key));
-    for (const k of ['report', 'voiceRoles', 'shop', 'interactive']) assert(!cards.includes(k), 'a part got a card: ' + k);
+    for (const k of ['report', 'voiceRoles', 'shop']) assert(!cards.includes(k), 'a part got a card: ' + k);
     const partsOf = (k) => st.list.find((m) => m.key === k).parts.map((x) => x.key).join();
-    assert(partsOf('tickets') === 'report' && partsOf('tempVoice') === 'voiceRoles' && partsOf('economy') === 'shop' && partsOf('reactionRoles') === 'interactive', 'parts');
+    assert(partsOf('tickets') === 'report' && partsOf('tempVoice') === 'voiceRoles' && partsOf('economy') === 'shop', 'parts');
+    assert(!st.list.some((m) => m.key === 'reactionRoles' || m.key === 'interactive'), 'the removed role module is gone from the list');
     r = await (await sw('report', { on: '0' })).json();
     assert(r.ok && !(await db.GuildSettings.findOne({ where: { guildId: G } })).reportEnabled, 'the reports switch still works');
     await sw('report', { on: '1' });

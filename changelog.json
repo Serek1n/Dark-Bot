@@ -1,5 +1,32 @@
 [
  {
+  "bot": "3.72.0",
+  "panel": "3.100.0",
+  "date": "2026-12-15",
+  "botChanges": [
+   "Модуль «Роли по реакциям и кнопкам» удалён вместе с его данными.",
+   "Кнопки старых панелей ролей отвечают, что панель больше не работает."
+  ],
+  "panelChanges": [
+   "Новая главная страница: для кого бот, как начать, возможности и каталог.",
+   "На главной — блок доверия, частые вопросы, тарифы и контакты поддержки.",
+   "Плавные анимации главной; при «уменьшить движение» в системе всё неподвижно.",
+   "Страницы «Роли по реакциям» и «Кнопки и списки» убраны из меню и поиска."
+  ],
+  "en": {
+   "botChanges": [
+    "The «Reaction and button roles» module is removed together with its data.",
+    "Buttons of old role panels answer that the panel no longer works."
+   ],
+   "panelChanges": [
+    "A new home page: who the bot is for, how to start, features and the catalog.",
+    "The home page has a trust block, questions, prices and support contacts.",
+    "Smooth motion on the home page; with «reduce motion» in the system nothing moves.",
+    "The «Reaction roles» and «Buttons and menus» pages are gone from the menu and search."
+   ]
+  }
+ },
+ {
   "bot": "3.71.0",
   "panel": "3.99.0",
   "date": "2026-12-15",

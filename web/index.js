@@ -30,7 +30,7 @@ const fs = require('fs');
 function assetVersion() {
   let newest = 0;
   try { newest = require('./styles').stylesheet().mtimeMs; } catch (_) { /* no parts: ignore */ }
-  for (const f of ['css/fonts.css', 'js/theme.js', 'js/ui-select.js', 'js/ui-nav.js', 'js/ui-modal.js', 'js/ui-forms.js', 'js/ui-tables.js', 'js/panel.js', 'js/messages.js', 'js/public-top.js', 'js/interactive.js']) {
+  for (const f of ['css/fonts.css', 'js/theme.js', 'js/ui-select.js', 'js/ui-nav.js', 'js/ui-modal.js', 'js/ui-forms.js', 'js/ui-tables.js', 'js/panel.js', 'js/messages.js', 'js/public-top.js', 'js/home.js']) {
     try {
       newest = Math.max(newest, fs.statSync(path.join(__dirname, 'public', f)).mtimeMs);
     } catch (_) { /* missing file: ignore */ }
@@ -166,7 +166,12 @@ app.get('/', async (req, res) => {
   // Real numbers only, straight from the running bot: nothing is shown while it is offline or still small.
   const bot = require('./botBridge').getClient?.(); let trust = null;
   try { if (bot) { const guilds = [...bot.guilds.cache.values()]; const members = guilds.reduce((n, g) => n + (Number(g.memberCount) || 0), 0); if (guilds.length >= 5) trust = { servers: guilds.length, members }; } } catch { trust = null; }
-  res.render('login', { trust, offer: plat ? { C: cm, plat, tariffs: Object.values(tariffs).filter((t) => t.on), sp, R: rub, contact: process.env.CONTACT_INFO || '' } : null });
+  // the rest of the page is real data too: the bot's own invite link, the number of modules, the catalog's categories
+  const invite = process.env.DISCORD_CLIENT_ID ? require('../bot/utils/invite').inviteUrl(process.env.DISCORD_CLIENT_ID) : null;
+  const modules = require('./modules').moduleState(null).total;
+  const cats = cm.CATEGORIES.filter(([k]) => k !== 'other').map(([key, label]) => ({ key, label, hue: cm.hue(key), icon: cm.icon(key, 18) }));
+  res.render('login', { trust, invite, modules, cats, contacts: require('./utils/support').contacts(),
+    offer: plat ? { C: cm, plat, tariffs: Object.values(tariffs).filter((t) => t.on), sp, R: rub, contact: process.env.CONTACT_INFO || '' } : null });
 });
 // For search engines: what may be crawled, the public pages, and the logo of the site (Google's «site name» card)
 const PUBLIC_PAGES = ['/', '/communities', '/communities/promote', '/designs', '/terms', '/privacy', '/terms/bot', '/privacy/bot', '/support', '/support-pack'];

@@ -2,7 +2,7 @@ const express = require('express');
 const { Op } = require('sequelize');
 const { ensureGuildAccess } = require('../../middleware/ensureGuildAccess');
 const { getBotGuilds, getGuild, getUsers } = require('../../discordApi');
-const { GuildSettings, MemberProfile, Warning, ModLog, CustomCommand, ReactionRole, Alert } = require('../../../db');
+const { GuildSettings, MemberProfile, Warning, ModLog, CustomCommand, Alert } = require('../../../db');
 const { refreshUserGuilds } = require('../../utils/userGuilds');
 const { inviteUrl } = require('../../../bot/utils/invite');
 const { hasManageAccess, getSettings } = require('../../utils/common');
@@ -64,8 +64,8 @@ function botCommandsFor(settings) {
 router.get('/:guildId', ensureGuildAccess, async (req, res) => {
   const [guild, settings] = await Promise.all([getGuild(req.params.guildId), getSettings(req.params.guildId)]);
   const where = { guildId: req.params.guildId };
-  const [memberCount, warningCount, reactionRoleCount, customCommandCount, alertCount, topMembers, recentLogs] = await Promise.all([
-    MemberProfile.count({ where }), Warning.count({ where: { ...where, revokedAt: null } }), ReactionRole.count({ where }), CustomCommand.count({ where }), Alert.count({ where }),
+  const [memberCount, warningCount, customCommandCount, alertCount, topMembers, recentLogs] = await Promise.all([
+    MemberProfile.count({ where }), Warning.count({ where: { ...where, revokedAt: null } }), CustomCommand.count({ where }), Alert.count({ where }),
     MemberProfile.findAll({ where, order: [['xp', 'DESC']], limit: 7 }),
     ModLog.findAll({ where, order: [['createdAt', 'DESC']], limit: 7 })
   ]);
@@ -108,7 +108,6 @@ router.get('/:guildId', ensureGuildAccess, async (req, res) => {
     users,
     memberCount,
     warningCount,
-    reactionRoleCount,
     customCommandCount,
     alertCount,
     active: 'overview'

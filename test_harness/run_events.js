@@ -5,7 +5,7 @@ const {
 } = require('./mock_events');
 
 async function main() {
-  const { init, GuildSettings, ReactionRole, TempVoiceChannel, CustomCommand, Warning } = require('../db');
+  const { init, GuildSettings, TempVoiceChannel, CustomCommand, Warning } = require('../db');
   await init();
 
   const results = [];
@@ -22,7 +22,6 @@ async function main() {
   const guildMemberAdd = require('../bot/events/guildMemberAdd');
   const voiceStateUpdate = require('../bot/events/voiceStateUpdate');
   const reactionAdd = require('../bot/events/messageReactionAdd');
-  const reactionRemove = require('../bot/events/messageReactionRemove');
 
   // ===== messageCreate =====
   await run('messageCreate: DM (no guild) is ignored', async () => {
@@ -145,17 +144,15 @@ async function main() {
     if (movedTo.name !== 'Комната Вася') throw new Error('channel name template was not applied, got: ' + movedTo.name);
   });
 
-  // ===== messageReactionAdd / Remove =====
-  await run('messageReactionAdd: matching reaction grants the role', async () => {
+  // ===== messageReactionAdd (the reaction roles module is removed: a reaction never touches roles) =====
+  await run('messageReactionAdd: a reaction gives no role any more', async () => {
     const guild = makeGuild({ id: 'guild_rr', rolesCache: new Map([['role1', makeRole('role1')]]) });
-    await ReactionRole.create({ guildId: 'guild_rr', channelId: 'c1', messageId: 'msg1', emoji: '😀', roleId: 'role1' });
     let added = null;
     const member = makeMember('u1', guild, { roles: { add: async (r) => { added = r; } } });
     guild._membersById.set('u1', member);
     const reaction = makeReaction({ message: { id: 'msg1', guild }, emoji: { name: '😀', id: null } });
-    const user = makeUser('u1');
-    await reactionAdd.execute(reaction, user);
-    if (!added || added.id !== 'role1') throw new Error('reaction role was not granted');
+    await reactionAdd.execute(reaction, makeUser('u1'));
+    if (added) throw new Error('a reaction gave a role');
   });
 
   await run('messageReactionAdd: bot reactions are ignored', async () => {
@@ -168,17 +165,6 @@ async function main() {
     const guild = makeGuild({ id: 'guild_rr2' });
     const reaction = makeReaction({ message: { id: 'msg_unrelated', guild }, emoji: { name: '🙂', id: null } });
     await reactionAdd.execute(reaction, makeUser('u2'));
-  });
-
-  await run('messageReactionRemove: matching reaction removes the role', async () => {
-    const guild = makeGuild({ id: 'guild_rr3', rolesCache: new Map([['role1', makeRole('role1')]]) });
-    await ReactionRole.create({ guildId: 'guild_rr3', channelId: 'c1', messageId: 'msg2', emoji: '😀', roleId: 'role1' });
-    let removed = null;
-    const member = makeMember('u1', guild, { roles: { remove: async (r) => { removed = r; } } });
-    guild._membersById.set('u1', member);
-    const reaction = makeReaction({ message: { id: 'msg2', guild }, emoji: { name: '😀', id: null } });
-    await reactionRemove.execute(reaction, makeUser('u1'));
-    if (!removed || removed.id !== 'role1') throw new Error('reaction role was not removed');
   });
 
   console.log('\n=== РЕЗУЛЬТАТЫ (события) ===');

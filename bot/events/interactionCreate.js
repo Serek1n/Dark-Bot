@@ -144,8 +144,9 @@ module.exports = {
       return;
     }
 
-    if (require('../modules/interactive').isInteractive(interaction)) {
-      await require('../modules/interactive').handleInteractive(interaction); // answers its own errors
+    // Buttons and menus of the removed role panels ("im:…") still sit in old messages: say so instead of a silent failure.
+    if (typeof interaction.customId === 'string' && interaction.customId.startsWith('im:')) {
+      await interaction.reply({ embeds: [embeds.error('Эта панель больше не работает: модуль ролей по кнопкам удалён.')], flags: MessageFlags.Ephemeral }).catch(() => {});
       return;
     }
 

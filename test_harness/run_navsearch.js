@@ -44,9 +44,9 @@ test('Ctrl+K: every module of the four groups and «Настройки пане�
     assert(l.kw.includes(m.group === 'system' ? M.SYSTEM_GROUP[1] : M.GROUPS.find((g) => g[0] === m.group)[1]), 'the group is a search word: ' + m.key);
     for (const part of m.parts) assert(l.kw.includes(part.title), 'a part is found by its module: ' + part.title);
   }
-  // the words: «магазин» finds Экономика, «тикет» Жалобы и тикеты, «кнопки» Роли по реакциям и кнопкам
+  // the words: «магазин» finds Экономика, «тикет» Жалобы и тикеты; the removed «Роли по реакциям» is not found
   const find = (w) => links.filter((l) => (l.name + ' ' + l.kw).toLowerCase().includes(w)).map((l) => l.name);
-  assert(find('магазин').includes('Экономика') && find('тикет').includes('Жалобы и тикеты') && find('кнопк').includes('Роли по реакциям и кнопкам') && find('язык').includes('Базовые настройки'), 'keywords');
+  assert(find('магазин').includes('Экономика') && find('тикет').includes('Жалобы и тикеты') && !find('реакц').some((n) => /Роли по реакциям/.test(n)) && find('язык').includes('Базовые настройки'), 'keywords');
   const routes = fs.readdirSync(path.join(__dirname, '..', 'web', 'routes', 'dashboard'), { recursive: true }).filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(__dirname, '..', 'web', 'routes', 'dashboard', f), 'utf8')).join('\n');
   for (const l of links) {
     const page = (l.href.match(/^\/dashboard\/\d+\/([\w-]+)/) || [])[1];

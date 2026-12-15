@@ -42,16 +42,15 @@ const web = path.join(__dirname, '..', 'web');
     const where = (k) => st.groups.find((g) => g.modules.some((m) => m.key === k))?.id;
     const expect = { leveling: 'activity', achievements: 'activity', economy: 'activity', giveaways: 'activity', polls: 'activity', fun: 'activity',
       moderation: 'moderation', automod: 'moderation', tickets: 'moderation', appeals: 'moderation', logs: 'moderation',
-      welcome: 'server', reactionRoles: 'server', tempVoice: 'server', serverStats: 'server', customCommands: 'server',
+      welcome: 'server', tempVoice: 'server', serverStats: 'server', customCommands: 'server',
       webhooks: 'tools', alerts: 'tools', events: 'tools', music: 'tools', reminders: 'tools', listing: 'tools' };
     for (const [k, g] of Object.entries(expect)) assert(where(k) === g, `${k} in ${where(k)}, expected ${g}`);
     assert(st.system.modules.map((m) => m.key).join() === 'appearance,access,core', 'system: ' + st.system.modules.map((m) => m.key));
     assert(st.groups.every((g) => g.modules.length >= 2), 'no group of one module');
     assert(st.total === Object.keys(expect).length, 'counted modules: ' + st.total);
     for (const m of M.MODULES) assert(M.ICONS[m.key], 'icon of ' + m.key);
-    // the shop, the reports and the button messages are tabs of their module, their switch on their tab
-    assert(M.modulesOfPage('shop').map((m) => m.key).join() === 'economy,shop' && M.modulesOfPage('moderation-reports').map((m) => m.key).join() === 'tickets,report'
-      && M.modulesOfPage('interactive').map((m) => m.key).join() === 'reactionRoles,interactive' && M.modulesOfPage('economy').map((m) => m.key).join() === 'economy', 'pages and their switches');
+    // the shop and the reports are tabs of their module, their switch on their tab
+    assert(M.modulesOfPage('shop').map((m) => m.key).join() === 'economy,shop' && M.modulesOfPage('moderation-reports').map((m) => m.key).join() === 'tickets,report' && M.modulesOfPage('economy').map((m) => m.key).join() === 'economy', 'pages and their switches');
     // every page names its grid
     assert(M.layoutOf('leveling') === 'layout-form' && M.layoutOf('leaderboard') === 'layout-wide' && M.layoutOf('webhooks') === 'layout-form', 'layouts');
   });
@@ -104,7 +103,7 @@ const web = path.join(__dirname, '..', 'web');
   await test('every page of the panel still has its entry in the menu', async () => {
     const html = await render('x'); const routes = fs.readdirSync(path.join(web, 'routes/dashboard')).filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(web, 'routes/dashboard', f), 'utf8')).join('\n');
     const M = require('../web/modules');
-    for (const p of ['features', 'leveling', 'economy', 'channel-boosts', 'shop', 'moderation', 'logs', 'automod', 'welcome', 'reaction-roles', 'custom-commands', 'temp-voice', 'alerts', 'webhooks']) {
+    for (const p of ['features', 'leveling', 'economy', 'channel-boosts', 'shop', 'moderation', 'logs', 'automod', 'welcome', 'custom-commands', 'temp-voice', 'alerts', 'webhooks']) {
       const main = M.moduleOfPage(p); // a tab is reached from its module's page
       assert(html.includes(`/dashboard/123456789012345678/${p}"`) || (main && html.includes(`/dashboard/123456789012345678/${main.page}"`)), 'missing in menu: ' + p);
       assert(routes.includes(`'/:guildId/${p}'`), 'route gone: ' + p);
@@ -142,7 +141,8 @@ const web = path.join(__dirname, '..', 'web');
   await test('head loads the theme script before the page is drawn, and the picker pages have a theme button', async () => {
     const head = fs.readFileSync(path.join(web, 'views/partials/head.ejs'), 'utf8');
     assert(/<script src="\/js\/theme\.js[^"]*"><\/script>/.test(head) && !/defer|async/.test(head.match(/<script[^>]*theme\.js[^>]*>/)[0]), 'script in head');
-    for (const f of ['guilds', 'login']) assert(fs.readFileSync(path.join(web, `views/${f}.ejs`), 'utf8').includes('theme-fab'), f);
+    assert(fs.readFileSync(path.join(web, 'views/guilds.ejs'), 'utf8').includes('theme-fab'), 'guilds');
+    assert(fs.readFileSync(path.join(web, 'views/login.ejs'), 'utf8').includes('data-theme-toggle'), 'login: the theme button sits in the header');
   });
 
   const failed = results.filter((r) => !r.ok);

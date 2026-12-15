@@ -12,7 +12,7 @@ const COLUMNS = [
 async function up({ sequelize }) {
   for (const { table, column, ddl } of COLUMNS) {
     const [cols] = await sequelize.query(`PRAGMA table_info(${table});`);
-    if (cols.some((c) => c.name === column)) continue;
+    if (!cols.length || cols.some((c) => c.name === column)) continue; // no table (a removed module) or already there
     await sequelize.query(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl};`).catch((err) => {
       if (!/duplicate column/i.test(String(err.message))) throw err;
     });

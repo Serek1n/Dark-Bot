@@ -177,9 +177,9 @@ const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
     assert(r.delivered && sent.embeds && sent.embeds[0].toJSON().color === 0xff0000 && !sent.content, JSON.stringify(sent));
   });
 
-  await test('giveaways, panels and the welcome take their look; the leave card exists', async () => {
+  await test('giveaways and the welcome take their look; the leave card exists', async () => {
     assert(/targets\.giveaways\.color/.test(read('bot/modules/giveaways.js')), 'giveaways colour');
-    assert(/targets\.panels\.themeColor/.test(read('bot/modules/interactive.js')), 'panels theme colour');
+    assert(!require('../bot/modules/appearance').BY_KEY.has('panels'), 'the removed role panels have no look of their own');
     const add = read('bot/events/guildMemberAdd.js'); const rem = read('bot/events/guildMemberRemove.js');
     assert(/format/.test(add) && /bgImageUrl/.test(add) && /watermark/.test(add), 'welcome uses the format and the picture');
     assert(/leave\.png/.test(rem) && /leave: true/.test(rem), 'leave card');

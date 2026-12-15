@@ -26,7 +26,6 @@ const TARGETS = [
   { key: 'welcome', page: 'community', module: 'welcome', title: 'Приветствие', desc: 'Картинка к сообщению о новом участнике; текст задаётся в «Приветствие и прощание»', card: false, text: true, frame: true, headline: 'ДОБРО ПОЖАЛОВАТЬ', cardLabel: 'Карточка входа', parts: false, formats: { classic: '900 × 300', wide: '1140 × 302', compact: '900 × 170' }, bg: true },
   { key: 'leave', page: 'community', module: 'welcome', title: 'Прощание', desc: 'Картинка к сообщению об ушедшем участнике', card: false, text: true, frame: true, headline: 'ДО ВСТРЕЧИ', cardLabel: 'Карточка прощания', parts: false, formats: { classic: '900 × 300', wide: '1140 × 302', compact: '900 × 170' } },
   { key: 'voicePanel', page: 'community', module: 'tempVoice', title: 'Панель комнаты', desc: 'Сообщение с кнопками управления временной комнатой', card: true, text: true, frame: true, headline: 'Управление комнатой', cardLabel: 'Свои значки', textLabel: 'Подписи разделов', labels: false },
-  { key: 'panels', page: 'community', module: 'interactive', title: 'Интерактивные панели', desc: 'Панели с кнопками ролей и действий', card: false, text: true, frame: true, headline: null, parts: false },
   { key: 'fun', page: 'fun', module: 'fun', title: 'Мини-игры', desc: 'Ответы /dice, /coinflip, /8ball и /rps', card: false, text: true, frame: true, headline: null, cardLabel: 'Картинка результата', textLabel: 'Текст результата' },
   { key: 'musicPanel', page: 'fun', module: 'music', title: 'Музыкальная панель', desc: 'Сообщение «Сейчас играет» с кнопками плеера', card: false, text: true, frame: true, headline: null, parts: false },
   { key: 'polls', page: 'fun', module: 'polls', title: 'Голосования', desc: 'Голосование /vote и его итоги', card: false, text: true, frame: true, headline: null, parts: false },
@@ -35,7 +34,7 @@ const TARGETS = [
 ];
 const BY_KEY = new Map(TARGETS.map((t) => [t.key, t]));
 // the tabs of «Оформление»: page → its kinds of messages
-const PAGES = { palette: [], levels: ['levelUp', 'profile', 'top', 'achievement'], community: ['welcome', 'leave', 'voicePanel', 'panels'], fun: ['fun', 'musicPanel', 'polls', 'giveaways'], mod: ['mod'] };
+const PAGES = { palette: [], levels: ['levelUp', 'profile', 'top', 'achievement'], community: ['welcome', 'leave', 'voicePanel'], fun: ['fun', 'musicPanel', 'polls', 'giveaways'], mod: ['mod'] };
 
 // The shapes of a picture card (for the kinds that have `formats`). «Широкий» follows MEE6's banner: 1140 × 302 with empty
 // space around the plate — 16 px at the top and left (5.3 % of the height, 1.4 % of the width), 31 px at the bottom and
@@ -129,7 +128,6 @@ function read(settings) {
     if (t.key === 'voicePanel') { o.labels = bool(r.labels, false); o.intro = clean(r.intro, 300) || null; }
     if (t.metrics) o.metrics = { voice: bool(r.metrics?.voice, true), coins: bool(r.metrics?.coins, true), crystals: bool(r.metrics?.crystals, true), rank: bool(r.metrics?.rank, true) };
     if (t.key === 'welcome') { o.card = settings && settings.welcomeCard !== undefined && settings.welcomeCard !== null ? Boolean(settings.welcomeCard) : bool(r.card, false); o.bgImageUrl = imageUrl(r.bgImageUrl); }
-    if (t.key === 'panels') o.themeColor = bool(r.themeColor, false);
     if (t.key === 'fun') o.pvpAvatars = bool(r.pvpAvatars, true);
     if (t.key === 'musicPanel') Object.assign(o, { style: MUSIC_STYLES[r.style] ? r.style : 'classic', showQueueCount: int(r.showQueueCount, 0, 10, 4), showRequester: bool(r.showRequester, true), showCover: bool(r.showCover, true), themeColor: bool(r.themeColor, false) });
     if (t.key === 'giveaways') o.color = hexOr(r.color);
@@ -190,7 +188,6 @@ function applyForm(settings, body = {}, keys = null) {
       if (url && !imageUrl(url)) errors.welcome_bgImageUrl = 'Ссылка на картинку должна начинаться с https://';
       o.bgImageUrl = imageUrl(url);
     }
-    if (t.key === 'panels') o.themeColor = on('themeColor');
     if (t.key === 'fun') o.pvpAvatars = on('pvpAvatars');
     if (t.key === 'musicPanel') Object.assign(o, { style: MUSIC_STYLES[p('style')] ? p('style') : 'classic', showQueueCount: int(p('showQueueCount'), 0, 10, 4), showRequester: on('showRequester'), showCover: on('showCover'), themeColor: on('themeColor') });
     if (t.key === 'giveaways') { const c = String(p('color') || '').trim(); if (c && !HEX.test(c)) errors.giveaways_color = 'Цвет в виде #rrggbb'; o.color = hexOr(c); }

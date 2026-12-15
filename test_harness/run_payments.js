@@ -252,18 +252,26 @@ const ejs = require('ejs');
 
   await test('home page: every feature (and «Сообщества») opens a description; no tariffs on the home page itself', async () => {
     const html = await ejs.renderFile(path.join(__dirname, '..', 'web', 'views', 'login.ejs'), { user: null, season: null });
-    for (const k of ['levels', 'mod', 'automod', 'rr', 'music', 'alerts', 'communities']) {
+    for (const k of ['levels', 'mod', 'automod', 'tickets', 'music', 'alerts', 'communities']) {
       assert(html.includes(`id="f-${k}"`) && html.includes(`for="f-${k}"`) && html.includes(`id="p-${k}"`), 'feature ' + k);
     }
     assert(html.includes('href="/communities"') && html.includes('href="/communities/promote"') && !html.includes('₽'), 'communities link, no prices on the home page');
     const css = require('../web/styles').stylesheet().text;
     assert(css.includes('#f-communities:checked ~ .feature-panels #p-communities'), 'the description opens on click');
+    // the home page as the payment provider's checklist asks: who it is for, how to start, trust, questions, contacts
+    for (const t of ['Добавить на сервер', 'Кому и что', 'Как начать', 'Почему Dark можно доверять', 'id="faq"', 'id="contacts"', 'href="/privacy"', 'href="/terms"', 'Platega'])
+      assert(html.includes(t), 'home: ' + t);
+    assert(!/роли по реакциям/i.test(html), 'the removed module is not advertised');
+    assert(!html.includes('серверов с Dark'), 'no made-up numbers without the running bot');
+    const real = await ejs.renderFile(path.join(__dirname, '..', 'web', 'views', 'login.ejs'), { user: null, trust: { servers: 53, members: 2299 }, modules: 21, invite: 'https://discord.com/oauth2/authorize?client_id=1' });
+    assert(real.includes('data-count="53"') && real.includes('data-count="2299"') && real.includes('data-count="21"') && real.includes('href="https://discord.com/oauth2/authorize?client_id=1"'), 'real numbers and the invite');
+    assert(fs.readFileSync(path.join(__dirname, '..', 'web', 'public', 'js', 'home.js'), 'utf8').includes('prefers-reduced-motion'), 'motion respects «reduce motion»');
   });
   await test('home page, before signing in: below the first screen — what is paid, the prices in DARK Coins and in ₽, «Купить», payment answers', async () => {
     const cm = require('../bot/modules/communities');
     const offer = { C: cm, plat: await cm.platform(), tariffs: Object.values(await rub.packages()), sp: await require('../bot/modules/supportPack').settings(), R: rub, contact: '@grzxfttl' };
     const html = await ejs.renderFile(path.join(__dirname, '..', 'web', 'views', 'login.ejs'), { user: null, season: null, offer });
-    const hero = html.indexOf('class="login-page"'); const sec = html.indexOf('id="offer"');
+    const hero = html.indexOf('class="hm-hero"'); const sec = html.indexOf('id="offer"');
     assert(sec > hero && html.includes('href="#offer"'), 'the offer is a section after the first screen, linked from it');
     for (const t of ['бесплатны', 'Поднятие', 'DARK Coins в день', '99 ₽', '>Купить<', 'За что я плачу?', 'Platega', 'href="/support"', 'Войти через Discord и купить', 'Support Pack · месяц', '199 ₽', 'Support Pack · год', 'href="/support-pack?pick=sp_month#buy"', 'не продлевается автоматически']) assert(html.includes(t), 'missing ' + t);
   });
@@ -301,7 +309,7 @@ const ejs = require('ejs');
   });
   await test('documents and support are linked on every page: home (and «Поддержка» on it), wallet, catalog, panel menu', async () => {
     const home = await ejs.renderFile(path.join(__dirname, '..', 'web', 'views', 'login.ejs'), { user: null, season: null });
-    assert(home.includes('href="/support"') && home.includes('class="home-support"') && home.includes('Пользовательское соглашение'), 'home');
+    assert(home.includes('href="/support"') && home.includes('class="home-support"') && home.includes('Пользовательское соглашение') && home.includes('Политика конфиденциальности'), 'home');
     for (const f of ['wallet/index.ejs', 'communities/index.ejs', 'communities/promote.ejs', 'appeals/index.ejs', 'me/index.ejs', 'platform/index.ejs', 'guilds.ejs', 'error.ejs']) {
       assert(fs.readFileSync(path.join(__dirname, '..', 'web', 'views', f), 'utf8').includes('site-footer'), 'footer on ' + f);
     }

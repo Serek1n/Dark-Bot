@@ -1,7 +1,7 @@
 // «Здоровье сервера»: what of the bot's settings cannot work on this server right now, and how to fix it.
 //   · Channels chosen in the settings: still there, and the bot can see and write in them (a forum: open threads; a category of
 //     tickets or rooms: create channels and set their rights; the channel that creates rooms: connect and move members).
-//   · Roles the bot gives (punishments, levels, the shop, voice roles, the autorole, reaction roles): still there, not managed
+//   · Roles the bot gives (punishments, levels, the shop, voice roles, the autorole): still there, not managed
 //     by an integration and below the bot's highest role.
 //   · The server-wide rights the switched-on modules need.
 // Each problem: { key, level: 'bad' | 'warn', area, text, steps, fix, href }. fix is what the bot can do itself (give itself
@@ -43,11 +43,10 @@ const GUILD_PERMS = [
   ['logs', ['ViewAuditLog']],
   ['leveling', ['ManageRoles']],
   ['shop', ['ManageRoles']],
-  ['voiceRoles', ['ManageRoles']],
-  ['reactionRoles', ['ManageRoles', 'AddReactions']]
+  ['voiceRoles', ['ManageRoles']]
 ];
 const AREA = { moderation: 'Наказания', report: 'Жалобы', leveling: 'Уровни', logs: 'Логи', welcome: 'Приветствие', shop: 'Магазин', economy: 'Экономика', achievements: 'Достижения',
-  tickets: 'Обращения', tempVoice: 'Голосовые комнаты', webhooks: 'Вебхуки', automod: 'Автомодерация', voiceRoles: 'Голосовые роли', reactionRoles: 'Роли по реакциям', bot: 'Бот' };
+  tickets: 'Обращения', tempVoice: 'Голосовые комнаты', webhooks: 'Вебхуки', automod: 'Автомодерация', voiceRoles: 'Голосовые роли', bot: 'Бот' };
 
 const has = (perms, name) => { try { return Boolean(perms?.has(P[name])); } catch { return false; } };
 const on = (settings, key) => !key || isEnabled(settings, key);
@@ -69,7 +68,6 @@ async function rolesInUse(guildId, settings) {
   await rows('LevelRole', {}, 'leveling', 'Роль за уровень', 'leveling');
   await rows('ShopItem', { type: 'role' }, 'shop', 'Товар магазина', 'shop');
   await rows('VoiceRole', {}, 'voiceRoles', 'Голосовая роль', 'temp-voice-roles');
-  await rows('ReactionRole', {}, 'reactionRoles', 'Роль по реакции', 'reaction-roles');
   return out;
 }
 

@@ -16,8 +16,6 @@ const ICONS = {
   tickets: '<path d="M3 6.5V5H17V6.5C16 6.5 15.2 7.3 15.2 8.3S16 10 17 10V15H3V10C4 10 4.8 9.3 4.8 8.3S4 6.5 3 6.5Z"/>',
   logs: '<path d="M5 3H12L15.5 6.5V17H5V3Z"/><path d="M12 3V6.5H15.5M7.5 10H13M7.5 13H11"/>',
   welcome: '<path d="M5 17V4.5C5 3.7 5.7 3 6.5 3H12L15 6V17"/><path d="M5 17H15M12 17V3M12 10.2H12.3"/>',
-  reactionRoles: '<circle cx="10" cy="10" r="7.2"/><path d="M7.3 12C7.9 13 8.9 13.6 10 13.6C11.1 13.6 12.1 13 12.7 12"/><path d="M7.5 8H7.51M12.5 8H12.51" stroke-width="2.2"/>',
-  interactive: '<rect x="2.5" y="4" width="15" height="12" rx="2"/><rect x="5" y="10" width="4.5" height="3" rx="1"/><rect x="10.5" y="10" width="4.5" height="3" rx="1"/><path d="M5 7H12"/>',
   tempVoice: '<rect x="7.5" y="2.5" width="5" height="8.5" rx="2.5"/><path d="M4.5 9.5C4.5 12.5 7 14.5 10 14.5C13 14.5 15.5 12.5 15.5 9.5M10 14.5V17.5M7 17.5H13"/>',
   voiceRoles: '<path d="M3 8V12M6.5 5.5V14.5M10 3V17M13.5 5.5V14.5M17 8V12"/>',
   customCommands: '<rect x="2.5" y="4" width="15" height="12" rx="1.5"/><path d="M5.5 8L8 10L5.5 12M10.5 12.5H14.5"/>',

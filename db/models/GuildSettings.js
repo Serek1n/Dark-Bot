@@ -130,7 +130,6 @@ module.exports = (sequelize) => {
       seasonStartedAt: { type: DataTypes.DATE, allowNull: true },
       musicEnabled: { type: DataTypes.BOOLEAN, defaultValue: true },
       welcomeEnabled: { type: DataTypes.BOOLEAN, defaultValue: true },
-      reactionRolesEnabled: { type: DataTypes.BOOLEAN, defaultValue: true },
       customCommandsEnabled: { type: DataTypes.BOOLEAN, defaultValue: true },
       tempVoiceEnabled: { type: DataTypes.BOOLEAN, defaultValue: true },
       alertsEnabled: { type: DataTypes.BOOLEAN, defaultValue: true },
@@ -228,7 +227,6 @@ module.exports = (sequelize) => {
       updatesLastPosted: { type: DataTypes.STRING, allowNull: true },
       // "Доска почёта": messages with enough reactions are copied into this channel.
       starboardEnabled: { type: DataTypes.BOOLEAN, defaultValue: true },
-      interactiveEnabled: { type: DataTypes.BOOLEAN, defaultValue: true },
       moderationEnabled: { type: DataTypes.BOOLEAN, defaultValue: true },
       logsEnabled: { type: DataTypes.BOOLEAN, defaultValue: true },
       voiceRolesEnabled: { type: DataTypes.BOOLEAN, defaultValue: true },

@@ -1,4 +1,4 @@
-// Roles the bot hands out on its own, without a moderator (reaction roles, interactive messages, the shop, voice roles,
+// Roles the bot hands out on its own, without a moderator (the shop, voice roles,
 // level roles, the autorole). Checked at the moment of giving, not only when the panel saved the setting: a role can get
 // new permissions later, and then "click a button — become an admin" must not work.
 const { PermissionFlagsBits: P } = require('discord.js');

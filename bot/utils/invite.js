@@ -5,7 +5,7 @@ const { PermissionFlagsBits: F, PermissionsBitField } = require('discord.js');
 const PERMISSIONS = [
   F.ViewChannel, F.SendMessages, F.EmbedLinks, F.AttachFiles, F.ReadMessageHistory, F.AddReactions, // messages, cards (images), reactions
   F.ManageMessages, // /mod clear, automod
-  F.ManageRoles, // level roles, autorole, reaction roles, shop roles
+  F.ManageRoles, // level roles, autorole, shop roles
   F.ManageChannels, // temporary voice rooms, log forum tags
   F.ManageWebhooks, // log forum webhook
   F.KickMembers, F.BanMembers, F.ModerateMembers, // /mod

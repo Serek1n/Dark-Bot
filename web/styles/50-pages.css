@@ -67,13 +67,6 @@ input:is([type=text], [type=email], [type=number], [type=password], [type=url], 
 .guild-card:hover { transform: translateY(-2px); border-color: var(--ember); }
 .guild-card .name { font-size: var(--fs-16); }
 
-/* Login: the moon is the one memorable thing */
-.moon-glow { position: relative; }
-.moon-glow::before { content: ''; position: absolute; inset: -60px; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--ember) 30%, transparent), color-mix(in srgb, var(--ember) 8%, transparent) 55%, transparent 75%); z-index: -1; }
-.login-page .wordmark .crescent { width: 84px; height: 84px; filter: drop-shadow(0 0 22px color-mix(in srgb, var(--ember) 45%, transparent)); }
-.login-page .wordmark .crescent .moon-disc { fill: var(--ember); } /* the moon follows the theme's accent */
-.login-page h1 { font-size: var(--fs-48); letter-spacing: -0.02em; }
-.login-page .btn { padding: 14px 32px; font-size: var(--fs-15); }
 
 /* Lists of editable items (shop and others): a row that opens, not a bare triangle */
 details.shop-item { border: 1px solid var(--hairline); border-radius: var(--r-12); background: var(--soft); transition: border-color 0.12s ease; }
@@ -152,17 +145,6 @@ tbody tr:hover { background: var(--soft); }
 .tpl-preview { margin-top: 10px; padding: 10px 12px; border-radius: var(--r-8); background: var(--panel); border: 1px dashed var(--hairline); white-space: pre-wrap; font-size: var(--fs-14); }
 .tpl-preview:has(.dcp) { padding: 0; border: 0; background: none; white-space: normal; }
 
-/* ---- Interactive messages form ---- */
-.im-items-title { margin: 18px 0 8px; font-size: var(--fs-14); }
-.im-items { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
-.im-item { display: grid; grid-template-columns: min-content 70px 1fr 1.3fr 130px min-content; gap: 8px; align-items: center; }
-.im-item:has(.im-select-only:not([hidden])) { grid-template-columns: min-content 70px 1fr 1.3fr 1.3fr min-content; }
-.im-item[hidden] { display: none; }
-.im-item.im-drag { opacity: .5; }
-.im-grip { cursor: grab; color: var(--fog-dim); user-select: none; padding: 0 2px; }
-.im-act { display: flex; gap: 4px; }
-.im-item:first-child [data-im="up"], .im-item:last-child [data-im="down"] { visibility: hidden; }
-@media (max-width: 760px) { .im-item, .im-item:has(.im-select-only:not([hidden])) { grid-template-columns: min-content 60px 1fr; } .im-item select, .im-item .fs, .im-item .im-select-only, .im-item .im-act { grid-column: 1 / -1; } .im-act { justify-content: flex-end; } }
 [data-role-only][hidden] { display: none; }
 .btn-row > .btn-danger { padding: 10px 20px; font-size: var(--fs-15); } /* same height as the main button next to it */
 
@@ -195,7 +177,7 @@ tbody tr:hover { background: var(--soft); }
 /* phones: the corner buttons scroll away with the page and the first screen starts under them, so they never cover the logo */
 @media (max-width: 640px) {
   .fab-row { position: absolute; }
-  .login-page, .guild-picker { padding-top: 76px; }
+  .guild-picker { padding-top: 76px; }
   .guild-picker { margin-top: 0; }
 }
 

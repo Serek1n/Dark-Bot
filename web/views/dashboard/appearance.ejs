@@ -13,7 +13,7 @@
    const th = AP.THEMES[look.theme] || AP.THEMES.dark;
    const accent = look.accent || th.accent;
    const moduleOn = (key) => features.isEnabled(settings, key);
-   const MOD_PAGE = { leveling: 'leveling', achievements: 'achievements', fun: 'fun', tempVoice: 'temp-voice', welcome: 'welcome', interactive: 'interactive', music: 'music', polls: 'polls', giveaways: 'giveaways', moderation: 'moderation-settings' };
+   const MOD_PAGE = { leveling: 'leveling', achievements: 'achievements', fun: 'fun', tempVoice: 'temp-voice', welcome: 'welcome', music: 'music', polls: 'polls', giveaways: 'giveaways', moderation: 'moderation-settings' };
    const PREVIEW = { levelUp: ['levelup'], profile: ['profile'], top: ['top'], achievement: ['achievement'], fun: ['dice', 'coin', '8ball', 'rps'], welcome: ['welcome'], leave: ['leave'] };
    const TAB_OF = { levelUp: 'appearance-levels', profile: 'appearance-levels', top: 'appearance-levels', achievement: 'appearance-levels', welcome: 'appearance-community', leave: 'appearance-community', voicePanel: 'appearance-community', fun: 'appearance-fun' };
    const themesJson = JSON.stringify(Object.fromEntries(Object.entries(AP.THEMES).map(([k, t]) => [k, { accent: t.accent, bg: t.bg, panel: t.panel, paper: t.paper, fog: t.fog }])));
@@ -405,14 +405,6 @@
 <% } %>
 <% if (tab === 'appearance-community') { %>
         <% joinCard('welcome'); joinCard('leave'); target('voicePanel'); %>
-          <section class="card look-target" id="look-panels">
-            <% head(AP.BY_KEY.get('panels')); %>
-            <label class="rule">
-              <span class="rule-text"><b>Рамка в цвет темы</b><span>Боковая линия панелей с кнопками ролей — цвета акцента вместо фиолетового.</span></span>
-              <input type="checkbox" name="panels_themeColor" <%= look.targets.panels.themeColor ? 'checked' : '' %> />
-            </label>
-            <p class="hint">Тексты и кнопки панелей — в <a href="<%= base %>/interactive">Роли → Кнопки и списки</a>.</p>
-          </section>
 <% } %>
 <% if (tab === 'appearance-fun') { %>
         <% target('fun'); %>

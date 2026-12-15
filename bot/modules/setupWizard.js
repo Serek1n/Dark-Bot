@@ -37,8 +37,8 @@ const PROFILES = {
   },
   creative: {
     title: 'Творческий', badge: 'appearance', theme: 'violet', automod: 'soft', ladder: 'soft', antiRaid: false, starboard: true,
-    desc: 'Доска лучших работ, роли по реакциям, уровни и достижения, приветствие с карточкой',
-    modules: ['leveling', 'achievements', 'economy', 'reactionRoles', 'polls', 'giveaways', 'welcome', 'automod', 'moderation'],
+    desc: 'Доска лучших работ, уровни и достижения, приветствие с карточкой',
+    modules: ['leveling', 'achievements', 'economy', 'polls', 'giveaways', 'welcome', 'automod', 'moderation'],
     channels: ['modLog', 'welcome', 'starboard']
   },
   clan: {
