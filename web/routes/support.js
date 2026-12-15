@@ -13,6 +13,7 @@ const ads = () => require('../../bot/modules/communityAds');
 const db = () => require('../../db');
 require('../../shared/time'); // fmtDate / fmtNum for the templates
 const limit = rateLimit({ windowMs: 60 * 1000, max: 15, message: 'Слишком много запросов. Подождите минуту.' });
+const checkout = require('../checkout');
 const back = (q) => `/support-pack${q ? `?${q}` : ''}`;
 
 router.get('/', async (req, res) => {
@@ -35,7 +36,8 @@ router.get('/', async (req, res) => {
 
 router.post('/pay', signedIn, limit, async (req, res) => {
   const pkg = String(req.body.pkg || '');
-  if (!sp().isPackage(pkg)) return res.redirect(back('err=' + encodeURIComponent('Такого срока нет.')));
+  if (!sp().isPackage(pkg)) return checkout.wantsJson(req) ? res.status(400).json({ error: req.lang === 'en' ? 'No such term.' : 'Такого срока нет.' }) : res.redirect(back('err=' + encodeURIComponent('Такого срока нет.')));
+  if (checkout.wantsJson(req)) return checkout.payJson(req, res, pkg); // the payment window
   try {
     const { order } = await rub().createPayment(req.user.id, { pkg });
     res.redirect(back(`pay=${order.id}#order`));

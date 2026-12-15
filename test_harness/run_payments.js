@@ -206,6 +206,28 @@ const ejs = require('ejs');
     const html = await (await fetch(root + r.headers.get('location').replace(/#.*/, ''))).text();
     assert(html.includes('Оплата пока недоступна'), 'stub shown');
   });
+  await test('payment window: JSON answers — the email is asked, saved from the window, the stub, the form address', async () => {
+    const N = '400000000000000005';
+    const post = (body) => fetch(`${root}/wallet/pay`, { method: 'POST', body: new URLSearchParams(body), headers: { 'x-user': N, accept: 'application/json' } });
+    let r = await post({ pkg: 's' }); let d = await r.json();
+    assert(r.status === 400 && d.field === 'email' && /почт/.test(d.error), JSON.stringify(d));
+    r = await post({ pkg: 's', email: 'not-an-email' }); d = await r.json();
+    assert(r.status === 400 && d.field === 'email' && !(await rub.emailOf(N)), JSON.stringify(d));
+    r = await post({ pkg: 's', email: 'Window@Mail.ru' }); d = await r.json();
+    assert(r.status === 503 && d.stub === true && /недоступна/.test(d.error) && await rub.emailOf(N) === 'window@mail.ru', JSON.stringify(d));
+    process.env.PLATEGA_MERCHANT_ID = 'merchant-uuid'; process.env.PLATEGA_SECRET = 'secret-key';
+    try {
+      rub._setFetch(async () => ({ ok: true, status: 200, json: async () => ({ transactionId: 'tx-window', status: 'PENDING', redirect: 'https://pay.form.example/?id=tx-window' }) }));
+      r = await post({ pkg: 's', email: 'window@mail.ru' }); d = await r.json();
+      assert(r.status === 200 && d.payUrl === 'https://pay.form.example/?id=tx-window' && d.orderId > 0, JSON.stringify(d));
+      const o = await RubOrder.findByPk(d.orderId);
+      assert(o.userId === N && o.status === 'created' && o.email === 'window@mail.ru', 'the order');
+      r = await post({ pkg: 'custom', amount: '15000' }); d = await r.json();
+      assert(r.status === 400 && /Такого тарифа нет/.test(d.error), JSON.stringify(d));
+    } finally { delete process.env.PLATEGA_MERCHANT_ID; delete process.env.PLATEGA_SECRET; }
+    const html = await (await fetch(`${root}/wallet`, { headers: { 'x-user': N } })).text();
+    assert(html.includes('data-checkout') && html.includes('id="coTpl"') && html.includes('/js/checkout.js') && html.includes('value="window@mail.ru"'), 'the window on the page');
+  });
   await test('wallet: a forged «sum of one\'s own» is refused', async () => {
     process.env.PLATEGA_MERCHANT_ID = 'merchant-uuid'; process.env.PLATEGA_SECRET = 'secret-key';
     const r = await fetch(`${root}/wallet/pay`, { method: 'POST', body: new URLSearchParams({ pkg: 'custom', amount: '15000' }), redirect: 'manual' });

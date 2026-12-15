@@ -109,8 +109,9 @@
         <h3 class="econ-sub"><%= title %></h3>
         <div class="wl-tariffs">
           <% Object.entries(P).filter(([, p]) => Boolean(p.plus) === plus).forEach(([k, p]) => { const price = s[p.key]; const per = Math.round(price / p.months); %>
-            <form method="post" action="/support-pack/pay" class="form-stack wl-tariff<%= pick === k ? ' picked' : '' %>">
+            <form method="post" action="/support-pack/pay" class="form-stack wl-tariff<%= pick === k ? ' picked' : '' %>"<%= me ? ' data-checkout' : '' %>>
               <input type="hidden" name="pkg" value="<%= k %>" />
+              <div hidden><p data-co-src="sub"><%= p.months === 12 ? 'Подписка на 365 дней' : 'Подписка на 30 дней' %></p><p data-co-src="title"><%= p.title %></p><p data-co-src="price"><%= fmt(price) %> ₽</p><p data-co-src="note">Не продлевается сама: деньги списываются только сейчас.</p></div>
               <span class="wl-tariff-name"><%= p.months === 12 ? 'Год' : 'Месяц' %></span>
               <b class="wl-tariff-coins"><%= fmt(price) %> ₽</b>
               <span class="wl-tariff-price muted"><% if (p.months === 12) { %>≈ <%= fmt(per) %> ₽ в месяц<% } else { %>30 дней<% } %></span>
@@ -139,5 +140,6 @@
     </div>
     <%- include('../partials/site-footer') %>
   </main>
+  <% if (me) { %><%- include('../partials/checkout', { buyerEmail, coWho: 'Ваш аккаунт Discord' }) %><% } %>
 </body>
 </html>

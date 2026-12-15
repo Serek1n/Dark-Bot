@@ -62,8 +62,9 @@
       </div>
       <div class="wl-tariffs">
         <% Object.values(rubPackages).filter((p) => p.on).forEach((p) => { %>
-          <form method="post" action="/wallet/pay" class="form-stack wl-tariff<%= pick === p.key ? ' picked' : '' %>">
+          <form method="post" action="/wallet/pay" class="form-stack wl-tariff<%= pick === p.key ? ' picked' : '' %>" data-checkout>
             <input type="hidden" name="pkg" value="<%= p.key %>" />
+            <div hidden><p data-co-src="sub">Пополнение кошелька · тариф «<%= p.title %>»</p><p data-co-src="title"><%= fmt(p.coins) %> DARK Coins</p><p data-co-src="price"><%= fmt(p.rub) %> ₽</p><p data-co-src="note">Монеты придут на кошелёк сразу после оплаты.</p></div>
             <span class="wl-tariff-name"><%= p.title %></span>
             <b class="wl-tariff-coins"><%= fmt(p.coins) %> <small>DARK Coins</small></b>
             <span class="wl-tariff-price"><%= fmt(p.rub) %> ₽</span>
@@ -142,5 +143,6 @@
     </div>
       <%- include('../partials/site-footer') %>
   </main>
+  <%- include('../partials/checkout', { buyerEmail, coWho: 'Ваш кошелёк DARK Coins' }) %>
 </body>
 </html>

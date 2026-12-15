@@ -12,6 +12,7 @@ const rub = () => require('../../bot/modules/rubShop');
 const db = () => require('../../db');
 require('../../shared/time'); // fmtDate / fmtNum for the templates
 const limit = rateLimit({ windowMs: 60 * 1000, max: 15, message: 'Слишком много запросов. Подождите минуту.' });
+const checkout = require('../checkout');
 const back = (q) => `/wallet${q ? `?${q}` : ''}`;
 
 router.get('/', signedIn, async (req, res) => {
@@ -61,6 +62,7 @@ router.post('/buy', signedIn, limit, async (req, res) => {
 // «Оплатить» a tariff or a sum of one's own in rubles (Platega). Without the payment keys: the stub message.
 router.post('/pay', signedIn, limit, async (req, res) => {
   const choice = { pkg: String(req.body.pkg || '') };
+  if (checkout.wantsJson(req)) return checkout.payJson(req, res, choice.pkg); // the payment window
   try {
     const { order } = await rub().createPayment(req.user.id, choice);
     res.redirect(back(`pay=${order.id}#rub`)); // the page shows the link to the form (a form may not redirect to another site)

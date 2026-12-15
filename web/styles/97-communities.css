@@ -738,3 +738,47 @@ html:has(> body > .viewas-bar) { --viewas-h: 40px; scroll-padding-top: var(--vie
 .lab-buttons span { padding: 4px 10px; border-radius: var(--r-6); background: var(--ember-tint); }
 .lab-recent { margin: 0; padding-left: 18px; }
 @media (max-width: 600px) { .lab-steps dl { grid-template-columns: 1fr; } .lab-steps dd { margin-bottom: 4px; } }
+
+/* The payment window of /wallet and /support-pack (partials/checkout.ejs, js/checkout.js): the same layer and backdrop as
+   the confirmation window; on a phone it rises from the bottom edge. */
+.co { position: fixed; inset: 0; z-index: 1100; display: grid; place-items: center; padding: 16px; background: var(--backdrop); opacity: 0; transition: opacity .12s ease; overflow-y: auto; }
+.co.in { opacity: 1; }
+.co-panel { width: 100%; max-width: 440px; padding: 22px 24px 20px; border-radius: var(--r-modal); background: var(--panel); border: 1px solid var(--hairline); box-shadow: 0 24px 60px var(--shadow-pop); transform: translateY(8px) scale(.98); transition: transform .14s ease; }
+.co.in .co-panel { transform: none; }
+.co-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.co-head h2 { margin: 0; font-size: var(--fs-18); }
+.co-x { display: inline-grid; place-items: center; width: 36px; height: 36px; flex: none; padding: 0; border: 0; border-radius: var(--r-10); background: transparent; color: var(--fog); cursor: pointer; }
+.co-x:hover { background: var(--panel-raised); color: var(--paper); }
+.co-sum { display: flex; flex-direction: column; gap: 4px; padding: 16px; border-radius: var(--r-14); background: var(--ember-tint); border: 1px solid var(--ember-tint-strong); }
+.co-kind { color: var(--fog); font-size: var(--fs-13); }
+.co-item { font-size: var(--fs-22); line-height: 1.2; color: var(--paper); overflow-wrap: anywhere; }
+.co-note-line { color: var(--fog); font-size: var(--fs-13); }
+.co-rows { margin: 14px 0 0; display: flex; flex-direction: column; }
+.co-rows > div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--hairline-soft); }
+.co-rows dt { color: var(--fog); font-size: var(--fs-14); flex: none; }
+.co-rows dd { margin: 0; text-align: right; font-size: var(--fs-14); min-width: 0; overflow-wrap: anywhere; }
+.co-rows .co-total { border-bottom: 0; padding-top: 12px; }
+.co-rows .co-total dt { color: var(--paper); font-weight: 600; font-size: var(--fs-15); }
+.co-rows .co-total dd { font-size: var(--fs-20); font-weight: 700; font-family: var(--font-num); }
+.co-form { margin-top: 8px; gap: 14px; }
+.co-field { display: flex; flex-direction: column; gap: 6px; }
+.co-field label { margin: 0; font-weight: 500; }
+.co-field input { width: 100%; }
+.co-field input[aria-invalid="true"] { border-color: var(--danger); }
+.co-err { margin: 0; padding: 10px 12px; border-radius: var(--r-10); background: var(--danger-tint); color: var(--danger); font-size: var(--fs-14); }
+.co-pay { position: relative; width: 100%; justify-content: center; min-height: 48px; font-size: var(--fs-16); }
+.co-pay.is-busy .co-pay-text { visibility: hidden; }
+.co-spin { display: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: co-spin .7s linear infinite; }
+.co-pay.is-busy .co-spin { display: block; position: absolute; left: calc(50% - 9px); top: calc(50% - 9px); }
+.co-spin-lg { display: block; width: 32px; height: 32px; border-width: 3px; color: var(--ember); }
+@keyframes co-spin { to { transform: rotate(360deg); } }
+.co-legal { margin: 0; color: var(--fog); font-size: var(--fs-12); line-height: 1.5; }
+.co-legal a { color: var(--ember); text-decoration: underline; text-underline-offset: 2px; }
+.co-wait:not([hidden]) { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 20px 0 4px; text-align: center; }
+.co-wait-text { margin: 0; font-size: var(--fs-15); }
+.co-go { white-space: normal; }
+@media (max-width: 560px) {
+  .co { align-items: end; padding: 0; }
+  .co-panel { max-width: none; border-radius: var(--r-modal) var(--r-modal) 0 0; border-bottom: 0; padding: 18px 16px calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateY(24px); }
+}
+@media (prefers-reduced-motion: reduce) { .co, .co-panel { transition: none; } .co-spin { animation-duration: 2s; } }

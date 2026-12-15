@@ -1,6 +1,27 @@
 [
  {
   "bot": "3.70.0",
+  "panel": "3.97.0",
+  "date": "2026-12-15",
+  "botChanges": [],
+  "panelChanges": [
+   "Оплата открывается в отдельном окне: тариф, получатель, способ, итог и почта для чека.",
+   "Кнопка «Оплатить» в окне сразу ведёт на защищённую страницу оплаты, без перезагрузки.",
+   "Ошибки оплаты и пустая почта показываются прямо в окне, рядом с полем.",
+   "Окно оплаты удобно с клавиатуры и на телефоне, в обеих темах и на английском."
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "Payment opens in its own window: plan, recipient, method, total and receipt email.",
+    "The window's «Pay» button goes straight to the secure payment page, no reload.",
+    "Payment errors and an empty email show right in the window, next to the field.",
+    "The payment window works from the keyboard and on phones, both themes, in English."
+   ]
+  }
+ },
+ {
+  "bot": "3.70.0",
   "panel": "3.96.0",
   "date": "2026-12-12",
   "botChanges": [],
