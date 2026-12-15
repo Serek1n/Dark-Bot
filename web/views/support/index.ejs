@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><%- include('../partials/head', { title: 'Support Pack' }) %></head>
+<head><%- include('../partials/head', { title: 'Support Pack', seo: { path: '/support-pack', description: 'Support Pack для владельцев Discord-серверов с ботом Dark: больше продвижения в каталоге, тарифы «Партнёр» и «Витрина», SP-теги. Без автопродления.' } }) %></head>
 <body>
   <main class="cm-page">
     <%- include('../partials/page-tools') %>
@@ -33,6 +33,7 @@
         <% } %>
       </div>
     <% } %>
+    <% if (locals.ending) { %><div class="card mod-alert sp-ending" role="status"><p class="m-0"><b>Support Pack заканчивается <%= day(ending.until) %></b> — осталось <%= countOf(ending.days, 'day') %>. Он не продлевается сам: продлите его ниже, чтобы продвижение и функции Support Pack на серверах продолжились.</p></div><% } %>
     <% if (status) { %>
       <div class="card sp-status" data-sp="<%= status.plus ? 'plus' : status.active ? 'active' : (status.alumni ? 'alumni' : 'none') %>">
         <% if (status.active) { %>
@@ -108,13 +109,13 @@
       <% [[false, 'Support Pack'], [true, 'Support Pack+']].forEach(([plus, title]) => { %>
         <h3 class="econ-sub"><%= title %></h3>
         <div class="wl-tariffs">
-          <% Object.entries(P).filter(([, p]) => Boolean(p.plus) === plus).forEach(([k, p]) => { const price = s[p.key]; const per = Math.round(price / p.months); %>
+          <% Object.entries(P).filter(([, p]) => Boolean(p.plus) === plus).forEach(([k, p]) => { const isTrial = k === 'sp_month' && trial; const price = isTrial ? s.rubTrial : s[p.key]; const per = Math.round(price / p.months); %>
             <form method="post" action="/support-pack/pay" class="form-stack wl-tariff<%= pick === k ? ' picked' : '' %>"<%= me ? ' data-checkout' : '' %>>
               <input type="hidden" name="pkg" value="<%= k %>" />
-              <div hidden><p data-co-src="sub"><%= p.months === 12 ? 'Подписка на 365 дней' : 'Подписка на 30 дней' %></p><p data-co-src="title"><%= p.title %></p><p data-co-src="price"><%= fmt(price) %> ₽</p><p data-co-src="note">Не продлевается сама: деньги списываются только сейчас.</p></div>
-              <span class="wl-tariff-name"><%= p.months === 12 ? 'Год' : 'Месяц' %></span>
-              <b class="wl-tariff-coins"><%= fmt(price) %> ₽</b>
-              <span class="wl-tariff-price muted"><% if (p.months === 12) { %>≈ <%= fmt(per) %> ₽ в месяц<% } else { %>30 дней<% } %></span>
+              <div hidden><p data-co-src="sub"><%= p.months === 12 ? 'Подписка на 365 дней' : 'Подписка на 30 дней' %></p><p data-co-src="title"><%= isTrial ? 'Support Pack: первый месяц' : p.title %></p><p data-co-src="price"><%= fmt(price) %> ₽</p><p data-co-src="note"><%= isTrial ? 'Пробный первый месяц — один раз на аккаунт. Не продлевается сама.' : 'Не продлевается сама: деньги списываются только сейчас.' %></p></div>
+              <span class="wl-tariff-name"><%= isTrial ? 'Первый месяц' : (p.months === 12 ? 'Год' : 'Месяц') %></span>
+              <b class="wl-tariff-coins"><%= fmt(price) %> ₽<% if (isTrial) { %> <s class="muted"><%= fmt(s.rubMonth) %> ₽</s><% } %></b>
+              <span class="wl-tariff-price muted"><% if (p.months === 12) { %>≈ <%= fmt(per) %> ₽ в месяц<% } else if (isTrial) { %>30 дней, один раз<% } else { %>30 дней<% } %></span>
               <% if (me) { %><button class="btn" type="submit">Оплатить <%= fmt(price) %> ₽</button><% } else { %><a class="btn" href="/auth/login?next=<%= encodeURIComponent('/support-pack?pick=' + k) %>">Оплатить <%= fmt(price) %> ₽</a><% } %>
             </form>
           <% }) %>
@@ -129,7 +130,7 @@
           <% } %>
         </div>
       <% }) %>
-      <p class="hint mb-0">Месяц Support Pack+ — это и месяц Support Pack. Цена указана полностью, без скрытых комиссий. Подписка <b>не продлевается автоматически</b>: деньги списываются только когда вы сами нажимаете «Оплатить». <% if (s.coinRatio) { %>За DARK Coins можно продлить один месяц на каждые <%= s.coinRatio %> мес., оплаченных рублями. <% } %><%= rubOn ? '' : 'Оплата в рублях ещё подключается — кнопка покажет, когда она заработает. ' %>Вопросы по оплате: <a href="/terms">условия</a>.</p>
+      <p class="hint mb-0"><% if (s.rubTrial > 0 && s.rubTrial < s.rubMonth) { %>Первый месяц Support Pack — <%= fmt(s.rubTrial) %> ₽ для тех, у кого его ещё не было (один раз на аккаунт). <% } %>Месяц Support Pack+ — это и месяц Support Pack. Цена указана полностью, без скрытых комиссий. Подписка <b>не продлевается автоматически</b>: деньги списываются только когда вы сами нажимаете «Оплатить». <% if (s.coinRatio) { %>За DARK Coins можно продлить один месяц на каждые <%= s.coinRatio %> мес., оплаченных рублями. <% } %><%= rubOn ? '' : 'Оплата в рублях ещё подключается — кнопка покажет, когда она заработает. ' %>Вопросы по оплате: <a href="/terms">условия</a>.</p>
       <% if (orders.length) { const RST = { created: 'не оплачен', paid: 'оплачен', canceled: 'отменён', chargeback: 'возврат' }; %>
         <h3 class="econ-sub">Мои оплаты</h3>
         <div class="table-scroll"><table>

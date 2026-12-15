@@ -57,11 +57,15 @@ function icon(name, size = 16) {
 const hue = (k) => CATEGORY_HUE[k] || CATEGORY_HUE.other;
 const PROMOS = {
   bump: { label: 'Поднятие', desc: 'Сообщество поднимается в начало каталога (после закреплённых) на сутки.', perDay: false, def: 50 },
-  pin: { label: 'Закрепление', desc: 'Карточка стоит в самом верху каталога, над всеми остальными.', perDay: true, def: 300 },
-  highlight: { label: 'Выделение', desc: 'Карточка выделена цветной рамкой и значком в каталоге.', perDay: true, def: 100 },
-  featured: { label: 'Рекомендации', desc: 'Сообщество показывается в блоке «Рекомендуем» над каталогом.', perDay: true, def: 200 }
+  pin: { label: 'Закрепление', desc: 'Карточка стоит в самом верху каталога, над всеми остальными.', perDay: true, def: 200 },
+  highlight: { label: 'Выделение', desc: 'Карточка выделена цветной рамкой и значком в каталоге.', perDay: true, def: 60 },
+  featured: { label: 'Рекомендации', desc: 'Сообщество показывается в блоке «Рекомендуем» над каталогом.', perDay: true, def: 120 }
 };
 const DAYS = [1, 3, 7, 14, 30];
+// A longer term is cheaper per day: the discount in % for 7, 14 and 30 days (shorter terms pay the full price).
+const TERM_DISCOUNT = { 7: 10, 14: 20, 30: 30 };
+/** The price of a promotion for `days` days at the day price `perDayPrice` (rounded to whole coins, never below 1). */
+const termPrice = (perDayPrice, days) => Math.max(1, Math.round(perDayPrice * days * (100 - (TERM_DISCOUNT[days] || 0)) / 100));
 const SORTS = { popular: 'Популярные', trending: 'Растущие', rating: 'По оценкам', votes: 'По голосам', members: 'По участникам', new: 'Новые' };
 const SIZES = { s: ['До 100 участников', 0, 99], m: ['100–1 000', 100, 1000], l: ['Больше 1 000', 1001, Infinity] };
 const PER_PAGE = 12;
@@ -268,7 +272,7 @@ async function buy(guildId, buyerId, kind, days, opKey, from = 'me') {
   const row = await Community.findOne({ where: { guildId: String(guildId) } });
   if (!row || row.status !== 'published') throw new CommunityError('Продвигать можно только опубликованное сообщество.');
   const { prices } = await platform();
-  const price = prices[kind] * (p.perDay ? d : 1);
+  const price = p.perDay ? termPrice(prices[kind], d) : prices[kind];
   const key = `promo:${buyerId}:${opKey}`;
   return inTransaction(async (t) => {
     // paid from the buyer's own wallet, or from the server's (filled by the server's rewards)
@@ -767,7 +771,7 @@ async function handleCommunityButton(interaction) {
 const api = module.exports = {
   isCommunityButton, handleCommunityButton, adoptOldPictures,
   verifyInvite,
-  CommunityError, CATEGORIES, CATEGORY, icon, hue, PROMOS, DAYS, SORTS, SIZES, PER_PAGE, BANNER_HOSTS, VOTE_EVERY, REVIEWS_PER_PAGE,
+  CommunityError, CATEGORIES, CATEGORY, icon, hue, PROMOS, DAYS, TERM_DISCOUNT, termPrice, SORTS, SIZES, PER_PAGE, BANNER_HOSTS, VOTE_EVERY, REVIEWS_PER_PAGE,
   rating, liveExtra, similar, favoriteIds, toggleFavorite, mayReview, saveReview, deleteReview, replyReview, reportReview, moderateReview, reviewsOf, notifyReview, forGuild, remindVote,
   flushStats, adultServer, queue, notifyPending, notifyDecision, platform, setPlatform, cleanFields, cleanInvite, save, setVisible, remove, moderate, activePromos, buy, view, click, joinIntent, vote, report, catalog, one, statsOf, iconUrl, accountAge, listOf
 };

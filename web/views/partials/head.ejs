@@ -6,14 +6,14 @@
 <meta name="application-name" content="Dark Bot" />
 <meta name="apple-mobile-web-app-title" content="Dark Bot" />
 <meta property="og:site_name" content="Dark Bot" />
-<% if (locals.seo) { const site = (locals.baseUrl || '').replace(/\/+$/, ''); %><meta name="description" content="<%= seo.description %>" />
+<% if (locals.seo) { const site = (locals.baseUrl || '').replace(/\/+$/, ''); const sp = seo.path || '/'; %><meta name="description" content="<%= seo.description %>" />
 <meta property="og:type" content="website" />
-<meta property="og:title" content="<%= locals.fullTitle || 'Dark Bot' %>" />
+<meta property="og:title" content="<%= locals.fullTitle || (typeof title !== 'undefined' ? title + ' — Dark Bot' : 'Dark Bot') %>" />
 <meta property="og:description" content="<%= seo.description %>" />
-<% if (site) { %><meta property="og:url" content="<%= site %>/" />
-<link rel="canonical" href="<%= site %>/" />
-<% } %><script type="application/ld+json"><%- JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebSite', name: 'Dark Bot', alternateName: ['Dark', 'DarkBot'], url: (site || 'https://darkbot.space') + '/' }).replace(/</g, '\\u003c') %></script>
-<% } %><script src="/js/dcp.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script>
+<% if (site) { %><meta property="og:url" content="<%= site + sp %>" />
+<link rel="canonical" href="<%= site + sp %>" />
+<% } %><% if (sp === '/') { %><script type="application/ld+json"><%- JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebSite', name: 'Dark Bot', alternateName: ['Dark', 'DarkBot'], url: (site || 'https://darkbot.space') + '/' }).replace(/</g, '\\u003c') %></script>
+<% } %><% } %><script src="/js/dcp.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script>
 <%# the panel's scripts, in this order: lists are dressed first (ui-select), then the rest %>
 <script src="/js/ui-select.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script>
 <script src="/js/ui-nav.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script>

@@ -1,5 +1,40 @@
 [
  {
+  "bot": "3.71.0",
+  "panel": "3.98.0",
+  "date": "2026-12-15",
+  "botChanges": [
+   "Бот за 3 дня напоминает в личных сообщениях, что Support Pack скоро закончится.",
+   "Сервер, на который приглашённый друг добавил бота, засчитывается пригласившему."
+  ],
+  "panelChanges": [
+   "Продвижение дешевле: выделение 60, рекомендации 120, закрепление 200 монет в день.",
+   "Скидка за срок продвижения: 7 дней — 10 %, 14 дней — 20 %, 30 дней — 30 %.",
+   "Месяц Support Pack за DARK Coins — 400 монет, Support Pack+ — 800.",
+   "Первый месяц Support Pack — 99 ₽, один раз для тех, у кого его ещё не было.",
+   "В кошельке — ссылка «Пригласите друга»: монеты за его сервер и первую покупку.",
+   "Support Pack за 3 дня до конца показывает напоминание в кошельке и на своей странице.",
+   "Для владельцев платформы: откуда приходят покупатели и где они уходят из оплаты.",
+   "На главной — сколько серверов и участников уже с Dark (реальные данные бота)."
+  ],
+  "en": {
+   "botChanges": [
+    "The bot reminds you by DM 3 days before your Support Pack ends.",
+    "A server where an invited friend added the bot now counts for the inviter."
+   ],
+   "panelChanges": [
+    "Cheaper promotion: highlight 60, featured 120, pin 200 coins per day.",
+    "Term discounts on promotion: 7 days — 10%, 14 days — 20%, 30 days — 30%.",
+    "A month of Support Pack for DARK Coins is 400 coins, Support Pack+ is 800.",
+    "The first month of Support Pack is 99 ₽, once for those who never had it.",
+    "The wallet has an «Invite a friend» link: coins for their server and first purchase.",
+    "Support Pack shows a reminder 3 days before it ends, in the wallet and on its page.",
+    "For platform owners: where buyers come from and where they leave the payment.",
+    "The home page shows how many servers and members already use Dark (real bot data)."
+   ]
+  }
+ },
+ {
   "bot": "3.70.0",
   "panel": "3.97.0",
   "date": "2026-12-15",

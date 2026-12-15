@@ -34,7 +34,10 @@ router.get('/', signedIn, async (req, res) => {
     order = await DarkCoinOrder.findOne({ where: { id: Number(req.query.order) || 0, userId: me, status: 'created' } });
     if (order) orderLink = `https://t.me/${await shop().username().catch(() => null)}?start=${order.token}`;
   }
-  res.render('wallet/index', { buyerEmail, needEmail: req.query.need === 'email', editEmail: req.query.email === 'edit', rubPackages, rubOrders, rubOrder, rubOn: rub().enabled(), R: rub(), pick: String(req.query.pick || ''), paySoon: req.query.pay === 'soon', order, orderLink, title: 'Кошелёк DARK Coins', balance, log, pending, daily, earn, packages, orders, frozen, tg: shop().enabled() && (await shop().status()).ok,
+  const spEnding = require('../../bot/modules/supportPack').endingSoon(await require('../../bot/modules/supportPack').status(me)); // the notice before Support Pack ends
+  const refStats = await require('../../bot/modules/referrals').summary(me);
+  const refLink = `${String(process.env.WEB_BASE_URL || '').replace(/\/+$/, '')}/?ref=${me}`;
+  res.render('wallet/index', { spEnding, refStats, refLink, REF: require('../../bot/modules/referrals').REWARD, buyerEmail, needEmail: req.query.need === 'email', editEmail: req.query.email === 'edit', rubPackages, rubOrders, rubOrder, rubOn: rub().enabled(), R: rub(), pick: String(req.query.pick || ''), paySoon: req.query.pay === 'soon', order, orderLink, title: 'Кошелёк DARK Coins', balance, log, pending, daily, earn, packages, orders, frozen, tg: shop().enabled() && (await shop().status()).ok,
     done: req.query.done || null, got: Number(req.query.got) || 0, error: req.query.err ? String(req.query.err).slice(0, 200) : null });
 });
 
@@ -64,7 +67,7 @@ router.post('/pay', signedIn, limit, async (req, res) => {
   const choice = { pkg: String(req.body.pkg || '') };
   if (checkout.wantsJson(req)) return checkout.payJson(req, res, choice.pkg); // the payment window
   try {
-    const { order } = await rub().createPayment(req.user.id, choice);
+    const { order } = await rub().createPayment(req.user.id, choice, { source: require('../middleware/visitSource').orderSource(req) });
     res.redirect(back(`pay=${order.id}#rub`)); // the page shows the link to the form (a form may not redirect to another site)
   } catch (e) {
     if (!(e instanceof rub().PayError) && !(e instanceof coins().CoinError)) throw e;
@@ -72,6 +75,13 @@ router.post('/pay', signedIn, limit, async (req, res) => {
     if (e.stub) return res.redirect(back(`pay=soon&pick=${encodeURIComponent(choice.pkg)}#rub`));
     res.redirect(back(`err=${encodeURIComponent(e.message)}#rub`));
   }
+});
+
+// The payment window was opened (web/public/js/checkout.js): the first step of the funnel on /platform «Платежи»
+const openLimit = rateLimit({ windowMs: 60 * 1000, max: 30, message: 'Слишком много запросов.' });
+router.post('/checkout-open', signedIn, openLimit, async (req, res) => {
+  await checkout.countOpen(req).catch(() => {});
+  res.status(204).end();
 });
 
 // The buyer's email for purchases (refunds, disputes): typed here when Discord gave none, or to change it

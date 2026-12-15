@@ -129,7 +129,7 @@ function charge(key, amount, { kind, opKey, note, actorId }, t) {
 }
 
 // ---- rewards by the platform's rules ----
-const AUTO_KINDS = ['join', 'vote', 'daily', 'quest', 'top'];
+const AUTO_KINDS = ['join', 'vote', 'daily', 'quest', 'top', 'ref', 'refbuy'];
 /** How many coins the automatic rules gave today (UTC), for the daily emission limit. */
 async function emittedToday() {
   return Number(await db().DarkCoinTx.sum('amount', { where: { kind: { [Op.in]: AUTO_KINDS }, amount: { [Op.gt]: 0 }, createdAt: { [Op.gte]: new Date(`${today()}T00:00:00Z`) } } }) || 0);
@@ -150,11 +150,12 @@ async function reward(key, amount, { kind, opKey, note }) {
 }
 
 /** A reward that waits (verified join, vote). Queued once per opKey. */
-async function queueReward(key, amount, { kind, opKey, note, guildId = null, userId = null }) {
+async function queueReward(key, amount, { kind, opKey, note, guildId = null, userId = null, holdMs = null }) {
   const n = Math.trunc(Number(amount));
   if (!(n > 0) || !isWallet(key)) return null;
   const { holdHours } = await earnSettings();
-  const [row, created] = await db().DarkCoinPending.findOrCreate({ where: { opKey }, defaults: { wallet: String(key), amount: n, kind, note, guildId, userId, payAt: new Date(Date.now() + holdHours * 3600000) } });
+  const wait = Number.isFinite(holdMs) && holdMs >= 0 ? holdMs : holdHours * 3600000; // the referral server reward waits longer
+  const [row, created] = await db().DarkCoinPending.findOrCreate({ where: { opKey }, defaults: { wallet: String(key), amount: n, kind, note, guildId, userId, payAt: new Date(Date.now() + wait) } });
   return created ? row : null;
 }
 
@@ -169,6 +170,7 @@ async function stillValid(p) {
     }
   }
   if (p.kind === 'vote' && p.userId && (await isFrozen(p.userId))) return 'кошелёк заморожен';
+  if (p.kind === 'ref' || p.kind === 'refbuy') return require('./referrals').stillValid(p); // the referral program
   return null;
 }
 
@@ -319,6 +321,8 @@ function startDarkCoinsScheduler() {
     await settlePending();
     for (const c of await db().Community.findAll({ where: { status: 'published' } })) await checkQuests(c);
     await payWeeklyTop();
+    // Support Pack ends soon: one reminder per end date (it never renews by itself)
+    await require('./supportPack').remindEnding(require('../../web/botBridge').getClient?.()).catch((err) => require('../utils/logger').warn(`SP reminders: ${err.message}`));
   }, (err) => require('../utils/logger').warn(`DARK Coins scheduler: ${err.message}`));
   timer = setInterval(tick, 10 * 60 * 1000);
   timer.unref?.();

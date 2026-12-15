@@ -15,6 +15,7 @@
     </div>
     <h1>Dark</h1>
     <p>Бот для Discord с веб-панелью: уровни, модерация, роли по реакциям, музыка, оповещения и каталог сообществ. Всё настраивается на сайте, без команд в чате.</p>
+    <% if (locals.trust) { %><p class="home-trust">Серверов с Dark: <b><%= trust.servers.toLocaleString('ru-RU') %></b><span aria-hidden="true"> · </span>участников на них: <b><%= trust.members.toLocaleString('ru-RU') %></b></p><% } %>
     <div class="features">
       <input type="radio" name="feature" id="f-levels" class="sr-only feature-radio" />
       <input type="radio" name="feature" id="f-mod" class="sr-only feature-radio" />

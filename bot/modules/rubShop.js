@@ -85,8 +85,8 @@ async function setPackages(actorId, values) {
 }
 
 /** What a tariff costs: { packageKey, coins, amount } or a PayError. Only the platform's tariffs are sold (no sum of one's own). */
-async function quote({ pkg }) {
-  const sp = await require('./supportPack').quote(pkg); // Support Pack by the month or the year
+async function quote({ pkg }, userId = null) {
+  const sp = await require('./supportPack').quote(pkg, userId); // Support Pack by the month or the year (the trial month: per person)
   if (sp) return sp;
   const p = (await packages())[pkg];
   if (!p || !p.on) throw new PayError('Такого тарифа нет.');
@@ -110,8 +110,8 @@ async function api(method, path, body) {
  * A new payment for a Discord user. Without the keys: PayError with `stub` (the page says payment is not available yet).
  * Returns { order, url } — url: Platega's payment form, taken from its answer every time (its domain may change).
  */
-async function createPayment(userId, choice) {
-  const q = await quote(choice || {});
+async function createPayment(userId, choice, { source = null } = {}) {
+  const q = await quote(choice || {}, userId);
   if (!(q.amount >= 1 && q.amount <= MAX_RUB)) throw new PayError(`Одна оплата — не больше ${fmtNum(MAX_RUB)} ₽.`); // the provider's limit
   if (!coins().isWallet(userId) || String(userId).startsWith('g')) throw new PayError('Неверный пользователь.');
   // the buyer's contact goes with the order: needed for a refund or a dispute
@@ -122,7 +122,7 @@ async function createPayment(userId, choice) {
   const { RubOrder } = db();
   if ((await RubOrder.count({ where: { userId: String(userId), createdAt: { [Op.gte]: new Date(Date.now() - 3600000) } } })) >= ORDERS_PER_HOUR) throw new PayError('Слишком много заказов за час. Оплатите уже созданный или подождите.');
   if (await coins().isFrozen(userId)) throw new PayError('Кошелёк заморожен администрацией платформы.');
-  const order = await RubOrder.create({ userId: String(userId), packageKey: q.packageKey, coins: q.coins, amount: q.amount, email });
+  const order = await RubOrder.create({ userId: String(userId), packageKey: q.packageKey, coins: q.coins, amount: q.amount, email, source: source ? String(source).slice(0, 48) : null });
   let data;
   try {
     data = await api('POST', '/v2/transaction/process', {
@@ -173,6 +173,7 @@ async function applyStatus(order, { status, amount, currency, transactionId }) {
       return 'mismatch';
     }
     const r = await credit(order, transactionId);
+    if (r.credited) require('./referrals').onPurchase(order).catch((err) => logger.warn(`Referral purchase reward failed: ${err.message}`));
     return r.credited ? 'paid' : 'duplicate';
   }
   if (status === 'CANCELED') {
@@ -236,6 +237,27 @@ async function stats(now = new Date()) {
 }
 
 /**
+ * The payment funnel of the last `days` days by the source of the visit (web/middleware/visitSource.js): how many times the
+ * payment window was opened, how many orders were made, how many were paid and for how much. Rows: { source, opened,
+ * orders, paid, sum }, the best first; totals in `all`. Orders made before the funnel existed have no source ("—").
+ */
+async function funnel(days = 30, now = new Date()) {
+  const { RubOrder, CheckoutOpen, sequelize } = db();
+  const since = new Date(now - days * 86400000);
+  const [opens, orders] = await Promise.all([
+    CheckoutOpen.findAll({ where: { day: { [Op.gte]: since.toISOString().slice(0, 10) } }, attributes: ['source', [sequelize.fn('SUM', sequelize.col('opened')), 'n']], group: ['source'], raw: true }),
+    RubOrder.findAll({ where: { createdAt: { [Op.gte]: since } }, attributes: ['source', 'status', 'amount'], raw: true })
+  ]);
+  const rows = new Map();
+  const row = (k) => { const key = k || '—'; if (!rows.has(key)) rows.set(key, { source: key, opened: 0, orders: 0, paid: 0, sum: 0 }); return rows.get(key); };
+  for (const o of opens) row(o.source).opened += Number(o.n) || 0;
+  for (const o of orders) { const r = row(o.source); r.orders++; if (o.status === 'paid') { r.paid++; r.sum += o.amount; } }
+  const list = [...rows.values()].sort((a, b) => b.sum - a.sum || b.paid - a.paid || b.opened - a.opened);
+  const all = list.reduce((t, r) => ({ opened: t.opened + r.opened, orders: t.orders + r.orders, paid: t.paid + r.paid, sum: t.sum + r.sum }), { opened: 0, orders: 0, paid: 0, sum: 0 });
+  return { days, rows: list, all };
+}
+
+/**
  * Are the shop's keys accepted? Asks Platega about a transaction that cannot exist: «not found» means the keys work,
  * 401 means they do not. Returns { ok, text }.
  */
@@ -258,4 +280,4 @@ async function recheck(orderId) {
   return check(order.id, order.userId);
 }
 
-module.exports = { emailOf, setEmail, rememberDiscordEmail, cleanEmail, stats, ping, recheck, PayError, MAX_RUB, PACKAGE_DEFAULTS, TITLE, enabled, packages, setPackages, quote, createPayment, credit, applyStatus, handleCallback, check, _setFetch: (f) => { fetchImpl = f; } };
+module.exports = { emailOf, setEmail, rememberDiscordEmail, cleanEmail, stats, funnel, ping, recheck, PayError, MAX_RUB, PACKAGE_DEFAULTS, TITLE, enabled, packages, setPackages, quote, createPayment, credit, applyStatus, handleCallback, check, _setFetch: (f) => { fetchImpl = f; } };

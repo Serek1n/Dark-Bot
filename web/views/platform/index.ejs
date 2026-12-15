@@ -8,7 +8,7 @@
     <% const fmt = (n) => fmtNum(Number(n || 0)); const name = (id) => (id ? (users[id] || { name: id }).name : '—');
        const who = (id) => { const k = String(id || ''); return k.startsWith('g') ? (serverNames[k] ? 'Сервер «' + serverNames[k] + '»' : 'Сервер ' + k.slice(1)) : name(id); };
        const when = (d) => fmtDate(d, 'numYear');
-       const KIND = { grant: 'Начисление', revoke: 'Списание', promo: 'Продвижение', daily: 'Ежедневный бонус', vote: 'Голос', join: 'Вход из каталога', quest: 'Задание', top: 'Топ недели', purchase: 'Покупка', refund: 'Возврат', sp: 'Support Pack', sptag: 'Ставка на SP-тег', sptagback: 'Возврат ставки за SP-тег', adbuy: 'Реклама: вход', adhost: 'Обмен рекламой', adrefund: 'Возврат за рекламу', design: 'Покупка дизайна', designsale: 'Продажа дизайна', designplus: 'Дизайн с Support Pack+' };
+       const KIND = { grant: 'Начисление', revoke: 'Списание', promo: 'Продвижение', daily: 'Ежедневный бонус', vote: 'Голос', join: 'Вход из каталога', quest: 'Задание', top: 'Топ недели', purchase: 'Покупка', refund: 'Возврат', sp: 'Support Pack', sptag: 'Ставка на SP-тег', sptagback: 'Возврат ставки за SP-тег', ref: 'Приглашение: сервер', refbuy: 'Приглашение: покупка', adbuy: 'Реклама: вход', adhost: 'Обмен рекламой', adrefund: 'Возврат за рекламу', design: 'Покупка дизайна', designsale: 'Продажа дизайна', designplus: 'Дизайн с Support Pack+' };
        const DONE = { 'paycheck-paid': 'Platega подтвердила оплату — монеты зачислены.', paycheck: 'Статус заказа сверен с Platega.', review: 'Решение по отзыву применено.', coins: 'Операция проведена.', dup: 'Эта операция уже была проведена — повтор ничего не изменил.', settings: 'Настройки сохранены.', pending: 'Решение по начислению принято.', frozen: 'Состояние кошелька изменено.', sp: 'Support Pack продлён.', sptag: 'Решение по SP-тегу сохранено.', moderated: 'Решение сохранено.', report: 'Жалоба закрыта.' };
        const STATE = { published: 'Опубликовано', pending: 'Ждёт проверки', hidden: 'Скрыто', blocked: 'Заблокировано' };
        const openReviews = badReviews.filter((r) => r.status !== 'hidden');
@@ -290,6 +290,29 @@
           <p class="hint pf-note">Тарифы и курс своей суммы — во вкладке <a href="<%= tabUrl('settings') %>#rubpacks">Настройки</a>.</p>
         </div>
       </div>
+      <div class="card" id="funnel">
+        <h2>Откуда приходят покупатели <span class="pf-count"><%= funnel.days %> дней</span></h2>
+        <p class="hint pf-note">Источник — первый переход человека на сайт: метка <code>utm_source</code> в ссылке (например, <code>?utm_source=tg_channel</code>), ссылка-приглашение (ref), другой сайт (site:…) или прямой заход (direct). Хранится только название источника, без данных о человеке.</p>
+        <% if (!funnel.rows.length) { %>
+          <%- include('../partials/empty-state', { text: 'Пока нет данных: окно оплаты ещё не открывали.', compact: true }) %>
+        <% } else { const pct = (a, b) => (b ? Math.round(a * 100 / b) + '%' : '—'); %>
+          <div class="table-scroll"><table class="pf-funnel">
+            <thead><tr><th>Источник</th><th class="num">Открыли окно</th><th class="num">Создали заказ</th><th class="num">Оплатили</th><th class="num">Конверсия</th><th class="num">Сумма</th></tr></thead>
+            <tbody>
+              <% funnel.rows.forEach((r) => { %><tr><td><code><%= r.source %></code></td><td class="num"><%= fmt(r.opened) %></td><td class="num"><%= fmt(r.orders) %></td><td class="num"><%= fmt(r.paid) %></td><td class="num"><%= pct(r.paid, r.opened || r.orders) %></td><td class="num nowrap"><%= fmt(r.sum) %> ₽</td></tr><% }) %>
+              <tr class="pf-funnel-all"><td><b>Всего</b></td><td class="num"><b><%= fmt(funnel.all.opened) %></b></td><td class="num"><b><%= fmt(funnel.all.orders) %></b></td><td class="num"><b><%= fmt(funnel.all.paid) %></b></td><td class="num"><b><%= pct(funnel.all.paid, funnel.all.opened || funnel.all.orders) %></b></td><td class="num nowrap"><b><%= fmt(funnel.all.sum) %> ₽</b></td></tr>
+            </tbody>
+          </table></div>
+          <p class="hint pf-note">Где люди уходят: «Открыли окно» → «Создали заказ» — передумали в окне оплаты (цена, почта); «Создали заказ» → «Оплатили» — ушли со страницы Platega.</p>
+        <% } %>
+        <h3 class="econ-sub">Приглашения друзей</h3>
+        <div class="pf-kpis">
+          <div class="pf-kpi"><span>Пришли по ссылкам</span><b><%= fmt(refTotals.invited) %></b></div>
+          <div class="pf-kpi"><span>Добавили бота</span><b><%= fmt(refTotals.servers) %></b></div>
+          <div class="pf-kpi"><span>Купили</span><b><%= fmt(refTotals.buyers) %></b></div>
+          <div class="pf-kpi"><span>Выплачено пригласившим</span><b><%= fmt(refTotals.paid) %></b><small>DARK Coins</small></div>
+        </div>
+      </div>
       <div class="card">
         <h2>Заказы <span class="pf-count"><%= fmt(payTotal) %></span></h2>
         <div class="pf-pay-bar">
@@ -369,8 +392,8 @@
           </div>
           <div class="card pf-sec" id="sppack">
             <h2>Support Pack</h2>
-            <p class="hint pf-note">Подписка владельца сервера: продвижение до 90%, тарифы «Партнёр» и «Витрина», до шести категорий, SP-теги. Support Pack+ — продвижение до 100%, до десяти категорий, наценка на показы, больше SP-тегов и голос за новые теги. Не продлевается сама. Месяц за DARK Coins — один на каждые N месяцев, оплаченных рублями (0 — без ограничения).</p>
-            <% [['rubMonth', 'Месяц', '₽', 10000, 1], ['rubYear', 'Год', '₽', 10000, 1], ['coinMonth', 'Месяц за DARK Coins', 'монет', 1000000, 1], ['coinRatio', 'Месяцев в рублях на месяц за монеты', 'мес.', 12, 0], ['rubPlusMonth', 'Support Pack+: месяц', '₽', 20000, 1], ['rubPlusYear', 'Support Pack+: год', '₽', 20000, 1], ['coinPlusMonth', 'Support Pack+: месяц за DARK Coins', 'монет', 2000000, 1]].forEach(([k, label, unit, max, min]) => { %>
+            <p class="hint pf-note">Подписка владельца сервера: продвижение до 90%, тарифы «Партнёр» и «Витрина», до шести категорий, SP-теги. Support Pack+ — продвижение до 100%, до десяти категорий, наценка на показы, больше SP-тегов и голос за новые теги. Не продлевается сама. Первый месяц по сниженной цене — один раз на аккаунт, если Support Pack у человека ещё не было. Месяц за DARK Coins — один на каждые N месяцев, оплаченных рублями (0 — без ограничения).</p>
+            <% [['rubTrial', 'Первый месяц для новых (0 — без скидки)', '₽', 10000, 0], ['rubMonth', 'Месяц', '₽', 10000, 1], ['rubYear', 'Год', '₽', 10000, 1], ['coinMonth', 'Месяц за DARK Coins', 'монет', 1000000, 1], ['coinRatio', 'Месяцев в рублях на месяц за монеты', 'мес.', 12, 0], ['rubPlusMonth', 'Support Pack+: месяц', '₽', 20000, 1], ['rubPlusYear', 'Support Pack+: год', '₽', 20000, 1], ['coinPlusMonth', 'Support Pack+: месяц за DARK Coins', 'монет', 2000000, 1]].forEach(([k, label, unit, max, min]) => { %>
               <label class="pf-field" for="sp_<%= k %>"><span><%= label %></span><span class="pf-input"><input id="sp_<%= k %>" type="number" name="sp_<%= k %>" min="<%= min %>" max="<%= max %>" value="<%= spSettings[k] %>" /><em><%= unit %></em></span></label>
             <% }) %>
           </div>

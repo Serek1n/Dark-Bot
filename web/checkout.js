@@ -23,7 +23,7 @@ async function payJson(req, res, pkg) {
         }
       }
     }
-    const { order, url } = await rub().createPayment(req.user.id, { pkg });
+    const { order, url } = await rub().createPayment(req.user.id, { pkg }, { source: require('./middleware/visitSource').orderSource(req) });
     res.json({ orderId: order.id, payUrl: url });
   } catch (e) {
     if (!(e instanceof rub().PayError) && !(e instanceof coins().CoinError)) throw e;
@@ -31,4 +31,11 @@ async function payJson(req, res, pkg) {
   }
 }
 
-module.exports = { wantsJson, payJson };
+/** The payment window was opened: one more in today's counter of the visitor's source (no person is stored). */
+async function countOpen(req) {
+  const source = require('./middleware/visitSource').orderSource(req);
+  const day = new Date().toISOString().slice(0, 10);
+  await require('../db').sequelize.query('INSERT INTO checkout_opens (day, source, opened) VALUES (?, ?, 1) ON CONFLICT (day, source) DO UPDATE SET opened = opened + 1', { replacements: [day, source] });
+}
+
+module.exports = { wantsJson, payJson, countOpen };

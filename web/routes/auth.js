@@ -17,7 +17,12 @@ router.get('/login', (req, res, next) => {
 router.get(
   '/callback',
   passport.authenticate('discord', { failureRedirect: '/', keepSessionInfo: true }),
-  (req, res) => {
+  async (req, res) => {
+    // the referral program: a first sign-in after an invitation link (the cookie of web/middleware/visitSource.js)
+    if (req.visitRef && req.user?.id) {
+      await require('../../bot/modules/referrals').bind(req.user.id, req.visitRef).catch(() => null);
+      res.clearCookie(require('../middleware/visitSource').COOKIE_REF, { path: '/' });
+    }
     const to = safeNext(req.session?.returnTo);
     if (req.session) delete req.session.returnTo;
     res.redirect(to || '/dashboard');

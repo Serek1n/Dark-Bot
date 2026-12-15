@@ -15,7 +15,8 @@ module.exports = (sequelize) => {
       transactionId: { type: DataTypes.STRING(64), allowNull: true, unique: true },
       payUrl: { type: DataTypes.STRING(600), allowNull: true },
       email: { type: DataTypes.STRING(254), allowNull: true }, // the buyer's contact at the moment of the order
-      paidAt: { type: DataTypes.DATE, allowNull: true }
+      paidAt: { type: DataTypes.DATE, allowNull: true },
+      source: { type: DataTypes.STRING(48), allowNull: true } // where the buyer came from (web/middleware/visitSource.js), for the funnel
     },
     { sequelize, modelName: 'RubOrder', tableName: 'rub_orders', indexes: [{ fields: ['userId'] }, { fields: ['status'] }] }
   );

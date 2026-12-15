@@ -14,7 +14,8 @@ module.exports = (sequelize) => {
       rubMonths: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
       coinMonths: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
       grantMonths: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
-      lastSource: { type: DataTypes.STRING(8), allowNull: true } // rub | coins | grant
+      lastSource: { type: DataTypes.STRING(8), allowNull: true }, // rub | coins | grant
+      remindedUntil: { type: DataTypes.DATE, allowNull: true } // the end the owner was reminded of (bot/modules/supportPack.js remindEnding)
     },
     { sequelize, modelName: 'SupportPack', tableName: 'support_packs' }
   );

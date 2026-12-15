@@ -29,6 +29,8 @@
     var busy = false;
 
     document.body.appendChild(root);
+    // the funnel on /platform «Платежи»: the window was opened (a counter only); a failure here never stops paying
+    try { fetch('/wallet/checkout-open', { method: 'POST', credentials: 'same-origin', keepalive: true }).catch(function () {}); } catch (e) { /* old browser */ }
     var restore = window.darkFocus ? window.darkFocus.inertOthers(root) : function () {};
     requestAnimationFrame(function () { root.classList.add('in'); });
     (email.value ? pay : email).focus();

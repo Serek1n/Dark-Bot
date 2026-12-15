@@ -21,8 +21,8 @@ const coins = () => require('./darkCoins');
 
 const MONTH = 30 * 86400000;
 const RETURN_DAYS = 90;
-const DEFAULTS = { rubMonth: 199, rubYear: 1990, coinMonth: 1500, coinRatio: 2, rubPlusMonth: 399, rubPlusYear: 3990, coinPlusMonth: 3000 };
-const LIMITS = { rubMonth: [1, 10000], rubYear: [1, 10000], coinMonth: [1, 1_000_000], coinRatio: [0, 12], rubPlusMonth: [1, 20000], rubPlusYear: [1, 20000], coinPlusMonth: [1, 2_000_000] };
+const DEFAULTS = { rubTrial: 99, rubMonth: 199, rubYear: 1990, coinMonth: 400, coinRatio: 2, rubPlusMonth: 399, rubPlusYear: 3990, coinPlusMonth: 800 };
+const LIMITS = { rubTrial: [0, 10000], rubMonth: [1, 10000], rubYear: [1, 10000], coinMonth: [1, 1_000_000], coinRatio: [0, 12], rubPlusMonth: [1, 20000], rubPlusYear: [1, 20000], coinPlusMonth: [1, 2_000_000] };
 const PACKAGES = {
   sp_month: { months: 1, key: 'rubMonth', title: 'Support Pack на месяц' },
   sp_year: { months: 12, key: 'rubYear', title: 'Support Pack на год' },
@@ -132,14 +132,65 @@ async function grant(actorId, userId, months, { plus = false } = {}) {
 }
 
 /** For rubShop: what an order of Support Pack costs. */
-async function quote(pkg) {
+/**
+ * The trial: the first month of Support Pack at the price rubTrial (0 — no trial), once per account — only for one who never
+ * had Support Pack (no row: neither paid, nor for coins, nor granted) and never paid an order for it.
+ */
+async function trialFor(userId, s = null) {
+  if (!userId) return false;
+  s = s || await settings();
+  if (!(s.rubTrial > 0) || s.rubTrial >= s.rubMonth) return false;
+  const { SupportPack, RubOrder } = db();
+  if (await SupportPack.findOne({ where: { userId: String(userId) } })) return false;
+  return !(await RubOrder.findOne({ where: { userId: String(userId), packageKey: Object.keys(PACKAGES), status: 'paid' } }));
+}
+/** The price of a term for this person: { packageKey, coins: 0, amount, months, title, trial } (null: not a Support Pack term). */
+async function quote(pkg, userId = null) {
   const p = PACKAGES[pkg];
   if (!p) return null;
   const s = await settings();
+  if (pkg === 'sp_month' && await trialFor(userId, s)) return { packageKey: pkg, coins: 0, amount: s.rubTrial, months: 1, title: 'Support Pack на месяц (первый месяц)', trial: true };
   return { packageKey: pkg, coins: 0, amount: s[p.key], months: p.months, title: p.title };
 }
 const isPackage = (key) => Boolean(PACKAGES[key]);
 const monthsOf = (key) => PACKAGES[key]?.months || 0;
 const isPlusPackage = (key) => Boolean(PACKAGES[key]?.plus);
 
-module.exports = { viewAs, SupportError, DEFAULTS, PACKAGES, RETURN_DAYS, MONTH, settings, setSettings, status, isActive, isPlus, tiersOf, extend, buyWithCoins, grant, quote, isPackage, isPlusPackage, monthsOf };
+// ---- the reminder before the end: Support Pack never renews by itself, so its owner is told REMIND_DAYS days before ----
+const REMIND_DAYS = 3;
+/** Ends within REMIND_DAYS days (for the notices of the panel): { days, until } or null. */
+function endingSoon(st, now = new Date()) {
+  if (!st?.active || !st.until) return null;
+  const left = new Date(st.until) - now;
+  if (!(left > 0) || left > REMIND_DAYS * 86400000) return null;
+  return { days: Math.max(1, Math.ceil(left / 86400000)), until: st.until };
+}
+/**
+ * One private message per end date to owners whose Support Pack ends within REMIND_DAYS days (an optional message: not to
+ * those who turned such messages off). Returns how many were reminded. Called by the DARK Coins scheduler.
+ */
+async function remindEnding(client, now = new Date()) {
+  const { SupportPack } = db();
+  const { Op } = require('sequelize');
+  const rows = await SupportPack.findAll({ where: { until: { [Op.gt]: now, [Op.lte]: new Date(now.getTime() + REMIND_DAYS * 86400000) } }, limit: 200 });
+  let n = 0;
+  for (const row of rows) {
+    if (row.remindedUntil && new Date(row.remindedUntil).getTime() === new Date(row.until).getTime()) continue;
+    const [changed] = await SupportPack.update({ remindedUntil: row.until }, { where: { id: row.id, until: row.until } });
+    if (!changed) continue;
+    const user = await client?.users?.fetch(row.userId).catch(() => null);
+    if (!user) continue;
+    const base = (process.env.WEB_BASE_URL || '').replace(/\/+$/, '');
+    const left = Math.max(1, Math.ceil((new Date(row.until) - now) / 86400000));
+    const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+    const components = /^https?:\/\//.test(base) ? [new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Продлить Support Pack').setURL(`${base}/support-pack#buy`))] : [];
+    const sent = await require('./userData').sendOptionalDm(user, {
+      content: `Ваш Support Pack заканчивается через ${require('../../shared/plural').count(left, 'day', 'ru')} — ${require('../../shared/time').fmtDate(row.until, 'num')}. Он не продлевается сам: чтобы продвижение и SP-функции серверов продолжились, продлите его на сайте.`,
+      components
+    });
+    if (sent) n++;
+  }
+  return n;
+}
+
+module.exports = { REMIND_DAYS, endingSoon, remindEnding, viewAs, SupportError, DEFAULTS, PACKAGES, RETURN_DAYS, MONTH, settings, setSettings, status, isActive, isPlus, tiersOf, extend, buyWithCoins, grant, quote, trialFor, isPackage, isPlusPackage, monthsOf };

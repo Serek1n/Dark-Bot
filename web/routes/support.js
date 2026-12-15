@@ -25,9 +25,10 @@ router.get('/', async (req, res) => {
     : [null, 0, null, []];
   const orderId = me ? Number(req.query.paid || req.query.payfail || req.query.pay) || 0 : 0;
   const order = orderId ? await rub().check(orderId, me) : null;
+  const trial = me ? await sp().trialFor(me, s) : false; // the first month at the trial price
   const looks = me ? await require('../../bot/modules/spCosmetics').choicesFor(me) : null; // the profile card frames
   res.render('support/index', {
-    title: 'Support Pack', me, s, status, looks, balance, buyerEmail, orders, order: order && sp().isPackage(order.packageKey) ? order : null,
+    title: 'Support Pack', me, s, trial, status, ending: sp().endingSoon(status), looks, balance, buyerEmail, orders, order: order && sp().isPackage(order.packageKey) ? order : null,
     P: sp().PACKAGES, A: ads(), SPT: require('../../bot/modules/spTags'), rubOn: rub().enabled(), key: coins().newKey(),
     needEmail: req.query.need === 'email', paySoon: req.query.pay === 'soon', pick: String(req.query.pick || ''),
     done: req.query.done || null, error: req.query.err ? String(req.query.err).slice(0, 200) : null
@@ -39,7 +40,7 @@ router.post('/pay', signedIn, limit, async (req, res) => {
   if (!sp().isPackage(pkg)) return checkout.wantsJson(req) ? res.status(400).json({ error: req.lang === 'en' ? 'No such term.' : 'Такого срока нет.' }) : res.redirect(back('err=' + encodeURIComponent('Такого срока нет.')));
   if (checkout.wantsJson(req)) return checkout.payJson(req, res, pkg); // the payment window
   try {
-    const { order } = await rub().createPayment(req.user.id, { pkg });
+    const { order } = await rub().createPayment(req.user.id, { pkg }, { source: require('../middleware/visitSource').orderSource(req) });
     res.redirect(back(`pay=${order.id}#order`));
   } catch (e) {
     if (!(e instanceof rub().PayError) && !(e instanceof coins().CoinError)) throw e;

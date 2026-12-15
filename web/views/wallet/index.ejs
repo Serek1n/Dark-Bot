@@ -10,12 +10,13 @@
     </header>
     <% const fmt = (n) => fmtNum(Number(n || 0));
        const when = (d) => fmtDate(d, 'num');
-       const KIND = { grant: 'Начисление', revoke: 'Списание', promo: 'Продвижение', daily: 'Ежедневный бонус', vote: 'Голос в каталоге', join: 'Вход из каталога', quest: 'Задание', top: 'Топ недели', purchase: 'Покупка', refund: 'Возврат', sp: 'Support Pack', sptag: 'Ставка на SP-тег', sptagback: 'Возврат ставки за SP-тег', adbuy: 'Реклама: вход', adhost: 'Обмен рекламой', adrefund: 'Возврат за рекламу', design: 'Покупка дизайна', designsale: 'Продажа дизайна', designplus: 'Дизайн с Support Pack+' };
+       const KIND = { grant: 'Начисление', revoke: 'Списание', promo: 'Продвижение', daily: 'Ежедневный бонус', vote: 'Голос в каталоге', join: 'Вход из каталога', quest: 'Задание', top: 'Топ недели', purchase: 'Покупка', refund: 'Возврат', sp: 'Support Pack', sptag: 'Ставка на SP-тег', sptagback: 'Возврат ставки за SP-тег', ref: 'Приглашение: сервер', refbuy: 'Приглашение: покупка', adbuy: 'Реклама: вход', adhost: 'Обмен рекламой', adrefund: 'Возврат за рекламу', design: 'Покупка дизайна', designsale: 'Продажа дизайна', designplus: 'Дизайн с Support Pack+' };
        const PST = { pending: 'ожидает', paid: 'зачислено', cancelled: 'отменено', held: 'на проверке' };
        const OST = { created: 'не оплачен', paid: 'оплачен', refunded: 'возвращён' }; %>
     <% if (error) { %><%- include('../partials/flash', { head: 'Не получилось:', text: error, error: true, param: 'err' }) %><% } %>
     <% if (done === 'daily') { %><%- include('../partials/flash', { head: 'Бонус получен:', text: '+' + got + ' DARK Coins.', param: 'done,got' }) %><% } %>
     <% if (done === 'held') { %><%- include('../partials/flash', { text: 'Бонус засчитан и ждёт проверки: сегодня платформа уже выдала много монет. Он придёт после решения администрации.', param: 'done,got' }) %><% } %>
+    <% if (locals.spEnding) { %><div class="card mod-alert" role="status"><p class="m-0"><b>Support Pack заканчивается <%= fmtDate(spEnding.until, 'num') %></b> — осталось <%= countOf(spEnding.days, 'day') %>. Он не продлевается сам. <a href="/support-pack#buy">Продлить</a></p></div><% } %>
     <% if (frozen) { %><div class="card mod-alert"><p class="m-0">Кошелёк заморожен администрацией платформы: награды не начисляются, тратить нельзя.</p></div><% } %>
     <% if (needEmail) { %><%- include('../partials/flash', { error: true, head: 'Нужна почта.', text: 'Укажите адрес для связи по покупке — потом снова нажмите «Оплатить».', param: 'need' }) %><% } %>
     <% if (done === 'email') { %><%- include('../partials/flash', { text: 'Почта сохранена.', param: 'done,email' }) %><% } %>
@@ -95,6 +96,19 @@
           <li>Ивенты и конкурсы платформы.</li>
         </ul>
         <p class="hint m-0">Награды за голоса и входы приходят через <%= earn.holdHours %> ч: так платформа отсеивает накрутку.</p>
+      </div>
+      <div class="card wl-ref" id="invite">
+        <h2>Пригласите друга</h2>
+        <p class="m-0">Отправьте ссылку тому, кто ещё не пользовался Dark. Когда он войдёт по ней и добавит бота на свой сервер от <%= REF.minMembers %> участников, вы получите <b>+<%= fmt(REF.server) %> DARK Coins</b> — через <%= REF.serverHoldDays %> дней, если бот останется на сервере. С его первой покупки — ещё <b><%= REF.buyPercent %>%</b> монетами.</p>
+        <label class="wl-ref-label" for="refLink">Ваша ссылка</label>
+        <span class="wl-ref-row"><input id="refLink" type="text" readonly value="<%= refLink %>" /><button type="button" class="btn btn-secondary" data-copy="<%= refLink %>">Скопировать</button></span>
+        <dl class="wl-ref-stats">
+          <div><dt>Пришли по ссылке</dt><dd><%= fmt(refStats.invited) %></dd></div>
+          <div><dt>Добавили бота</dt><dd><%= fmt(refStats.servers) %></dd></div>
+          <div><dt>Получено</dt><dd><%= fmt(refStats.earned) %></dd></div>
+          <div><dt>Ждёт проверки</dt><dd><%= fmt(refStats.waiting) %></dd></div>
+        </dl>
+        <p class="hint m-0">Не больше <%= REF.perMonth %> наград за серверы в месяц (осталось <%= refStats.leftThisMonth %>). Не засчитываются: свои аккаунты, люди, которые уже пользовались Dark, аккаунты Discord младше <%= REF.minAccountDays %> дней и серверы, где бот уже был.</p>
       </div>
       <% if (tg) { %>
       <div class="card">

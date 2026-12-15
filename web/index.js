@@ -127,6 +127,7 @@ app.use(
 );
 app.use(passport.initialize());
 app.use(passport.session());
+app.use(require('./middleware/visitSource').visitSource); // the first source of the visit and an invitation link (cookies)
 app.use(panelAudit); // after the session: it knows who changed what (and keeps the key settings before and after)
 
 app.use((req, res, next) => {
@@ -162,7 +163,10 @@ app.use(require('./middleware/platformQueue')); // «Платформа DARK» w
 app.get('/', async (req, res) => {
   const cm = require('../bot/modules/communities'); const rub = require('../bot/modules/rubShop');
   const [plat, tariffs, sp] = await Promise.all([cm.platform().catch(() => null), rub.packages().catch(() => ({})), require('../bot/modules/supportPack').settings().catch(() => null)]);
-  res.render('login', { offer: plat ? { C: cm, plat, tariffs: Object.values(tariffs).filter((t) => t.on), sp, R: rub, contact: process.env.CONTACT_INFO || '' } : null });
+  // Real numbers only, straight from the running bot: nothing is shown while it is offline or still small.
+  const bot = require('./botBridge').getClient?.(); let trust = null;
+  try { if (bot) { const guilds = [...bot.guilds.cache.values()]; const members = guilds.reduce((n, g) => n + (Number(g.memberCount) || 0), 0); if (guilds.length >= 5) trust = { servers: guilds.length, members }; } } catch { trust = null; }
+  res.render('login', { trust, offer: plat ? { C: cm, plat, tariffs: Object.values(tariffs).filter((t) => t.on), sp, R: rub, contact: process.env.CONTACT_INFO || '' } : null });
 });
 // For search engines: what may be crawled, the public pages, and the logo of the site (Google's «site name» card)
 const PUBLIC_PAGES = ['/', '/communities', '/communities/promote', '/designs', '/terms', '/privacy', '/terms/bot', '/privacy/bot', '/support', '/support-pack'];

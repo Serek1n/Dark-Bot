@@ -17,6 +17,14 @@ function ownerOnly(req, res, next) {
 }
 const go = (q) => `/platform${q ? `?${q}` : ''}`;
 // the page is split into tabs (?tab=…); after an action the owner lands back on the tab it was made from
+// the referral program on «Платежи»: how many came by invitation links, how many servers and purchases they brought
+async function refOverview() {
+  const { Op } = require('sequelize');
+  const { Referral, DarkCoinPending } = require('../../db');
+  const [invited, servers, buyers, paid] = await Promise.all([Referral.count(), Referral.count({ where: { serverAt: { [Op.ne]: null } } }),
+    Referral.count({ where: { purchaseAt: { [Op.ne]: null } } }), DarkCoinPending.sum('amount', { where: { kind: ['ref', 'refbuy'], status: 'paid' } })]);
+  return { invited, servers, buyers, paid: paid || 0 };
+}
 const TABS = ['queue', 'catalog', 'coins', 'payments', 'settings', 'lab'];
 const tabOf = (v, def) => (TABS.includes(String(v)) ? String(v) : def);
 // an action of the owner that may fail with a readable reason: back to the page with it
@@ -67,7 +75,7 @@ router.get('/', signedIn, ownerOnly, async (req, res) => {
   const PST = ['all', 'paid', 'created', 'canceled', 'chargeback'];
   const pay = { status: PST.includes(String(req.query.ps)) ? String(req.query.ps) : 'all', user: /^\d{15,25}$/.test(String(req.query.pu || '').trim()) ? String(req.query.pu).trim() : '', page: Math.max(0, Math.min(1000, Number(req.query.pp) || 0)) };
   const payWhere = {}; if (pay.status !== 'all') payWhere.status = pay.status; if (pay.user) payWhere.userId = pay.user;
-  const [rubPackages, rubStats, payRows, payTotal] = await Promise.all([rubShop.packages(), rubShop.stats(),
+  const [rubPackages, rubStats, funnel, refTotals, payRows, payTotal] = await Promise.all([rubShop.packages(), rubShop.stats(), rubShop.funnel(30), refOverview(),
     db().RubOrder.findAll({ where: payWhere, order: [['id', 'DESC']], limit: 50, offset: pay.page * 50 }), db().RubOrder.count({ where: payWhere })]);
   Object.assign(users, await getUsers([...new Set(payRows.map((o) => o.userId))].filter((id) => !users[id])).catch(() => ({})));
   // «Скрытые функции»: what is hidden and its state, «Смотреть как», the sandbox and its reports
@@ -76,7 +84,7 @@ router.get('/', signedIn, ownerOnly, async (req, res) => {
     servers: await Community.findAll({ where: { status: 'published' }, attributes: ['id', 'guildId', 'name', 'ownerId'], order: [['name', 'ASC']], limit: 300, raw: true }) } : null;
   const spPending = tab === 'queue' ? await require('../../bot/modules/spTags').pending() : [];
   Object.assign(users, await getUsers([...new Set(designPending.map((d) => d.authorId))].filter((id) => id && !users[id])).catch(() => ({})));
-  res.render('platform/index', { serverNames, spPending, designPending, lab, rubPackages, rubStats, payRows, payTotal, pay, rubOn: rubShop.enabled(), RUB: rubShop, callbackUrl: `${(process.env.WEB_BASE_URL || '').replace(/\/+$/, '')}/pay/platega/callback`, ping: req.query.ping ? { ok: req.query.ping === 'ok', text: String(req.query.pt || '').slice(0, 300) } : null, title: 'Платформа DARK', tab, state, decide, adSettings: await require('../../bot/modules/communityAds').settings(), spSettings: await require('../../bot/modules/supportPack').settings(), spStatus: userId && !userId.startsWith('g') ? await require('../../bot/modules/supportPack').status(userId) : null, badId: Boolean(raw) && !userId, settings, pending, reports, listed, byId, badReviews, reviewReasons, top, log, users, userId, balance: userId ? await coins().balanceOf(userId) : null,
+  res.render('platform/index', { serverNames, spPending, designPending, lab, rubPackages, rubStats, funnel, refTotals, payRows, payTotal, pay, rubOn: rubShop.enabled(), RUB: rubShop, callbackUrl: `${(process.env.WEB_BASE_URL || '').replace(/\/+$/, '')}/pay/platega/callback`, ping: req.query.ping ? { ok: req.query.ping === 'ok', text: String(req.query.pt || '').slice(0, 300) } : null, title: 'Платформа DARK', tab, state, decide, adSettings: await require('../../bot/modules/communityAds').settings(), spSettings: await require('../../bot/modules/supportPack').settings(), spStatus: userId && !userId.startsWith('g') ? await require('../../bot/modules/supportPack').status(userId) : null, badId: Boolean(raw) && !userId, settings, pending, reports, listed, byId, badReviews, reviewReasons, top, log, users, userId, balance: userId ? await coins().balanceOf(userId) : null,
     key: coins().newKey(), C: cm(), earn, EARN: coins().EARN_DEFAULTS, packages, held, orders, emitted, frozen, tg: shop().enabled(), tgStatus: await shop().status(true), done: req.query.done || null, error: req.query.err ? String(req.query.err).slice(0, 200) : null });
 });
 

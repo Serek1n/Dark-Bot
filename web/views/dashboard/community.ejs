@@ -139,7 +139,7 @@
               <small><%= p.desc %></small>
               <div class="cm-price"><b><%= fmt(plat.prices[k]) %></b> <span><%= p.perDay ? 'DARK Coins в день' : 'DARK Coins' %></span></div>
               <% if (active) { %><small class="cm-active"><span>Действует до</span> <%= when(active.endsAt) %></small><% } %>
-              <% if (p.perDay) { %><select name="days" aria-label="Срок"><% C.DAYS.forEach((d) => { %><option value="<%= d %>"><%= d %> дн. — <%= fmt(plat.prices[k] * d) %></option><% }) %></select><% } else { %><div class="cm-once">Разово, на 24 часа</div><% } %>
+              <% if (p.perDay) { %><select name="days" aria-label="Срок"><% C.DAYS.forEach((d) => { %><option value="<%= d %>"><%= d %> дн. — <%= fmt(C.termPrice(plat.prices[k], d)) %><% if (C.TERM_DISCOUNT[d]) { %> (−<%= C.TERM_DISCOUNT[d] %>%)<% } %></option><% }) %></select><% } else { %><div class="cm-once">Разово, на 24 часа</div><% } %>
               <select name="from" aria-label="Чем оплатить"><option value="me">Мой кошелёк</option><option value="server"<%= serverBalance >= plat.prices[k] && balance < plat.prices[k] ? ' selected' : '' %>>Кошелёк сервера</option></select>
               <button class="btn" type="submit"<%- !c || c.status !== 'published' ? ' disabled title="Сначала добавьте сервер в каталог"' : '' %>><%= active && k !== 'bump' ? 'Продлить' : 'Купить' %></button>
             </form>
