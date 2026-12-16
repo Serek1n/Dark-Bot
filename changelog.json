@@ -1,5 +1,29 @@
 [
  {
+  "bot": "4.4.0",
+  "panel": "4.4.0",
+  "codename": "Lagrange",
+  "date": "2026-12-16",
+  "botChanges": [
+   "Возврат платежа: монеты покупки списываются, сколько есть на кошельке.",
+   "Потраченные монеты не взыскиваются, баланс не уходит в минус."
+  ],
+  "panelChanges": [
+   "Кошелёк и журнал платформы: строка «Возврат платежа».",
+   "Условия использования: правило о монетах при возврате платежа."
+  ],
+  "en": {
+   "botChanges": [
+    "Payment returned: the purchase's coins are taken back, as many as the wallet has.",
+    "Spent coins are not claimed, the balance never goes below zero."
+   ],
+   "panelChanges": [
+    "Wallet and platform journal: a «Payment returned» line.",
+    "Terms of use: the rule for coins when a payment is returned."
+   ]
+  }
+ },
+ {
   "bot": "4.3.0",
   "panel": "4.3.0",
   "codename": "Refraction",

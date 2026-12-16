@@ -7400,7 +7400,6 @@
  "За": "For",
  "Против": "Against",
  "ваш тег": "your tag",
- "10 декабря 2026 г.": "December 10, 2026",
  "Частично": "Partly",
  "Пропущено": "Skipped",
  "ответ": "reply",
@@ -8924,5 +8923,9 @@
  "Модель для 18+": "Model for 18+",
  "Модель для символики, жестокости и самоповреждения⟦0⟧⟦1⟧«Обычная» — для всех. «Расширенная» видит мелкие детали лучше и реже ошибается: на 726 обычных картинках она приняла за жестокость 4, обычная — 9 (кадры из игр, грузовик). Зато проверяет в 3 раза дольше. Свои категории и память примеров всегда работают на обычной модели.": "Model for symbols, violence and self-harm⟦0⟧⟦1⟧«Standard» is for everyone. «Extended» sees small details better and errs less: on 726 ordinary pictures it took 4 for violence, the standard one 9 (game screenshots, a truck). It checks 3 times slower, though. Custom categories and the example memory always use the standard model.",
  "Модель для символики, жестокости и самоповреждения": "Model for symbols, violence and self-harm",
- "Расширенные нейросети автомодерации⟦0⟧⟦1⟧Для текста, 18+ и символики с жестокостью — модели точнее, их выбирают в «Автомодерации». Обычные модели и все проверки остаются бесплатными для всех.": "Extended automod neural networks⟦0⟧⟦1⟧For text, 18+, and symbols with violence — more accurate models, chosen in «Automod». The standard models and all checks stay free for everyone."
+ "Расширенные нейросети автомодерации⟦0⟧⟦1⟧Для текста, 18+ и символики с жестокостью — модели точнее, их выбирают в «Автомодерации». Обычные модели и все проверки остаются бесплатными для всех.": "Extended automod neural networks⟦0⟧⟦1⟧For text, 18+, and symbols with violence — more accurate models, chosen in «Automod». The standard models and all checks stay free for everyone.",
+ "Возврат платежа · заказ №{0}": "Payment returned · order #{0}",
+ "Возврат платежа": "Payment returned",
+ "Если деньги за покупку вернули через платёжный сервис или банк, монеты этой покупки списываются с кошелька — столько, сколько на нём есть, но не больше купленного. Уже потраченные монеты не взыскиваются, баланс не уходит в минус. Купленные месяцы Support Pack при возврате тоже снимаются.": "If the money for a purchase was returned through the payment service or the bank, the coins of that purchase are taken from the wallet — as many as it holds, but not more than were bought. Coins already spent are not claimed, and the balance never goes below zero. Support Pack months bought are also removed on a refund.",
+ "16 декабря 2026 г.": "December 16, 2026"
 }

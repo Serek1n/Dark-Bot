@@ -5,7 +5,8 @@
 // 2. Platega creates the payment (POST /v2/transaction/process) and answers with the address of its payment form; the
 //    person goes there (a link: the site's forms may only post to the site itself) and pays by SBP or card.
 // 3. Platega calls back (POST to our URL with X-MerchantId and X-Secret): CONFIRMED credits the coins once — keyed by the
-//    payment id, in one transaction —, CANCELED closes the order. The return page also asks Platega for the status, so a
+//    payment id, in one transaction —, CANCELED closes the order, CHARGEBACKED (the money went back to the buyer) takes
+//    the order's coins back as far as the balance allows (takeBack) or the months of Support Pack. The return page also asks Platega for the status, so a
 //    late callback does not keep the person waiting.
 // Without PLATEGA_MERCHANT_ID and PLATEGA_SECRET the whole path is still shown and clickable, and «Оплатить» answers that
 // payment is not available yet (a stub).
@@ -163,6 +164,23 @@ async function credit(order, transactionId) {
   }).catch((err) => { if (/UNIQUE/i.test(String(err?.message))) return { credited: false, duplicate: true }; throw err; });
 }
 
+/**
+ * The payment returned to the buyer (CHARGEBACKED): the coins of the order are taken back — as many as are on the balance,
+ * not more than were bought; a spent rest is not claimed, the balance never goes below zero (decision DEC-09, COL-01).
+ * Once per order (operation key chargeback:<order>), even from a frozen wallet. Returns how many were taken.
+ */
+async function takeBack(order) {
+  const want = Math.trunc(Number(order.coins) || 0);
+  if (want <= 0) return 0;
+  return db().inTransaction(async (t) => {
+    const w = await db().DarkWallet.findOne({ where: { userId: String(order.userId) }, transaction: t });
+    const n = Math.min(want, Math.max(0, Math.trunc(Number(w?.balance) || 0)));
+    if (n <= 0) return 0;
+    const r = await coins().move(order.userId, -n, { kind: 'chargeback', opKey: `chargeback:${order.id}`, note: `Возврат платежа · заказ №${order.id}`, allowFrozen: true }, t);
+    return r.duplicate ? 0 : n;
+  });
+}
+
 /** Applies a status of a payment (from the callback or from a check). Idempotent. Returns what happened. */
 async function applyStatus(order, { status, amount, currency, transactionId }) {
   if (status === 'CONFIRMED') {
@@ -184,7 +202,11 @@ async function applyStatus(order, { status, amount, currency, transactionId }) {
     const [changed] = await db().RubOrder.update({ status: 'chargeback' }, { where: { id: order.id, status: { [Op.ne]: 'chargeback' } } });
     const sp = require('./supportPack');
     if (changed && order.status === 'paid' && sp.isPackage(order.packageKey)) await sp.extend(order.userId, -sp.monthsOf(order.packageKey), 'rub', null, new Date(), { plus: sp.isPlusPackage(order.packageKey) }).catch(() => {}); // the months paid back are taken back
-    logger.warn(`Platega chargeback for order #${order.id} (user ${order.userId}, ${order.coins} coins): check the wallet`);
+    let taken = 0;
+    if (changed && order.status === 'paid' && !sp.isPackage(order.packageKey)) {
+      taken = await takeBack(order).catch((err) => { logger.warn(`Chargeback of order #${order.id}: coins not taken back: ${err.message}`); return 0; });
+    }
+    logger.warn(`Platega chargeback for order #${order.id} (user ${order.userId}): ${taken} of ${order.coins} DARK Coins taken back`);
     return 'chargeback';
   }
   return 'ignored';
@@ -280,4 +302,4 @@ async function recheck(orderId) {
   return check(order.id, order.userId);
 }
 
-module.exports = { emailOf, setEmail, rememberDiscordEmail, cleanEmail, stats, funnel, ping, recheck, PayError, MAX_RUB, PACKAGE_DEFAULTS, TITLE, enabled, packages, setPackages, quote, createPayment, credit, applyStatus, handleCallback, check, _setFetch: (f) => { fetchImpl = f; } };
+module.exports = { takeBack, emailOf, setEmail, rememberDiscordEmail, cleanEmail, stats, funnel, ping, recheck, PayError, MAX_RUB, PACKAGE_DEFAULTS, TITLE, enabled, packages, setPackages, quote, createPayment, credit, applyStatus, handleCallback, check, _setFetch: (f) => { fetchImpl = f; } };

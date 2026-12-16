@@ -126,6 +126,49 @@ const ejs = require('ejs');
     assert(back.status === 'paid' && calls.some((c) => c.o.method === 'GET' && c.url.endsWith('/transaction/tx-3')), back.status);
     assert(!(await rub.check(o3.id, '300000000000000003')), 'someone else\'s order is not shown');
   });
+  await test('CHARGEBACKED: the coins of the order are taken back once; spent ones are not claimed, never below zero', async () => {
+    const W = '200000000000000077';
+    await rub.setEmail(W, 'buyer77@example.com');
+    const buy = async (tx, pkg) => {
+      answer = { transactionId: tx, status: 'PENDING', url: `https://pay.form.example/?id=${tx}`, expiresIn: '00:15:00' };
+      const { order: o } = await rub.createPayment(W, { pkg });
+      await rub.handleCallback(H(), { id: tx, amount: o.amount, currency: 'RUB', status: 'CONFIRMED', payload: `rub:${o.id}` });
+      return o.reload();
+    };
+    const back = (o, tx) => rub.handleCallback(H(), { id: tx, amount: o.amount, currency: 'RUB', status: 'CHARGEBACKED', payload: `rub:${o.id}` });
+    const a = await buy('tx-cb1', 's');
+    const b = await buy('tx-cb2', 'm');
+    const full = a.coins + b.coins;
+    assert(await coins.balanceOf(W) === full, 'bought: ' + await coins.balanceOf(W));
+    // the whole order is still there: all its coins go back, once
+    const r1 = await back(a, 'tx-cb1'); const r2 = await back(a, 'tx-cb1');
+    assert(r1.result === 'chargeback' && r2.result === 'chargeback', `${r1.result} ${r2.result}`);
+    assert(await coins.balanceOf(W) === b.coins, 'taken once: ' + await coins.balanceOf(W));
+    const line = (await db.DarkCoinTx.findAll({ where: { userId: W, kind: 'chargeback' } }));
+    assert(line.length === 1 && line[0].amount === -a.coins && line[0].opKey === `chargeback:${a.id}`, JSON.stringify(line));
+    // most of the second order is spent: only what is left goes, the balance stays at zero, the rest is not claimed
+    await coins.move(W, -(b.coins - 7), { kind: 'promo', opKey: 'test-spend-cb' });
+    await back(b, 'tx-cb2');
+    assert(await coins.balanceOf(W) === 0, 'not below zero: ' + await coins.balanceOf(W));
+    const l2 = await db.DarkCoinTx.findOne({ where: { opKey: `chargeback:${b.id}` } });
+    assert(l2 && l2.amount === -7, 'only the 7 left: ' + l2?.amount);
+    // a frozen wallet gives the coins back too; an empty one — nothing to take, no journal line
+    const c = await buy('tx-cb3', 's');
+    await db.DarkWallet.update({ frozen: true }, { where: { userId: W } });
+    await back(c, 'tx-cb3');
+    assert(await coins.balanceOf(W) === 0, 'frozen: taken');
+    await db.DarkWallet.update({ frozen: false }, { where: { userId: W } });
+    assert(await rub.takeBack({ id: 999999, userId: W, coins: 50 }) === 0 && !(await db.DarkCoinTx.findOne({ where: { opKey: 'chargeback:999999' } })), 'empty wallet: nothing');
+  });
+  await test('CHARGEBACKED of an order never paid takes nothing', async () => {
+    const W = '200000000000000078';
+    await rub.setEmail(W, 'buyer78@example.com');
+    await coins.move(W, 40, { kind: 'grant', opKey: 'test-grant-cb', allowFrozen: true });
+    answer = { transactionId: 'tx-cb4', status: 'PENDING', url: 'https://pay.form.example/?id=tx-cb4', expiresIn: '00:15:00' };
+    const { order: o } = await rub.createPayment(W, { pkg: 's' });
+    await rub.handleCallback(H(), { id: 'tx-cb4', amount: o.amount, currency: 'RUB', status: 'CHARGEBACKED', payload: `rub:${o.id}` });
+    assert(await coins.balanceOf(W) === 40, 'untouched: ' + await coins.balanceOf(W));
+  });
   await test('an answer without a payment form is refused, the order closed', async () => {
     answer = { transactionId: 'tx-4', status: 'PENDING', url: 'http://not-https.example' };
     const e = await fail(() => rub.createPayment(U, { pkg: 's' }));
