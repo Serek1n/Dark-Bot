@@ -159,6 +159,15 @@ module.exports = {
       return;
     }
 
+    // questions of a stage: invite to speak, answered, remove (bot/modules/voiceSessions.js)
+    if (require('../modules/voiceSessions').isStageButton(interaction)) {
+      await require('../modules/voiceSessions').handleStageButton(interaction).catch((err) => {
+        logger.warn(`Stage question button: ${err.message}`);
+        return interaction.reply({ embeds: [embeds.error('Не получилось. Попробуйте ещё раз.')], flags: MessageFlags.Ephemeral }).catch(() => {});
+      });
+      return;
+    }
+
     if (isWebhookComponent(interaction)) {
       await handleWebhookComponent(interaction); // answers its own errors
       return;

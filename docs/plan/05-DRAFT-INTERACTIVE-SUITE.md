@@ -114,6 +114,10 @@ last_reviewed: 2026-12-16
 - **Закрывает:** `DSC`, `OWN-§4`, `COL-04`.
 - **Суть:** пульт внутри чата временной комнаты (`voiceRoom.js`), сессионные залы поверх `TempVoiceChannel`, модерация вопросов трибуны и синхронизированные фокус-таймеры с гарантированным снятием mute при выходе.
 - **Трудоёмкость:** `[2.5 нед. / 4 нед. / 6.5 нед.]`.
+- **Сделано в `4.11.0`:** `bot/modules/voiceSessions.js`; пульт в чат новой комнаты (`tempRooms.createRoomFor`);
+  `/voice breakout|gather|focus|focus-stop` (права владельца «группы» и «фокус» включаются в панели); `/stage ask|questions`
+  с кнопками для ведущих; таблицы `voice_sessions`, `voice_unmutes`, `stage_questions`, поле `voicePlusConfig`
+  (миграция `0062`); вкладка «Группы, фокус и сцены»; тест `run_voice_sessions.js` (`DEC-19`).
 
 ### `WP-203`: Координация людей (Smart LFG, Live Queueing, турнирный движок)
 - **Закрывает:** `DSC`, `OPS`, `COL-04`.

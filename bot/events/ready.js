@@ -61,6 +61,7 @@ module.exports = {
     require('../modules/punishments').startRolePunishmentScheduler(client); // lifts mutes by role, quarantines and restrictions
     startRestoreCleanup(); // forgets old data of members who left
     require('../modules/tickets').sweepClosedTickets(client).catch(() => {}); // closed tickets whose channel outlived a restart
+    require('../modules/voiceSessions').start(client); // groups of rooms, focus timers and questions of stages: their times
     require('../modules/spaces').startSpaceJobs(client); // project spaces: idle ones warned and deleted; idle threads and channels tidied
     require('../modules/dbBackup').startDbBackup(); // a copy of the database once a day
     // the bot's own icons, then the room panels already posted get the new look

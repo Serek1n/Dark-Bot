@@ -32,7 +32,17 @@ module.exports = {
     .addSubcommand((s) => s.setName('bitrate').setDescription('Качество звука в комнате, кбит/с').addIntegerOption((o) => o.setName('kbps').setDescription('От 8 до 96 (на сервере с бустами — до 384)').setRequired(true).setMinValue(8).setMaxValue(384)))
     .addSubcommand((s) => s.setName('transfer').setDescription('Передать комнату другому участнику, который в ней сидит').addUserOption((o) => user(o)))
     .addSubcommand((s) => s.setName('claim').setDescription('Забрать комнату, если её владелец вышел'))
-    .addSubcommand((s) => s.setName('delete').setDescription('Удалить свою комнату')),
+    .addSubcommand((s) => s.setName('delete').setDescription('Удалить свою комнату'))
+    .addSubcommand((s) => s.setName('breakout').setDescription('Разделить людей комнаты на группы на время (вы остаётесь здесь)')
+      .addIntegerOption((o) => o.setName('count').setDescription('Сколько групп, от 2 до 8').setRequired(true).setMinValue(2).setMaxValue(8))
+      .addIntegerOption((o) => o.setName('minutes').setDescription('Через сколько минут собрать всех обратно').setMinValue(1).setMaxValue(180)))
+    .addSubcommand((s) => s.setName('gather').setDescription('Собрать группы обратно в комнату'))
+    .addSubcommand((s) => s.setName('focus').setDescription('Фокус-таймер: работа и перерывы по кругу')
+      .addIntegerOption((o) => o.setName('work_minutes').setDescription('Минут работы (по умолчанию 25)').setMinValue(5).setMaxValue(120))
+      .addIntegerOption((o) => o.setName('break_minutes').setDescription('Минут перерыва (по умолчанию 5)').setMinValue(1).setMaxValue(60))
+      .addIntegerOption((o) => o.setName('rounds').setDescription('Сколько кругов (по умолчанию 4)').setMinValue(1).setMaxValue(12))
+      .addBooleanOption((o) => o.setName('silence').setDescription('Выключать микрофоны на время работы (если сервер разрешил)')))
+    .addSubcommand((s) => s.setName('focus-stop').setDescription('Остановить фокус-таймер и включить микрофоны')),
 
   async execute(interaction) {
     const guild = interaction.guild;
@@ -63,6 +73,18 @@ module.exports = {
 
       const ctx = await room.findRoom(guild, interaction.member);
       const id = () => interaction.options.getUser('user', true).id;
+      // groups and the focus timer (bot/modules/voiceSessions.js): their own locks, nothing to remember for the next room
+      if (['breakout', 'gather', 'focus', 'focus-stop'].includes(sub)) {
+        const vs = require('../../modules/voiceSessions');
+        const o = interaction.options;
+        let text;
+        if (sub === 'breakout') text = (await vs.startBreakout(ctx, o.getInteger('count', true), o.getInteger('minutes'))).text;
+        else if (sub === 'gather') text = await vs.gatherNow(ctx);
+        else if (sub === 'focus') text = await vs.startFocus(ctx, o.getInteger('work_minutes') || 25, o.getInteger('break_minutes') || 5, o.getInteger('rounds') || 4, o.getBoolean('silence') || false);
+        else text = await vs.stopFocus(ctx);
+        await room.logRoom(guild.id, ctx.channel, sub, { actorId: interaction.member.id });
+        return done(text);
+      }
       if (sub === 'info') return say({ embeds: [room.describe(ctx)], allowedMentions: { parse: [] } });
       // One action on a room at a time, the same lock as the buttons of the panel: no two owners after a transfer and a claim.
       return await withLock(`voiceroom:${ctx.channel?.id || ctx.rec?.channelId || interaction.member.id}`, async () => {
@@ -84,8 +106,9 @@ module.exports = {
         return done(text);
       });
     } catch (err) {
-      if (!(err instanceof room.RoomError)) logger.error(`/voice ${sub} failed:`, err);
-      const text = err instanceof room.RoomError ? err.message : 'Не получилось выполнить действие. Проверьте права бота: «Управлять каналами», «Управлять ролями», «Перемещать участников».';
+      const known = err instanceof room.RoomError || err instanceof require('../../modules/voiceSessions').SessionError;
+      if (!known) logger.error(`/voice ${sub} failed:`, err);
+      const text = known ? err.message : 'Не получилось выполнить действие. Проверьте права бота: «Управлять каналами», «Управлять ролями», «Перемещать участников».';
       return say({ embeds: [embeds.error(text)] }).catch(() => {});
     }
   }

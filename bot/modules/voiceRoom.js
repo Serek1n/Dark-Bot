@@ -118,8 +118,9 @@ async function refreshPanels(client) {
 // ---------------------------------------------------------------- what owners may do, remembered settings, history
 // The admin may forbid some actions to owners (JSON in tempVoiceOwnerPerms); staff with "Управлять каналами" may always.
 const OWNER_PERMS = [['name', 'Название'], ['limit', 'Лимит'], ['access', 'Доступ (закрыть и скрыть)'], ['region', 'Регион'], ['bitrate', 'Битрейт'],
-  ['invite', 'Приглашать'], ['trust', 'Доверять и убирать доверие'], ['ban', 'Банить и разбанивать'], ['kick', 'Выгонять'], ['transfer', 'Передавать комнату'], ['claim', 'Забирать комнату ушедшего владельца']];
-const PERM_OF = { untrust: 'trust', unban: 'ban' };
+  ['invite', 'Приглашать'], ['trust', 'Доверять и убирать доверие'], ['ban', 'Банить и разбанивать'], ['kick', 'Выгонять'], ['transfer', 'Передавать комнату'], ['claim', 'Забирать комнату ушедшего владельца'],
+  ['breakout', 'Делить комнату на группы'], ['focus', 'Запускать фокус-таймер']];
+const PERM_OF = { untrust: 'trust', unban: 'ban', gather: 'breakout', 'focus-stop': 'focus' };
 const parseJson = (t, d) => { try { const v = JSON.parse(t || ''); return v ?? d; } catch { return d; } };
 function ownerPerms(settings) {
   const raw = parseJson(settings?.tempVoiceOwnerPerms, {});

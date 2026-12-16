@@ -57,6 +57,19 @@ const SPECS = {
       idleDays: { type: 'int', min: 0, max: 90, def: 14 } // 0 — never deleted for being idle
     }
   },
+  // voice rooms: the panel in the room's own chat, splitting a room into groups for a while, the focus timer, questions
+  // of a stage (bot/modules/voiceSessions.js)
+  voiceplus: {
+    column: 'voicePlusConfig',
+    fields: {
+      roomPanel: { type: 'bool', def: true },
+      breakoutMax: { type: 'int', min: 2, max: 8, def: 8 }, // DEC-11 (COL-04): at most 8 rooms at once
+      breakoutMinutes: { type: 'int', min: 1, max: 180, def: 15 },
+      focusMute: { type: 'bool', def: false }, // owners may mute the room during work
+      stageQueueChannelId: { type: 'id', def: null }, // where questions go; none — the stage's own chat
+      stagePending: { type: 'int', min: 1, max: 200, def: 50 }
+    }
+  },
   // the cleanup of idle threads (archived, maybe locked) and of idle text channels of one category (moved to an archive one)
   cleanup: {
     column: 'cleanupConfig',

@@ -12,6 +12,8 @@ module.exports = {
     // stops a user sitting in the "join to create" channel from spawning duplicate rooms).
     if (oldState.channelId === newState.channelId) return;
     await trackVoiceState(oldState, newState).catch((err) => logger.error('Voice time error:', err));
+    // the focus timer's mute goes when its member moves or comes back to voice (bot/modules/voiceSessions.js)
+    await require('../modules/voiceSessions').onVoiceState(oldState, newState).catch((err) => logger.warn(`Focus unmute: ${err.message}`));
     const guild = newState.guild || oldState.guild;
     const who = newState.member || oldState.member;
     // achievements: «Алло, слышно?» — the first time in voice

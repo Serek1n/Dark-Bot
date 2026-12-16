@@ -131,6 +131,7 @@ async function createRoomFor(newState, settings, trigger) {
     }
     // the stage goes live with the room's name as its topic, so the owner can bring people up to speak
     if (channel.type === ChannelType.GuildStageVoice) await channel.createStageInstance?.({ topic: name.slice(0, 120) }).catch((err) => logger.warn(`Stage start in ${guild.id}: ${err.message}`));
+    await require('./voiceSessions').postRoomPanel(channel, settings); // the control panel in the room's own chat
     const access = pref?.access || settings.tempVoiceDefaultAccess || 'open';
     if (access !== 'open' && room.ACCESS[access]) await room.setAccess({ guild, channel, rec, member }, access).catch(() => {});
     await room.logRoom(guild.id, channel, 'create', { actorId: member.id, details: [channel.type === ChannelType.GuildStageVoice ? 'трибуна' : null, pref ? 'с сохранёнными настройками' : null].filter(Boolean).join(', ') || null });

@@ -1,5 +1,37 @@
 [
  {
+  "bot": "4.11.0",
+  "panel": "4.11.0",
+  "codename": "Rift",
+  "date": "2026-12-16",
+  "botChanges": [
+   "В чате новой временной комнаты сразу появляется пульт управления.",
+   "/voice breakout делит людей комнаты на 2–8 групп на время и потом собирает обратно.",
+   "/voice focus — таймер «работа — перерыв» по кругам, можно с тишиной на время работы.",
+   "Микрофон, выключенный таймером, включится в перерыв, в конце или при выходе из комнаты.",
+   "/stage ask — вопрос ведущим сцены; ведущие зовут говорить, отмечают ответ или убирают."
+  ],
+  "panelChanges": [
+   "Временные комнаты: вкладка «Группы, фокус и сцены» — настройки, что идёт и вопросы.",
+   "Группы и таймер можно завершить из панели, вопрос — убрать из очереди.",
+   "Права владельца комнаты: «Делить комнату на группы» и «Запускать фокус-таймер»."
+  ],
+  "en": {
+   "botChanges": [
+    "A new temporary room gets its control panel right in its chat.",
+    "/voice breakout splits the room into 2–8 groups for a while and brings them back.",
+    "/voice focus — a work/break timer in rounds, with optional silence during work.",
+    "A mic muted by the timer comes back on at the break, at the end or on leaving the room.",
+    "/stage ask — a question to the stage hosts; they invite to speak, mark answered or remove."
+   ],
+   "panelChanges": [
+    "Temporary rooms: a «Groups, focus and stages» tab — settings, what runs and questions.",
+    "Groups and timers can be ended from the panel, a question removed from the queue.",
+    "Room owner rights: «Split the room into groups» and «Start the focus timer»."
+   ]
+  }
+ },
+ {
   "bot": "4.10.0",
   "panel": "4.10.0",
   "codename": "Trench",

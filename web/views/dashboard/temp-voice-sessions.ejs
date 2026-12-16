@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: guild.name + ' — Группы, фокус и сцены' }) %></head>
+<body>
+  <div class="app-layout with-nav">
+    <%- include('../partials/sidebar') %>
+    <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
+      <div class="page-header">
+        <%- include('../partials/module-head') %>
+        <h1>Группы, фокус и сцены</h1>
+        <p class="page-intro">Что ещё умеет временная комната: пульт прямо в её чате, деление людей на группы на время и фокус-таймер «работа — перерыв». На сценах слушатели задают вопросы, а ведущие решают по ним кнопками. Команды в Discord: <code>/voice breakout</code>, <code>/voice gather</code>, <code>/voice focus</code>, <code>/voice focus-stop</code>, <code>/stage ask</code>, <code>/stage questions</code>.</p>
+      </div>
+      <% const g = '/dashboard/' + guild.id;
+         const textish = channels.filter((c) => c.type === 0 || c.type === 5 || c.type === 13);
+         const opt = (list, cur, none) => '<option value="">' + none + '</option>' + list.map((c) => '<option value="' + c.id + '"' + (cur === c.id ? ' selected' : '') + '>' + (c.type === 13 ? 'Сцена: ' : '#') + c.name.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch])) + '</option>').join('');
+         const chName = (id) => { const c = channels.find((x) => x.id === id); return c ? c.name : null; };
+         const person = (id) => { const u = users[id] || { name: id, avatar: '' }; return u; };
+         const parse = (t) => { try { return JSON.parse(t || '{}') || {}; } catch { return {}; } }; %>
+      <% if (errors.includes('offline')) { %><div class="callout">Бот сейчас не в сети — вернуть людей из групп и включить микрофоны некому. Попробуйте, когда он запустится.</div><% } %>
+
+      <form method="post" action="<%= g %>/temp-voice/voiceplus" class="form-stack card set-section">
+        <h2>Комнаты</h2>
+        <input type="hidden" name="_fields" value="roomPanel,breakoutMax,breakoutMinutes,focusMute" />
+        <div class="set-row">
+          <div class="set-text"><label for="vpPanel">Пульт в чате новой комнаты</label><p class="set-help">Когда комната создаётся, бот пишет в её чат те же кнопки, что и на общей панели: владельцу не нужно искать канал с панелью</p></div>
+          <div class="set-ctl"><input type="checkbox" class="switch" id="vpPanel" name="roomPanel" <%= cfg.roomPanel ? 'checked' : '' %> /></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><label for="vpMax">Групп не больше</label><p class="set-help">Владелец комнаты делит людей на группы, а сам остаётся в комнате. Люди переносятся по одному, чтобы Discord не ограничил бота</p></div>
+          <div class="set-ctl"><input type="number" id="vpMax" name="breakoutMax" min="2" max="8" step="1" value="<%= cfg.breakoutMax %>" /></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><label for="vpMin">Время групп по умолчанию</label><p class="set-help">Когда оно выйдет, бот вернёт всех в комнату и удалит комнаты групп. Владелец может задать своё время, до 180 минут</p></div>
+          <div class="set-ctl"><input type="number" id="vpMin" name="breakoutMinutes" min="1" max="180" step="1" value="<%= cfg.breakoutMinutes %>" /> <span class="set-unit">мин</span></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><label for="vpMute">Таймер может выключать микрофоны</label><p class="set-help">Владелец комнаты сможет запустить фокус-таймер с тишиной: на время работы бот выключит микрофоны в комнате и включит их в перерыв, в конце или когда человек уйдёт. Тех, кому микрофон уже выключил модератор, таймер не трогает</p></div>
+          <div class="set-ctl"><input type="checkbox" class="switch" id="vpMute" name="focusMute" <%= cfg.focusMute ? 'checked' : '' %> /></div>
+        </div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
+      </form>
+
+      <form method="post" action="<%= g %>/temp-voice/voiceplus" class="form-stack card set-section">
+        <h2>Вопросы на сценах</h2>
+        <input type="hidden" name="_fields" value="stageQueueChannelId,stagePending" />
+        <div class="set-row">
+          <div class="set-text"><label for="vpQueue">Куда присылать вопросы</label><p class="set-help">Не выбран — в чат самой сцены. Удобно выбрать закрытый канал ведущих</p></div>
+          <div class="set-ctl"><select id="vpQueue" name="stageQueueChannelId"><%- opt(textish, cfg.stageQueueChannelId, 'Чат сцены') %></select></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><label for="vpPending">Вопросов в очереди не больше</label><p class="set-help">На одной сцене. У каждого слушателя — один вопрос, пока на него не ответят</p></div>
+          <div class="set-ctl"><input type="number" id="vpPending" name="stagePending" min="1" max="200" step="1" value="<%= cfg.stagePending %>" /></div>
+        </div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
+      </form>
+
+      <div class="card set-section">
+        <h2>Идёт сейчас</h2>
+        <% if (!sessions.length) { %>
+          <div class="empty-block compact"><p>Сейчас ни одна комната не разделена на группы и таймеры не идут.</p></div>
+        <% } else { %>
+          <div class="table-scroll"><table>
+            <thead><tr><th>Комната</th><th>Владелец</th><th>Что идёт</th><th>До</th><th></th></tr></thead>
+            <tbody>
+              <% sessions.forEach((s) => { const u = person(s.ownerId); const d = parse(s.data); const name = chName(s.channelId);
+                 const what = s.kind === 'breakout' ? (s.status === 'closing' ? 'Группы собираются: в комнатах ещё есть люди' : 'Группы: ' + (d.rooms || []).length) : 'Фокус-таймер: ' + (d.phase === 'work' ? 'работа' : 'перерыв') + ', круг ' + d.round + ' из ' + d.rounds + (d.mute ? ', с тишиной' : ''); %>
+                <tr>
+                  <td><%- (locals.M || global.__darkModules).channelIcon(2) %> <%= name || 'Канала нет в списке' %></td>
+                  <td class="nowrap"><span class="person"><% if (u.avatar) { %><img src="<%= u.avatar %>" alt="" loading="lazy" /><% } else { %><span class="av-letter" aria-hidden="true"><%= String(u.name || '?').charAt(0).toUpperCase() %></span><% } %><span><%= u.name %></span></span></td>
+                  <td><%= what %></td>
+                  <td class="nowrap"><%= s.endsAt ? fmtDate(s.endsAt, 'num') : '—' %></td>
+                  <td><form class="form-stack" method="post" action="<%= g %>/temp-voice/sessions/<%= s.id %>/end" data-no-guard data-confirm="<%= s.kind === 'breakout' ? 'Вернуть всех из групп в комнату и удалить комнаты групп?' : 'Остановить таймер и включить микрофоны?' %>" data-confirm-ok="Завершить"><button class="btn btn-danger btn-sm" type="submit">Завершить</button></form></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table></div>
+        <% } %>
+      </div>
+
+      <div class="card set-section">
+        <h2>Вопросы ждут ответа</h2>
+        <% if (!questions.length) { %>
+          <div class="empty-block compact"><p>Вопросов нет. Слушатели задают их командой <code>/stage ask</code>, когда сидят на сцене. Вопросы хранятся 7 дней.</p></div>
+        <% } else { %>
+          <div class="table-scroll"><table>
+            <thead><tr><th>Сцена</th><th>Кто спросил</th><th>Вопрос</th><th>Когда</th><th></th></tr></thead>
+            <tbody>
+              <% questions.forEach((q) => { const u = person(q.userId); %>
+                <tr>
+                  <td class="nowrap"><%- (locals.M || global.__darkModules).channelIcon(13) %> <%= chName(q.channelId) || 'Сцены нет в списке' %></td>
+                  <td class="nowrap"><span class="person"><% if (u.avatar) { %><img src="<%= u.avatar %>" alt="" loading="lazy" /><% } else { %><span class="av-letter" aria-hidden="true"><%= String(u.name || '?').charAt(0).toUpperCase() %></span><% } %><span><%= u.name %></span></span></td>
+                  <td><%= q.text %></td>
+                  <td class="nowrap"><%= fmtDate(q.createdAt, 'num') %></td>
+                  <td><form class="form-stack" method="post" action="<%= g %>/temp-voice/questions/<%= q.id %>/remove" data-no-guard data-confirm="Убрать этот вопрос из очереди?" data-confirm-ok="Убрать"><button class="btn btn-secondary btn-sm" type="submit">Убрать</button></form></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table></div>
+        <% } %>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

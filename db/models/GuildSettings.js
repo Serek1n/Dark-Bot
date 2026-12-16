@@ -159,6 +159,8 @@ module.exports = (sequelize) => {
       // project spaces (/space) and the cleanup of idle threads and channels (bot/modules/spaces.js)
       spaceConfig: { type: DataTypes.TEXT, defaultValue: '{}' },
       cleanupConfig: { type: DataTypes.TEXT, defaultValue: '{}' },
+      // the panel in a room's chat, groups, the focus timer, questions of a stage (bot/modules/voiceSessions.js)
+      voicePlusConfig: { type: DataTypes.TEXT, defaultValue: '{}' },
       pollConfig: { type: DataTypes.TEXT, defaultValue: '{}' },
       funConfig: { type: DataTypes.TEXT, defaultValue: '{}' },
       reminderConfig: { type: DataTypes.TEXT, defaultValue: '{}' },

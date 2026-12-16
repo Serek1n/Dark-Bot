@@ -211,4 +211,45 @@ router.post('/:guildId/temp-voice/spaces/:id(\\d+)/delete', ensureGuildAccess, a
   res.redirect(saved(guildId, 'temp-voice-spaces', 'deleted'));
 });
 
+// ---- Группы, фокус и сцены: sessions of rooms and questions of stages (bot/modules/voiceSessions.js) ----
+router.get('/:guildId/temp-voice-sessions', ensureGuildAccess, async (req, res) => {
+  const data = await pageData(req, 'temp-voice-sessions');
+  const { guildId } = req.params;
+  const { VoiceSession, StageQuestion } = require('../../../db');
+  const [sessions, questions] = await Promise.all([
+    VoiceSession.findAll({ where: { guildId }, order: [['createdAt', 'DESC']], limit: 100 }),
+    StageQuestion.findAll({ where: { guildId, status: 'pending' }, order: [['id', 'ASC']], limit: 100 })
+  ]);
+  res.render('dashboard/temp-voice-sessions', {
+    ...data, sessions, questions, users: await getUsers([...sessions.map((s) => s.ownerId), ...questions.map((q) => q.userId)]),
+    cfg: mc().read(data.settings, 'voiceplus'), errors: req.query.err ? String(req.query.err).split(',') : []
+  });
+});
+router.post('/:guildId/temp-voice/voiceplus', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const { values, fieldErrors } = mc().fromForm('voiceplus', req.body);
+  const wantsJson = require('../../middleware/fetchProtocol').wantsJson(req);
+  if (Object.keys(fieldErrors).length) return wantsJson ? res.status(400).json({ ok: false, fieldErrors }) : res.redirect(`/dashboard/${guildId}/temp-voice-sessions?invalid=1&err=${Object.keys(fieldErrors).join(',')}`);
+  const settings = await getSettings(guildId);
+  mc().write(settings, 'voiceplus', values);
+  await settings.save();
+  if (wantsJson) return res.json({ ok: true });
+  res.redirect(saved(guildId, 'temp-voice-sessions'));
+});
+router.post('/:guildId/temp-voice/sessions/:id(\\d+)/end', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const session = await require('../../../db').VoiceSession.findOne({ where: { guildId, id: req.params.id } });
+  // people are moved back and mutes taken off by the bot: while it is offline the session stays as it is
+  const guild = require('../../botBridge').getClient()?.guilds?.cache?.get(guildId);
+  if (session && !guild) return res.redirect(`/dashboard/${guildId}/temp-voice-sessions?invalid=1&err=offline`);
+  if (session) await require('../../../bot/modules/voiceSessions').endSession(guild, session);
+  res.redirect(saved(guildId, 'temp-voice-sessions', 'deleted'));
+});
+router.post('/:guildId/temp-voice/questions/:id(\\d+)/remove', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const guild = require('../../botBridge').getClient()?.guilds?.cache?.get(guildId) || null;
+  await require('../../../bot/modules/voiceSessions').removeQuestion(guildId, req.params.id, req.user?.id || null, guild);
+  res.redirect(saved(guildId, 'temp-voice-sessions', 'deleted'));
+});
+
 module.exports = router;
