@@ -268,7 +268,7 @@ const text = (p) => JSON.stringify(p && p.embeds ? p.embeds.map((e) => (e.toJSON
     assert.strictEqual(M.moduleOfPage('groups')?.key || M.moduleOfPage('groups'), M.moduleOfPage('groups')?.key ? 'groups' : M.moduleOfPage('groups'));
     const acc = require('../web/utils/access');
     const src = fs.readFileSync('web/utils/access.js', 'utf8');
-    assert(src.includes("R(ANY, /^\\/groups(\\/|$)/, 'groups.manage')") && (acc.SCOPE_KEYS || []).concat(src.includes("['groups.manage'") ? ['groups.manage'] : []).includes('groups.manage'));
+    assert(src.includes("R(ANY, /^\\/groups(-tournaments)?(\\/|$)/, 'groups.manage')") && (acc.SCOPE_KEYS || []).concat(src.includes("['groups.manage'") ? ['groups.manage'] : []).includes('groups.manage'));
   });
 
   server.close();

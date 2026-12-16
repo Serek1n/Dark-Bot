@@ -54,7 +54,7 @@
           <div class="fld" data-depends="kind=event">
             <label for="ccEventKey">Какое событие</label>
             <select id="ccEventKey" name="eventKey"><option value="">— выберите событие —</option><% Object.entries(EVT).forEach(([k, v]) => { %><option value="<%= k %>"<%= E.kind === 'event' && E.key === k ? ' selected' : '' %>><%= v.title %></option><% }) %></select>
-            <small class="hint">Участник — тот, с кем это случилось (автор обращения, наказанный, вышедший из голосового). У тревог участника нет: ответ уходит в выбранный канал. В тексте работают {event.number}, {event.reason}, {event.case}, {event.minutes}, {event.count}, {event.title}, {event.slot}, {event.queue}. Цепочка из правил — не длиннее трёх шагов.</small>
+            <small class="hint">Участник — тот, с кем это случилось (автор обращения, наказанный, вышедший из голосового). У тревог участника нет: ответ уходит в выбранный канал. В тексте работают {event.number}, {event.reason}, {event.case}, {event.minutes}, {event.count}, {event.title}, {event.slot}, {event.queue}, {event.winner}. Цепочка из правил — не длиннее трёх шагов.</small>
           </div>
           <div class="fld" data-depends="kind=role">
             <label for="ccRoleKey">Какая роль</label>

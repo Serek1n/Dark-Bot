@@ -129,6 +129,11 @@ last_reviewed: 2026-12-16
   `lfg.promoted`, `lfg.started`, `queue.called`; таблицы `lfg_groups`, `lfg_members`, `help_queues`, `queue_entries`,
   поле `coordConfig` (миграция `0063`); раздел панели «Сбор групп и очереди», право `groups.manage`; тест
   `run_coordination.js` (`DEC-20`). Турниры — дальше.
+- **Сделано в `4.13.0`:** `bot/modules/tournaments.js` и `/tournament create` (запись с капитаном, перекличка перед
+  стартом, случайная жеребьёвка, пропуск первого раунда при числе участников не степени двойки, счёт от обоих
+  капитанов, спор — приватная ветка с ролью судей, следующий раунд и финал сами), сетка картинкой в палитре сервера;
+  событие `tournament.finished`; таблицы `tournaments`, `tournament_entrants`, `tournament_matches`; вкладка панели
+  «Турниры» с отменой; тест `run_tournaments.js` (`DEC-21`). `WP-203` закрыт.
 
 ### `WP-204`: Онбординг-квиз, In-Chat Wiki и связка с тикетами
 - **Закрывает:** `OWN-§3`, `OWN-§10`, `UI`.

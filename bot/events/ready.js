@@ -63,7 +63,8 @@ module.exports = {
     require('../modules/tickets').sweepClosedTickets(client).catch(() => {}); // closed tickets whose channel outlived a restart
     require('../modules/voiceSessions').start(client); // groups of rooms, focus timers and questions of stages: their times
     require('../modules/lfg').start(client); // groups being gathered: the check-in and the start
-    require('../modules/helpQueues').start(client); // live queues: empty rooms of calls, places waiting too long
+    require('../modules/helpQueues').start(client);
+    require('../modules/tournaments').startJobs(client); // tournaments: ended ones are deleted after 30 days // live queues: empty rooms of calls, places waiting too long
     require('../modules/spaces').startSpaceJobs(client); // project spaces: idle ones warned and deleted; idle threads and channels tidied
     require('../modules/dbBackup').startDbBackup(); // a copy of the database once a day
     // the bot's own icons, then the room panels already posted get the new look

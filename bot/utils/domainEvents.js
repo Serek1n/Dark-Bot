@@ -28,6 +28,7 @@ const EVENTS = {
   'lfg.promoted': { title: 'Участник перешёл из резерва в группу', fields: ['userId', 'groupId', 'title', 'slot'] },
   'lfg.started': { title: 'Группа собрана', fields: ['groupId', 'title', 'count'] },
   'queue.called': { title: 'Участника вызвали из очереди', fields: ['userId', 'queueId', 'name', 'hostId', 'waitSeconds'] },
+  'tournament.finished': { title: 'Турнир окончен', fields: ['userId', 'tournamentId', 'name', 'winner'] },
   'voice.ended': { title: 'Участник вышел из голосового канала', fields: ['userId', 'seconds'] }
 };
 

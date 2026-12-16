@@ -51,6 +51,13 @@ function registerKinds() {
     await msg.edit(await require('./helpQueues').card(q));
     return true;
   });
+  live.register('tournament', async (row, client) => {
+    const t = await require('../../db').Tournament.findByPk(Number(row.ref));
+    if (!t) return false;
+    const msg = await messageOf(client, row);
+    await msg.edit(await require('./tournaments').card(t));
+    return ['registration', 'checkin', 'running'].includes(t.status);
+  });
   live.register('player', async (row, client) => {
     const msg = await messageOf(client, row);
     const { renderEnded } = require('./music/panelView');

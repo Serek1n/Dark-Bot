@@ -120,6 +120,10 @@ module.exports = {
       try { await require('../modules/lfg').handleComponent(interaction); } catch (err) { logger.error('LFG button failed:', err); await tellFailed(interaction); }
       return;
     }
+    if (require('../modules/tournaments').isTournamentComponent(interaction)) { // tournaments: sign up, roll, scores, disputes
+      try { await require('../modules/tournaments').handleComponent(interaction); } catch (err) { logger.error('Tournament action failed:', err); await tellFailed(interaction); }
+      return;
+    }
     if (require('../modules/helpQueues').isQueueComponent(interaction)) { // live queues: buttons and the question form
       try { await require('../modules/helpQueues').handleComponent(interaction); } catch (err) { logger.error('Queue action failed:', err); await tellFailed(interaction); }
       return;

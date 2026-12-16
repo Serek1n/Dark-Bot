@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: guild.name + ' — Турниры' }) %></head>
+<body>
+  <div class="app-layout with-nav">
+    <%- include('../partials/sidebar') %>
+    <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
+      <div class="page-header">
+        <%- include('../partials/module-head') %>
+        <h1>Турниры</h1>
+        <p class="page-intro">Турнир на выбывание: запись кнопкой на карточке, по желанию перекличка, затем случайная жеребьёвка. Счёт каждого матча сообщают оба капитана; если он не совпал, бот открывает ветку с судьями. Сетка рисуется картинкой в цветах оформления сервера. Проводят турниры участники с правом «Управлять событиями» или «Управлять сервером»: команда <code>/tournament create</code>.</p>
+      </div>
+      <% const chName = (id) => { const c = channels.find((x) => x.id === id); return c ? c.name : null; };
+         const STATE = { registration: 'Идёт запись', checkin: 'Перекличка', running: 'Идёт', finished: 'Окончен', cancelled: 'Отменён' }; %>
+      <div class="card set-section">
+        <h2>Турниры сервера</h2>
+        <% if (!list.length) { %>
+          <div class="empty-block compact"><p>Турниров пока не было. Откройте запись командой <code>/tournament create</code> в канале, где должна висеть карточка.</p></div>
+        <% } else { %>
+          <div class="table-scroll"><table>
+            <thead><tr><th>Турнир</th><th>Организатор</th><th>Участники</th><th>Состояние</th><th></th></tr></thead>
+            <tbody>
+              <% list.forEach((t) => { const u = users[t.ownerId] || { name: t.ownerId, avatar: '' };
+                 const mine = entrants.filter((e) => e.tournamentId === t.id);
+                 const winner = t.winnerId ? mine.find((e) => e.id === t.winnerId) : null;
+                 const disputes = disputed.filter((d) => d.tournamentId === t.id).length; %>
+                <tr>
+                  <td><%= t.name %><br /><span class="hint">#<%= chName(t.channelId) || 'канала нет в списке' %> · <%= t.teamSize > 1 ? 'команды по ' + t.teamSize : 'один на один' %></span></td>
+                  <td class="nowrap"><span class="person"><% if (u.avatar) { %><img src="<%= u.avatar %>" alt="" loading="lazy" /><% } else { %><span class="av-letter" aria-hidden="true"><%= String(u.name || '?').charAt(0).toUpperCase() %></span><% } %><span><%= u.name %></span></span></td>
+                  <td class="nowrap"><%= mine.length %> из <%= t.maxTeams %></td>
+                  <td><%= STATE[t.status] || t.status %><% if (t.status === 'running') { %>, раунд <%= t.round %><% } %><% if (winner) { %>: победил(а) <%= winner.name %><% } %><% if (disputes) { %><br /><span class="hint">Споров о счёте ждут судей: <%= disputes %></span><% } %></td>
+                  <td><% if (['registration', 'checkin', 'running'].includes(t.status)) { %><form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/groups/tournament/<%= t.id %>/cancel" data-no-guard data-confirm="Отменить турнир «<%= t.name %>»? Карточка закроется, в канале появится сообщение об отмене." data-confirm-ok="Отменить турнир"><button class="btn btn-danger btn-sm" type="submit">Отменить</button></form><% } %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table></div>
+          <p class="hint">Оконченные и отменённые турниры хранятся 30 дней.</p>
+        <% } %>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

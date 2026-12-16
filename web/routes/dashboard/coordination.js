@@ -74,4 +74,23 @@ router.post('/:guildId/groups/queue/:id(\\d+)/delete', ensureGuildAccess, async 
   res.redirect(saved(guildId, 'groups', 'deleted'));
 });
 
+// ---- Турниры (bot/modules/tournaments.js) ----
+router.get('/:guildId/groups-tournaments', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const { Tournament, TournamentEntrant, TournamentMatch } = db();
+  const [guild, settings, channels] = await Promise.all([getGuild(guildId), getSettings(guildId), getGuildChannels(guildId)]);
+  const list = await Tournament.findAll({ where: { guildId }, order: [['createdAt', 'DESC']], limit: 50 });
+  const ids = list.map((t) => t.id);
+  const [entrants, disputed] = ids.length ? await Promise.all([
+    TournamentEntrant.findAll({ where: { tournamentId: { [Op.in]: ids } }, attributes: ['id', 'tournamentId', 'name'], raw: true }),
+    TournamentMatch.findAll({ where: { tournamentId: { [Op.in]: ids }, status: 'disputed' }, attributes: ['tournamentId'], raw: true })
+  ]) : [[], []];
+  res.render('dashboard/groups-tournaments', { guild, settings, channels, active: 'groups-tournaments', list, entrants, disputed, users: await getUsers(list.map((t) => t.ownerId)) });
+});
+router.post('/:guildId/groups/tournament/:id(\\d+)/cancel', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  await require('../../../bot/modules/tournaments').cancelFromPanel(client(), guildId, req.params.id, req.user?.id || 'panel');
+  res.redirect(saved(guildId, 'groups-tournaments', 'deleted'));
+});
+
 module.exports = router;

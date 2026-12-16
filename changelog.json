@@ -1,5 +1,39 @@
 [
  {
+  "bot": "4.13.0",
+  "panel": "4.13.0",
+  "codename": "Aphelion",
+  "date": "2026-12-16",
+  "botChanges": [
+   "/tournament create — турнир на выбывание: запись кнопкой, капитан у каждой команды.",
+   "Перед стартом можно устроить перекличку: не отметившиеся не играют.",
+   "Жеребьёвка случайная; если участников не 4, 8, 16…, первые проходят дальше без игры.",
+   "Счёт матча сообщают оба капитана: совпал — матч засчитан, следующий раунд идёт сам.",
+   "Счёт не совпал — бот открывает закрытую ветку с судьями, победителя выбирают они.",
+   "Сетка турнира рисуется картинкой на карточке в цветах оформления сервера.",
+   "Правила своих команд могут срабатывать на окончание турнира."
+  ],
+  "panelChanges": [
+   "В разделе «Сбор групп и очереди» новая вкладка «Турниры»: участники, раунд, споры.",
+   "Идущий турнир можно отменить из панели — карточка в Discord закроется."
+  ],
+  "en": {
+   "botChanges": [
+    "/tournament create — a single-elimination tournament: sign up by button, a captain each.",
+    "A roll call can be held before the start: those who do not answer do not play.",
+    "The draw is random; if entrants are not 4, 8, 16…, the first ones skip round 1.",
+    "Both captains report the match score: if it agrees, the match counts and play moves on.",
+    "If the scores differ, the bot opens a private thread with judges who pick the winner.",
+    "The bracket is drawn as a picture on the card in the server's colours.",
+    "Custom command rules can start when a tournament ends."
+   ],
+   "panelChanges": [
+    "A new «Tournaments» tab in «Groups and queues»: entrants, round and disputes.",
+    "A running tournament can be cancelled from the panel — the Discord card closes."
+   ]
+  }
+ },
+ {
   "bot": "4.12.0",
   "panel": "4.12.0",
   "codename": "Chasm",
