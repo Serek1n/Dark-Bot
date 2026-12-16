@@ -27,7 +27,8 @@ const SUBCOMMANDS = {
   move: 'переместить', play: 'включить', save: 'сохранить', import: 'импорт', share: 'поделиться', copy: 'копировать',
   start: 'начать', end: 'завершить', reroll: 'перевыбрать', cancel: 'отменить', panel: 'панель', close: 'закрыть', send: 'отправить',
   info: 'инфо', name: 'название', limit: 'лимит', access: 'доступ', trust: 'доверять', untrust: 'снять-доверие', invite: 'пригласить',
-  region: 'регион', bitrate: 'битрейт', transfer: 'передать', claim: 'забрать', view: 'вид'
+  region: 'регион', bitrate: 'битрейт', transfer: 'передать', claim: 'забрать', view: 'вид',
+  macro: 'ответ', assign: 'назначить'
 };
 
 const OPTIONS = {

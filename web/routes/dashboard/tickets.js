@@ -63,15 +63,19 @@ router.get('/:guildId/tickets-list', ensureGuildAccess, async (req, res) => {
   const where = { guildId };
   if (status !== 'all') where.status = status;
   if (/^\d{15,25}$/.test(q)) where.userId = q;
-  const [guild, settings, rows, open, closed, rated] = await Promise.all([
+  const [guild, settings, rows, open, closed, rated, answered] = await Promise.all([
     getGuild(guildId), getSettings(guildId),
     Ticket.findAll({ where, order: [['id', 'DESC']], limit: 100, attributes: { exclude: ['transcript'], include: [[Ticket.sequelize.literal('LENGTH(transcript)'), 'tlen']] } }),
     Ticket.count({ where: { guildId, status: 'open' } }), Ticket.count({ where: { guildId, status: 'closed' } }),
-    Ticket.findAll({ where: { guildId, rating: { [Op.ne]: null } }, attributes: ['rating'], raw: true })
+    Ticket.findAll({ where: { guildId, rating: { [Op.ne]: null } }, attributes: ['rating'], raw: true }),
+    // the first answer of the last 30 days: only tickets where somebody really answered (no answer — no number)
+    Ticket.findAll({ where: { guildId, firstReplyAt: { [Op.ne]: null }, createdAt: { [Op.gte]: new Date(Date.now() - 30 * 86_400_000) } }, attributes: ['createdAt', 'firstReplyAt'], order: [['id', 'DESC']], limit: 1000, raw: true })
   ]);
-  const users = await getUsers([...new Set(rows.flatMap((t) => [t.userId, t.closedBy]).filter(Boolean))]);
+  const users = await getUsers([...new Set(rows.flatMap((t) => [t.userId, t.closedBy, t.assigneeId]).filter(Boolean))]);
+  const waits = answered.map((t) => new Date(t.firstReplyAt) - new Date(t.createdAt)).filter((x) => x >= 0).sort((a, b) => a - b);
+  const firstReply = waits.length ? { median: waits[Math.floor(waits.length / 2)], n: waits.length } : null;
   const avg = rated.length ? rated.reduce((a, r) => a + r.rating, 0) / rated.length : null;
-  res.render('dashboard/tickets-list', { guild, settings, active: 'tickets-list', rows, users, status, q, counts: { open, closed }, rating: avg ? { avg, n: rated.length } : null, botOnline: Boolean(getClient()) });
+  res.render('dashboard/tickets-list', { guild, settings, active: 'tickets-list', rows, users, status, q, counts: { open, closed }, rating: avg ? { avg, n: rated.length } : null, firstReply, botOnline: Boolean(getClient()) });
 });
 
 router.get('/:guildId/tickets/:id(\\d+)/transcript', ensureGuildAccess, async (req, res) => {

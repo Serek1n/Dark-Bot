@@ -135,6 +135,47 @@
         <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
       </form>
 
+      <form method="post" action="<%= g %>/tickets/settings" class="form-stack card set-section">
+        <h2>Работа команды</h2>
+        <input type="hidden" name="_fields" value="assign,slaMinutes,slaChannelId" />
+        <div class="set-row">
+          <div class="set-text"><label for="assign">Кто занимается обращением</label><p class="set-help">По очереди — бот сам передаёт новое обращение следующему участнику команды (сначала тем, кто в сети) и пингует только его. Передать вручную: <code>/ticket assign</code></p></div>
+          <div class="set-ctl"><select id="assign" name="assign">
+            <option value="off" <%= cfg.assign === 'off' ? 'selected' : '' %>>Вся команда</option>
+            <option value="round" <%= cfg.assign === 'round' ? 'selected' : '' %>>По очереди</option>
+          </select></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><label for="slaMinutes">Ответить в течение</label><p class="set-help">Если за это время никто, кроме автора, не написал, бот один раз напомнит команде. 0 — не следить</p></div>
+          <div class="set-ctl"><input type="number" id="slaMinutes" name="slaMinutes" min="0" max="1440" step="1" value="<%= cfg.slaMinutes %>" /> <span class="set-unit">мин</span></div>
+        </div>
+        <div class="set-row" data-depends="slaMinutes">
+          <div class="set-text"><label for="slaChannelId">Куда напоминать</label><p class="set-help">Не выбран — прямо в канал обращения</p></div>
+          <div class="set-ctl"><select id="slaChannelId" name="slaChannelId"><%- opt(text, cfg.slaChannelId, 'В канал обращения') %></select></div>
+        </div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
+      </form>
+
+      <form method="post" action="<%= g %>/tickets/settings" class="form-stack card set-section">
+        <h2>Готовые ответы</h2>
+        <p class="set-lead">До 25 ответов. Команда отправляет их в обращении командой <code>/ticket macro</code>. В тексте можно писать <code>{user}</code> — упоминание автора, <code>{number}</code> — номер обращения, <code>{staff}</code> — имя того, кто отвечает. Чтобы убрать ответ, сотрите название и текст.</p>
+        <input type="hidden" name="_fields" value="macros" />
+        <% const macro = (m, i) => { const p = 'macros_' + i + '_'; %>
+          <details class="cv-card" data-cv-item<%= m.isNew ? ' open' : '' %>>
+            <summary><b><% if (m.isNew) { %>Новый ответ<% } else { %><%= m.name %><% } %></b></summary>
+            <div class="cv-card-tools" data-cv-tools-slot></div>
+            <div class="fld"><label>Название</label><input type="text" id="<%= p %>name" name="<%= p %>name" maxlength="32" value="<%= m.name %>" placeholder="Например, приветствие" /></div>
+            <div class="fld"><label>Текст</label><textarea id="<%= p %>text" name="<%= p %>text" maxlength="2000" rows="3" data-vars="user,number,staff"><%= m.text %></textarea></div>
+          </details>
+        <% }; %>
+        <div class="cv" data-cv="ticketMacros" data-cv-prefix="macros" data-cv-max="25" data-cv-cols='[{"f":"name","t":"Название"},{"f":"text","t":"Текст"}]'>
+          <%- include('../partials/cv-head', { addLabel: '+ Добавить ответ' }) %>
+          <div data-cv-items><% cfg.macros.forEach((m, i) => macro(m, i)) %></div>
+          <template data-cv-template><% macro({ name: '', text: '', isNew: true }, '__i__') %></template>
+        </div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
+      </form>
+
       <%- include('../partials/scope-block', { module: 'tickets', scopeCfg, channels, roles }) %>
     </main>
   </div>

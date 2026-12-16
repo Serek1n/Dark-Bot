@@ -1,6 +1,8 @@
 // Tickets: the panel message makes a private channel for one member and the staff (a button, or a list of topics when
 // the server has them; a topic may ask a few questions first, in a window). Closing it keeps a transcript (text or
 // HTML, in the log channel and in the panel), can ask the author for a rating, and quiet tickets close by themselves.
+// The staff's work: a ticket can be handed to the staff in turn (assign: 'round'), the first answer is watched against
+// slaMinutes (late — one note to the staff), and /ticket macro sends the server's ready answers.
 // The settings: GuildSettings.ticketConfig (bot/utils/moduleConfig.js) plus the older columns ticketCategoryId,
 // ticketSupportRoleId, ticketLogChannelId and ticketMessage.
 const {
@@ -95,10 +97,18 @@ async function loadOpenChannels() {
   openChannels.clear(); rows.forEach((r) => openChannels.add(r.channelId));
 }
 /** A message in a ticket channel: the ticket is active (and a «closes soon» warning is withdrawn). */
+const replied = new Set(); // channels whose ticket already has its first answer
+const askedReply = new Map(); // channelId → the last check (the author's own messages are checked at most every 10 s)
 async function noteActivity(message) {
   const id = message?.channelId;
   if (!id || !openChannels.has(id) || message.author?.bot) return;
   const now = Date.now();
+  if (!replied.has(id) && now - (askedReply.get(id) || 0) >= 10_000) { // the first answer of someone else than the author
+    askedReply.set(id, now);
+    if (askedReply.size > 2000) askedReply.clear();
+    const [n] = await Ticket.update({ firstReplyAt: new Date(now) }, { where: { channelId: id, status: 'open', firstReplyAt: null, userId: { [Op.ne]: message.author.id } } }).catch(() => [0]);
+    if (n) { replied.add(id); askedReply.delete(id); }
+  }
   if (now - (touched.get(id) || 0) < 60_000) return;
   touched.set(id, now);
   // closed tickets leave their channels here: entries older than a minute mean nothing any more
@@ -117,6 +127,25 @@ async function refusal(guild, user, settings, cfg) {
     return cfg.maxOpen === 1 ? `У вас уже есть открытое обращение: <#${alive[0].channelId}>.` : `У вас уже ${alive.length} открытых обращений — это предел на этом сервере: ${alive.map((t) => `<#${t.channelId}>`).join(', ')}.`;
   }
   return null;
+}
+
+// ---- handing tickets to the staff in turn ----
+/**
+ * The next staff member for a new ticket: the members with a staff role (not bots), online ones first when Discord says
+ * who is online, in the order of their ids after the one who got the last ticket — so the turn survives a restart.
+ */
+async function nextAssignee(guild, settings, cfg = config(settings), extraRoles = []) {
+  const roles = [...supportRoles(settings, cfg), ...extraRoles].map((id) => guild.roles.cache?.get?.(id)).filter(Boolean);
+  const people = new Map();
+  for (const r of roles) for (const m of (r.members?.values?.() || [])) if (!m.user?.bot) people.set(m.id, m);
+  let list = [...people.values()];
+  if (!list.length) return null;
+  const online = list.filter((m) => m.presence && m.presence.status !== 'offline');
+  if (online.length) list = online;
+  list.sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
+  const last = await Ticket.findOne({ where: { guildId: guild.id, assigneeId: { [Op.ne]: null } }, order: [['id', 'DESC']], attributes: ['assigneeId'] });
+  const after = last ? list.find((m) => BigInt(m.id) > BigInt(last.assigneeId)) : null;
+  return (after || list[0]).id;
 }
 
 /** The window with the questions of a topic. */
@@ -165,6 +194,7 @@ async function openTicket(interaction, ctx = null) {
     if (again >= cfg.maxOpen) return reply(embeds.info('У вас уже открыто столько обращений, сколько можно на этом сервере.'));
 
     const number = ((await Ticket.max('number', { where: { guildId: guild.id } })) || 0) + 1;
+    const assigneeId = cfg.assign === 'round' ? await nextAssignee(guild, settings, cfg, topic?.roles || []).catch(() => null) : null;
     const staff = supportRoles(settings, cfg).filter((r) => guild.roles.cache?.has?.(r));
     const topicRoles = (topic?.roles || []).filter((r) => guild.roles.cache?.has?.(r));
     const overwrites = [
@@ -190,7 +220,7 @@ async function openTicket(interaction, ctx = null) {
     }
 
     try {
-      const made = await Ticket.create({ guildId: guild.id, channelId: channel.id, userId: user.id, number, category: topic?.label || null, answers: answers.length ? JSON.stringify(answers) : null, lastActivityAt: new Date() });
+      const made = await Ticket.create({ guildId: guild.id, channelId: channel.id, userId: user.id, number, assigneeId, category: topic?.label || null, answers: answers.length ? JSON.stringify(answers) : null, lastActivityAt: new Date() });
       openChannels.add(channel.id);
       require('../utils/domainEvents').emit('ticket.opened', { guildId: guild.id, ticketId: made.id, number, userId: user.id, channelId: channel.id, category: made.category });
     } catch (err) { // no record means nobody could ever close it: take the channel back
@@ -198,15 +228,16 @@ async function openTicket(interaction, ctx = null) {
       await channel.delete('Обращение не удалось записать').catch(() => {});
       return reply(embeds.error('Не получилось создать обращение. Попробуйте ещё раз.'));
     }
-    const ping = [...new Set([...staff, ...topicRoles])];
+    // handed to one person: only that person is pinged, the roles still see the channel
+    const ping = assigneeId ? [] : [...new Set([...staff, ...topicRoles])];
     const welcome = embeds.baseEmbed().setTitle(`Обращение №${pad(number)}${topic ? ` · ${topic.emoji ? topic.emoji + ' ' : ''}${topic.label}` : ''}`)
-      .setDescription(`${(topic?.welcome || settings.ticketMessage || '').slice(0, 3500)}\n\nКогда вопрос решён, нажмите «Закрыть».`);
+      .setDescription(`${(topic?.welcome || settings.ticketMessage || '').slice(0, 3500)}\n\nКогда вопрос решён, нажмите «Закрыть».${assigneeId ? `\nОбращением занимается <@${assigneeId}>.` : ''}`);
     if (answers.length) welcome.addFields(answers.slice(0, 5).map((x) => ({ name: x.q.slice(0, 256), value: x.a.slice(0, 1024) })));
     await channel.send({
-      content: `<@${user.id}>${ping.map((r) => ` <@&${r}>`).join('')}`,
+      content: `<@${user.id}>${assigneeId ? ` <@${assigneeId}>` : ''}${ping.map((r) => ` <@&${r}>`).join('')}`,
       embeds: [welcome],
       components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(CLOSE).setStyle(ButtonStyle.Danger).setEmoji(require('./appEmojis').forButton('🔒')).setLabel('Закрыть обращение'))],
-      allowedMentions: { users: [user.id], roles: ping }
+      allowedMentions: { users: [user.id, ...(assigneeId ? [assigneeId] : [])], roles: ping }
     }).catch(() => {});
     return reply(embeds.success(`Обращение создано: <#${channel.id}>.`));
   });
@@ -384,13 +415,84 @@ async function autoClose(client, now = Date.now()) {
     }
   }
 }
+// ---- the time of the first answer ----
+/**
+ * One pass: open tickets without an answer longer than slaMinutes get one note — in the chosen channel, or in the
+ * ticket itself — with the person it was handed to (or the staff roles). Returns how many were noted.
+ */
+async function slaCheck(client, now = Date.now()) {
+  const { GuildSettings } = require('../../db');
+  const rows = await GuildSettings.findAll({ where: { ticketConfig: { [Op.like]: '%slaMinutes%' } }, attributes: ['guildId', 'ticketConfig', 'ticketSupportRoleId', 'ticketsEnabled'] }).catch(() => []);
+  let n = 0;
+  for (const s of rows) {
+    const cfg = config(s);
+    if (!cfg.slaMinutes) continue;
+    const guild = client.guilds.cache.get(s.guildId); if (!guild) continue;
+    const late = await Ticket.findAll({ where: { guildId: s.guildId, status: 'open', firstReplyAt: null, slaWarnedAt: null, createdAt: { [Op.lte]: new Date(now - cfg.slaMinutes * 60_000) } }, limit: 50 });
+    for (const t of late) {
+      t.slaWarnedAt = new Date(now); await t.save();
+      const roles = supportRoles(s, cfg).filter((r) => guild.roles.cache?.has?.(r));
+      const who = t.assigneeId ? `<@${t.assigneeId}>` : roles.map((r) => `<@&${r}>`).join(' ');
+      const where = (cfg.slaChannelId && guild.channels.cache.get(cfg.slaChannelId)) || guild.channels.cache.get(t.channelId);
+      const mins = Math.round((now - new Date(t.createdAt).getTime()) / 60_000);
+      await where?.send?.({ content: who || undefined, embeds: [embeds.info(`⏱️ Обращение №${pad(t.number)} (<#${t.channelId}>) ждёт ответа ${mins} мин — дольше срока в ${cfg.slaMinutes} мин.`)],
+        allowedMentions: { users: t.assigneeId ? [t.assigneeId] : [], roles: t.assigneeId ? [] : roles } }).catch(() => {});
+      require('../utils/domainEvents').emit('ticket.late', { guildId: guild.id, ticketId: t.id, number: t.number, userId: t.userId, channelId: t.channelId, minutes: mins });
+      n++;
+    }
+  }
+  return n;
+}
+
+const fill = (text, ticket, member) => String(text)
+  .replace(/\{user\}/g, `<@${ticket.userId}>`).replace(/\{number\}/g, pad(ticket.number))
+  .replace(/\{staff\}/g, member?.displayName || member?.user?.username || '');
+
+/** /ticket macro: a ready answer of the server, sent by the bot into this ticket (the staff only). */
+async function sendMacro(interaction, name) {
+  const settings = await getOrCreateSettings(interaction.guild.id);
+  const cfg = config(settings);
+  const say = (e) => interaction.reply({ embeds: [e], flags: MessageFlags.Ephemeral });
+  const ticket = await Ticket.findOne({ where: { channelId: interaction.channelId, status: 'open' } });
+  if (!ticket) return say(embeds.error('Эта команда работает только в открытом обращении.'));
+  if (!isStaff(interaction.member, settings)) return say(embeds.error('Готовые ответы отправляет только команда сервера.'));
+  const macro = cfg.macros.find((m) => m.name.toLowerCase() === String(name || '').trim().toLowerCase());
+  if (!macro) return say(embeds.error(cfg.macros.length ? 'Такого готового ответа нет.' : 'Готовых ответов пока нет — их добавляют в панели, на странице «Тикеты».'));
+  await interaction.reply({ content: fill(macro.text, ticket, interaction.member).slice(0, 2000), allowedMentions: { users: [ticket.userId] } });
+  if (!ticket.firstReplyAt) { ticket.firstReplyAt = new Date(); await ticket.save(); replied.add(ticket.channelId); }
+  return true;
+}
+/** The names of the ready answers that start with what is typed (the autocomplete of /ticket macro). */
+async function macroChoices(guildId, typed) {
+  const cfg = config(await getOrCreateSettings(guildId));
+  const q = String(typed || '').toLowerCase();
+  return cfg.macros.filter((m) => m.name.toLowerCase().includes(q)).slice(0, 25).map((m) => ({ name: m.name, value: m.name }));
+}
+
+/** /ticket assign: hands this ticket to a staff member (the staff only). */
+async function assignTicket(interaction, user) {
+  const settings = await getOrCreateSettings(interaction.guild.id);
+  const say = (e) => interaction.reply({ embeds: [e], flags: MessageFlags.Ephemeral });
+  const ticket = await Ticket.findOne({ where: { channelId: interaction.channelId, status: 'open' } });
+  if (!ticket) return say(embeds.error('Эта команда работает только в открытом обращении.'));
+  if (!isStaff(interaction.member, settings)) return say(embeds.error('Передать обращение может только команда сервера.'));
+  const member = await interaction.guild.members.fetch(user.id).catch(() => null);
+  if (!member || user.bot || !isStaff(member, settings)) return say(embeds.error('Передать можно только участнику команды сервера.'));
+  ticket.assigneeId = member.id; await ticket.save();
+  return interaction.reply({ content: `<@${member.id}>`, embeds: [embeds.success(`Обращение №${pad(ticket.number)} передано: им занимается <@${member.id}>.`)], allowedMentions: { users: [member.id] } });
+}
+
 let timer = null;
+let slaTimer = null;
 function startTicketJobs(client) {
   loadOpenChannels().catch(() => {});
   clearInterval(timer);
   timer = setInterval(() => autoClose(client).catch((err) => logger.warn(`Ticket auto-close failed: ${err.message}`)), 10 * 60_000);
   timer.unref?.();
-  require('../utils/scheduler').registerStopHook('tickets', () => { clearInterval(timer); timer = null; });
+  clearInterval(slaTimer);
+  slaTimer = setInterval(() => slaCheck(client).catch((err) => logger.warn(`Ticket answer time check failed: ${err.message}`)), 60_000);
+  slaTimer.unref?.();
+  require('../utils/scheduler').registerStopHook('tickets', () => { clearInterval(timer); clearInterval(slaTimer); timer = null; slaTimer = null; });
 }
 
 /**
@@ -410,5 +512,5 @@ async function sweepClosedTickets(client) {
 module.exports = {
   sweepClosedTickets, startTicketJobs, autoClose, noteActivity, loadOpenChannels, OPEN, CLOSE, PICK, FORM, RATE, isTicketButton, handleTicketButton,
   openTicket, startTicket, closeTicket, closeById, closeCore, panelPayload, publishPanel, changeAccess, canManage, supportRoles, channelName,
-  transcriptText, transcriptHtml, config, pad
+  transcriptText, transcriptHtml, config, pad, nextAssignee, slaCheck, sendMacro, macroChoices, assignTicket, fill
 };

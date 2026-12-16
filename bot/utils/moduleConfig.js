@@ -26,6 +26,12 @@ const SPECS = {
       panelMessageId: { type: 'id', def: null },
       panelButton: { type: 'str', max: 80, def: 'Создать обращение' },
       panelEmbed: { type: 'json', def: null }, // the embed of the panel message (partials/embed-editor.ejs, saved by the page)
+      // the staff's work (bot/modules/tickets.js): the first answer within slaMinutes (0 — not watched), who is told when
+      // it is late; the tickets handed out to the staff in turn; the ready answers /ticket macro sends
+      slaMinutes: { type: 'int', min: 0, max: 1440, def: 0 },
+      slaChannelId: { type: 'id', def: null },
+      assign: { type: 'enum', values: ['off', 'round'], def: 'off' },
+      macros: { type: 'list', max: 25, def: [], item: { name: { type: 'str', max: 32, required: true }, text: { type: 'str', max: 2000, required: true } } },
       categories: {
         type: 'list', max: 25, def: [], // a select menu holds up to 25 options
         item: {

@@ -1,5 +1,43 @@
 [
  {
+  "bot": "4.8.0",
+  "panel": "4.8.0",
+  "codename": "Trench",
+  "date": "2026-12-16",
+  "botChanges": [
+   "Тикеты можно раздавать команде по очереди: сначала тем, кто в сети.",
+   "При очереди пингуется только тот, кому досталось обращение.",
+   "Срок первого ответа: если команда молчит дольше, бот один раз напомнит.",
+   "Напоминание приходит в выбранный канал или прямо в обращение.",
+   "Готовые ответы: /ticket macro с подсказками и подстановкой {user}, {number}, {staff}.",
+   "/ticket assign — передать обращение другому участнику команды.",
+   "Свои команды: новое событие «Обращение ждёт ответа дольше срока»."
+  ],
+  "panelChanges": [
+   "Тикеты: раздел «Работа команды» — очередь, срок первого ответа и канал напоминаний.",
+   "Тикеты: раздел «Готовые ответы» — до 25 текстов для команды.",
+   "Список обращений: кто занимается, через сколько ответили.",
+   "Список обращений: медиана первого ответа за 30 дней — только по реальным ответам."
+  ],
+  "en": {
+   "botChanges": [
+    "Tickets can be handed to the team in turn: online members first.",
+    "In turn mode only the person who got the ticket is pinged.",
+    "First answer time: if the team stays silent longer, the bot reminds once.",
+    "The reminder goes to a chosen channel or right into the ticket.",
+    "Ready answers: /ticket macro with suggestions and {user}, {number}, {staff}.",
+    "/ticket assign — hand a ticket to another team member.",
+    "Custom commands: a new event «A ticket waits for an answer too long»."
+   ],
+   "panelChanges": [
+    "Tickets: «Team work» section — turn, first answer time and reminder channel.",
+    "Tickets: «Ready answers» section — up to 25 texts for the team.",
+    "Ticket list: who handles it and how soon it was answered.",
+    "Ticket list: median first answer over 30 days — only real answers count."
+   ]
+  }
+ },
+ {
   "bot": "4.7.0",
   "panel": "4.7.0",
   "codename": "Penumbra",

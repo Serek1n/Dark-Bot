@@ -19,6 +19,7 @@ const withDepth = (depth, fn) => chain.run({ depth }, fn);
 const EVENTS = {
   'ticket.opened': { title: 'Открыто обращение', fields: ['ticketId', 'number', 'userId', 'channelId', 'category'] },
   'ticket.closed': { title: 'Обращение закрыто', fields: ['ticketId', 'number', 'userId', 'closedBy', 'reason'] },
+  'ticket.late': { title: 'Обращение ждёт ответа дольше срока', fields: ['ticketId', 'number', 'userId', 'channelId', 'minutes'] },
   'raid.triggered': { title: 'Тревога анти-рейда', fields: ['reason', 'action'] },
   'lockdown.started': { title: 'Включён тревожный режим', fields: ['mode', 'auto', 'by', 'changed'] },
   'lockdown.lifted': { title: 'Тревожный режим снят', fields: ['by', 'restored'] },

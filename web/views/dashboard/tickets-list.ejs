@@ -12,11 +12,13 @@
       </div>
       <% const g = '/dashboard/' + guild.id; const name = (id) => (users[id] || {}).name || id;
          const when = (d) => d ? fmtDate(d, 'num', settings) : '—';
-         const ST = { open: 'Открытые', closed: 'Закрытые', all: 'Все' }; %>
+         const ST = { open: 'Открытые', closed: 'Закрытые', all: 'Все' };
+         const dur = (ms) => { const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? m + ' мин' : m < 1440 ? Math.floor(m / 60) + ' ч ' + (m % 60) + ' мин' : Math.floor(m / 1440) + ' дн ' + Math.floor((m % 1440) / 60) + ' ч'; }; %>
       <div class="stat-row">
         <div class="stat-box"><div class="value"><%= counts.open %></div><div class="label">открыто сейчас</div></div>
         <div class="stat-box"><div class="value"><%= counts.closed %></div><div class="label">закрыто всего</div></div>
         <div class="stat-box"><div class="value"><%= rating ? rating.avg.toFixed(1) + ' ★' : '—' %></div><div class="label"><%= rating ? 'средняя оценка из ' + rating.n : 'оценок пока нет' %></div></div>
+        <div class="stat-box"><div class="value"><%= firstReply ? dur(firstReply.median) : '—' %></div><div class="label"><%= firstReply ? 'до первого ответа (медиана за 30 дней, обращений: ' + firstReply.n + ')' : 'ответов команды за 30 дней пока нет' %></div></div>
       </div>
       <% if (!botOnline) { %><div class="callout">Бот сейчас не в сети: закрыть обращение из панели можно, когда он запустится.</div><% } %>
       <div class="card">
@@ -29,14 +31,15 @@
           <%- include('../partials/empty-state', { icon: 'tickets', text: status === 'open' ? 'Открытых обращений нет.' : 'Здесь пусто.', action: status === 'open' ? { label: 'Настроить тикеты', href: g + '/tickets' } : null }) %>
         <% } else { %>
           <div class="table-wrap table-scroll"><table class="data-table">
-            <thead><tr><th>№</th><th>Автор</th><th>Тема</th><th>Открыто</th><th>Состояние</th><th></th></tr></thead>
+            <thead><tr><th>№</th><th>Автор</th><th>Тема</th><th>Занимается</th><th>Открыто</th><th>Состояние</th><th></th></tr></thead>
             <tbody>
               <% rows.forEach((t) => { %>
                 <tr>
                   <td class="num">#<%= String(t.number).padStart(4, '0') %></td>
                   <td class="person"><%= name(t.userId) %><small class="mono"><%= t.userId %></small></td>
                   <td><%= t.category || '—' %></td>
-                  <td class="nowrap"><%= when(t.createdAt) %></td>
+                  <td><%= t.assigneeId ? name(t.assigneeId) : '—' %></td>
+                  <td class="nowrap"><%= when(t.createdAt) %><% if (t.firstReplyAt) { %><small class="muted d-block">ответ через <%= dur(new Date(t.firstReplyAt) - new Date(t.createdAt)) %></small><% } else if (t.status === 'open') { %><small class="muted d-block">ответа ещё нет</small><% } %></td>
                   <td><% if (t.status === 'open') { %><span class="gw-state">Открыто</span> <small class="muted">активность <%= when(t.lastActivityAt) %></small><% } else { %>Закрыто <%= when(t.closedAt) %><% if (t.closedBy) { %> · <%= name(t.closedBy) %><% } else { %> · бот<% } %><% if (t.closeReason) { %><small class="muted d-block"><%= t.closeReason %></small><% } %><% if (t.rating) { %> <span title="Оценка автора"><%= '★'.repeat(t.rating) %></span><% } %><% } %></td>
                   <td class="row-act">
                     <% if (t.status === 'open') { %>

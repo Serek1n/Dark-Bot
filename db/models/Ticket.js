@@ -17,7 +17,10 @@ module.exports = (sequelize) => {
       warnedAt: { type: DataTypes.DATE, allowNull: true }, // the «closes soon» warning was sent
       rating: { type: DataTypes.INTEGER, allowNull: true }, // 1–5 from the author after closing
       transcript: { type: DataTypes.TEXT, allowNull: true }, // the conversation, kept for the panel
-      closeReason: { type: DataTypes.STRING, allowNull: true }
+      closeReason: { type: DataTypes.STRING, allowNull: true },
+      assigneeId: { type: DataTypes.STRING, allowNull: true }, // the staff member it was handed to (in turn, or by /ticket assign)
+      firstReplyAt: { type: DataTypes.DATE, allowNull: true }, // the first message of someone else than the author
+      slaWarnedAt: { type: DataTypes.DATE, allowNull: true } // the «no answer in time» note was sent
     },
     { sequelize, modelName: 'Ticket', tableName: 'tickets', indexes: [{ fields: ['guildId', 'status'] }, { fields: ['channelId'] }] }
   );

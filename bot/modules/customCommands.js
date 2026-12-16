@@ -20,6 +20,7 @@ const KINDS = ['command', 'keyword', 'join', 'role', 'event'];
 const EVENT_TRIGGERS = {
   'ticket.opened': { title: 'Открыто обращение', member: true, channel: 'channelId', vars: (e) => ({ number: e.number, category: e.category || '' }) },
   'ticket.closed': { title: 'Обращение закрыто', member: true, vars: (e) => ({ number: e.number, reason: e.reason || '' }) },
+  'ticket.late': { title: 'Обращение ждёт ответа дольше срока', member: true, channel: 'channelId', vars: (e) => ({ number: e.number, minutes: e.minutes }) },
   'modcase.created': { title: 'Новое наказание', member: true, vars: (e) => ({ case: e.caseNumber, action: e.action, minutes: e.duration ? Math.round(Number(e.duration) / 60000) : 0 }) },
   'voice.ended': { title: 'Участник вышел из голосового', member: true, vars: (e) => ({ minutes: Math.round(Number(e.seconds || 0) / 60) }) },
   'raid.triggered': { title: 'Сработал анти-рейд', member: false, vars: (e) => ({ reason: e.reason || '' }) },
