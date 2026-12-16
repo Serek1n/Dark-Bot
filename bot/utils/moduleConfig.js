@@ -45,6 +45,30 @@ const SPECS = {
       }
     }
   },
+  // project spaces: a category with a text and a voice channel for a group (/space); idle ones are warned, then deleted
+  spaces: {
+    column: 'spaceConfig',
+    fields: {
+      enabled: { type: 'bool', def: false },
+      creatorRoles: { type: 'ids', max: 10, def: [] }, // empty — any member can make one
+      staffRoles: { type: 'ids', max: 10, def: [] }, // see every space
+      maxPerUser: { type: 'int', min: 1, max: 5, def: 1 },
+      maxTotal: { type: 'int', min: 1, max: 50, def: 10 },
+      idleDays: { type: 'int', min: 0, max: 90, def: 14 } // 0 — never deleted for being idle
+    }
+  },
+  // the cleanup of idle threads (archived, maybe locked) and of idle text channels of one category (moved to an archive one)
+  cleanup: {
+    column: 'cleanupConfig',
+    fields: {
+      threadsDays: { type: 'int', min: 0, max: 90, def: 0 }, // 0 — threads are left alone
+      lockThreads: { type: 'bool', def: false },
+      threadExclude: { type: 'ids', max: 25, def: [] }, // parent channels whose threads stay as they are
+      channelsCategoryId: { type: 'id', def: null },
+      archiveCategoryId: { type: 'id', def: null },
+      channelsDays: { type: 'int', min: 0, max: 365, def: 0 } // 0 — channels are left alone
+    }
+  },
   polls: {
     column: 'pollConfig',
     fields: {

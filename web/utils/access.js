@@ -128,7 +128,7 @@ const RULES = [
   R(ANY, /^\/giveaways(\/|$)/, 'giveaways.manage'),
   R(ANY, /^\/polls(\/|$)/, 'polls.manage'),
   R(WRITE, /^\/config\/polls$/, 'polls.manage'),
-  R(ANY, /^\/(temp-voice|temp-voice-rooms|temp-voice-panel|temp-voice-access|temp-voice-roles|temp-voice-auto|temp-voice-stats|temp-voice-settings|voice-roles)(\/|$)/, 'tempvoice.manage'),
+  R(ANY, /^\/(temp-voice|temp-voice-rooms|temp-voice-panel|temp-voice-access|temp-voice-roles|temp-voice-auto|temp-voice-stats|temp-voice-spaces|temp-voice-settings|voice-roles)(\/|$)/, 'tempvoice.manage'),
   // «Где и для кого работает» of a module: the scope of that module
   R(WRITE, /^\/scope\/tickets$/, 'tickets.manage'),
   R(WRITE, /^\/scope\/polls$/, 'polls.manage'),

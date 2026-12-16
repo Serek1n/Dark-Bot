@@ -2,7 +2,7 @@ const express = require('express');
 const { ensureGuildAccess } = require('../../middleware/ensureGuildAccess');
 const { getGuildChannels, getGuildRoles, getGuild } = require('../../discordApi');
 const { Op } = require('sequelize');
-const { VoiceRole, TempVoiceChannel, VoiceRoomLog, VoiceRoomPref, sequelize } = require('../../../db');
+const { VoiceRole, TempVoiceChannel, VoiceRoomLog, VoiceRoomPref, ProjectSpace, sequelize } = require('../../../db');
 const { clampInt } = require('../../utils/common');
 const { getUsers } = require('../../discordApi');
 const { roleGuard } = require('../../utils/roles');
@@ -168,6 +168,47 @@ router.post('/:guildId/temp-voice/panel', ensureGuildAccess, async (req, res) =>
     const { errorKey } = require('../../../bot/utils/discordErrors');
     res.redirect(`/dashboard/${guildId}/temp-voice-panel?whfail=1&reason=${errorKey(err) === 'perm' ? 'panelperm' : 'panel'}`);
   }
+});
+
+// ---- Пространства и уборка: project spaces (/space) and tidying idle threads and channels (bot/modules/spaces.js) ----
+const mc = () => require('../../../bot/utils/moduleConfig');
+router.get('/:guildId/temp-voice-spaces', ensureGuildAccess, async (req, res) => {
+  const data = await pageData(req, 'temp-voice-spaces');
+  const { guildId } = req.params;
+  const spaces = await ProjectSpace.findAll({ where: { guildId }, order: [['createdAt', 'DESC']], limit: 100 });
+  const sp = require('../../../bot/modules/spaces');
+  res.render('dashboard/temp-voice-spaces', {
+    ...data, spaces, users: await getUsers(spaces.map((s) => s.ownerId)), spaceCfg: sp.spaceConfig(data.settings), cleanCfg: sp.cleanupConfig(data.settings),
+    lastRun: sp.lastCleanup.get(guildId) || null, grace: sp.GRACE, errors: req.query.err ? String(req.query.err).split(',') : []
+  });
+});
+for (const key of ['spaces', 'cleanup']) {
+  router.post(`/:guildId/temp-voice/${key}`, ensureGuildAccess, async (req, res) => {
+    const { guildId } = req.params;
+    const { values, fieldErrors } = mc().fromForm(key, req.body);
+    const wantsJson = require('../../middleware/fetchProtocol').wantsJson(req);
+    if (key === 'cleanup' && !Object.keys(fieldErrors).length) {
+      // moving channels needs two different categories; one without the other would never run
+      const from = values.channelsCategoryId; const to = values.archiveCategoryId;
+      if (values.channelsDays && (!from || !to)) fieldErrors[from ? 'archiveCategoryId' : 'channelsCategoryId'] = 'required';
+      else if (from && to && from === to) fieldErrors.archiveCategoryId = 'same';
+    }
+    if (Object.keys(fieldErrors).length) return wantsJson ? res.status(400).json({ ok: false, fieldErrors }) : res.redirect(`/dashboard/${guildId}/temp-voice-spaces?invalid=1&err=${Object.keys(fieldErrors).join(',')}`);
+    const settings = await getSettings(guildId);
+    mc().write(settings, key, values);
+    await settings.save();
+    if (wantsJson) return res.json({ ok: true });
+    res.redirect(saved(guildId, 'temp-voice-spaces'));
+  });
+}
+router.post('/:guildId/temp-voice/spaces/:id(\\d+)/delete', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const space = await ProjectSpace.findOne({ where: { guildId, id: req.params.id } });
+  // the channels are deleted by the bot: while it is offline the space stays as it is, so no channels are left behind
+  const guild = require('../../botBridge').getClient()?.guilds?.cache?.get(guildId);
+  if (space && !guild) return res.redirect(`/dashboard/${guildId}/temp-voice-spaces?invalid=1&err=offline`);
+  if (space) await require('../../../bot/modules/spaces').destroy(guild, space, 'Пространство удалено в веб-панели');
+  res.redirect(saved(guildId, 'temp-voice-spaces', 'deleted'));
 });
 
 module.exports = router;

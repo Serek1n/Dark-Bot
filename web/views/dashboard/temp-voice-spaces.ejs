@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: guild.name + ' — Пространства и уборка' }) %></head>
+<body>
+  <div class="app-layout with-nav">
+    <%- include('../partials/sidebar') %>
+    <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
+      <div class="page-header">
+        <%- include('../partials/module-head') %>
+        <h1>Пространства и уборка</h1>
+        <p class="page-intro">Пространство проекта — своя категория с текстовым и голосовым каналом для группы участников: его видят только владелец, приглашённые и команда сервера. Уборка убирает с глаз ветки и каналы, в которых давно никто не пишет. Команды в Discord: <code>/space create</code>, <code>/space invite</code>, <code>/space remove</code>, <code>/space delete</code>, <code>/space info</code>.</p>
+      </div>
+      <% const g = '/dashboard/' + guild.id;
+         const cats = channels.filter((c) => c.type === 4);
+         const textish = channels.filter((c) => c.type === 0 || c.type === 5 || c.type === 15 || c.type === 16);
+         const roleItems = roles.filter((r) => r.id !== guild.id && !r.managed).map((r) => ({ id: r.id, label: r.name }));
+         const chItems = textish.map((c) => ({ id: c.id, label: '#' + c.name }));
+         const opt = (list, cur, none) => '<option value="">' + none + '</option>' + list.map((c) => '<option value="' + c.id + '"' + (cur === c.id ? ' selected' : '') + '>' + c.name.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch])) + '</option>').join('');
+         const chName = (id) => { const c = channels.find((x) => x.id === id); return c ? c.name : null; }; %>
+      <% if (errors.includes('offline')) { %><div class="callout">Бот сейчас не в сети — удалить каналы пространства некому. Попробуйте, когда он запустится.</div><% } %>
+      <% if (errors.includes('same')) { %><div class="callout">Категория архива должна отличаться от категории, из которой переносятся каналы.</div><% } %>
+      <% if (errors.includes('channelsCategoryId') || errors.includes('archiveCategoryId')) { %><div class="callout">Чтобы переносить каналы, выберите обе категории: откуда и куда.</div><% } %>
+
+      <form method="post" action="<%= g %>/temp-voice/spaces" class="form-stack card set-section">
+        <h2>Пространства проектов</h2>
+        <input type="hidden" name="_fields" value="enabled,creatorRoles,staffRoles,maxPerUser,maxTotal,idleDays" />
+        <div class="set-row">
+          <div class="set-text"><label for="spEnabled">Разрешить пространства</label><p class="set-help">Выключено — команда <code>/space create</code> ответит, что пространства на сервере выключены. Уже созданные остаются</p></div>
+          <div class="set-ctl"><input type="checkbox" class="switch" id="spEnabled" name="enabled" <%= spaceCfg.enabled ? 'checked' : '' %> /></div>
+        </div>
+        <div class="set-row stacked">
+          <div class="set-text"><span class="set-title">Кто может создавать</span><p class="set-help">Не выбрано — любой участник. Люди с правом «Управлять каналами» могут всегда</p></div>
+          <div class="set-ctl"><%- include('../partials/pick-list', { name: 'creatorRoles', items: roleItems, selected: spaceCfg.creatorRoles, kind: 'roles', empty: 'Ролей не найдено' }) %></div>
+        </div>
+        <div class="set-row stacked">
+          <div class="set-text"><span class="set-title">Команда сервера</span><p class="set-help">Эти роли видят все пространства и могут приглашать, убирать и удалять в любом из них</p></div>
+          <div class="set-ctl"><%- include('../partials/pick-list', { name: 'staffRoles', items: roleItems, selected: spaceCfg.staffRoles, kind: 'roles', empty: 'Ролей не найдено' }) %></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><label for="spPerUser">Пространств у одного участника</label></div>
+          <div class="set-ctl"><input type="number" id="spPerUser" name="maxPerUser" min="1" max="5" step="1" value="<%= spaceCfg.maxPerUser %>" /></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><label for="spTotal">Пространств на сервере</label><p class="set-help">У каждого — категория и два канала, а на сервере их может быть не больше 500</p></div>
+          <div class="set-ctl"><input type="number" id="spTotal" name="maxTotal" min="1" max="50" step="1" value="<%= spaceCfg.maxTotal %>" /></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><label for="spIdle">Удалять без активности через</label><p class="set-help">Никто не писал и не сидел в голосовом канале — бот предупредит в пространстве, а через сутки удалит его, если так никто и не появится. 0 — не удалять</p></div>
+          <div class="set-ctl"><input type="number" id="spIdle" name="idleDays" min="0" max="90" step="1" value="<%= spaceCfg.idleDays %>" /> <span class="set-unit">дн.</span></div>
+        </div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
+      </form>
+
+      <div class="card set-section">
+        <h2>Пространства сейчас</h2>
+        <% if (!spaces.length) { %>
+          <div class="empty-block compact"><p>Пространств пока нет. Их создают участники командой <code>/space create</code>.</p></div>
+        <% } else { %>
+          <div class="table-scroll"><table>
+            <thead><tr><th>Пространство</th><th>Владелец</th><th>Создано</th><th>Состояние</th><th></th></tr></thead>
+            <tbody>
+              <% spaces.forEach((s) => { const u = users[s.ownerId] || { name: s.ownerId, avatar: '' }; %>
+                <tr>
+                  <td><%- (locals.M || global.__darkModules).channelIcon(4) %> <%= s.name %><% if (s.textId && !chName(s.textId) && channels.length) { %> <span class="hint">(каналов нет в списке)</span><% } %></td>
+                  <td class="nowrap"><span class="person"><% if (u.avatar) { %><img src="<%= u.avatar %>" alt="" loading="lazy" /><% } else { %><span class="av-letter" aria-hidden="true"><%= String(u.name || '?').charAt(0).toUpperCase() %></span><% } %><span><%= u.name %></span></span></td>
+                  <td class="nowrap"><%= fmtDate(s.createdAt, 'num') %></td>
+                  <td><%= s.warnedAt ? 'Удалится ' + fmtDate(new Date(new Date(s.warnedAt).getTime() + grace), 'num') + ', если никто не напишет' : 'Активно' %></td>
+                  <td><form class="form-stack" method="post" action="<%= g %>/temp-voice/spaces/<%= s.id %>/delete" data-no-guard data-confirm="Удалить пространство «<%= s.name %>»? Бот удалит его категорию и оба канала вместе с перепиской." data-confirm-ok="Удалить"><button class="btn btn-danger btn-sm" type="submit">Удалить</button></form></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table></div>
+        <% } %>
+      </div>
+
+      <form method="post" action="<%= g %>/temp-voice/cleanup" class="form-stack card set-section">
+        <h2>Уборка веток</h2>
+        <input type="hidden" name="_fields" value="threadsDays,lockThreads,threadExclude" />
+        <div class="set-row">
+          <div class="set-text"><label for="clThreads">Архивировать ветки без сообщений</label><p class="set-help">Ветка уходит в архив: её можно открыть снова, написав в ней. Закреплённые посты форумов не трогаются. 0 — выключено</p></div>
+          <div class="set-ctl"><input type="number" id="clThreads" name="threadsDays" min="0" max="90" step="1" value="<%= cleanCfg.threadsDays %>" /> <span class="set-unit">дн.</span></div>
+        </div>
+        <div class="set-row" data-depends="threadsDays">
+          <div class="set-text"><label for="clLock">Ещё и закрывать</label><p class="set-help">Закрытую ветку снова откроет только модератор</p></div>
+          <div class="set-ctl"><input type="checkbox" class="switch" id="clLock" name="lockThreads" <%= cleanCfg.lockThreads ? 'checked' : '' %> /></div>
+        </div>
+        <div class="set-row stacked" data-depends="threadsDays">
+          <div class="set-text"><span class="set-title">Не трогать ветки в каналах</span></div>
+          <div class="set-ctl"><%- include('../partials/pick-list', { name: 'threadExclude', items: chItems, selected: cleanCfg.threadExclude, kind: 'channels', empty: 'Каналов не найдено' }) %></div>
+        </div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
+      </form>
+
+      <form method="post" action="<%= g %>/temp-voice/cleanup" class="form-stack card set-section">
+        <h2>Архив каналов</h2>
+        <p class="set-lead">Текстовые каналы выбранной категории, в которых давно не писали, бот переносит в категорию-архив: пишет в канале, почему, и даёт ему права архива. Системный канал, канал правил и открытые обращения не переносятся.</p>
+        <input type="hidden" name="_fields" value="channelsDays,channelsCategoryId,archiveCategoryId" />
+        <div class="set-row">
+          <div class="set-text"><label for="clDays">Переносить каналы без сообщений</label><p class="set-help">0 — выключено</p></div>
+          <div class="set-ctl"><input type="number" id="clDays" name="channelsDays" min="0" max="365" step="1" value="<%= cleanCfg.channelsDays %>" /> <span class="set-unit">дн.</span></div>
+        </div>
+        <div class="set-row" data-depends="channelsDays">
+          <div class="set-text"><label for="clFrom">Из категории</label></div>
+          <div class="set-ctl"><select id="clFrom" name="channelsCategoryId"><%- opt(cats, cleanCfg.channelsCategoryId, 'Не выбрана') %></select></div>
+        </div>
+        <div class="set-row" data-depends="channelsDays">
+          <div class="set-text"><label for="clTo">В категорию-архив</label><p class="set-help">В категории помещается не больше 50 каналов: когда она заполнится, перенос остановится</p></div>
+          <div class="set-ctl"><select id="clTo" name="archiveCategoryId"><%- opt(cats, cleanCfg.archiveCategoryId, 'Не выбрана') %></select></div>
+        </div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
+      </form>
+
+      <div class="card set-section">
+        <h2>Последняя уборка</h2>
+        <% if (!lastRun) { %>
+          <p class="hint mt-0">После запуска бота уборки ещё не было. Она идёт раз в 6 часов и за раз трогает не больше 20 веток и 20 каналов, поэтому на большом сервере растягивается на несколько раз.</p>
+        <% } else { %>
+          <p class="mt-0"><%= fmtDate(new Date(lastRun.at), 'num') %>: веток в архив — <b><%= lastRun.threads %></b>, каналов перенесено — <b><%= lastRun.channels %></b>.</p>
+          <% if (lastRun.error === 'threads') { %><p class="hint">Веткам ничего не сделано: у бота нет права «Управлять ветками».</p><% } %>
+        <% } %>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

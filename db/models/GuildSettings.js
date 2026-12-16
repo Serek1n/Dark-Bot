@@ -156,6 +156,9 @@ module.exports = (sequelize) => {
       modConfig: { type: DataTypes.TEXT, defaultValue: '{}' },
       panelAuditChannelId: { type: DataTypes.STRING, allowNull: true },
       ticketConfig: { type: DataTypes.TEXT, defaultValue: '{}' },
+      // project spaces (/space) and the cleanup of idle threads and channels (bot/modules/spaces.js)
+      spaceConfig: { type: DataTypes.TEXT, defaultValue: '{}' },
+      cleanupConfig: { type: DataTypes.TEXT, defaultValue: '{}' },
       pollConfig: { type: DataTypes.TEXT, defaultValue: '{}' },
       funConfig: { type: DataTypes.TEXT, defaultValue: '{}' },
       reminderConfig: { type: DataTypes.TEXT, defaultValue: '{}' },

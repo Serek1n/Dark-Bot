@@ -1,5 +1,37 @@
 [
  {
+  "bot": "4.9.0",
+  "panel": "4.9.0",
+  "codename": "Trench",
+  "date": "2026-12-16",
+  "botChanges": [
+   "Новая команда /space: своё пространство проекта — категория, текстовый и голосовой канал.",
+   "Пространство видят только владелец, приглашённые и команда сервера.",
+   "Пустующее пространство бот сначала предупреждает, а удаляет только через сутки.",
+   "Уборка: ветки, где давно не пишут, уходят в архив; их можно открыть снова.",
+   "Уборка: старые каналы выбранной категории переносятся в категорию-архив с запиской."
+  ],
+  "panelChanges": [
+   "В «Временных голосовых» новая вкладка «Пространства и уборка».",
+   "Там можно включить пространства, задать лимиты и срок, удалить пространство.",
+   "Настройки уборки веток и архива каналов и итог последней уборки."
+  ],
+  "en": {
+   "botChanges": [
+    "New /space command: a project space of your own — a category, a text and a voice channel.",
+    "Only the owner, the invited members and the server staff see a space.",
+    "An idle space is warned first and deleted only a day later.",
+    "Cleanup: threads where nobody writes go to the archive; they can be reopened.",
+    "Cleanup: old channels of a chosen category move to an archive category with a note."
+   ],
+   "panelChanges": [
+    "Temporary voice has a new tab «Spaces and cleanup».",
+    "Turn spaces on, set limits and the idle time, delete a space there.",
+    "Settings for thread cleanup and the channel archive, and the result of the last cleanup."
+   ]
+  }
+ },
+ {
   "bot": "4.8.1",
   "panel": "4.8.1",
   "codename": "Trench",
