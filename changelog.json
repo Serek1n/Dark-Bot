@@ -1,5 +1,29 @@
 [
  {
+  "bot": "4.4.1",
+  "panel": "4.4.1",
+  "codename": "Lagrange",
+  "date": "2026-12-16",
+  "botChanges": [
+   "Общие вердикты: голос за наказание — только от того, чья роль выше роли участника.",
+   "Модераторы больше не могут вместе наказать того, кого никто из них не мог бы сам."
+  ],
+  "panelChanges": [
+   "План развития: черновики серверной платформы и интерактивных систем сверены с кодом.",
+   "План: решения владельца по пяти спорным местам и порядок работ первого этапа."
+  ],
+  "en": {
+   "botChanges": [
+    "Shared verdicts: a vote to punish counts only from someone ranked above the member.",
+    "Moderators can no longer jointly punish someone none of them could punish alone."
+   ],
+   "panelChanges": [
+    "Development plan: drafts of the server platform and interactive systems checked.",
+    "Plan: owner's decisions on five open questions and the work order of stage one."
+   ]
+  }
+ },
+ {
   "bot": "4.4.0",
   "panel": "4.4.0",
   "codename": "Lagrange",

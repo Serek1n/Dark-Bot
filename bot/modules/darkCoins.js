@@ -8,7 +8,8 @@
 //   reward         — the platform's own rules (daily bonus, quests, the weekly top), with the daily emission limit;
 //   queueReward    — rewards that wait 72 h and are checked again before paying (verified joins, votes);
 //   charge         — a purchase on the platform (promotion);
-//   creditPurchase / refundPurchase — DARK Coins bought for Telegram Stars (bot/modules/telegramShop.js).
+//   purchase       — DARK Coins bought for rubles (rubShop.credit) or Telegram Stars (telegramShop.creditPurchase); a Stars
+//                    purchase is final, there is no refund of it;
 //   chargeback     — a ruble payment returned to the buyer takes its coins back (rubShop.takeBack).
 const { Op } = require('sequelize');
 

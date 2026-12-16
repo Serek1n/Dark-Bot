@@ -3,9 +3,9 @@ plan_id: PLAN-2026-DARK
 title: DARK-BOT — главный файл плана
 doc_role: master-index
 modifications: [analytics, pure-project, draft]
-version: 0.2.0
+version: 0.3.0
 precedence_order: [DSC, LAW, OWN, OPS, UI]
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-16
 ---
 
 # DARK-BOT: главный файл плана `[ANALYTICS | PURE-PROJECT | DRAFT]`
@@ -68,15 +68,19 @@ last_reviewed: 2026-12-15
 
 | Файл | Метки | Назначение | Что мешает снять `draft` |
 | :--- | :--- | :--- | :--- |
-| `00-PROJECT-CONTROL.md` | `[analytics, pure-project, draft]` | Реестр требований, правила, состав плана | Не заведены `01-MACRO-BLUEPRINT.md` и `03-EXECUTION-DAG.md` |
-| `02-SPEC-COLLISIONS.md` | `[analytics, draft]` | Открытые противоречия между требованиями | открытых нет (`COL-01` — `DEC-09`, `COL-02` — `DEC-06`) |
+| `00-PROJECT-CONTROL.md` | `[analytics, pure-project, draft]` | Реестр требований, правила, состав плана | Утверждение `03-EXECUTION-DAG.md` владельцем |
+| `01-MACRO-BLUEPRINT.md` | `[pure-project, general-outlines, draft]` | Укрупнённые этапы, ворота и буферы после `4.4.0` | Пройти `GATE-01`: утвердить `03-EXECUTION-DAG.md` (противоречия закрыты `DEC-11`) |
+| `02-SPEC-COLLISIONS.md` | `[analytics]` | Противоречия между требованиями | — (все решены: `DEC-06`, `DEC-09`, `DEC-11`) |
+| `03-EXECUTION-DAG.md` | `[pure-project, draft]` | Порядок работ этапа 1 (`WP-101`, `WP-102`, `WP-201`) | Пороги Anti-Nuke и глубина снимков |
+| `04-DRAFT-BACKEND-PLATFORM.md` | `[analytics, draft]` | Черновик серверных и фоновых улучшений, сверен с кодом `4.4.0` | Перечень провайдеров мостов и формат экспорта метрик |
+| `05-DRAFT-INTERACTIVE-SUITE.md` | `[analytics, draft]` | Черновик интерактивных систем в Discord, сверен с кодом `4.4.0` | Квоты на компоненты |
 | `99-DECISION-LEDGER.md` | `[pure-project]` | Журнал принятых решений, только дописывается | — |
 | `docs/DEVELOPMENT_ROADMAP.md` | старый формат | Прошлый план P0–P3, выполнен полностью | Переносится в новый формат по мере работы |
 
 ## 5. Текущее состояние `[DRAFT]`
 
-- **Версии:** бот `4.4.0`, панель `4.4.0` «Lagrange» (`version.json`).
-- **Проверки:** полный прогон — 103 набора тестов; последняя полная проверка проекта — `docs/PROJECT_AUDIT.md`, раздел 11.
-- **Открыто:** нет. `COL-01` закрыт решением `DEC-09`, `COL-02` — решением `DEC-06`.
-- **Следующий шаг:** `[TBD | Владелец | — ]` выбрать, какую работу планировать первой; под неё завести
-  `01-MACRO-BLUEPRINT.md` с этапами и воротами и `03-EXECUTION-DAG.md` с пакетами работ.
+- **Версии:** бот `4.4.1`, панель `4.4.1` «Lagrange» (`version.json`).
+- **Проверки:** полный прогон — 104 набора тестов; последняя полная проверка проекта — `docs/PROJECT_AUDIT.md`, раздел 11.
+- **Решено:** `COL-01` — `DEC-09`, `COL-02` — `DEC-06`, `COL-03`–`COL-07` — `DEC-11`.
+- **Открыто:** противоречий нет.
+- **Следующий шаг:** утвердить `03-EXECUTION-DAG.md` (ворота `GATE-01`) и начать этап 1 с шага S1 — шины событий.

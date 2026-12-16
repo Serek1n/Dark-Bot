@@ -6,7 +6,9 @@
 // Who opens one: a moderator (/mod verdict, «Shared verdict» in a message's menu) or the text AI (textAi.js, mode
 // «на вердикт»). Who votes: those with «Управлять сообщениями» and the server's verdict roles — but a vote for a mute
 // counts only from someone who may mute, for a ban only from someone with «Банить участников»: a team cannot reach a
-// punishment none of its voters could give. The member it is about never votes on it.
+// punishment none of its voters could give. The member it is about never votes on it, and a vote for a warning, a mute
+// or a ban counts only from someone whose top role is above the member's (as with /warn, /mute, /ban): moderators cannot
+// reach together, through the bot, someone none of them could punish alone.
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, PermissionFlagsBits } = require('discord.js');
 const { Op } = require('sequelize');
 const embeds = require('../utils/embeds');
@@ -39,6 +41,15 @@ function mayVote(cfg, perms, roles, choice) {
   if (choice === 'ban') return has(PermissionFlagsBits.BanMembers);
   if (choice === 'mute') return has(PermissionFlagsBits.ModerateMembers) || byRole;
   return true;
+}
+
+// the answers that punish the member: the voter must outrank him (bot/utils/permissions.js hierarchyError)
+const PUNISH = new Set(['warn', 'mute', 'ban']);
+/** Why this voter may not vote to punish the member (a sentence), or null. A member not on the server: no roles to compare. */
+async function rankError(guild, voter, targetId) {
+  const target = await guild.members.fetch(targetId).catch(() => null);
+  if (!target || !voter) return null;
+  return require('../utils/permissions').hierarchyError(voter, target);
 }
 
 /** The counts of the answers: { none: n, … }, and who chose what. Pure. */
@@ -215,6 +226,10 @@ async function handleButton(interaction) {
   if (!mayVote(cfg, perms, roles, action)) {
     return reply(action === 'ban' ? 'Голос за бан засчитывается только от тех, у кого есть право «Банить участников».' : 'Голос за мут засчитывается только от тех, кто может мутить (право «Отправлять участников подумать о своём поведении») или с ролью вердиктов.');
   }
+  if (PUNISH.has(action)) {
+    const err = await rankError(guild, interaction.member, v.targetId);
+    if (err) return reply(`Голос за наказание не засчитан. ${err} Можно голосовать за «Ничего не делать» или «Удалить сообщение».`);
+  }
   const result = await withLock(`verdict-vote:${v.id}`, async () => {
     await v.reload();
     if (v.status !== 'open') return { closed: true };
@@ -292,6 +307,7 @@ async function aiAccuracy(guildId) {
 }
 
 module.exports = {
+  rankError,
   open, aiAccuracy, handleButton, isVerdictButton, expireDue, startVerdictScheduler, list, refresh, card, mayVote, tally, decided, choiceName,
   CHOICES, SOURCES, STATUS, PREFIX
 };

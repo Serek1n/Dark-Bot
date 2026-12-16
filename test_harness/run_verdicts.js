@@ -135,6 +135,35 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     assert.ok(m.ok, 'модератор вручную — может');
   });
 
+  await test('за наказание голосует только тот, чья роль выше роли участника; за «ничего» и «удалить» — любой модератор', async () => {
+    const role = (n) => ({ position: n, comparePositionTo: (o) => n - o.position });
+    const high = { id: 'U7', user: { id: 'U7' }, roles: { highest: role(8) } };
+    const g2 = { ...guild, ownerId: 'OWNER7', members: { fetch: async (id) => (id === 'U7' ? high : { id }) } };
+    const r = await vd.open(g2, settings, { targetId: 'U7', createdBy: 'M1', reason: 'админ грубит', channelId: 'C1', messageId: 'MSG7' });
+    assert.ok(r.ok);
+    const vote = async (who, action, rank) => {
+      const out = { replies: [] };
+      await vd.handleButton({ customId: `vd:${r.verdict.id}:${action}`, guild: g2, user: { id: who }, memberPermissions: perms(MM, TO, BAN),
+        member: { id: who, guild: g2, roles: { highest: role(rank), cache: new Map() } }, isButton: () => true,
+        reply: async (x) => { out.replies.push(x); }, deferUpdate: async () => {} });
+      return out;
+    };
+    const low = await vote('M7', 'ban', 5);
+    assert.ok(say(low).includes('не засчитан') && say(low).includes('не ниже вашей'), say(low));
+    const low2 = await vote('M8', 'mute', 5);
+    assert.ok(say(low2).includes('не засчитан'));
+    assert.strictEqual(await db.VerdictVote.count({ where: { verdictId: r.verdict.id } }), 0, 'голоса за наказание не записаны');
+    await vote('M7', 'none', 5);
+    assert.strictEqual(await db.VerdictVote.count({ where: { verdictId: r.verdict.id } }), 1, 'за «ничего не делать» — можно');
+    const up = await vote('M9', 'warn', 9);
+    assert.strictEqual(up.replies.length, 0, 'старший модератор голосует: ' + say(up));
+    const owner = await vote('OWNER7', 'ban', 1);
+    assert.strictEqual(owner.replies.length, 0, 'владелец сервера — всегда');
+    assert.ok(!applied.some(([, id]) => id === 'U7'), 'кворум 2 не набран одним видом наказания — ничего не выполнено');
+    await db.VerdictVote.destroy({ where: { verdictId: r.verdict.id } });
+    await db.Verdict.destroy({ where: { id: r.verdict.id } });
+  });
+
   await test('без права модератора голосовать нельзя; о себе — нельзя; за бан без права банить — нельзя', async () => {
     let out = await press(v1, 'X1', 'warn', perms());
     assert.ok(say(out).includes('модераторы')); assert.strictEqual(await db.VerdictVote.count(), 0);
