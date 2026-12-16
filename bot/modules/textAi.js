@@ -103,19 +103,8 @@ const largeThread = require('../utils/modelThread').create({
 });
 let classifyLarge = (texts) => largeThread.run({ texts });
 
-// The owner's Support Pack, per server owner, for 10 minutes (one query per owner, not per message)
-const SP_TTL = 10 * 60_000;
-const spCache = new Map();
-async function ownerHasSp(ownerId, { fresh = false, now = Date.now() } = {}) {
-  if (!ownerId) return false;
-  const c = spCache.get(String(ownerId));
-  if (!fresh && c && now - c.at < SP_TTL) return c.ok; // the panel asks fresh: a just-bought Support Pack shows at once
-  let ok = false;
-  try { ok = ['active', 'plus'].includes((await require('./supportPack').tiersOf([ownerId])).get(String(ownerId))); } catch { ok = false; }
-  if (spCache.size > 5000) spCache.clear();
-  spCache.set(String(ownerId), { ok, at: now });
-  return ok;
-}
+// The owner's Support Pack (bot/modules/supportPack.js keeps it per owner for 10 minutes)
+const ownerHasSp = (ownerId, opts) => require('./supportPack').ownerHasSp(ownerId, opts);
 /** Which model reads this server's messages now: 'large' (chosen, the owner has Support Pack, it can work) or 'base'. */
 async function modelFor(guild, cfg) {
   if (cfg?.model !== 'large' || !largeAllowed()) return 'base';
@@ -268,7 +257,7 @@ module.exports = {
   scan, scoresOf, verdict, activeFor, usable, status, cleanText, chunks, thresholdFor, STEPS, CATEGORIES, MODEL, LARGE, LARGE_TOKENIZER, MODELS,
   modelFor, ownerHasSp, largeUsable,
   _test: {
-    cache, hourly, state, spCache, largeFile, largeTok, stop: () => { thread.stop(); largeThread.stop(); },
+    cache, hourly, state, get spCache() { return require('./supportPack').ownerCache; }, largeFile, largeTok, stop: () => { thread.stop(); largeThread.stop(); },
     setClassify: (fn) => { const old = classify; classify = fn; return old; },
     setClassifyLarge: (fn) => { const old = classifyLarge; classifyLarge = fn; return old; }
   }

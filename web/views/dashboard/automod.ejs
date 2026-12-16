@@ -173,10 +173,10 @@
             </div>
             <% const tl = ts.large || {}; const largeOn = textAiCfg.model === 'large'; %>
             <div class="rule">
-              <span class="rule-text"><b>Модель</b><span>«Обычная» — для всех, быстрая, лучше всего понимает русский. «Расширенная» — большая многоязычная нейросеть: понимает английский и другие языки и увереннее ловит оскорбления без мата, но строже — может отметить грубое слово не в адрес человека («игра тупая»). С ней лучше режим «На общий вердикт».<% if (!textAiSp) { %> Расширенная доступна, если у владельца сервера есть <a href="/support-pack">Support Pack или SP+</a>.<% } else if (!tl.allowed) { %> Расширенную модель владелец бота отключил.<% } else if (largeOn && tl.ready) { %> Расширенная модель готова<%= tl.checked ? `: проверено сообщений — ${tl.checked}` : '' %>.<% } else if (largeOn && tl.downloading) { %> Расширенная модель скачивается (~<%= tl.mb %> МБ), пока читает обычная.<% } else if (largeOn && tl.lastError) { %> Расширенная: <%= tl.lastError %>. Пока читает обычная.<% } else { %> Расширенная модель (~<%= tl.mb %> МБ) скачается, когда вы её выберете.<% } %><% if (largeOn && !textAiSp) { %> Support Pack владельца закончился — сейчас читает обычная модель.<% } %></span></span>
+              <span class="rule-text"><b>Модель</b><span>«Обычная» — для всех, быстрая, лучше всего понимает русский. «Расширенная» — большая многоязычная нейросеть: понимает английский и другие языки и увереннее ловит оскорбления без мата, но строже — может отметить грубое слово не в адрес человека («игра тупая»). С ней лучше режим «На общий вердикт».<% if (!ownerSp) { %> Расширенная доступна, если у владельца сервера есть <a href="/support-pack">Support Pack или SP+</a>.<% } else if (!tl.allowed) { %> Расширенную модель владелец бота отключил.<% } else if (largeOn && tl.ready) { %> Расширенная модель готова<%= tl.checked ? `: проверено сообщений — ${tl.checked}` : '' %>.<% } else if (largeOn && tl.downloading) { %> Расширенная модель скачивается (~<%= tl.mb %> МБ), пока читает обычная.<% } else if (largeOn && tl.lastError) { %> Расширенная: <%= tl.lastError %>. Пока читает обычная.<% } else { %> Расширенная модель (~<%= tl.mb %> МБ) скачается, когда вы её выберете.<% } %><% if (largeOn && !ownerSp) { %> Support Pack владельца закончился — сейчас читает обычная модель.<% } %></span></span>
               <span class="rule-ctl"><select name="tai_model" aria-label="Модель для текста">
                 <option value="base" <%= !largeOn ? 'selected' : '' %>>Обычная</option>
-                <option value="large" <%= largeOn ? 'selected' : '' %> <%= textAiSp && tl.allowed ? '' : 'disabled' %>>Расширенная (Support Pack)</option>
+                <option value="large" <%= largeOn ? 'selected' : '' %> <%= ownerSp && tl.allowed ? '' : 'disabled' %>>Расширенная (Support Pack)</option>
               </select></span>
             </div>
           </div>
@@ -248,6 +248,22 @@
                 <option value="soft" <%= imgCfg.level === 'soft' ? 'selected' : '' %>>Мягкая</option>
                 <option value="normal" <%= imgCfg.level === 'normal' ? 'selected' : '' %>>Обычная</option>
                 <option value="strict" <%= imgCfg.level === 'strict' ? 'selected' : '' %>>Строгая</option>
+              </select></span>
+            </div>
+            <% const vl = (imgStatus.vit && imgStatus.vit.large) || {}; const nsfwLarge = imgCfg.nsfwModel === 'large'; %>
+            <div class="rule">
+              <span class="rule-text"><b>Модель для 18+</b><span>18+ и откровенные картинки подтверждает вторая нейросеть. «Обычная» — для всех. «Расширенная» — точнее отличает откровенное от обычного: на 726 обычных картинках она ошиблась 5 раз, обычная — 12 (из них 8 раз на одетых людях). Зато проверяет в 3 раза дольше.<% if (!ownerSp) { %> Расширенная доступна, если у владельца сервера есть <a href="/support-pack">Support Pack или SP+</a>.<% } else if (!vl.allowed) { %> Расширенную модель владелец бота отключил.<% } else if (nsfwLarge && vl.ready) { %> Расширенная модель готова.<% } else if (nsfwLarge && vl.downloading) { %> Расширенная модель скачивается (~<%= vl.mb %> МБ), пока проверяет обычная.<% } else if (nsfwLarge && vl.lastError) { %> Расширенная: <%= vl.lastError %>. Пока проверяет обычная.<% } else { %> Расширенная модель (~<%= vl.mb %> МБ) скачается, когда вы её выберете.<% } %><% if (nsfwLarge && !ownerSp) { %> Support Pack владельца закончился — сейчас проверяет обычная модель.<% } %></span></span>
+              <span class="rule-ctl"><select name="img_nsfwModel" aria-label="Модель для 18+">
+                <option value="base" <%= !nsfwLarge ? 'selected' : '' %>>Обычная</option>
+                <option value="large" <%= nsfwLarge ? 'selected' : '' %> <%= ownerSp && vl.allowed ? '' : 'disabled' %>>Расширенная (Support Pack)</option>
+              </select></span>
+            </div>
+            <% const cl = (imgStatus.clip && imgStatus.clip.large) || {}; const clipLarge = imgCfg.clipModel === 'large'; %>
+            <div class="rule">
+              <span class="rule-text"><b>Модель для символики, жестокости и самоповреждения</b><span>«Обычная» — для всех. «Расширенная» видит мелкие детали лучше и реже ошибается: на 726 обычных картинках она приняла за жестокость 4, обычная — 9 (кадры из игр, грузовик). Зато проверяет в 3 раза дольше. Свои категории и память примеров всегда работают на обычной модели.<% if (!ownerSp) { %> Расширенная доступна, если у владельца сервера есть <a href="/support-pack">Support Pack или SP+</a>.<% } else if (!cl.allowed) { %> Расширенную модель владелец бота отключил.<% } else if (clipLarge && cl.ready) { %> Расширенная модель готова.<% } else if (clipLarge && cl.downloading) { %> Расширенная модель скачивается (~<%= cl.mb %> МБ), пока проверяет обычная.<% } else if (clipLarge && cl.lastError) { %> Расширенная: <%= cl.lastError %>. Пока проверяет обычная.<% } else { %> Расширенная модель (~<%= cl.mb %> МБ) скачается, когда вы её выберете.<% } %><% if (clipLarge && !ownerSp) { %> Support Pack владельца закончился — сейчас проверяет обычная модель.<% } %></span></span>
+              <span class="rule-ctl"><select name="img_clipModel" aria-label="Модель для символики, жестокости и самоповреждения">
+                <option value="base" <%= !clipLarge ? 'selected' : '' %>>Обычная</option>
+                <option value="large" <%= clipLarge ? 'selected' : '' %> <%= ownerSp && cl.allowed ? '' : 'disabled' %>>Расширенная (Support Pack)</option>
               </select></span>
             </div>
             <label class="rule">

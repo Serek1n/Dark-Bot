@@ -1,5 +1,31 @@
 [
  {
+  "bot": "4.3.0",
+  "panel": "4.3.0",
+  "codename": "Refraction",
+  "date": "2026-12-16",
+  "botChanges": [
+   "С Support Pack владельца — расширенная модель для 18+ на картинках.",
+   "С Support Pack владельца — расширенный CLIP: символика, жестокость, самоповреждение.",
+   "Обычные модели остаются для всех; без Support Pack проверяет обычная."
+  ],
+  "panelChanges": [
+   "«Картинки (ИИ)»: выбор модели для 18+ и для символики с жестокостью.",
+   "Страница Support Pack: строка про расширенные нейросети автомодерации."
+  ],
+  "en": {
+   "botChanges": [
+    "With the owner's Support Pack: an extended model for 18+ pictures.",
+    "With the owner's Support Pack: extended CLIP for symbols, violence, self-harm.",
+    "The standard models stay for everyone; without Support Pack they check."
+   ],
+   "panelChanges": [
+    "«Pictures (AI)»: model choice for 18+ and for symbols with violence.",
+    "Support Pack page: a line about the extended automod neural networks."
+   ]
+  }
+ },
+ {
   "bot": "4.2.0",
   "panel": "4.2.0",
   "codename": "Umbra",

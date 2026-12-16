@@ -136,6 +136,11 @@ const SPECS = {
       custom: { type: 'bool', def: false }, // the server has its own categories on (kept by imageCustom.js, not a form field)
       qr: { type: 'bool', def: true }, // QR codes on pictures: their links go through the link rules; Discord login QRs removed (imageQr.js)
       level: { type: 'enum', values: ['soft', 'normal', 'strict'], def: 'normal' },
+      // the second opinion on 18+: base (AdamCodd ViT) for everyone; large (Freepik) only with the owner's Support Pack
+      // (bot/modules/imageVit.js checks it on every message and asks the base one when it lapsed)
+      nsfwModel: { type: 'enum', values: ['base', 'large'], def: 'base' },
+      // CLIP for nazi symbols, gore and self-harm: base (B/32) for everyone; large (B/16) the same way (bot/modules/imageClip.js)
+      clipModel: { type: 'enum', values: ['base', 'large'], def: 'base' },
       allowNsfwChannels: { type: 'bool', def: true }, // 18+ is allowed in channels marked age-restricted
       links: { type: 'bool', def: false }, // also the pictures of link previews (Discord shows them a moment later)
       learn: { type: 'bool', def: true }, // «Верно» / «Ошибка» under each removal; the answers move the thresholds (imageLearn.js)

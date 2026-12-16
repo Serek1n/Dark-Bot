@@ -270,17 +270,17 @@ function localScores(probs) {
 // about a view whose score could break this server's rule at its sensitivity, and once one view is confirmed the verdict
 // is certain — the rest are not looked at. The verdicts stay the same (measured on 183 pictures).
 const FLAG_FROM = Math.min(...Object.values(THRESHOLDS));
-async function localScoresOf(list, buf, { min = FLAG_FROM, keys = NSFW_KEYS } = {}, vit = require('./imageVit')) {
+async function localScoresOf(list, buf, { min = FLAG_FROM, keys = NSFW_KEYS, vitModel = 'base' } = {}, vit = require('./imageVit')) {
   const out = { sexual: 0, suggestive: 0 };
-  const second = vit.usable();
+  const second = vit.usable(vitModel);
   let big = null; // the same views at the ViT's size, made only when needed
   for (let i = 0; i < list.length; i++) {
     const s = localScores(await localClassifier(list[i]));
     const top = Math.max(0, ...keys.map((k) => s[k] || 0));
     if (top < min) continue; // cannot break this server's rule: not worth a second opinion
     if (!second) { if (i > 0) continue; } else {
-      big = big || await views(buf, vit.SIDE);
-      if (!big[i] || await vit.nsfwOf(big[i]) < vit.AGREE) continue;
+      big = big || await views(buf, vit.sideOf ? vit.sideOf(vitModel) : vit.SIDE);
+      if (!big[i] || await vit.nsfwOf(big[i], vitModel) < vit.AGREE) continue;
     }
     for (const k of Object.keys(out)) out[k] = Math.max(out[k], s[k]);
     out.at = { sexual: list[i].at, suggestive: list[i].at }; // which view: the moderator sees where
@@ -315,10 +315,10 @@ function verdict(cfg, scores, { nsfwChannel = false } = {}) {
 }
 
 /** Scores of one picture: from the cache, or by the models. null: skipped (a limit, not a picture). */
-async function scoresOf(buf, guildId, { main = true, clip = false, level = 'normal', keys = NSFW_KEYS, min: given = null } = {}) {
+async function scoresOf(buf, guildId, { main = true, clip = false, level = 'normal', keys = NSFW_KEYS, min: given = null, vitModel = 'base', clipModel = 'base' } = {}) {
   const hash = crypto.createHash('sha1').update(buf).digest('hex');
   const min = given ?? (THRESHOLDS[level] || THRESHOLDS.normal); // given: the lowest threshold of the 18+ categories on the server
-  const key = `${main ? `${require('./imageVit').usable() ? 'nv' : 'n'}${min}${keys.join('')}` : '-'}:${clip ? 'c' : '-'}:${hash}`;
+  const key = `${main ? `${require('./imageVit').usable(vitModel) ? `nv${vitModel === 'large' ? 'L' : ''}` : 'n'}${min}${keys.join('')}` : '-'}:${clip ? `c${clipModel === 'large' ? 'L' : ''}` : '-'}:${hash}`;
   const hit = cached(key);
   if (hit) return hit;
   if (!takeQuota(guildId)) { overloaded(guildId, 'quota'); return null; }
@@ -327,7 +327,7 @@ async function scoresOf(buf, guildId, { main = true, clip = false, level = 'norm
   if (!(await slot())) { overloaded(guildId, 'queue'); return null; } // the queue is full: let through rather than the bot falling behind
   try {
     // the two models work in their own threads at the same time: the wait is the longer one, not the sum
-    const [nsfw, x] = await Promise.all([main ? localScoresOf(input, buf, { min, keys }) : {}, clip ? require('./imageClip').score(buf) : {}]);
+    const [nsfw, x] = await Promise.all([main ? localScoresOf(input, buf, { min, keys, vitModel }) : {}, clip ? require('./imageClip').score(buf, clipModel) : {}]);
     const scores = { ...nsfw, ...(x || {}), at: { ...nsfw.at, ...x?.at } };
     const complete = x !== null; // CLIP's model is still downloading: not remembered
     state.checked++; state.lastOk = Date.now(); state.lastError = null;
@@ -414,6 +414,8 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
     if (!pics.length) return null;
     const nsfwChannel = Boolean(message.channel?.nsfw || message.channel?.parent?.nsfw);
     if (cfg) cfg.calib = await learn.offsets(message.guild.id).catch(() => ({})); // the moderators' answers move the thresholds
+    if (cfg?._main) cfg._vit = await require('./imageVit').modelFor(message.guild, cfg).catch(() => 'base'); // the extended 18+ model with Support Pack
+    if (cfg?._clip) cfg._clipM = await require('./imageClip').modelFor(message.guild, cfg).catch(() => 'base'); // and the extended CLIP
     // «Память примеров»: pictures the moderators marked, as CLIP's numbers — asked only when there are any and CLIP is ready
     const memory = cfg?.memory && cfg._clip ? await learn.examples(message.guild.id).catch(() => []) : [];
     const allowed = cfg ? await allowsFor(message.guild.id) : false;
@@ -440,7 +442,7 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
         let scores = null;
         const nsfwOn = NSFW_KEYS.filter((k) => cfg[k] && !(nsfwChannel && cfg.allowNsfwChannels));
         const nsfwMin = nsfwOn.length ? Math.min(...nsfwOn.map((k) => thresholdFor(cfg, k))) : undefined;
-        try { scores = await scoresOf(buf, message.guild.id, { main: cfg._main && nsfwOn.length > 0, clip: cfg._clip, level: cfg.level, keys: nsfwOn, min: nsfwMin }); } catch (err) {
+        try { scores = await scoresOf(buf, message.guild.id, { main: cfg._main && nsfwOn.length > 0, clip: cfg._clip, level: cfg.level, keys: nsfwOn, min: nsfwMin, vitModel: cfg._vit, clipModel: cfg._clipM }); } catch (err) {
           noteError(explain(err)); // a picture that could not be checked is let through
         }
         const v = scores && verdict(cfg, scores, { nsfwChannel });
@@ -530,6 +532,8 @@ async function learnScan(message, cfg, learn) {
   const pics = picturesOf(message, { attachments: true, embeds: false }).slice(0, LEARN_PICS);
   if (!pics.length) return null;
   const c = { ...cfg, allowNsfwChannels: false, calib: await learn.offsets(message.guild.id).catch(() => ({})) };
+  if (c._main) c._vit = await require('./imageVit').modelFor(message.guild, c).catch(() => 'base');
+  if (c._clip) c._clipM = await require('./imageClip').modelFor(message.guild, c).catch(() => 'base');
   const nsfwChannel = Boolean(message.channel?.nsfw || message.channel?.parent?.nsfw);
   const on = Object.keys(CATEGORIES).filter((k) => c[k] && (NSFW_KEYS.includes(k) ? c._main : c._clip));
   if (!on.length) return null;
@@ -540,7 +544,7 @@ async function learnScan(message, cfg, learn) {
     const nsfwOn = NSFW_KEYS.filter((k) => on.includes(k));
     let scores = null;
     try {
-      scores = await scoresOf(buf, message.guild.id, { main: nsfwOn.length > 0, clip: c._clip, level: c.level, keys: nsfwOn, min: nsfwOn.length ? Math.min(...nsfwOn.map((k) => thresholdFor(c, k))) : undefined });
+      scores = await scoresOf(buf, message.guild.id, { main: nsfwOn.length > 0, clip: c._clip, level: c.level, keys: nsfwOn, min: nsfwOn.length ? Math.min(...nsfwOn.map((k) => thresholdFor(c, k))) : undefined, vitModel: c._vit, clipModel: c._clipM });
     } catch (err) { noteError(explain(err)); }
     if (!scores) continue;
     const v = verdict(c, scores);
@@ -571,5 +575,5 @@ async function onUpdate(oldMessage, message, settings) {
 
 module.exports = {
   scan, onUpdate, verdict, thresholdFor, picturesOf, download, status, activeFor, usesClip, usesVit, localScores, CATEGORIES, THRESHOLDS, CLIP_KEYS,
-  _test: { cache, textCache, hourly, state, views, scoresOf, takeQuota, stopWorker, overloaded, told, setLocalClassifier: (fn) => { const old = localClassifier; localClassifier = fn; return old; } }
+  _test: { cache, textCache, hourly, state, views, scoresOf, localScoresOf, takeQuota, stopWorker, overloaded, told, setLocalClassifier: (fn) => { const old = localClassifier; localClassifier = fn; return old; } }
 };

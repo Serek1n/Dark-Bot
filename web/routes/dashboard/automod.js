@@ -27,7 +27,7 @@ router.get('/:guildId/automod', ensureGuildAccess, async (req, res) => {
     filters: FILTERS, ruleCfg: (() => { try { const v = JSON.parse(settings.automodRules || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; } })(),
     imgCfg, imgStatus: imageMod.status(),
     textAiCfg: mc.read(settings, 'textai'), textAiStatus: require('../../../bot/modules/textAi').status(),
-    textAiSp: await require('../../../bot/modules/textAi').ownerHasSp(guild?.owner_id, { fresh: true }),
+    ownerSp: await require('../../../bot/modules/supportPack').ownerHasSp(guild?.owner_id, { fresh: true }),
     customs: await imageCustom.list(req.params.guildId), customStatus: imageCustom.status(), customMax: imageCustom.MAX_PER_GUILD, customPrompts: imageCustom.MAX_PROMPTS, query: { err: req.query.err ? String(req.query.err) : '' },
     textAiAccuracy: await require('../../../bot/modules/verdicts').aiAccuracy(req.params.guildId),
     learnTable: await imageLearn.table(req.params.guildId, imgCfg), memCounts, memMax: imageLearn.EXAMPLES_MAX,
@@ -78,7 +78,16 @@ router.post('/:guildId/automod', ensureGuildAccess, async (req, res) => {
   settings.automodNickReplacement = String(req.body.automodNickReplacement || '').trim().slice(0, 32) || 'Ник скрыт';
   // Pictures (AI)
   const img = req.body;
+  // the extended models (text and 18+) only with the owner's Support Pack, asked fresh; without it the choice that was
+  // there stays (it comes back with SP; a lapsed one is shown disabled and selected, so the form sends nothing for it)
+  let ownerSpNow = null;
+  const ownerSp = async () => (ownerSpNow ??= await require('../../../bot/modules/supportPack').ownerHasSp((await getGuild(req.params.guildId).catch(() => null))?.owner_id, { fresh: true }));
+  const pick = async (sent, current) => (sent === 'base' ? 'base' : sent === 'large' && await ownerSp() ? 'large' : current || 'base');
+  const nsfwModel = await pick(img.img_nsfwModel, mc.read(settings, 'images').nsfwModel);
+  const clipModel = await pick(img.img_clipModel, mc.read(settings, 'images').clipModel);
   mc.write(settings, 'images', {
+    nsfwModel,
+    clipModel,
     enabled: img.img_enabled === 'on', sexual: img.img_sexual === 'on', suggestive: img.img_suggestive === 'on', extremism: img.img_extremism === 'on', violence: img.img_violence === 'on', selfHarm: img.img_selfHarm === 'on',
     level: ['soft', 'normal', 'strict'].includes(img.img_level) ? img.img_level : 'normal',
     allowNsfwChannels: img.img_allowNsfw === 'on', links: img.img_links === 'on', text: img.img_text === 'on', qr: img.img_qr === 'on',
@@ -88,12 +97,12 @@ router.post('/:guildId/automod', ensureGuildAccess, async (req, res) => {
   // the downloaded models (CLIP: symbols, gore, self-harm; the ViT: the second opinion on 18+) are fetched now, not with the first picture
   const imgNow = mc.read(settings, 'images');
   if (imageMod.usesClip(imgNow)) require('../../../bot/modules/imageClip').ensureModel().catch(() => {});
+  if (imageMod.usesClip(imgNow) && imgNow.clipModel === 'large') require('../../../bot/modules/imageClip').largeUsable();
   if (imageMod.usesVit(imgNow)) require('../../../bot/modules/imageVit').ensureModel().catch(() => {});
+  if (imageMod.usesVit(imgNow) && imgNow.nsfwModel === 'large') require('../../../bot/modules/imageVit').largeUsable();
   // Text (AI): insults and threats
-  // the large model only with the owner's Support Pack; without it the choice that was there stays (it comes back with SP)
   const textAi = require('../../../bot/modules/textAi');
-  // (a lapsed one is shown disabled and selected, so the form sends nothing for it)
-  const taiModel = img.tai_model === 'base' ? 'base' : img.tai_model === 'large' && await textAi.ownerHasSp((await getGuild(req.params.guildId).catch(() => null))?.owner_id, { fresh: true }) ? 'large' : mc.read(settings, 'textai').model;
+  const taiModel = await pick(img.tai_model, mc.read(settings, 'textai').model);
   mc.write(settings, 'textai', {
     enabled: img.tai_enabled === 'on', insult: img.tai_insult === 'on', threat: img.tai_threat === 'on',
     level: ['soft', 'normal', 'strict'].includes(img.tai_level) ? img.tai_level : 'normal',

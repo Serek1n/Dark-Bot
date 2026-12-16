@@ -12,7 +12,7 @@
 # Dark
 
 Discord-бот с веб-панелью. Всё, что бот умеет, настраивается в браузере после входа через Discord; команды в чате
-нужны участникам и модераторам, а не для настройки. Текущая версия: бот 4.2.0, панель 4.2.0 (`version.json`). У каждого выпуска с 4.0.0 есть кодовое название из `shared/codenames.js`.
+нужны участникам и модераторам, а не для настройки. Текущая версия: бот 4.3.0, панель 4.3.0 (`version.json`). У каждого выпуска с 4.0.0 есть кодовое название из `shared/codenames.js`.
 
 ## Требования
 
@@ -359,7 +359,9 @@ Copyright © 2026 Dark Bot contributors.
   `scripts/nsfwjs-to-onnx.py`, лежит в `bot/assets/models`), TensorFlow.js (Apache-2.0),
   ONNX Runtime (MIT), CLIP ViT-B/32 от OpenAI (MIT; файл модели скачивается при первом включении,
   `bot/assets/clip-labels.json` — числа его описаний), AdamCodd/vit-base-nsfw-detector (Apache-2.0; скачивается при
-  включении проверки 18+); чтение текста на картинках — tesseract.js и Tesseract (Apache-2.0), языковые модели
+  включении проверки 18+); расширенные модели для серверов с Support Pack (скачиваются, когда сервер их выберет):
+  nsfw_image_detector от Freepik (MIT; сборка ONNX от sitatech) и CLIP ViT-B/16 от OpenAI (MIT; сборка ONNX от Xenova,
+  `bot/assets/clip-labels-b16.json` — числа его описаний); чтение текста на картинках — tesseract.js и Tesseract (Apache-2.0), языковые модели
   tessdata для русского и английского (Apache-2.0); поиск копий запрещённых картинок по ключевым точкам — OpenCV
   (opencv.js, пакет @techstark/opencv-js; Apache-2.0); чтение QR-кодов на картинках — jsQR (Apache-2.0); свои категории картинок — текстовая часть того же CLIP
   (скачивается при добавлении первой категории; слияния токенизатора — `bot/assets/models/clip-merges.txt.gz`, MIT);

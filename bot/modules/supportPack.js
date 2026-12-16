@@ -79,6 +79,22 @@ async function tiersOf(userIds, now = new Date()) {
   return new Map(rows.map((r) => [r.userId, plusRow(r, now) ? 'plus' : activeRow(r, now) ? 'active' : 'alumni']));
 }
 
+// Does a server's owner have Support Pack (or SP+) now? For the extended AI models a server may choose (textAi.js,
+// imageVit.js, imageClip.js): asked on every message, so kept per owner for 10 minutes; the panel asks fresh, so a
+// just-bought Support Pack shows at once.
+const OWNER_TTL = 10 * 60_000;
+const ownerCache = new Map();
+async function ownerHasSp(ownerId, { fresh = false, now = Date.now() } = {}) {
+  if (!ownerId) return false;
+  const c = ownerCache.get(String(ownerId));
+  if (!fresh && c && now - c.at < OWNER_TTL) return c.ok;
+  let ok = false;
+  try { ok = ['active', 'plus'].includes((await tiersOf([ownerId])).get(String(ownerId))); } catch { ok = false; }
+  if (ownerCache.size > 5000) ownerCache.clear();
+  ownerCache.set(String(ownerId), { ok, at: now });
+  return ok;
+}
+
 /**
  * Adds months (negative: takes them back, for a chargeback). Starts from now when it had ended. Inside `t` when given.
  * plus: the months are SP+ months — they extend Support Pack and SP+ together (SP+ never outlives Support Pack).
@@ -193,4 +209,4 @@ async function remindEnding(client, now = new Date()) {
   return n;
 }
 
-module.exports = { REMIND_DAYS, endingSoon, remindEnding, viewAs, SupportError, DEFAULTS, PACKAGES, RETURN_DAYS, MONTH, settings, setSettings, status, isActive, isPlus, tiersOf, extend, buyWithCoins, grant, quote, trialFor, isPackage, isPlusPackage, monthsOf };
+module.exports = { ownerHasSp, ownerCache, REMIND_DAYS, endingSoon, remindEnding, viewAs, SupportError, DEFAULTS, PACKAGES, RETURN_DAYS, MONTH, settings, setSettings, status, isActive, isPlus, tiersOf, extend, buyWithCoins, grant, quote, trialFor, isPackage, isPlusPackage, monthsOf };
