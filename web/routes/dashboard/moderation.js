@@ -317,7 +317,11 @@ router.get('/:guildId/moderation-settings', ensureGuildAccess, async (req, res) 
   // a role at or above the bot's highest one: the bot can neither give nor take it (a badge by the list); the alarm mode now
   const botTop = await require('../../utils/roles').botTopPosition(guildId).catch(() => null);
   const lockdown = await require('../../../db').GuildLockdownState.findByPk(guildId).catch(() => null);
-  res.render('dashboard/moderation-settings', base(req, 'moderation-settings', { guild, settings, channels: textChannels(channels), ready: botReadiness(guildId), cfg, checks, permPresets: require('../../../bot/utils/moduleConfig').PERM_PRESETS, botTop, lockdown, botHere: Boolean(g),
+  const snapMod = require('../../../bot/modules/structureSnapshots');
+  const snaps = await snapMod.list(guildId).catch(() => []);
+  const snapDepth = g ? await snapMod.depthOf(g) : snapMod.FREE_DEPTH;
+  res.render('dashboard/moderation-settings', base(req, 'moderation-settings', { guild, settings, channels: textChannels(channels), ready: botReadiness(guildId), cfg, checks, permPresets: require('../../../bot/utils/moduleConfig').PERM_PRESETS, botTop, lockdown, botHere: Boolean(g), snaps, snapDepth,
+    snapErr: req.query.snap ? String(req.query.snap).slice(0, 20) : null,
     roles: roles.filter((r) => r.name !== '@everyone' && !r.managed).sort((a, b) => b.position - a.position), fixed: req.query.fixed ? String(req.query.fixed).slice(0, 40) : null }));
 });
 
@@ -359,6 +363,41 @@ router.post('/:guildId/moderation/lockdown', ensureGuildAccess, async (req, res)
   await ld.start(g, { mode: req.body.mode === 'slowmode' ? 'slowmode' : 'lock', slowmodeSec: cfg.raidSlowmodeSec, reason: String(req.body.reason || '').slice(0, 200) || 'включён из панели',
     by: req.user?.id || null, minutes: clampInt(req.body.minutes, 0, 1440, 0), pauseInvites: req.body.invites === 'on', notify });
   res.redirect(`/dashboard/${guildId}/moderation-settings?saved=1#raid`);
+});
+
+// ---- Снимки структуры (bot/modules/structureSnapshots.js): take one, look at what a restore would do, run its steps ----
+const snapshots = () => require('../../../bot/modules/structureSnapshots');
+router.post('/:guildId/moderation/snapshots', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const g = getClient()?.guilds?.cache?.get(guildId);
+  if (!g) return res.redirect(saved(guildId, 'moderation-settings', 'offline'));
+  const r = await snapshots().take(g, { reason: 'manual', by: req.user?.id || null });
+  res.redirect(`/dashboard/${guildId}/moderation-settings?${r.error ? `snap=${r.error}` : r.same ? 'snap=same' : 'saved=1'}#snapshots`);
+});
+router.get('/:guildId/moderation-snapshot/:id(\\d+)', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const snap = await snapshots().get(guildId, req.params.id);
+  if (!snap) return res.redirect(saved(guildId, 'moderation-settings', 'invalid'));
+  const g = getClient()?.guilds?.cache?.get(guildId);
+  const [guild, settings] = await Promise.all([getGuild(guildId), getSettings(guildId)]);
+  const st = snapshots().status(guildId);
+  const by = snap.by ? await getUsers([snap.by]).catch(() => ({})) : {};
+  res.render('dashboard/moderation-snapshot', base(req, 'moderation-settings', { guild, settings, snap, plan: g ? snapshots().plan(g, snap) : null, run: st && st.snapId === snap.id ? st : null,
+    busy: Boolean(st && !st.finishedAt && st.snapId !== snap.id), byName: (snap.by && by[snap.by]?.name) || null, err: req.query.err ? String(req.query.err).slice(0, 20) : null }));
+});
+router.post('/:guildId/moderation-snapshot/:id(\\d+)/step/:step(roles|categories|channels|perms)', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const g = getClient()?.guilds?.cache?.get(guildId);
+  const snap = await snapshots().get(guildId, req.params.id);
+  if (!g || !snap) return res.redirect(saved(guildId, 'moderation-settings', g ? 'invalid' : 'offline'));
+  const r = await snapshots().runStep(g, snap, req.params.step, { by: req.user?.id || null });
+  res.redirect(`/dashboard/${guildId}/moderation-snapshot/${snap.id}${r.error ? `?err=${r.error}` : '?started=1'}`);
+});
+router.post('/:guildId/moderation-snapshot/:id(\\d+)/delete', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const snap = await snapshots().get(guildId, req.params.id);
+  if (snap) await snap.destroy();
+  res.redirect(`/dashboard/${guildId}/moderation-settings?saved=1#snapshots`);
 });
 
 // «Проставить запреты»: the denies of the mute role, or «only the review channel» of the quarantine role, in every channel

@@ -97,6 +97,10 @@ const RULES = [
   R(WRITE, /^\/moderation\/reports$/, 'reports.decide'),
   R(READ, /^\/moderation(-punishments|-warnings|-log|-auto|-settings)?$/, 'moderation.read'),
   R(READ, /^\/moderation-case\/\d+$/, 'moderation.read'),
+  // snapshots of the structure: looking is for moderators, taking and restoring (roles with rights, channels) — for the server settings
+  R(READ, /^\/moderation-snapshot\/\d+$/, 'moderation.read'),
+  R(WRITE, /^\/moderation-snapshot\/\d+\/(step\/[a-z]+|delete)$/, 'settings.core'),
+  R(WRITE, /^\/moderation\/snapshots$/, 'settings.core'),
   // shared verdicts and a member's history; a moderator's own view of histories is only theirs
   R(READ, /^\/moderation-verdicts$/, 'moderation.read'),
   R(READ, /^\/moderation-member\/\d+$/, 'moderation.read'),

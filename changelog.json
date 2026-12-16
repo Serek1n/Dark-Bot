@@ -1,5 +1,45 @@
 [
  {
+  "bot": "4.7.0",
+  "panel": "4.7.0",
+  "codename": "Penumbra",
+  "date": "2026-12-16",
+  "botChanges": [
+   "Защита от сноса сервера: массовое удаление каналов, ролей или баны за минуту.",
+   "Нарушитель теряет опасные роли; чужой бот выгоняется с сервера.",
+   "Если бот не достаёт до нарушителя — тревожный режим и сообщение модераторам.",
+   "Снимки структуры: роли, категории, каналы и их права; раз в сутки сами, если включено.",
+   "Удалённые роли и каналы возвращаются из снимка по шагам, с прежними правами.",
+   "Свои команды срабатывают на события: тикет, наказание, выход из голоса, тревога.",
+   "Карточки целей и розыгрышей догоняют свежие числа и после перезапуска бота.",
+   "Панель музыки после перезапуска закрывается с подсказкой вместо нерабочих кнопок."
+  ],
+  "panelChanges": [
+   "Наказания → Настройки: блок «Защита от сноса сервера» с порогами и доверенными.",
+   "Наказания → Настройки: снимки структуры и страница восстановления по шагам.",
+   "Бесплатно хранятся 3 последних снимка, с Support Pack — 20.",
+   "Свои команды: новый триггер «Событие бота» с переменными {event.number} и др."
+  ],
+  "en": {
+   "botChanges": [
+    "Server wipe protection: mass deletion of channels or roles, or mass bans within a minute.",
+    "The offender loses dangerous roles; a foreign bot is kicked from the server.",
+    "If the bot cannot reach the offender — alert mode and a message to moderators.",
+    "Structure snapshots: roles, categories, channels and permissions; daily if turned on.",
+    "Deleted roles and channels come back from a snapshot step by step, with their permissions.",
+    "Custom commands can start on events: ticket, punishment, leaving voice, alarm.",
+    "Goal and giveaway cards catch up with fresh numbers after a bot restart too.",
+    "After a restart the music panel closes with a hint instead of dead buttons."
+   ],
+   "panelChanges": [
+    "Punishments → Settings: «Server wipe protection» with thresholds and trusted members.",
+    "Punishments → Settings: structure snapshots and a step-by-step restore page.",
+    "The last 3 snapshots are kept for free, 20 with Support Pack.",
+    "Custom commands: new «Bot event» trigger with {event.number} and other variables."
+   ]
+  }
+ },
+ {
   "bot": "4.6.0",
   "panel": "4.6.0",
   "codename": "Basalt",

@@ -216,6 +216,15 @@ const SPECS = {
       raidAccountDays: { type: 'int', min: 1, max: 365, def: 7 },
       raidLiftMinutes: { type: 'int', min: 0, max: 1440, def: 30 }, // the automatic lockdown is lifted after this (0: by hand)
       spamChannels: { type: 'int', min: 0, max: 20, def: 4 }, // the same message in so many channels within 20 s: deleted, a timeout (0: off)
+      // protection against wrecking the server (bot/modules/antiNuke.js): so many deletions / bans by one person in the window
+      antiNuke: { type: 'bool', def: false },
+      nukeChannels: { type: 'int', min: 2, max: 50, def: 3 },
+      nukeRoles: { type: 'int', min: 2, max: 50, def: 3 },
+      nukeBans: { type: 'int', min: 2, max: 100, def: 5 }, // bans, kicks and prunes together
+      nukeWindowSec: { type: 'int', min: 10, max: 600, def: 60 },
+      nukeLockdown: { type: 'bool', def: true }, // out of the bot's reach: the lockdown of the server
+      nukeTrusted: { type: 'ids', max: 25, def: [] }, // people and roles that are not counted
+      snapAuto: { type: 'bool', def: false }, // a snapshot of the structure every day (bot/modules/structureSnapshots.js); on with antiNuke anyway
       silentDefault: { type: 'bool', def: false },
       // shared verdicts (bot/modules/verdicts.js): where the cards go (none: the mod-log channel), how many moderators
       // must choose the same answer, how long the vote is open, who may vote besides those with «Управлять сообщениями»
@@ -315,7 +324,7 @@ const ERR = { int: 'Нужно целое число', range: (f) => `Значе
 
 const parse = (v) => { try { const o = typeof v === 'string' ? JSON.parse(v || '{}') : v; return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; } };
 const clone = (v) => (Array.isArray(v) ? v.map(clone) : v && typeof v === 'object' ? { ...v } : v);
-const asList = (v) => (Array.isArray(v) ? v : v === undefined || v === null || v === '' ? [] : String(v).split(/[\s,]+/));
+const asList = (v) => (Array.isArray(v) ? v.flatMap((x) => (typeof x === 'string' ? x.split(/[\s,]+/) : [x])).filter((x) => x !== '') : v === undefined || v === null || v === '' ? [] : String(v).split(/[\s,]+/));
 
 /** One stored value as the field wants it; invalid values become the default (reading never fails). */
 function cleanValue(f, v) {

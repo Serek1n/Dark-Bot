@@ -84,7 +84,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   });
 
   await test('a goal card: many contributions — few edits, the last shows the full sum; the end is shown at once', async () => {
-    live._reset(); live._tune({ ms: 100 });
+    live._reset(); live._tune({ ms: 600 }); // wide: each contribution is a transaction, and the registry writes a row
     const db = require('../db'); await db.init();
     const G = '777000000000000081';
     const edits = [];
@@ -97,21 +97,22 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     for (let i = 0; i < 8; i++) await wallet.credit(G, `10000000000000008${i}`, 'balance', 100);
     const goals = require('../bot/modules/econ/goals');
     for (let i = 0; i < 8; i++) assert.ok((await goals.contribute(G, goal.id, `10000000000000008${i}`, 50)).ok);
-    await sleep(5);
+    await sleep(100);
     assert.strictEqual(edits.length, 1, 'the first contribution is shown at once, the rest wait: ' + edits.length);
-    await sleep(150);
+    await sleep(700);
     assert.strictEqual(edits.length, 2);
     assert.ok(edits[1].includes('400'), 'the last edit shows the whole sum (400)');
+    await sleep(650); // the window after that edit is over
     // the goal is reached: the end is shown at once, past the window
     const before = edits.length;
     for (let i = 0; i < 3; i++) assert.ok((await goals.contribute(G, goal.id, `10000000000000008${i}`, 50)).ok);
-    await sleep(5);
+    await sleep(100);
     assert.strictEqual(edits.length, before + 1, 'one edit in the window');
     const last = await goals.contribute(G, goal.id, '100000000000000083', 50);
     assert.ok(last.ok);
     assert.strictEqual((await db.EconomyGoal.findByPk(goal.id)).status, 'done');
     assert.strictEqual(edits.length, before + 2, 'the end goes at once');
-    await sleep(150);
+    await sleep(700);
     assert.strictEqual(edits.length, before + 2, 'no stale edit after the end');
     await db.sequelize.close().catch(() => {});
   });

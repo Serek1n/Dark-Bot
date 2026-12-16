@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: guild.name + ' — Снимок структуры' }) %></head>
+<body>
+  <div class="app-layout with-nav">
+    <%- include('../partials/sidebar') %>
+    <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
+      <% const g = '/dashboard/' + guild.id;
+         const ERR = { busy: 'Восстановление уже идёт — дождитесь конца.', empty: 'В этом шаге делать нечего.', step: 'Такого шага нет.' };
+         const names = (list) => list.slice(0, 12).map((x) => x.name).join(', ') + (list.length > 12 ? ' и ещё ' + (list.length - 12) : '');
+         const steps = plan ? [
+           { key: 'roles', title: 'Роли', what: 'Создать роли, которых нет. Права — как в снимке, но не больше, чем есть у бота.', items: plan.roles },
+           { key: 'categories', title: 'Категории', what: 'Создать категории, которых нет, с их правами.', items: plan.categories },
+           { key: 'channels', title: 'Каналы', what: 'Создать каналы, которых нет, в своих категориях и с их правами.', items: plan.channels },
+           { key: 'perms', title: 'Права', what: 'Вернуть права ролей и настройки доступа каналов как в снимке.', items: [...plan.perms.roles, ...plan.perms.channels] }
+         ] : []; %>
+      <div class="page-header">
+        <%- include('../partials/module-head') %>
+        <h1>Снимок структуры</h1>
+        <p class="page-intro"><%= fmtDate(snap.createdAt, 'numYear') %> · <%= snap.reason === 'auto' ? 'сделан сам' : 'сделан вручную' %><%= byName ? ' · ' + byName : '' %> · ролей: <%= snap.roleCount %>, каналов: <%= snap.channelCount %></p>
+      </div>
+      <p class="crumbs"><a href="<%= g %>/moderation-settings#snapshots">← Настройки наказаний</a></p>
+      <% if (err && ERR[err]) { %><p class="alert" role="status"><%= ERR[err] %></p><% } %>
+      <% if (run) { %>
+        <section class="card set-section" id="snapRun" role="status">
+          <h2><%= run.finishedAt ? 'Шаг выполнен' : 'Идёт восстановление' %></h2>
+          <p>Сделано: <%= run.done %> из <%= run.total %><%= run.failed ? ', не получилось: ' + run.failed : '' %>.<% if (!run.finishedAt) { %> Обновите страницу, чтобы увидеть ход.<% } %></p>
+          <% if (run.errors.length) { %><ul class="hint"><% run.errors.forEach((e) => { %><li><%= e %></li><% }) %></ul><% } %>
+        </section>
+      <% } %>
+      <% if (!plan) { %>
+        <section class="card"><p class="hint">Бота сейчас нет на сервере или он не в сети — восстановить нельзя.</p></section>
+      <% } else if (!plan.total) { %>
+        <section class="card"><p>Сервер совпадает со снимком — восстанавливать нечего.</p></section>
+      <% } else { %>
+        <section class="card set-section" id="snapSteps">
+          <h2>Восстановление по шагам</h2>
+          <p class="set-lead">Запускайте шаги по порядку: сначала роли, потом категории и каналы, в конце права. Каждый шаг можно повторить. Порядок ролей в списке Discord проверьте после восстановления сами.</p>
+          <% steps.forEach((st, i) => { %>
+            <div class="set-row">
+              <div class="set-text"><label><%= i + 1 %>. <%= st.title %>: <%= st.items.length %></label><p class="set-help"><%= st.what %></p>
+                <% if (st.items.length) { %><p class="set-help"><%= names(st.items) %></p><% } %></div>
+              <div class="set-ctl"><form method="post" action="<%= g %>/moderation-snapshot/<%= snap.id %>/step/<%= st.key %>">
+                <button class="btn btn-secondary" type="submit" <%= st.items.length && !busy && !(run && !run.finishedAt) ? '' : 'disabled' %>>Выполнить</button></form></div>
+            </div>
+          <% }) %>
+        </section>
+      <% } %>
+      <section class="card">
+        <form method="post" action="<%= g %>/moderation-snapshot/<%= snap.id %>/delete" data-confirm="Удалить этот снимок?">
+          <button class="btn btn-danger" type="submit">Удалить снимок</button>
+        </form>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

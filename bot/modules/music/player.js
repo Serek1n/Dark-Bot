@@ -324,6 +324,19 @@ class GuildQueue {
     throw lastError;
   }
 
+  // The card with the buttons is in the registry of live cards (bot/utils/liveEdit.js): the queue lives in memory, so after a
+  // restart its buttons do nothing — the bot then closes the card with a note instead of leaving dead buttons.
+  get panelMessage() { return this._panelMessage || null; }
+  set panelMessage(m) {
+    const before = this._panelMessage || null;
+    this._panelMessage = m || null;
+    if ((before?.id || null) === (m?.id || null)) return;
+    const live = require('../../utils/liveEdit');
+    const key = `player:${this.guildId}`;
+    if (m?.id && m.channelId) live.track(key, { guildId: this.guildId, kind: 'player', ref: this.guildId, channelId: m.channelId, messageId: m.id });
+    else live.forget(key);
+  }
+
   renderPanel() {
     return renderPanel({ playing: this.playing, tracks: this.tracks, volume: this.volume, paused: this.paused, canBack: this.history.length > 0,
       loop: this.loop, playlist: this.playlist, position: this.position(), look: require('../appearance').peek(this.guildId) });

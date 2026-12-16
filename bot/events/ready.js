@@ -54,6 +54,8 @@ module.exports = {
       if (!require('../modules/darkCoins').envOwners().length) logger.info(`BOT_OWNER_IDS is empty: the platform owner is the owner of the application (${ids.join(', ') || 'unknown'})`);
     }).catch((err) => logger.warn(`Application owner not read: ${err.message}`));
     require('../modules/communities').adoptOldPictures().catch(() => {}); // catalog pictures from Discord links → kept by the bot
+    require('../modules/liveCards').startLiveCards(client).catch((err) => logger.warn(`Live cards not resumed: ${err.message}`)); // cards a restart left behind
+    require('../modules/structureSnapshots').startStructureSnapshots(client); // daily copies of roles and channels to restore from
     require('../modules/serverStats').startServerStats(client); // «Статистика сервера»: numbers by day, counters in channel names
     require('../modules/tempRoles').startTempRoleScheduler(client); // takes temporary roles away when their time is up
     require('../modules/punishments').startRolePunishmentScheduler(client); // lifts mutes by role, quarantines and restrictions

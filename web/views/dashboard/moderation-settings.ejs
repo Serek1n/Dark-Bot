@@ -195,6 +195,49 @@
         <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
       </form>
 
+      <% const nukeRoleIds = new Set((locals.roles || []).map((r) => r.id)); const nukeUsers = (cfg.nukeTrusted || []).filter((id) => !nukeRoleIds.has(id)); %>
+      <form method="post" action="<%= g %>/moderation/modcfg" class="form-stack card set-section" id="antinuke">
+        <h2>Защита от сноса сервера</h2>
+        <p class="set-lead">Если один человек или бот за короткое время удаляет каналы и роли или массово банит, бот снимает с него опасные роли. Если до его ролей бот не достаёт — включает тревожный режим. Владельца сервера бот не трогает. Сообщение — в канал журнала наказаний.</p>
+        <input type="hidden" name="_fields" value="antiNuke,nukeChannels,nukeRoles,nukeBans,nukeWindowSec,nukeLockdown,nukeTrusted" />
+        <div class="set-row"><div class="set-text"><label for="antiNuke">Включить защиту</label></div><div class="set-ctl"><input type="checkbox" class="switch" id="antiNuke" name="antiNuke" <%= cfg.antiNuke ? 'checked' : '' %> /></div></div>
+        <div class="set-row" data-depends="antiNuke"><div class="set-text"><label for="nukeWindowSec">Окно</label><p class="set-help">Считаются действия одного человека за это время</p></div><div class="set-ctl"><input type="number" id="nukeWindowSec" name="nukeWindowSec" min="10" max="600" value="<%= cfg.nukeWindowSec %>" /> <span class="set-unit">сек</span></div></div>
+        <div class="set-row" data-depends="antiNuke"><div class="set-text"><label for="nukeChannels">Удалённых каналов</label></div><div class="set-ctl"><input type="number" id="nukeChannels" name="nukeChannels" min="2" max="50" value="<%= cfg.nukeChannels %>" /></div></div>
+        <div class="set-row" data-depends="antiNuke"><div class="set-text"><label for="nukeRoles">Удалённых ролей</label></div><div class="set-ctl"><input type="number" id="nukeRoles" name="nukeRoles" min="2" max="50" value="<%= cfg.nukeRoles %>" /></div></div>
+        <div class="set-row" data-depends="antiNuke"><div class="set-text"><label for="nukeBans">Банов и киков</label></div><div class="set-ctl"><input type="number" id="nukeBans" name="nukeBans" min="2" max="100" value="<%= cfg.nukeBans %>" /></div></div>
+        <div class="set-row" data-depends="antiNuke"><div class="set-text"><label for="nukeLockdown">Тревожный режим, если бот не достаёт</label><p class="set-help">Писать смогут только модераторы, приглашения на паузе. Снять: /lockdown off</p></div><div class="set-ctl"><input type="checkbox" class="switch" id="nukeLockdown" name="nukeLockdown" <%= cfg.nukeLockdown ? 'checked' : '' %> /></div></div>
+        <div class="set-row" data-depends="antiNuke"><div class="set-text"><label>Доверенные роли</label><p class="set-help">Их участников защита не считает</p></div>
+          <div class="set-ctl"><%- include('../partials/pick-list', { name: 'nukeTrusted', items: (locals.roles || []).map((r) => ({ id: r.id, label: r.name })), selected: cfg.nukeTrusted, kind: 'roles', empty: 'Ролей не найдено' }) %></div></div>
+        <div class="set-row" data-depends="antiNuke"><div class="set-text"><label for="nukeTrustedUsers">Доверенные люди и боты</label><p class="set-help">ID в Discord через пробел</p></div><div class="set-ctl"><input type="text" id="nukeTrustedUsers" name="nukeTrusted" inputmode="numeric" value="<%= nukeUsers.join(' ') %>" placeholder="123456789012345678" /></div></div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
+      </form>
+
+      <section class="card set-section" id="snapshots">
+        <h2>Снимки структуры</h2>
+        <p class="set-lead">Снимок — копия ролей, категорий, каналов и их прав. Если роли или каналы удалят, бот вернёт их из снимка по шагам. Сообщения и участники в снимок не входят. Хранятся последние <%= locals.snapDepth || 3 %>.</p>
+        <% if (locals.snapErr === 'often') { %><p class="set-help" role="status">Снимок можно делать не чаще раза в минуту.</p><% } else if (locals.snapErr === 'same') { %><p class="set-help" role="status">С последнего снимка ничего не изменилось — новый не нужен.</p><% } %>
+        <form method="post" action="<%= g %>/moderation/modcfg" class="form-stack">
+          <input type="hidden" name="_fields" value="snapAuto" />
+          <div class="set-row"><div class="set-text"><label for="snapAuto">Снимок каждый день</label><p class="set-help">При включённой защите от сноса сервера делается всегда. Одинаковые снимки не копятся.</p></div><div class="set-ctl"><input type="checkbox" class="switch" id="snapAuto" name="snapAuto" <%= cfg.snapAuto ? 'checked' : '' %> /></div></div>
+          <div class="set-actions"><button class="btn btn-secondary" type="submit" data-save>Сохранить</button></div>
+        </form>
+        <% const snapList = locals.snaps || []; %>
+        <% if (snapList.length) { %>
+          <div class="table-scroll mt-16"><table>
+            <thead><tr><th>Когда</th><th>Как</th><th>Ролей</th><th>Каналов</th><th></th></tr></thead>
+            <tbody>
+              <% snapList.forEach((sn) => { %>
+                <tr><td><%= fmtDate(sn.createdAt, 'numYear') %></td><td><%= sn.reason === 'auto' ? 'сам' : 'вручную' %></td><td><%= sn.roleCount %></td><td><%= sn.channelCount %></td>
+                  <td><a class="btn btn-sm btn-secondary" href="<%= g %>/moderation-snapshot/<%= sn.id %>">Открыть</a></td></tr>
+              <% }) %>
+            </tbody>
+          </table></div>
+        <% } else { %><p class="hint">Снимков пока нет.</p><% } %>
+        <form method="post" action="<%= g %>/moderation/snapshots" class="set-actions">
+          <button class="btn" type="submit" <%= locals.botHere ? '' : 'disabled' %>>Сделать снимок сейчас</button>
+        </form>
+      </section>
+
       <div class="card">
         <h2>Права бота</h2>
         <%- include('../partials/bot-ready') %>

@@ -63,7 +63,7 @@ async function refreshCard(goal, settings, { final = false } = {}) {
   };
   const live = require('../../utils/liveEdit');
   if (final) await live.now(`goal:${goal.id}`, edit).then(() => live.forget(`goal:${goal.id}`));
-  else live.schedule(`goal:${goal.id}`, edit);
+  else live.schedule(`goal:${goal.id}`, edit, { guildId: goal.guildId, kind: 'goal', ref: goal.id, channelId: goal.channelId, messageId: goal.messageId });
 }
 
 /** Opens a goal and posts its card. Returns { goal } or { error }. */

@@ -22,7 +22,8 @@
 
       <% const E = edit || { kind: 'command', key: '', response: '', embed: null, conditions: { roles: [], notRoles: [], channels: [], minBalance: 0 }, actions: { reply: true, channelId: null, giveRole: null, takeRole: null, xp: 0, coins: 0, thread: false, threadName: '', delayMin: 0, else: null }, cooldownSec: 3, enabled: true };
          const EL = E.actions.else || { response: '', giveRole: null, takeRole: null };
-         const KIND = { command: 'Команда', keyword: 'Ключевое слово', join: 'Вход на сервер', role: 'Выдана роль' };
+         const KIND = { command: 'Команда', keyword: 'Ключевое слово', join: 'Вход на сервер', role: 'Выдана роль', event: 'Событие' };
+         const EVT = locals.eventTriggers || {};
          const roleName = (id) => { const r = roles.find((x) => x.id === id); return r ? '@' + r.name : 'удалённая роль'; };
          const chName = (id) => { const c = channels.find((x) => x.id === id); return c ? '#' + c.name : 'удалённый канал'; };
          const textCh = channels.filter((c) => [0, 5, 2, 13, 15].includes(c.type)).map((c) => ({ id: c.id, label: '#' + c.name }));
@@ -42,12 +43,18 @@
               <option value="keyword"<%= E.kind === 'keyword' ? ' selected' : '' %>>Ключевое слово в любом сообщении</option>
               <option value="join"<%= E.kind === 'join' ? ' selected' : '' %>>Участник зашёл на сервер</option>
               <option value="role"<%= E.kind === 'role' ? ' selected' : '' %>>Участнику выдали роль</option>
+              <option value="event"<%= E.kind === 'event' ? ' selected' : '' %>>Событие бота: обращение, наказание, тревога…</option>
             </select>
           </div>
-          <div class="fld" data-depends="kind!=join&kind!=role">
+          <div class="fld" data-depends="kind!=join&kind!=role&kind!=event">
             <label for="ccTrigger">Слово или фраза</label>
             <input type="text" id="ccTrigger" name="trigger" value="<%= E.kind === 'command' || E.kind === 'keyword' ? E.key : '' %>" maxlength="60" placeholder="правила" />
             <small class="hint">Команда — одно слово после префикса «<%= p %>». Ключевое слово — фраза, которая есть где угодно в сообщении, без учёта регистра.</small>
+          </div>
+          <div class="fld" data-depends="kind=event">
+            <label for="ccEventKey">Какое событие</label>
+            <select id="ccEventKey" name="eventKey"><option value="">— выберите событие —</option><% Object.entries(EVT).forEach(([k, v]) => { %><option value="<%= k %>"<%= E.kind === 'event' && E.key === k ? ' selected' : '' %>><%= v.title %></option><% }) %></select>
+            <small class="hint">Участник — тот, с кем это случилось (автор обращения, наказанный, вышедший из голосового). У тревог участника нет: ответ уходит в выбранный канал. В тексте работают {event.number}, {event.reason}, {event.case}, {event.minutes}, {event.count}. Цепочка из правил — не длиннее трёх шагов.</small>
           </div>
           <div class="fld" data-depends="kind=role">
             <label for="ccRoleKey">Какая роль</label>
@@ -58,7 +65,7 @@
           <legend>2. Условия <small class="muted">— необязательно</small></legend>
           <div class="fld"><label>Только у ролей (хотя бы одна)</label><%- include('../partials/pick-list', { name: 'cond_roles', items: roleItems, selected: E.conditions.roles, kind: 'roles', empty: 'Ролей не найдено' }) %></div>
           <div class="fld"><label>Не у ролей</label><%- include('../partials/pick-list', { name: 'cond_notRoles', items: roleItems, selected: E.conditions.notRoles, kind: 'roles', empty: 'Ролей не найдено' }) %></div>
-          <div class="fld" data-depends="kind!=join&kind!=role"><label>Только в каналах</label><%- include('../partials/pick-list', { name: 'cond_channels', items: textCh, selected: E.conditions.channels, kind: 'channels', empty: 'Каналов не найдено' }) %></div>
+          <div class="fld" data-depends="kind!=join&kind!=role&kind!=event"><label>Только в каналах</label><%- include('../partials/pick-list', { name: 'cond_channels', items: textCh, selected: E.conditions.channels, kind: 'channels', empty: 'Каналов не найдено' }) %></div>
           <div class="fld"><label for="ccMinBal">Баланс не меньше (монет)</label><input type="number" id="ccMinBal" name="cond_minBalance" min="0" value="<%= E.conditions.minBalance || 0 %>" /><small class="hint">0 — не проверять. Монеты не списываются.</small></div>
         </fieldset>
         <fieldset class="cc-step">
@@ -83,7 +90,7 @@
             <div class="fld"><label for="ccXp">Начислить опыт</label><input type="number" id="ccXp" name="act_xp" min="0" max="100000" value="<%= E.actions.xp %>" /></div>
             <div class="fld"><label for="ccCoins">Начислить монеты</label><input type="number" id="ccCoins" name="act_coins" min="0" max="10000000" value="<%= E.actions.coins %>" /></div>
           </div>
-          <div data-depends="kind!=join&kind!=role">
+          <div data-depends="kind!=join&kind!=role&kind!=event">
             <label class="checkbox-row"><input type="checkbox" name="act_thread" <%= E.actions.thread ? 'checked' : '' %> /><span>Открыть приватную ветку с участником</span></label>
             <div class="fld" data-depends="act_thread"><label for="ccThread">Название ветки</label><input type="text" id="ccThread" name="act_threadName" maxlength="80" value="<%= E.actions.threadName %>" placeholder="Слово · имя участника" /></div>
           </div>
@@ -133,7 +140,7 @@
                    const els = []; const ce = c.actions.else;
                    if (ce) { if (ce.reply) els.push('ответ'); if (ce.giveRole) els.push('+ ' + roleName(ce.giveRole)); if (ce.takeRole) els.push('− ' + roleName(ce.takeRole)); } %>
                 <tr<%= c.enabled ? '' : ' class="cc-off"' %>>
-                  <td><span class="badge badge-mute"><%= KIND[c.kind] %></span> <% if (c.kind === 'command') { %><code><%= p %><%= c.key %></code><% } else if (c.kind === 'keyword') { %><code><%= c.key %></code><% } else if (c.kind === 'role') { %><%= roleName(c.key) %><% } %></td>
+                  <td><span class="badge badge-mute"><%= KIND[c.kind] %></span> <% if (c.kind === 'command') { %><code><%= p %><%= c.key %></code><% } else if (c.kind === 'keyword') { %><code><%= c.key %></code><% } else if (c.kind === 'role') { %><%= roleName(c.key) %><% } else if (c.kind === 'event') { %><%= (EVT[c.key] && EVT[c.key].title) || c.key %><% } %></td>
                   <td><%= cond.length ? cond.join('; ') : '—' %></td>
                   <td><%= act.join(', ') %><% if (els.length) { %><br /><small class="muted">иначе: <%= els.join(', ') %></small><% } %><% if (c.cooldownSec > 3) { %> <small class="muted">· раз в <%= c.cooldownSec %> с</small><% } %></td>
                   <td class="cc-row-act">
@@ -155,7 +162,7 @@
          const whyText = (r) => { const x = String(r.reason || ''); if (x.startsWith('else:')) return 'ветка «иначе»: ' + (WHY[x.slice(5)] || x.slice(5)); if (x.startsWith('delay:')) return 'выполнится через ' + x.slice(6) + ' мин'; if (x === 'delay') return 'после задержки'; return WHY[x] || x; };
          const ruleById = new Map(rules.map((r) => [r.id, r]));
          const ruleLabel = (r) => { const live = ruleById.get(r.ruleId); const k = live || { kind: r.ruleKind, key: r.ruleKey };
-           if (k.kind === 'command') return p + (k.key || ''); if (k.kind === 'keyword') return '«' + (k.key || '') + '»'; if (k.kind === 'role') return roleName(k.key); return KIND[k.kind] || '—'; };
+           if (k.kind === 'command') return p + (k.key || ''); if (k.kind === 'keyword') return '«' + (k.key || '') + '»'; if (k.kind === 'role') return roleName(k.key); if (k.kind === 'event') return (EVT[k.key] && EVT[k.key].title) || KIND.event; return KIND[k.kind] || '—'; };
          const runQ = (o) => { const q = new URLSearchParams(); const f = o.runs !== undefined ? o.runs : runFilter; const rl = o.rule !== undefined ? o.rule : runRule; if (f && f !== 'all') q.set('runs', f); if (rl) q.set('rule', rl); const t = q.toString(); return '/dashboard/' + guild.id + '/custom-commands' + (t ? '?' + t : '') + '#ccRuns'; }; %>
       <div class="card" id="ccRuns">
         <h2>История срабатываний <small class="muted">за <%= runKeepDays %> дней: выполнено <%= runCounts.ok %>, с ошибками <%= runCounts.partial + runCounts.failed %>, пропущено по условиям <%= runCounts.skipped %></small></h2>

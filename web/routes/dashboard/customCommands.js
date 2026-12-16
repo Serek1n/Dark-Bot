@@ -27,7 +27,8 @@ router.get('/:guildId/custom-commands', ensureGuildAccess, async (req, res) => {
   ]);
   const runUsers = runs.length ? await require('../../discordApi').getUsers([...new Set(runs.map((r) => r.userId).filter(Boolean))]).catch(() => ({})) : {};
   res.render('dashboard/custom-commands', { guild, commands: rules, rules, edit, settings, channels, roles: roles.filter((r) => r.name !== '@everyone' && !r.managed), max: MAX_RULES, active: 'custom-commands',
-    runs, runCounts, runUsers, runFilter, runRule, runKeepDays: history.KEEP_DAYS });
+    runs, runCounts, runUsers, runFilter, runRule, runKeepDays: history.KEEP_DAYS,
+    eventTriggers: Object.fromEntries(Object.entries(cc().EVENT_TRIGGERS).map(([k, v]) => [k, { title: v.title }])) });
 });
 
 router.post('/:guildId/custom-commands/prefix', ensureGuildAccess, async (req, res) => {
@@ -55,6 +56,9 @@ function ruleFromBody(body, prefix) {
   } else if (kind === 'role') {
     key = /^\d{15,25}$/.test(String(body.roleKey || '')) ? String(body.roleKey) : '';
     if (!key) return { error: 'role' };
+  } else if (kind === 'event') {
+    key = Object.hasOwn(cc().EVENT_TRIGGERS, String(body.eventKey || '')) ? String(body.eventKey) : '';
+    if (!key) return { error: 'event' };
   }
   const response = String(body.response || '').trim().slice(0, 2000);
   const embed = require('../../utils/embedForm').embedFromBody(body, 'ccEmbed');

@@ -29,12 +29,13 @@
     if (kind === 'command') when.push(val('trigger') ? 'сообщение ' + prefix + val('trigger').replace(/^\S*?(\S+)$/, '$1') : 'команда (слово не задано)');
     else if (kind === 'keyword') when.push(val('trigger') ? 'в сообщении есть «' + short(val('trigger')) + '»' : 'ключевое слово (не задано)');
     else if (kind === 'join') when.push('участник зашёл на сервер');
+    else if (kind === 'event') when.push(optText('eventKey') ? 'событие: ' + optText('eventKey').toLowerCase() : 'событие (не выбрано)');
     else when.push(optText('roleKey') ? 'выдана роль ' + optText('roleKey') : 'выдана роль (не выбрана)');
 
     var cond = [];
     var r = picked('cond_roles'); if (r.length) cond.push('есть роль: ' + r.join(', '));
     var nr = picked('cond_notRoles'); if (nr.length) cond.push('нет роли: ' + nr.join(', '));
-    var ch = picked('cond_channels'); if (ch.length && kind !== 'join' && kind !== 'role') cond.push('в канале: ' + ch.join(', '));
+    var ch = picked('cond_channels'); if (ch.length && kind !== 'join' && kind !== 'role' && kind !== 'event') cond.push('в канале: ' + ch.join(', '));
     if (num('cond_minBalance')) cond.push('баланс ≥ ' + num('cond_minBalance'));
 
     var act = [];
@@ -45,7 +46,7 @@
     if (optText('act_takeRole')) act.push('снять ' + optText('act_takeRole'));
     if (num('act_xp')) act.push('+' + num('act_xp') + ' опыта');
     if (num('act_coins')) act.push('+' + num('act_coins') + ' монет');
-    if (on('act_thread') && kind !== 'join' && kind !== 'role') act.push(delay ? 'ветка не откроется: есть задержка' : 'открыть приватную ветку');
+    if (on('act_thread') && kind !== 'join' && kind !== 'role' && kind !== 'event') act.push(delay ? 'ветка не откроется: есть задержка' : 'открыть приватную ветку');
 
     var els = [];
     if (val('else_response')) els.push('ответить: «' + short(val('else_response')) + '»');

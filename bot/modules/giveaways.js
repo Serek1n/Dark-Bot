@@ -274,7 +274,7 @@ function scheduleCounterEdit(giveaway, message) {
     const count = await GiveawayEntry.count({ where: { giveawayId: giveaway.id } }).catch(() => null);
     const settings = giveaway.rewardType ? await getOrCreateSettings(giveaway.guildId).catch(() => ({})) : {};
     if (count !== null) await message.edit({ embeds: [giveawayEmbed(giveaway, { count, settings })], components: [joinRow(giveaway, count)] });
-  });
+  }, { guildId: giveaway.guildId, kind: 'giveaway', ref: giveaway.id, channelId: message.channelId || giveaway.channelId, messageId: message.id || giveaway.messageId });
 }
 
 async function tick(client) {
@@ -310,4 +310,4 @@ async function settleUnpaid(client) {
   }
 }
 
-module.exports = { settleUnpaid, refundUnwon, reclaimForReroll, startGiveaway, finishGiveaway, giveawayEmbed, grantRewards, rewardText, pickWinners, isGiveawayButton, handleGiveawayButton, startGiveawayScheduler, tick, parseWinners };
+module.exports = { settleUnpaid, refundUnwon, reclaimForReroll, startGiveaway, finishGiveaway, giveawayEmbed, joinRow, grantRewards, rewardText, pickWinners, isGiveawayButton, handleGiveawayButton, startGiveawayScheduler, tick, parseWinners };

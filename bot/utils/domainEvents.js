@@ -5,7 +5,15 @@
 //   · emit() никогда не бросает ошибку и не ждёт подписчиков: место, где случилось событие, работает как раньше.
 //   · Подписчики получают события строго в порядке отправки. Ошибка или зависание одного не мешает остальным.
 //   · Имена событий — только из списка EVENTS: опечатка в имени видна сразу (on() бросает ошибку, emit() пишет в лог).
+const { AsyncLocalStorage } = require('async_hooks');
 const logger = require('./logger');
+
+// How deep a chain is: an event a rule's actions caused carries depth + 1 (see withDepth). Rules on events stop at MAX_DEPTH,
+// so a rule cannot start itself in a loop.
+const MAX_DEPTH = 3;
+const chain = new AsyncLocalStorage();
+/** Runs fn so that the events it emits (also later, in its awaits) carry this depth. */
+const withDepth = (depth, fn) => chain.run({ depth }, fn);
 
 // name → what it means and the fields it carries (besides guildId, which every event has).
 const EVENTS = {
@@ -15,6 +23,7 @@ const EVENTS = {
   'lockdown.started': { title: 'Включён тревожный режим', fields: ['mode', 'auto', 'by', 'changed'] },
   'lockdown.lifted': { title: 'Тревожный режим снят', fields: ['by', 'restored'] },
   'modcase.created': { title: 'Новый случай в журнале наказаний (заметки — нет)', fields: ['caseNumber', 'action', 'userId', 'moderatorId', 'duration'] },
+  'nuke.detected': { title: 'Сработала защита от сноса сервера', fields: ['userId', 'kind', 'count', 'action'] },
   'voice.ended': { title: 'Участник вышел из голосового канала', fields: ['userId', 'seconds'] }
 };
 
@@ -62,7 +71,7 @@ function emit(name, data = {}) {
     if (queue.length >= MAX_QUEUE) { stats.dropped++; logOnce(`full:${name}`, `Event bus: queue full, event ${name} dropped`); return false; }
     const fields = {};
     for (const [k, v] of Object.entries(data)) if (v !== undefined) fields[k] = v;
-    queue.push(Object.freeze({ ...fields, guildId: String(data.guildId), name, at: Date.now() }));
+    queue.push(Object.freeze({ ...fields, guildId: String(data.guildId), name, at: Date.now(), depth: chain.getStore()?.depth || 0 }));
     start();
     return true;
   } catch (err) {
@@ -115,4 +124,4 @@ const _tune = ({ maxQueue = 10_000, timeoutMs = 10_000 } = {}) => { MAX_QUEUE = 
 
 const _reset = () => { handlers.clear(); queue.length = 0; lastLog.clear(); for (const k of Object.keys(stats)) stats[k] = 0; };
 
-module.exports = { EVENTS, on, off, emit, drain, stats: snapshot, _tune, _reset };
+module.exports = { EVENTS, MAX_DEPTH, withDepth, on, off, emit, drain, stats: snapshot, _tune, _reset };

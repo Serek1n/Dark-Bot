@@ -1,6 +1,7 @@
 // Custom commands v2: «Триггер → Условия → Действия».
 //   Triggers:   command (!word after the server's prefix), keyword (a phrase anywhere in a message), join (a member came),
-//               role (a member got a role).
+//               role (a member got a role), event (something happened in the bot: a ticket, a punishment, an alarm…,
+//               from the event bus bot/utils/domainEvents.js).
 //   Conditions: has any of the roles, has none of the roles, in one of the channels, has at least N coins.
 //   Actions:    the answer (text and embed from the message editor), give / take a role, XP and coins, a private thread.
 //   Otherwise:  what to do when the conditions do not hold (an answer, give / take a role) — instead of staying silent.
@@ -14,7 +15,18 @@ const { CustomCommand } = require('../../db');
 const logger = require('../utils/logger');
 
 const TTL_MS = 60_000; // a safety net, in case the panel is run as a separate process
-const KINDS = ['command', 'keyword', 'join', 'role'];
+const KINDS = ['command', 'keyword', 'join', 'role', 'event'];
+// The events a rule can start on: who the member is (userId), where to answer by default, and the {event.*} variables.
+const EVENT_TRIGGERS = {
+  'ticket.opened': { title: 'Открыто обращение', member: true, channel: 'channelId', vars: (e) => ({ number: e.number, category: e.category || '' }) },
+  'ticket.closed': { title: 'Обращение закрыто', member: true, vars: (e) => ({ number: e.number, reason: e.reason || '' }) },
+  'modcase.created': { title: 'Новое наказание', member: true, vars: (e) => ({ case: e.caseNumber, action: e.action, minutes: e.duration ? Math.round(Number(e.duration) / 60000) : 0 }) },
+  'voice.ended': { title: 'Участник вышел из голосового', member: true, vars: (e) => ({ minutes: Math.round(Number(e.seconds || 0) / 60) }) },
+  'raid.triggered': { title: 'Сработал анти-рейд', member: false, vars: (e) => ({ reason: e.reason || '' }) },
+  'lockdown.started': { title: 'Включён тревожный режим', member: false, vars: (e) => ({ changed: e.changed || 0 }) },
+  'lockdown.lifted': { title: 'Тревожный режим снят', member: false, vars: (e) => ({ restored: e.restored || 0 }) },
+  'nuke.detected': { title: 'Сработала защита от сноса сервера', member: true, vars: (e) => ({ count: e.count }) }
+};
 const MAX_DELAY_MIN = 7 * 24 * 60; // a week
 const MAX_JOBS = 1000; // waiting delayed runs per server
 const RATE_PER_MIN = 60; // rule runs per server per minute
@@ -54,7 +66,7 @@ function actionsOf(raw, kind) {
     takeRole: SNOW.test(String(a.takeRole || '')) ? String(a.takeRole) : null,
     xp: int(a.xp, 0, 100000, 0),
     coins: int(a.coins, 0, 10000000, 0),
-    thread: kind !== 'join' && kind !== 'role' && a.thread === true && !delayMin, // a thread needs the message: not after a delay
+    thread: kind !== 'join' && kind !== 'role' && kind !== 'event' && a.thread === true && !delayMin, // a thread needs the message: not after a delay
     threadName: String(a.threadName || '').slice(0, 80),
     delayMin,
     else: elseOf(a.else)
@@ -65,7 +77,7 @@ function actionsOf(raw, kind) {
 function keyOf(row) {
   const t = String(row.trigger || '');
   if (row.kind === 'keyword') return t.replace(/^kw:/, '');
-  if (row.kind === 'role') return t.split(':')[1] || '';
+  if (row.kind === 'role' || row.kind === 'event') return t.split(':')[1] || '';
   if (row.kind === 'join') return '';
   return t;
 }
@@ -74,6 +86,7 @@ function storedTrigger(kind, key, suffix = Date.now().toString(36)) {
   if (kind === 'keyword') return 'kw:' + String(key).toLowerCase().slice(0, 60);
   if (kind === 'role') return `role:${key}:${suffix}`;
   if (kind === 'join') return 'join:' + suffix;
+  if (kind === 'event') return `ev:${key}:${suffix}`;
   return String(key).toLowerCase().slice(0, 32);
 }
 
@@ -146,12 +159,15 @@ async function runActionsDetailed(rule, ctx) {
   if (a.reply && (rule.response || rule.embed)) {
     const { buildMessage, usesTemplates } = require('../utils/messageBuilder');
     const uses = usesTemplates(rule.response, rule.embed);
-    let fill = (t) => t;
+    // {event.number} and the like: the fields of the event that started the rule (empty after a delay: they are not kept)
+    const ev = ctx.eventVars || {};
+    const evFill = (t) => String(t ?? '').replace(/\{event\.(\w+)\}/g, (m, k) => (k in ev ? String(ev[k]) : ''));
+    let fill = evFill;
     if (uses.full) {
       const { render, buildContext } = require('../utils/replacers');
       const level = uses.level ? await require('./leveling').levelContext(guild.id, user.id).catch(() => null) : null;
       const c = buildContext({ member: member || { id: user.id, user }, guild, message, level });
-      fill = (t) => render(t, c);
+      fill = (t) => render(evFill(t), c);
     }
     const images = { avatar: user?.displayAvatarURL?.({ extension: 'png', size: 256 }), icon: guild.iconURL?.({ extension: 'png', size: 256 }) };
     const built = buildMessage({ text: rule.response, embed: rule.embed, fill, images });
@@ -159,7 +175,7 @@ async function runActionsDetailed(rule, ctx) {
       // users may be mentioned, roles and @everyone never: anyone can start a rule, and a rule with a role in it would let them ping it
       const payload = { ...built, allowedMentions: { parse: ['users'] } };
       let target = a.channelId ? guild.channels.cache.get(a.channelId) : message?.channel || ctx.channel;
-      if (!target && (rule.kind === 'join' || rule.kind === 'role')) target = user;
+      if (!target && (rule.kind === 'join' || rule.kind === 'role' || (rule.kind === 'event' && member))) target = user;
       if (target?.send) await target.send(payload).then(() => done.push('reply')).catch((err) => fail('reply', 'send', err));
       else fail('reply', 'nochannel');
     }
@@ -219,7 +235,7 @@ const outcomeOf = ({ done, errors }) => (!errors.length ? 'ok' : done.length ? '
 async function tryRule(rule, ctx) {
   if (!rule.enabled) return null;
   const user = ctx.user || ctx.member?.user || ctx.message?.author;
-  const channelId = ctx.message?.channelId || null;
+  const channelId = ctx.message?.channelId || ctx.channel?.id || null;
   const history = require('./automationRuns');
   const base = { guildId: ctx.guild.id, rule, userId: user.id, channelId };
   const why = await conditionFails(rule, { member: ctx.member, channelId, parentId: ctx.message?.channel?.parentId, guildId: ctx.guild.id, userId: user.id });
@@ -276,6 +292,7 @@ let jobScheduler = null;
 function startJobs(client) {
   if (jobScheduler) jobScheduler.stop();
   const { AutomationJob } = require('../../db');
+  subscribe(client); // rules on events of the bus
   jobScheduler = require('../utils/scheduler').createScheduler({ name: 'automationJobs', nextDue: () => AutomationJob.min('runAt'), run: () => runDueJobs(client) }).start();
 }
 
@@ -323,6 +340,40 @@ async function onRolesAdded(member, roleIds, settings) {
   return n;
 }
 
-const _reset = () => { cache.clear(); lastRun.clear(); givenByRule.clear(); rate.clear(); };
+/** An event of the bus: the rules on it, at most MAX_DEPTH steps of a chain deep (a rule's actions that cause an event pass the depth on). */
+let busClient = null;
+async function onEvent(event, client = busClient) {
+  const bus = require('../utils/domainEvents');
+  const spec = EVENT_TRIGGERS[event?.name];
+  const depth = Number(event?.depth) || 0;
+  if (!spec || depth >= bus.MAX_DEPTH) return 0;
+  const guild = client?.guilds?.cache?.get(event.guildId);
+  if (!guild) return 0;
+  const rules = (await rulesFor(guild.id)).filter((r) => r.kind === 'event' && r.key === event.name && r.enabled);
+  if (!rules.length) return 0;
+  const settings = await require('./leveling').getOrCreateSettings(guild.id);
+  if (!settings?.customCommandsEnabled) return 0;
+  let member = null;
+  if (spec.member) {
+    member = event.userId ? await guild.members.fetch(event.userId).catch(() => null) : null;
+    if (!member || member.user?.bot) return 0; // gone from the server, or a bot
+  }
+  const user = member?.user || guild.members?.me?.user || client.user;
+  if (!user) return 0;
+  const channel = spec.channel && event[spec.channel] ? guild.channels.cache.get(event[spec.channel]) || null : null;
+  const ctx = { guild, member, user, channel, settings, eventVars: spec.vars(event) };
+  let n = 0;
+  for (const rule of rules) if (await bus.withDepth(depth + 1, () => tryRule(rule, ctx))) n += 1;
+  return n;
+}
+let subscribed = [];
+function subscribe(client) {
+  busClient = client;
+  if (subscribed.length) return;
+  const bus = require('../utils/domainEvents');
+  subscribed = Object.keys(EVENT_TRIGGERS).map((name) => bus.on(name, (e) => onEvent(e)));
+}
 
-module.exports = { KINDS, MAX_DELAY_MIN, MAX_JOBS, RATE_PER_MIN, elseOf, runJob, runDueJobs, startJobs, findCustomResponse, findCustomCommand, rulesFor, normalize, conditionsOf, actionsOf, storedTrigger, keyOf, conditionFails, runActions, runActionsDetailed, onMessage, onJoin, onRolesAdded, _reset };
+const _reset = () => { subscribed.forEach((off) => off()); subscribed = []; cache.clear(); lastRun.clear(); givenByRule.clear(); rate.clear(); };
+
+module.exports = { KINDS, EVENT_TRIGGERS, onEvent, subscribe, MAX_DELAY_MIN, MAX_JOBS, RATE_PER_MIN, elseOf, runJob, runDueJobs, startJobs, findCustomResponse, findCustomCommand, rulesFor, normalize, conditionsOf, actionsOf, storedTrigger, keyOf, conditionFails, runActions, runActionsDetailed, onMessage, onJoin, onRolesAdded, _reset };

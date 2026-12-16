@@ -11,7 +11,7 @@ module.exports = (sequelize) => {
       embed: { type: DataTypes.TEXT, allowNull: true }, // message editor: the embed part
       createdBy: { type: DataTypes.STRING, allowNull: false },
       // triggers v2 (bot/modules/customCommands.js): what starts it, what must hold, what it does
-      kind: { type: DataTypes.STRING(10), allowNull: false, defaultValue: 'command' }, // command | keyword | join | role
+      kind: { type: DataTypes.STRING(10), allowNull: false, defaultValue: 'command' }, // command | keyword | join | role | event
       conditionsJson: { type: DataTypes.TEXT, allowNull: true },
       actionsJson: { type: DataTypes.TEXT, allowNull: true },
       cooldownSec: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 3 },
