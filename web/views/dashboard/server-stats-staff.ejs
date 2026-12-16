@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: guild.name + ' — Работа команды' }) %></head>
+<body>
+  <div class="app-layout with-nav">
+    <%- include('../partials/sidebar') %>
+    <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
+      <div class="page-header">
+        <%- include('../partials/module-head') %>
+        <h1>Работа команды</h1>
+        <p class="page-intro">Кто из команды сервера сколько сделал: записи в журнале наказаний, первые ответы и закрытые обращения. Действия автомодерации и самого бота сюда не входят. Это числа для того, чтобы видеть нагрузку, а не рейтинг людей.</p>
+      </div>
+      <% const g = '/dashboard/' + guild.id;
+         const f = (n) => (n === null || n === undefined ? '—' : fmtNum(Math.round(Number(n))));
+         const mins = (m) => (m === null ? '—' : m < 60 ? m + ' мин' : Math.floor(m / 60) + ' ч ' + (m % 60) + ' мин');
+         const ACT = { warn: 'предупреждений', mute: 'мутов', role_mute: 'мутов ролью', ban: 'банов', kick: 'киков', note: 'заметок', quarantine: 'карантинов', restrict: 'ограничений' }; %>
+      <nav class="ss-periods" aria-label="Период">
+        <% PERIODS.forEach((p) => { %><a href="<%= g %>/server-stats-staff?days=<%= p %>"<%= p === days ? ' aria-current="page"' : '' %>><%= p %> дней</a><% }) %>
+      </nav>
+      <div class="card">
+        <h2>За <%= days %> дней</h2>
+        <% if (!work.people.length) { %>
+          <%- include('../partials/empty-state', { text: 'За этот период команда не делала записей в журнале и не отвечала в обращениях.', compact: true }) %>
+        <% } else { %>
+          <div class="table-scroll"><table class="data-table">
+            <thead><tr><th>Участник</th><th class="num">Записей в журнале</th><th>Из них</th><th class="num">Первых ответов</th><th class="num">Ответ через (медиана)</th><th class="num">Закрыл обращений</th><th class="num">Оценка</th></tr></thead>
+            <tbody><% work.people.forEach((x) => { const u = users[x.userId] || { name: x.userId }; const top = Object.entries(x.byAction).sort((a, b) => b[1] - a[1]).slice(0, 3); %>
+              <tr><td class="nowrap"><span class="person"><% if (u.avatar) { %><img src="<%= u.avatar %>" alt="" loading="lazy" /><% } else { %><span class="av-letter" aria-hidden="true"><%= String(u.name || '?').charAt(0).toUpperCase() %></span><% } %><span><%= u.name %></span></span></td>
+                <td class="num"><%= f(x.cases) %></td>
+                <td><%= top.length ? top.map(([a, n]) => n + ' ' + (ACT[a] || a)).join(', ') : '—' %></td>
+                <td class="num"><%= f(x.firstReplies) %></td><td class="num"><%= mins(x.medianReply) %></td><td class="num"><%= f(x.closed) %></td>
+                <td class="num"><%= x.rating === null ? '—' : String(x.rating).replace('.', ',') + ' (' + x.ratings + ')' %></td></tr>
+            <% }) %></tbody>
+          </table></div>
+          <p class="hint">Записи журнала считаются за выбранный период по всему журналу. Кто ответил первым в обращении, бот запоминает с обновления 4.10.0<%= work.firstRepliesSince ? ' (первый такой ответ — ' + fmtDate(work.firstRepliesSince, 'dayMonth') + ')' : '' %>; до этого первых ответов по людям нет. Оценка — средняя оценка авторов обращений, которые закрыл этот человек, в скобках — сколько оценок.</p>
+        <% } %>
+        <%- include('../partials/stats-export', { g, kind: 'staff', days, label: 'Скачать' }) %>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

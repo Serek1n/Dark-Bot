@@ -106,6 +106,7 @@ async function prune(now = Date.now()) {
   const cut = new Date(now - (HOUR_KEEP_DAYS + 1) * 86400000).toISOString().slice(0, 10);
   const n = await db().GuildStatHour.destroy({ where: { day: { [Op.lt]: cut } } });
   await db().GuildStatAlert.destroy({ where: { createdAt: { [Op.lt]: new Date(now - 180 * 86400000) } } });
+  await require('./statDepth').prune(now); // arrivals after 180 days, channel days after 90
   return n;
 }
 

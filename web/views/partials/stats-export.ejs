@@ -1,0 +1,7 @@
+<%# Download links of one export of «Статистика сервера» (web/routes/dashboard/serverStats.js): CSV opens in Excel and
+    Google Sheets, JSON is for scripts. Locals: g (the server's base URL), kind, days, label. %>
+<div class="ss-export">
+  <span class="hint"><%= label %>:</span>
+  <a class="btn btn-secondary btn-sm" href="<%= g %>/server-stats-export?kind=<%= kind %>&days=<%= days %>&format=csv" download>CSV</a>
+  <a class="btn btn-secondary btn-sm" href="<%= g %>/server-stats-export?kind=<%= kind %>&days=<%= days %>&format=json" download>JSON</a>
+</div>

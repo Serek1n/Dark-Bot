@@ -20,6 +20,7 @@ module.exports = (sequelize) => {
       closeReason: { type: DataTypes.STRING, allowNull: true },
       assigneeId: { type: DataTypes.STRING, allowNull: true }, // the staff member it was handed to (in turn, or by /ticket assign)
       firstReplyAt: { type: DataTypes.DATE, allowNull: true }, // the first message of someone else than the author
+      firstReplyBy: { type: DataTypes.STRING, allowNull: true }, // who wrote it (since 4.10.0; the staff's work in the statistics)
       slaWarnedAt: { type: DataTypes.DATE, allowNull: true } // the «no answer in time» note was sent
     },
     { sequelize, modelName: 'Ticket', tableName: 'tickets', indexes: [{ fields: ['guildId', 'status'] }, { fields: ['channelId'] }] }

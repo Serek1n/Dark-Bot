@@ -105,3 +105,10 @@
 .ss-cmp-now { font-family: var(--font-num); font-size: var(--fs-20); color: var(--paper); margin: 2px 0; }
 @media (max-width: 720px) { .ss-cmp { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .ss-alerts { margin: 0 0 8px; padding: 0; list-style: none; display: grid; gap: 6px; }
+
+/* download links of an export (partials/stats-export.ejs) */
+.ss-export { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.ss-export .hint { margin: 0; }
+/* what a channel looks like (server-stats-depth) */
+.ss-kind { display: inline-block; padding: 2px 8px; border-radius: var(--r-pill); font-size: var(--fs-12, 12px); border: 1px solid var(--hairline); color: var(--fog); white-space: nowrap; }
+.ss-kind.talk { color: var(--paper); border-color: var(--accent); }

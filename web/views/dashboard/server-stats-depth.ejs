@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: guild.name + ' — Удержание и каналы' }) %></head>
+<body>
+  <div class="app-layout with-nav">
+    <%- include('../partials/sidebar') %>
+    <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
+      <div class="page-header">
+        <%- include('../partials/module-head') %>
+        <h1>Удержание и каналы</h1>
+        <p class="page-intro">Остаются ли новички и где на сервере идёт разговор. Бот считает это сам с обновления 4.10.0, пока включена «Статистика сервера»; за время до этого чисел нет и не будет.</p>
+      </div>
+      <% const g = '/dashboard/' + guild.id;
+         const f = (n) => (n === null || n === undefined ? '—' : fmtNum(Math.round(Number(n))));
+         const pct = (n) => (n === null || n === undefined ? '—' : n + '%');
+         const dayName = (d) => { const [y, m, dd] = String(d).split('-'); return fmtDate(Date.UTC(+y, +m - 1, +dd), 'dayMonth', 'UTC'); };
+         const KIND = { talk: 'Разговор', mixed: 'Обычный', solo: 'Пишут поодиночке', quiet: 'Мало сообщений' }; %>
+
+      <div class="card" id="ssCohorts">
+        <h2>Новички по неделям<span class="sub"><%= cohorts.since ? 'считаются с ' + fmtDate(cohorts.since, 'dayMonth') : 'пока нет данных' %></span></h2>
+        <% if (!cohorts.weeks.length) { %>
+          <%- include('../partials/empty-state', { text: 'Появятся, когда на сервер придут новые участники. Бот запоминает, когда человек пришёл, когда впервые написал и когда ушёл.', compact: true }) %>
+        <% } else { %>
+          <div class="table-scroll"><table class="data-table">
+            <thead><tr><th>Неделя</th><th class="num">Пришли</th><th class="num">Написали за 7 дней</th><th class="num">Остались через 7 дней</th><th class="num">Через 30 дней</th></tr></thead>
+            <tbody><% cohorts.weeks.forEach((w) => { %>
+              <tr><td class="nowrap">с <%= dayName(w.week) %></td><td class="num"><%= f(w.joined) %></td>
+                <td class="num"><%= w.wrote === null ? (w.wroteSoFar === null ? '—' : 'пока ' + w.wroteSoFar + '%') : pct(w.wrote) %></td>
+                <td class="num"><%= pct(w.stayed7) %></td><td class="num"><%= pct(w.stayed30) %></td></tr>
+            <% }) %></tbody>
+          </table></div>
+          <p class="hint">«—» — ещё рано: доля появляется, когда с прихода последнего новичка недели прошло 7 или 30 дней. Вернувшийся участник считается новым приходом.</p>
+        <% } %>
+        <%- include('../partials/stats-export', { g, kind: 'cohorts', days: 56, label: 'Скачать по неделям' }) %>
+      </div>
+
+      <nav class="ss-periods" aria-label="Период">
+        <% PERIODS.forEach((p) => { %><a href="<%= g %>/server-stats-depth?days=<%= p %>"<%= p === days ? ' aria-current="page"' : '' %>><%= p %> дней</a><% }) %>
+      </nav>
+      <div class="card" id="ssVitality">
+        <h2>Живость каналов<span class="sub"><%= vitality.since ? 'за ' + days + ' дней, считается с ' + dayName(vitality.since) : 'пока нет данных' %></span></h2>
+        <% if (!vitality.channels.length) { %>
+          <%- include('../partials/empty-state', { text: 'Появится, когда участники начнут писать. Ветки считаются вместе со своим каналом.', compact: true }) %>
+        <% } else { %>
+          <div class="table-scroll"><table class="data-table">
+            <thead><tr><th>Канал</th><th class="num">Сообщений</th><th class="num">Людей в день</th><th class="num">Ответов</th><th class="num">Дней с сообщениями</th><th>Похоже на</th></tr></thead>
+            <tbody><% vitality.channels.forEach((c) => { const nm = c.channelId === 'other' ? null : channelName(c.channelId); %>
+              <tr><td><%= c.channelId === 'other' ? 'Прочие каналы' : nm ? '#' + nm : 'удалённый канал' %></td><td class="num"><%= f(c.messages) %></td>
+                <td class="num"><%= String(c.people).replace('.', ',') %></td><td class="num"><%= c.replyShare %>%</td><td class="num"><%= c.activeDays %></td>
+                <td><span class="ss-kind <%= c.kind %>"><%= KIND[c.kind] %></span></td></tr>
+            <% }) %></tbody>
+          </table></div>
+          <p class="hint">«Людей в день» — сколько разных людей писало в среднем за день, в который в канале были сообщения. «Ответов» — доля сообщений, отправленных ответом на другое. «Разговор» — в среднем от 3 человек в день и от 15% ответов; «Пишут поодиночке» — в среднем меньше 1,5 человека в день; «Мало сообщений» — меньше 20 за период.</p>
+        <% } %>
+        <%- include('../partials/stats-export', { g, kind: 'channels', days, label: 'Скачать каналы' }) %>
+        <%- include('../partials/stats-export', { g, kind: 'days', days, label: 'Скачать числа по дням' }) %>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

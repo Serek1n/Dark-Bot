@@ -96,7 +96,7 @@ const LAYOUT = [
     stats: async (g) => { const { TempVoiceChannel } = db(); return [{ value: await TempVoiceChannel.count(where(g)), label: 'комнат сейчас' }]; } },
   // works in any voice channel, temporary or not
   { key: 'voiceRoles' },
-  { key: 'serverStats', group: 'server', pages: ['server-stats', 'server-stats-channels'], keywords: 'статистика счётчики график',
+  { key: 'serverStats', group: 'server', pages: ['server-stats', 'server-stats-depth', 'server-stats-staff', 'server-stats-channels'], keywords: 'статистика счётчики график',
     stats: async (g) => {
       const ss = require('../bot/modules/serverStats');
       const week = await ss.history(g, 7);
@@ -179,7 +179,7 @@ const PAGE_LABELS = { 'custom-commands': 'Правила', 'custom-code': 'Ко�
   achievements: 'Обзор', 'achievements-catalog': 'Каталог', 'achievements-edit': 'Создать', 'achievements-members': 'Участники', 'achievements-settings': 'Настройки',
   appearance: 'Палитра и стиль', 'appearance-levels': 'Профиль, уровни и достижения', 'appearance-community': 'Сообщество и вход', 'appearance-fun': 'Игры, медиа и события', 'appearance-mod': 'Служебные и модерация', 'appearance-cards': 'Конструктор карточек', 'appearance-panel': 'Тема панели', 'appearance-members': 'Для участников',
   access: 'Кто и что может', audit: 'Журнал изменений',
-  'server-stats': 'Обзор', 'server-stats-channels': 'Каналы-счётчики',
+  'server-stats': 'Обзор', 'server-stats-depth': 'Удержание и каналы', 'server-stats-staff': 'Работа команды', 'server-stats-channels': 'Каналы-счётчики',
   economy: 'Валюты и награды', shop: 'Магазин', 'economy-bank': 'Центробанк', 'economy-treasury': 'Казна и цели', 'economy-quests': 'Квесты', 'economy-deals': 'Сделки и коды', 'economy-journal': 'Журнал' };
 // A page shown only while one of these economy sections is on (bot/modules/econ/config.js).
 const PAGE_NEEDS = { 'economy-bank': ['bank', 'seasons'], 'economy-treasury': ['treasury', 'goals'], 'economy-deals': ['deals', 'gifts'] };
@@ -192,7 +192,7 @@ const pageVisible = (page, settings) => !PAGE_LATER.has(page) && (!PAGE_NEEDS[pa
 // its preview beside it (the messages builder turns to it itself while its preview is open, see js/ui-forms.js).
 const WIDE_PAGES = new Set(['overview', 'features', 'changelog', 'leaderboard', 'leveling-data', 'channel-boosts', 'achievements', 'achievements-catalog',
   'achievements-members', 'alerts', 'community', 'custom-commands', 'custom-code', 'economy-deals', 'economy-journal', 'logs', 'moderation', 'moderation-punishments',
-  'moderation-warnings', 'moderation-verdicts', 'moderation-log', 'tickets-list', 'music', 'server-stats', 'server-stats-channels', 'shop', 'temp-voice', 'temp-voice-stats', 'temp-voice-spaces', 'giveaways', 'polls', 'appearance', 'appearance-cards', 'appearance-panel', 'appearance-members', 'audit']);
+  'moderation-warnings', 'moderation-verdicts', 'moderation-log', 'tickets-list', 'music', 'server-stats', 'server-stats-depth', 'server-stats-staff', 'server-stats-channels', 'shop', 'temp-voice', 'temp-voice-stats', 'temp-voice-spaces', 'giveaways', 'polls', 'appearance', 'appearance-cards', 'appearance-panel', 'appearance-members', 'audit']);
 const SPLIT_PAGES = new Set([]);
 const layoutOf = (page) => (SPLIT_PAGES.has(page) ? 'layout-split-custom' : WIDE_PAGES.has(page) ? 'layout-wide' : 'layout-form');
 

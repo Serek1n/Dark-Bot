@@ -62,6 +62,35 @@ router.get('/:guildId/server-stats-channels', ensureGuildAccess, async (req, res
   });
 });
 
+// ---- deeper: newcomers by week and the channels; the staff's work; the export (bot/modules/statDepth.js) ----
+const sd = () => require('../../../bot/modules/statDepth');
+const periodOf = (q) => (PERIODS.includes(Number(q)) ? Number(q) : 30);
+router.get('/:guildId/server-stats-depth', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const days = periodOf(req.query.days);
+  const [guild, settings, channels, cohorts, vitality] = await Promise.all([getGuild(guildId), getSettings(guildId), getGuildChannels(guildId).catch(() => []), sd().cohorts(guildId, 8), sd().channelVitality(guildId, days)]);
+  res.render('dashboard/server-stats-depth', { guild, settings, active: 'server-stats-depth', days, PERIODS, cohorts, vitality, channelName: (id) => channels.find((c) => c.id === id)?.name || null });
+});
+router.get('/:guildId/server-stats-staff', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const days = periodOf(req.query.days);
+  const [guild, settings, work] = await Promise.all([getGuild(guildId), getSettings(guildId), sd().staff(guildId, days, getClient()?.user?.id || null)]);
+  res.render('dashboard/server-stats-staff', { guild, settings, active: 'server-stats-staff', days, PERIODS, work, users: await getUsers(work.people.map((p) => p.userId)) });
+});
+const EXPORTS = ['days', 'channels', 'cohorts', 'staff'];
+router.get('/:guildId/server-stats-export', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const kind = EXPORTS.includes(req.query.kind) ? req.query.kind : 'days';
+  const format = req.query.format === 'json' ? 'json' : 'csv';
+  const days = kind === 'cohorts' ? 56 : periodOf(req.query.days);
+  const out = await sd().exportRows(guildId, kind, days, getClient()?.user?.id || null);
+  const name = `stats-${kind}-${guildId}-${new Date().toISOString().slice(0, 10)}.${format}`;
+  res.set('Content-Disposition', `attachment; filename="${name}"`);
+  res.set('Cache-Control', 'no-store');
+  if (format === 'json') return res.type('application/json').send(JSON.stringify({ guildId, kind, days, since: out.since || null, columns: out.cols, rows: out.rows }, null, 1));
+  res.type('text/csv; charset=utf-8').send(sd().csv(out.cols, out.rows));
+});
+
 const cleanTemplate = (t) => String(t || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 100);
 
 router.post('/:guildId/server-stats/create', ensureGuildAccess, async (req, res) => {

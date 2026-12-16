@@ -1,5 +1,35 @@
 [
  {
+  "bot": "4.10.0",
+  "panel": "4.10.0",
+  "codename": "Trench",
+  "date": "2026-12-16",
+  "botChanges": [
+   "Бот запоминает, когда новичок пришёл, впервые написал и ушёл — для подсчёта удержания.",
+   "По каналам считается, сколько разных людей пишет за день и сколько сообщений — ответы.",
+   "В обращениях бот запоминает, кто из команды ответил первым."
+  ],
+  "panelChanges": [
+   "Статистика: вкладка «Удержание и каналы» — новички по неделям и живость каналов.",
+   "Статистика: вкладка «Работа команды» — записи журнала, первые ответы, закрытые обращения.",
+   "Любые числа статистики можно скачать в CSV для таблиц или в JSON.",
+   "Пока данных мало, панель пишет, с какого дня они есть, и не показывает доли раньше срока."
+  ],
+  "en": {
+   "botChanges": [
+    "The bot remembers when a newcomer came, first wrote and left — to count retention.",
+    "Channels count how many different people write a day and how many messages are replies.",
+    "In tickets the bot remembers who on the staff answered first."
+   ],
+   "panelChanges": [
+    "Statistics: a «Retention and channels» tab — newcomers by week and channel liveliness.",
+    "Statistics: a «Staff work» tab — journal entries, first answers, closed tickets.",
+    "Any statistics can be downloaded as CSV for spreadsheets or as JSON.",
+    "While data is short, the panel says since when it exists and shows no early shares."
+   ]
+  }
+ },
+ {
   "bot": "4.9.0",
   "panel": "4.9.0",
   "codename": "Trench",

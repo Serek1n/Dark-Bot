@@ -33,6 +33,8 @@
         <div class="stat-box"><div class="value"><%= f(totals.voicePeak) %></div><div class="label">Больше всего в голосе сразу</div></div>
       </div>
 
+      <%- include('../partials/stats-export', { g, kind: 'days', days, label: 'Скачать числа по дням' }) %>
+
       <div class="card" id="ssEvents">
         <h2>События бота<span class="sub"><%= events.since && !events.full ? 'считаются с ' + dayName(events.since) : 'за ' + days + ' дней' %></span></h2>
         <% if (!events.since) { %><p class="hint m-0">Пока нет данных: обращения, наказания и тревоги анти-рейда считаются с обновления 4.6.0. Первые числа появятся в течение минуты.</p>

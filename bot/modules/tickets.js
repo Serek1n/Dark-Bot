@@ -106,7 +106,7 @@ async function noteActivity(message) {
   if (!replied.has(id) && now - (askedReply.get(id) || 0) >= 10_000) { // the first answer of someone else than the author
     askedReply.set(id, now);
     if (askedReply.size > 2000) askedReply.clear();
-    const [n] = await Ticket.update({ firstReplyAt: new Date(now) }, { where: { channelId: id, status: 'open', firstReplyAt: null, userId: { [Op.ne]: message.author.id } } }).catch(() => [0]);
+    const [n] = await Ticket.update({ firstReplyAt: new Date(now), firstReplyBy: message.author.id }, { where: { channelId: id, status: 'open', firstReplyAt: null, userId: { [Op.ne]: message.author.id } } }).catch(() => [0]);
     if (n) { replied.add(id); askedReply.delete(id); }
   }
   if (now - (touched.get(id) || 0) < 60_000) return;
@@ -459,7 +459,7 @@ async function sendMacro(interaction, name) {
   const macro = cfg.macros.find((m) => m.name.toLowerCase() === String(name || '').trim().toLowerCase());
   if (!macro) return say(embeds.error(cfg.macros.length ? 'Такого готового ответа нет.' : 'Готовых ответов пока нет — их добавляют в панели, на странице «Тикеты».'));
   await interaction.reply({ content: fill(macro.text, ticket, interaction.member).slice(0, 2000), allowedMentions: { users: [ticket.userId] } });
-  if (!ticket.firstReplyAt) { ticket.firstReplyAt = new Date(); await ticket.save(); replied.add(ticket.channelId); }
+  if (!ticket.firstReplyAt) { ticket.firstReplyAt = new Date(); ticket.firstReplyBy = interaction.user.id; await ticket.save(); replied.add(ticket.channelId); }
   return true;
 }
 /** The names of the ready answers that start with what is typed (the autocomplete of /ticket macro). */

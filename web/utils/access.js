@@ -145,6 +145,8 @@ const RULES = [
   R(WRITE, /^\/api\/settings\/tempVoice\./, 'tempvoice.manage'),
   R(WRITE, /^\/api\/settings\//, 'settings.core'),
   R(WRITE, /^\/health\/fix$/, 'settings.core'), // «Проверка сервера»: fix what it found
+  // the deeper statistics and its export: the server's own numbers, for those who run its setup
+  R(READ, /^\/server-stats-(depth|staff|export)$/, 'settings.core'),
   // everything else of the server's own setup
   R(ANY, /^\/(setup|settings|features|modules|language|config|welcome|welcome-rejoin|custom-commands|custom-code|alerts|events|server-stats|server-stats-channels|community|appearance(-levels|-achievements|-community|-fun|-voice|-mod|-cards|-panel|-members)?|replacers|music|fun|reminders)(\/|$)/, 'settings.core')
 ];

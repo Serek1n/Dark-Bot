@@ -18,6 +18,7 @@ const FLUSH_MS = 30_000; // what was counted in memory goes to the database this
 const NAME_MAX = 100;
 
 const db = () => require('../../db');
+const depth = () => require('./statDepth'); // cohorts, channels and the staff: counted here, kept there
 const isOn = (settings) => require('../utils/features').isEnabled(settings, 'serverStats');
 const { fmtNum: numText, fmtDate: dateText, validZone } = require('../../shared/time');
 
@@ -118,6 +119,7 @@ function onMessage(message) {
   whenCounting(message.guild.id, () => {
     const b = bucket(message.guild.id);
     b.messages += 1;
+    depth().noteMessage(message, b.day); // channels: people and replies; newcomers' first message
     // by hour and channel (a thread counts for its parent)
     const channelId = (message.channel?.isThread?.() ? message.channel.parentId : message.channelId) || message.channelId;
     if (!channelId) return;
@@ -127,11 +129,11 @@ function onMessage(message) {
 }
 function onJoin(member) {
   if (member.user?.bot) return;
-  whenCounting(member.guild.id, () => { const b = bucket(member.guild.id); b.joins += 1; b.members = member.guild.memberCount; wake(member.guild); });
+  whenCounting(member.guild.id, () => { depth().noteJoin(member); const b = bucket(member.guild.id); b.joins += 1; b.members = member.guild.memberCount; wake(member.guild); });
 }
 function onLeave(member) {
   if (member.user?.bot) return;
-  whenCounting(member.guild.id, () => { const b = bucket(member.guild.id); b.leaves += 1; b.members = member.guild.memberCount; wake(member.guild); });
+  whenCounting(member.guild.id, () => { depth().noteLeave(member); const b = bucket(member.guild.id); b.leaves += 1; b.members = member.guild.memberCount; wake(member.guild); });
 }
 
 // ---- events of the bot, from the event bus ----
@@ -199,9 +201,11 @@ async function flushAll() {
     b.joins = 0; b.leaves = 0; b.messages = 0; b.voiceMinutes = 0; for (const c of COLS) b[c] = 0; // peaks stay: they are compared with the saved ones
   }
   const hours = [...pendingHours]; pendingHours.clear();
-  if (!items.length && !hours.length) return;
+  if (!items.length && !hours.length && !depth().hasPending()) return;
+  let deep = null;
   try {
     await db().inTransaction(async (t) => {
+      deep = await depth().flush(t);
       for (const [g, b] of items) await flushOne(g, b, t);
       for (let i = 0; i < hours.length; i += 200) { // one statement per 200 rows: added to what is there
         const part = hours.slice(i, i + 200);
@@ -212,7 +216,9 @@ async function flushAll() {
         );
       }
     });
+    deep?.done();
   } catch (err) {
+    deep?.undo();
     // put the counts back: nothing is lost because the database was busy once
     for (const [g, b] of items) { const cur = bucket(g); if (cur.day === b.day) { cur.joins += b.joins; cur.leaves += b.leaves; cur.messages += b.messages; cur.voiceMinutes += b.voiceMinutes; for (const c of COLS) cur[c] += b[c] || 0; } }
     for (const [k, n] of hours) pendingHours.set(k, (pendingHours.get(k) || 0) + n);
@@ -433,6 +439,7 @@ function startServerStats(client) {
   timers.forEach((t) => t.unref?.());
   setTimeout(() => refreshAll(client).catch(() => {}), 20_000).unref?.();
   subscribe();
+  depth().load().catch(() => {}); // newcomers who have not written yet are watched again
   require('../utils/scheduler').registerStopHook('serverStats', () => stopServerStats());
 }
 const stopServerStats = () => { timers.forEach(clearInterval); timers = []; unsubscribe.forEach((off) => off()); unsubscribe = []; return flushAll(); };
