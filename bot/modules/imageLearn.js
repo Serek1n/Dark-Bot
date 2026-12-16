@@ -179,6 +179,7 @@ function view(ev, { thresholdNow = null, memory = false, votes = null } = {}) {
     flagged ? `Причина: ${c?.reason || ev.category}` : `Больше всего похожа на: ${c?.reason || ev.category}`,
     `Уверенность нейросети: ${pct(ev.score)} при пороге ${pct(ev.threshold)}`
   ];
+  if (ev.place) lines.push(`Где нейросеть это увидела: ${ev.place}`);
   if (community) lines.push('', voteLine(votes));
   if (ev.verdict) {
     lines.push('', `${ev.verdict === 'ok' ? '✅ Верно' : '❌ Ошибка'} (${violation ? 'нарушение' : 'нарушения нет'}) — ${community ? 'утвердил(а)' : 'отметил(а)'} <@${ev.decidedBy}>.${thresholdNow != null ? ` Порог этой категории на сервере теперь ${pct(thresholdNow)}.` : ''}`);
@@ -273,7 +274,7 @@ async function purge(now = Date.now()) {
  * The AI removed a picture: write the event and post the question under it. v: imageMod.verdict(); threshold: the one
  * used; buf: the picture; emb: CLIP's numbers if «Память примеров» made them. Never throws; the event or null.
  */
-async function record({ message, settings, cfg, v, threshold, buf, emb = null }) {
+async function record({ message, settings, cfg, v, threshold, buf, emb = null, place = null }) {
   try {
     if (cfg?.learn === false || !message?.guild) return null;
     const guild = message.guild;
@@ -283,7 +284,7 @@ async function record({ message, settings, cfg, v, threshold, buf, emb = null })
     const fp = await ib.fingerprints(buf, { all: true }).catch(() => null);
     const ev = await db().ImageModEvent.create({
       guildId: guild.id, channelId: message.channelId || null, userId: message.author?.id || null, category: v.key, score: v.score,
-      threshold, hashes: fp?.length ? fp.join(':') : null, emb: cfg.memory && emb ? toB64(emb) : null
+      threshold, place: place ? String(place).slice(0, 80) : null, hashes: fp?.length ? fp.join(':') : null, emb: cfg.memory && emb ? toB64(emb) : null
     });
     keepPreview(ev.id, await shrink(buf));
     const payload = view(ev, { memory: Boolean(cfg.memory) });

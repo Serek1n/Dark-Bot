@@ -73,7 +73,7 @@ async function framesOf(buf, { max = MAX_FRAMES() } = {}) {
     const step = seconds > 0 ? seconds / want : 1;
     const out = files.map((f, i) => ({ buf: fs.readFileSync(path.join(dir, f)), frame: i, t: Math.round(i * step * 10) / 10 }));
     // a picture: its first frame is the file itself (full size); the others come from ffmpeg
-    return kind === 'video' ? out : [...first, ...out.slice(1)];
+    return distinct(kind === 'video' ? out : [...first, ...out.slice(1)]);
   } catch {
     return first;
   } finally {
@@ -82,4 +82,34 @@ async function framesOf(buf, { max = MAX_FRAMES() } = {}) {
   }
 }
 
-module.exports = { framesOf, kindOf, durationIn, MAX_FRAMES, SIDE };
+// Frames that look the same are looked at once: a GIF where only a few pixels blink, a video of a still slide. Each frame
+// becomes a tiny grey copy; one that differs from every frame kept so far by less than SAME_DIFF (of 255, on average) is
+// dropped. A frame with anything new in it — a cut to another scene, a picture that appears — differs by far more.
+const THUMB = 16;
+const SAME_DIFF = 3;
+async function thumbOf(buf) {
+  const img = await require('../utils/decoded').decode(buf);
+  const { createCanvas } = require('@napi-rs/canvas');
+  const c = createCanvas(THUMB, THUMB); const ctx = c.getContext('2d');
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, THUMB, THUMB);
+  ctx.drawImage(img, 0, 0, THUMB, THUMB);
+  const d = ctx.getImageData(0, 0, THUMB, THUMB).data;
+  const g = new Float32Array(THUMB * THUMB);
+  for (let i = 0; i < g.length; i++) g[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+  return g;
+}
+const diffOf = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; };
+/** The frames without the ones that look like a frame kept before them (the first is always kept). */
+async function distinct(frames) {
+  if (frames.length < 2) return frames;
+  const kept = []; const thumbs = [];
+  for (const f of frames) {
+    let t = null;
+    try { t = await thumbOf(f.buf); } catch { kept.push(f); continue; } // not decodable here: the models will say
+    if (thumbs.some((x) => diffOf(x, t) < SAME_DIFF)) continue;
+    kept.push(f); thumbs.push(t);
+  }
+  return kept;
+}
+
+module.exports = { framesOf, kindOf, durationIn, distinct, MAX_FRAMES, SIDE };

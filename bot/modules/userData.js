@@ -22,7 +22,8 @@ const FIELDS = {
   DarkWallet: ['userId'], DarkCoinTx: ['userId', 'actorId'], DarkCoinPending: ['wallet', 'userId'], DarkDaily: ['userId'], DarkCoinOrder: ['userId'], RubOrder: ['userId'], UserEmail: ['userId'], SupportPack: ['userId'],
   CustomCommand: ['createdBy'], GuildScript: ['updatedBy'], Achievement: ['createdBy'], SavedMessage: ['createdBy'], ScheduledMessage: ['createdBy'],
   UserPref: ['userId'], ImageModEvent: ['userId', 'decidedBy'], ImageModExample: ['addedBy'], ImageModVote: ['userId'], SpTag: ['createdBy', 'decidedBy'], SpTagVote: ['userId'], SpTagLink: ['addedBy'], AutomationRun: ['userId'], AutomationJob: ['userId'],
-  Design: ['authorId'], DesignPurchase: ['userId'], DesignMedia: ['ownerId']
+  Design: ['authorId'], DesignPurchase: ['userId'], DesignMedia: ['ownerId'],
+  Verdict: ['targetId', 'createdBy'], VerdictVote: ['moderatorId']
 };
 // Deleted on request: rows where the field is his id.
 const ERASE = {
@@ -33,7 +34,7 @@ const ERASE = {
 };
 // Kept, and why — shown on the page before deleting.
 const KEPT = [
-  'записи модерации о вас: предупреждения, наказания, жалобы и апелляции — они нужны серверу для безопасности, удалить их могут администраторы сервера',
+  'записи модерации о вас: предупреждения, наказания, жалобы, апелляции и общие вердикты модераторов — они нужны серверу для безопасности, удалить их могут администраторы сервера',
   'сделки, подарки и удержания с другими участниками — от них зависят чужие балансы',
   'переходы по рекламе серверов («Обмен рекламой») — по ним рассчитываются оплаты между серверами',
   'Support Pack: срок и сколько месяцев оплачено — это учёт платежей (и статус Support Alumni)',
@@ -41,7 +42,7 @@ const KEPT = [
   'то, что вы настроили для сервера (свои команды, достижения, сообщения) — это данные сервера',
   'кошелёк DARK Coins, если его заморозила модерация платформы',
   'дизайны, которые вы взяли или купили в галерее, — это учёт покупок; ваши опубликованные дизайны скрываются из галереи и остаются без имени автора у тех, кто их уже взял; загруженные для дизайнов файлы, которые ещё используют дизайны или серверы, остаются без владельца, остальные удаляются',
-  'ваши личные настройки (личные сообщения, язык, упоминания, напоминания, рамка профиля) — чтобы бот и дальше их соблюдал; изменить их можно здесь же'
+  'ваши личные настройки (личные сообщения, язык, упоминания, напоминания, рамка профиля, вид истории участников) — чтобы бот и дальше их соблюдал; изменить их можно здесь же'
 ];
 const LIMIT = 5000; // rows per table in one export
 

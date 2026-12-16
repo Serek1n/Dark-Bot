@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: guild.name + ' — История участника' }) %></head>
+<body>
+  <div class="app-layout with-nav">
+    <%- include('../partials/sidebar') %>
+    <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
+      <% const g = '/dashboard/' + guild.id; const u = users[userId]; const who = (u && u.name) || userId; const v = hist.view;
+         const name = (id) => (users[id] && users[id].name) || id; %>
+      <div class="page-header">
+        <p class="crumbs"><a href="<%= g %>/moderation-log">← Журнал модерации</a></p>
+        <h1>История: <%= who %></h1>
+        <p class="page-intro">Всё о участнике на этом сервере: наказания, снятия, автомодерация, заметки, жалобы на него, общие вердикты и картинки, удалённые ИИ. Вид истории ниже — только ваш: другие модераторы видят её по-своему. В Discord: <code>/history show</code>.</p>
+      </div>
+      <div class="card">
+        <h2>Записи<% if (v.summary && Object.keys(hist.counts).length) { %><span class="sub"><%= Object.entries(hist.counts).map(([k, n]) => H.KINDS[k].label + ': ' + n).join(' · ') %></span><% } %></h2>
+        <% if (!hist.items.length) { %>
+          <%- include('../partials/empty-state', { text: 'Записей нет — для выбранных видов и срока.', compact: true }) %>
+        <% } else { %>
+          <ul class="member-history <%= v.style === 'compact' ? 'mh-compact' : '' %>">
+            <% hist.items.forEach((x) => { %>
+              <li class="mh-item mh-<%= x.kind %>">
+                <div class="mh-head"><b><%= x.title %></b><% if (x.caseNumber) { %> · <a href="<%= g %>/moderation-case/<%= x.caseNumber %>">дело #<%= x.caseNumber %></a><% } %><span class="muted"> · <%= fmtDate(x.at, 'numYear') %></span></div>
+                <div class="mh-text"><%= v.style === 'compact' && x.text.length > 140 ? x.text.slice(0, 139) + '…' : x.text %></div>
+                <% if (v.style === 'detailed' && (x.by || x.extra)) { %><div class="muted"><%= x.by ? 'Кто: ' + name(x.by) : '' %><%= x.by && x.extra ? ' · ' : '' %><%= x.extra || '' %></div><% } %>
+              </li>
+            <% }) %>
+          </ul>
+          <% if (hist.more) { %><p class="hint">Показаны первые <%= v.limit %>. Больше записей — в настройке вида ниже.</p><% } %>
+        <% } %>
+      </div>
+      <form method="post" action="<%= g %>/moderation-member/view" class="form-stack card set-section" id="view" data-no-guard>
+        <h2>Как показывать истории<span class="sub">Только для вас</span></h2>
+        <input type="hidden" name="userId" value="<%= userId %>" />
+        <fieldset class="set-row stacked"><legend class="set-title">Какие записи</legend>
+          <div class="check-grid"><% Object.entries(H.KINDS).forEach(([k, kk]) => { %><label class="checkbox-row"><input type="checkbox" name="kinds" value="<%= k %>" <%= v.kinds.includes(k) ? 'checked' : '' %> /><span><%= kk.label %></span></label><% }) %></div>
+        </fieldset>
+        <div class="set-row">
+          <div class="set-text"><label for="hv_period">За какой срок</label></div>
+          <div class="set-ctl"><select id="hv_period" name="period"><% [['all', 'За всё время'], ['365', 'За год'], ['90', 'За 90 дней'], ['30', 'За 30 дней'], ['7', 'За 7 дней']].forEach(([k, t]) => { %><option value="<%= k %>" <%= v.period === k ? 'selected' : '' %>><%= t %></option><% }) %></select></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><label for="hv_limit">Сколько записей</label></div>
+          <div class="set-ctl"><select id="hv_limit" name="limit"><% H.LIMITS.forEach((n) => { %><option value="<%= n %>" <%= v.limit === n ? 'selected' : '' %>><%= n %></option><% }) %></select></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><label for="hv_order">Порядок</label></div>
+          <div class="set-ctl"><select id="hv_order" name="order"><option value="new" <%= v.order === 'new' ? 'selected' : '' %>>Сначала новые</option><option value="old" <%= v.order === 'old' ? 'selected' : '' %>>Сначала старые</option></select></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><label for="hv_style">Вид записи</label><p class="set-help">Подробно — с тем, кто наказал или пожаловался, и итогом</p></div>
+          <div class="set-ctl"><select id="hv_style" name="style"><option value="compact" <%= v.style === 'compact' ? 'selected' : '' %>>Кратко</option><option value="detailed" <%= v.style === 'detailed' ? 'selected' : '' %>>Подробно</option></select></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><label for="hv_summary">Сводка сверху</label><p class="set-help">Сколько записей каждого вида</p></div>
+          <div class="set-ctl"><input type="checkbox" class="switch" id="hv_summary" name="summary" <%= v.summary ? 'checked' : '' %> /></div>
+        </div>
+        <div class="set-actions"><button class="btn" type="submit">Сохранить вид</button><button class="btn btn-secondary" type="submit" name="reset" value="1">По умолчанию</button></div>
+      </form>
+    </main>
+  </div>
+</body>
+</html>

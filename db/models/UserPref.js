@@ -14,6 +14,8 @@ const { DataTypes, Model } = require('sequelize');
 //   theme chosen later takes its place, the own one stays kept.
 // - tileLayout: «Изменить плитки» — per settings page, the order of the tiles, the wide and the hidden ones (JSON, see
 //   bot/modules/tileLayout.js). Only how the page looks to them.
+// - historyView: how this moderator wants member histories shown — in /mod history and on the member's page in the panel
+//   (JSON, see bot/modules/memberHistory.js). Only how it looks to them.
 module.exports = (sequelize) => {
   class UserPref extends Model {}
   UserPref.init(
@@ -26,7 +28,8 @@ module.exports = (sequelize) => {
       cardFrame: { type: DataTypes.STRING(16), allowNull: true },
       panelDesignId: { type: DataTypes.INTEGER, allowNull: true },
       panelTheme: { type: DataTypes.TEXT, allowNull: true },
-      tileLayout: { type: DataTypes.TEXT, allowNull: true }
+      tileLayout: { type: DataTypes.TEXT, allowNull: true },
+      historyView: { type: DataTypes.TEXT, allowNull: true }
     },
     { sequelize, modelName: 'UserPref', tableName: 'user_prefs' }
   );

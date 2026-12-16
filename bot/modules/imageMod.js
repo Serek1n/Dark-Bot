@@ -25,6 +25,7 @@ const MAX_BYTES = 10 * 1024 * 1024; // a bigger picture is not downloaded (Disco
 // each picture (and each frame of a moving one, imageFrames.js) counts in the server's pictures an hour
 const PER_MESSAGE = 16;
 const EMOJI_PER_MESSAGE = 4;
+const QR_PER_MESSAGE = 4; // pictures (or frames) of one message looked at for QR codes (imageQr.js)
 const TEXT_PER_MESSAGE = 3; // pictures (or frames) of one message whose text is read: reading is the slowest part
 const SMALL_SIDE = 1600; // a bigger photo is asked from Discord's media proxy at this size: less to download and to decode
 const VIDEO_EXT = /\.(mp4|webm|mov|m4v)(?:$|\?)/i;
@@ -73,7 +74,9 @@ function status() {
   try { vit = require('./imageVit').status(); } catch { /* not installed */ }
   let native = false;
   try { native = require('../utils/onnx').nativeInstalled(); } catch { /* not installed */ }
-  return { clip, vit, ocr, native, configured: localAvailable(), model: 'NSFWJS MobileNetV2 + ViT NSFW + CLIP ViT-B/32', ...state };
+  let qr = null;
+  try { qr = require('./imageQr').status(); } catch { /* not installed */ }
+  return { clip, vit, ocr, qr, native, configured: localAvailable(), model: 'NSFWJS MobileNetV2 + ViT NSFW + CLIP ViT-B/32', ...state };
 }
 function noteError(msg) {
   const first = state.lastError !== msg || Date.now() - (state.lastErrorAt || 0) > 10 * 60_000; // one log line per error per 10 min
@@ -339,12 +342,16 @@ function clipUsable() {
 }
 
 /** Does this config need CLIP / the ViT (so their models should be downloaded)? */
-const usesClip = (cfg) => Boolean(cfg?.enabled) && CLIP_KEYS.some((k) => cfg[k]);
+const usesClip = (cfg) => Boolean(cfg?.enabled) && (CLIP_KEYS.some((k) => cfg[k]) || Boolean(cfg.custom));
 const usesVit = (cfg) => Boolean(cfg?.enabled) && NSFW_KEYS.some((k) => cfg[k]);
 
 /** Can the text of pictures be read on this bot (tesseract.js installed, not forbidden)? */
 function ocrUsable() {
   try { return require('./imageText').usable(); } catch { return false; }
+}
+/** Can QR codes be read on this bot (jsqr installed, not forbidden)? */
+function qrUsable() {
+  try { return require('./imageQr').usable(); } catch { return false; }
 }
 /** Is any of the text rules the picture's text would go through on? */
 const textRulesOn = (s) => Boolean(s.automodProfanity || s.automodExtremist || s.automodPolitics || (s.automodBannedWords && s.automodBannedWords !== '[]'));
@@ -369,7 +376,9 @@ function activeFor(settings) {
   const main = localAvailable() && NSFW_KEYS.some((k) => cfg[k]);
   const clip = CLIP_KEYS.some((k) => cfg[k]) && clipUsable();
   const text = Boolean(cfg.text) && textRulesOn(settings) && ocrUsable();
-  return main || clip || text ? { ...cfg, _main: main, _clip: clip, _text: text } : null;
+  const qr = Boolean(cfg.qr) && qrUsable();
+  const custom = Boolean(cfg.custom) && clipUsable(); // the server's own categories (imageCustom.js)
+  return main || clip || text || qr || custom ? { ...cfg, _main: main, _clip: clip, _text: text, _qr: qr, _custom: custom } : null;
 }
 
 /** Does the server ban pictures by hand («Ban picture»)? Needs automod on, as the removal goes through it. */
@@ -409,6 +418,7 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
     const memory = cfg?.memory && cfg._clip ? await learn.examples(message.guild.id).catch(() => []) : [];
     const allowed = cfg ? await allowsFor(message.guild.id) : false;
     let read = 0; // pictures whose text was read: the slowest part, so at most TEXT_PER_MESSAGE of them
+    let qrRead = 0; // pictures looked at for QR codes, at most QR_PER_MESSAGE
     /** One picture or one frame of a moving one, by the AI: the verdict (the message is already removed) or null. */
     const byAi = async (buf, where) => {
       const embOf = () => require('./imageClip').embeddingOf(buf).catch(() => null);
@@ -424,6 +434,8 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
       }
       // the text is read in its own thread while the models look (it is the slowest part): the wait is the longer of the two
       const reading = cfg._text && read < TEXT_PER_MESSAGE ? (read++, pictureText(buf).catch((err) => { noteError(explain(err)); return ''; })) : null;
+      // QR codes, read in their own thread at the same time: what they hold goes through the link rules (imageQr.js)
+      const qrs = cfg._qr && qrRead < QR_PER_MESSAGE ? (qrRead++, require('./imageQr').read(buf).catch((err) => { noteError(explain(err)); return []; })) : null;
       if (cfg._main || cfg._clip) {
         let scores = null;
         const nsfwOn = NSFW_KEYS.filter((k) => cfg[k] && !(nsfwChannel && cfg.allowNsfwChannels));
@@ -437,8 +449,25 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
           const place = [require('../utils/imageRegions').placeName(v.at), where].filter(Boolean).join(', ');
           await automod.handleViolation(settings, message, `${v.reason} (ИИ, ${Math.round(v.score * 100)}%${place ? `, ${place}` : ''})`, 'images');
           if (cfg.memory && cfg._clip && cfg.learn !== false && !emb) emb = await embOf(); // CLIP's run of the check, remembered (imageClip.js); kept only if a moderator says «Запомнить»
-          await learn.record({ message, settings, cfg, v, threshold: v.min, buf, emb }); // «Верно» / «Ошибка» for the moderators
+          await learn.record({ message, settings, cfg, v, threshold: v.min, buf, emb, place }); // «Верно» / «Ошибка» for the moderators
           return v;
+        }
+      }
+      if (cfg._custom) {
+        const c = await require('./imageCustom').check(buf, message.guild.id, cfg.level).catch((err) => { noteError(explain(err)); return null; });
+        if (c) {
+          state.flagged++;
+          await automod.handleViolation(settings, message, `${c.reason} (ИИ, ${Math.round(c.score * 100)}%${where ? `, ${where}` : ''})`, 'images');
+          return c;
+        }
+      }
+      if (qrs) {
+        const qrText = (await qrs).join('\n');
+        const q = qrText && require('./imageQr').verdict(settings, message, qrText);
+        if (q) {
+          state.flagged++; state.qrFlagged = (state.qrFlagged || 0) + 1;
+          await automod.handleViolation(settings, message, `${q.reason}${where ? ` (${where})` : ''}`, q.key);
+          return { key: q.key, reason: q.reason, score: 1, qr: true };
         }
       }
       if (reading) {

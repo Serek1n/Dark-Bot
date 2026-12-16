@@ -233,3 +233,17 @@ html[data-theme="light"] .theme-tool .ic-moon { display: block; }
 .ls-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--fog-dim); flex: 0 0 10px; }
 .log-status.on .ls-dot { background: var(--success); box-shadow: 0 0 0 4px var(--success-tint); }
 @media (max-width: 760px) { .log-status { grid-template-columns: 1fr 1fr; } .ls-item:first-child { grid-column: 1 / -1; } }
+
+/* «История участника» and «Общие вердикты» */
+.member-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.member-history .mh-item { padding: 10px 12px; border: 1px solid var(--hairline); border-radius: var(--r-control); background: var(--panel-raised); }
+.member-history .mh-head { font-size: var(--fs-14); }
+.member-history .mh-text { margin-top: 4px; color: var(--paper); overflow-wrap: anywhere; }
+.member-history.mh-compact { gap: 6px; }
+.member-history.mh-compact .mh-item { padding: 6px 10px; }
+.member-history .mh-punish { border-left: 3px solid var(--ember); }
+.member-history .mh-verdicts { border-left: 3px solid var(--fog); }
+.check-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 16px; margin-top: 6px; }
+.verdict-quote { overflow-wrap: anywhere; font-size: var(--fs-13); }
+.set-section fieldset.set-row { border: 0; margin: 0; padding-left: 0; padding-right: 0; min-width: 0; }
+.set-section fieldset.set-row > legend { padding: 0; margin-bottom: 4px; }

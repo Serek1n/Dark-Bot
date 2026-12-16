@@ -27,6 +27,7 @@ module.exports = [
         if (!message.member) await message.guild.members.fetch(message.author.id).catch(() => null);
         const violation = await evaluate(settings, message, { edited: true });
         if (violation) await handleViolation(settings, message, violation.reason, violation.key);
+        else if (message.content) await require('../modules/textAi').scan(message, settings); // an insult edited in
       } catch (err) {
         logger.error('Automod (edit) error:', err);
       }

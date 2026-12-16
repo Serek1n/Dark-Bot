@@ -97,6 +97,11 @@ const RULES = [
   R(WRITE, /^\/moderation\/reports$/, 'reports.decide'),
   R(READ, /^\/moderation(-punishments|-warnings|-log|-auto|-settings)?$/, 'moderation.read'),
   R(READ, /^\/moderation-case\/\d+$/, 'moderation.read'),
+  // shared verdicts and a member's history; a moderator's own view of histories is only theirs
+  R(READ, /^\/moderation-verdicts$/, 'moderation.read'),
+  R(READ, /^\/moderation-member\/\d+$/, 'moderation.read'),
+  R(WRITE, /^\/moderation-member\/view$/, 'moderation.read'),
+  R(WRITE, /^\/moderation-verdicts\/\d+\/cancel$/, 'moderation.act'),
   R(WRITE, /^\/moderation-case\//, 'moderation.act'),
   R(WRITE, /^\/moderation(-punishments|-warnings|\/|$)/, 'moderation.act'),
   R(ANY, /^\/automod(\/|$)/, 'settings.core'), // and its pictures: «Обучение», banned and allowed pictures

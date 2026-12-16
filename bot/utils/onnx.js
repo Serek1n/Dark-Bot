@@ -3,9 +3,18 @@
 // WebAssembly one — measured on this bot's models, one thread: ViT 2.35 s → 0.25 s a look, CLIP 0.165 s → 0.018 s, the
 // answers the same (mean difference 0.004 of a share). It is used when it is installed and loads; otherwise, or with
 // IMAGE_MOD_NATIVE=off, the WebAssembly build (onnxruntime-web, always installed) does the work, only slower.
-// IMAGE_MOD_THREADS (1–8, default 1): threads each model may use — more answers faster but takes more of the CPU.
+// IMAGE_MOD_THREADS (1–8): threads each model may use — more answers faster but takes more of the CPU. By default 2 on a
+// machine with 4 cores or more, else 1. Measured natively on 26 photos and memes, 4 cores: a full look at a picture
+// (NSFWJS + ViT + CLIP) 0.85 s → 0.5 s, CLIP alone 0.16 s → 0.12 s.
+// Why onnxruntime stays at 1.22.0 (COL-02): 1.31.1 was measured on the same pictures — 2–3× slower (CLIP 0.16 s → 0.47 s,
+// a full look 0.85 s → 2.1 s) and CLIP's shares moved by up to 0.12, which the thresholds were not tuned for.
+const os = require('os');
 const nativeAllowed = () => String(process.env.IMAGE_MOD_NATIVE || '').trim().toLowerCase() !== 'off';
-const threads = () => { const n = Number(process.env.IMAGE_MOD_THREADS); return Number.isInteger(n) && n >= 1 && n <= 8 ? n : 1; };
+const threads = () => {
+  const n = Number(process.env.IMAGE_MOD_THREADS);
+  if (Number.isInteger(n) && n >= 1 && n <= 8) return n;
+  return (os.cpus()?.length || 1) >= 4 ? 2 : 1;
+};
 
 let picked = null;
 /** { ort, native, options } — the runtime and the session options for it. */

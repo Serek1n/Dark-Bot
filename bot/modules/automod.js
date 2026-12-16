@@ -171,7 +171,9 @@ const FILTERS = [
   { key: 'spam', title: 'Слишком частые сообщения', reason: 'спам (слишком много сообщений подряд)', test: (s, c, m) => checkSpam(s, m.guildId, m.author.id) },
   // pictures are looked at by an AI model after the text rules, without holding the message up (bot/modules/imageMod.js);
   // here only so that the rule has its own punishment and exceptions like the others
-  { key: 'images', title: 'Картинки (ИИ)', reason: 'недопустимая картинка', test: () => false }
+  { key: 'images', title: 'Картинки (ИИ)', reason: 'недопустимая картинка', test: () => false },
+  // the text AI reads a message after the rules above let it through, also without holding it up (bot/modules/textAi.js)
+  { key: 'toxic', title: 'Оскорбления и угрозы (ИИ)', reason: 'оскорбление или угроза', test: () => false }
 ];
 const ACTIONS = ['delete', 'warn', 'mute'];
 

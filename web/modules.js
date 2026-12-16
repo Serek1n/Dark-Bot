@@ -29,7 +29,7 @@ const n = (v) => Number(v || 0);
 // Экономика); a part has no card of its own and no pages of its own. depends: switching this one off is offered for
 // these too (they lose their sense without it). stats: the numbers on the home page — [{ value, label }], the first
 // one also goes into the module list. field: the on/off flag when the module is not in bot/utils/features.js.
-const MOD_PAGES = ['moderation', 'moderation-punishments', 'moderation-warnings', 'moderation-auto', 'moderation-log', 'moderation-settings'];
+const MOD_PAGES = ['moderation', 'moderation-punishments', 'moderation-warnings', 'moderation-auto', 'moderation-verdicts', 'moderation-log', 'moderation-settings'];
 const LOOK_PAGES = ['appearance', 'appearance-levels', 'appearance-community', 'appearance-fun', 'appearance-mod', 'appearance-cards', 'appearance-panel', 'appearance-members'];
 const VOICE_PAGES = ['temp-voice', 'temp-voice-rooms', 'temp-voice-panel', 'temp-voice-access', 'temp-voice-roles', 'temp-voice-auto', 'temp-voice-stats', 'temp-voice-settings'];
 const LAYOUT = [
@@ -172,7 +172,7 @@ const BY_KEY = new Map(MODULES.map((m) => [m.key, m]));
 const PAGE_TITLES = { overview: 'Главная', features: 'Модули', changelog: 'Обновления' };
 // The tabs of a module with several pages (its header shows them; the search finds each).
 const PAGE_LABELS = { 'custom-commands': 'Правила', 'custom-code': 'Код', leveling: 'Начисление', 'leveling-rewards': 'Награды и роли', 'channel-boosts': 'Множители', 'leveling-notify': 'Уведомления и топ', leaderboard: 'Лидерборд', 'leveling-data': 'Данные и участники', welcome: 'Сообщения', 'welcome-rejoin': 'Автороль и возврат',
-  moderation: 'Обзор', 'moderation-punishments': 'Наказания', 'moderation-warnings': 'Предупреждения', 'moderation-auto': 'Автонаказания',
+  moderation: 'Обзор', 'moderation-punishments': 'Наказания', 'moderation-warnings': 'Предупреждения', 'moderation-auto': 'Автонаказания', 'moderation-verdicts': 'Вердикты',
   'moderation-reports': 'Жалобы', tickets: 'Тикеты', 'tickets-list': 'Обращения', 'moderation-log': 'Журнал', 'moderation-settings': 'Настройки',
   'temp-voice': 'Обзор', 'temp-voice-rooms': 'Создание комнат', 'temp-voice-panel': 'Панель управления', 'temp-voice-access': 'Права доступа',
   'temp-voice-roles': 'Голосовые роли', 'temp-voice-auto': 'Автоматизация', 'temp-voice-stats': 'Статистика', 'temp-voice-settings': 'Настройки',
@@ -192,7 +192,7 @@ const pageVisible = (page, settings) => !PAGE_LATER.has(page) && (!PAGE_NEEDS[pa
 // its preview beside it (the messages builder turns to it itself while its preview is open, see js/ui-forms.js).
 const WIDE_PAGES = new Set(['overview', 'features', 'changelog', 'leaderboard', 'leveling-data', 'channel-boosts', 'achievements', 'achievements-catalog',
   'achievements-members', 'alerts', 'community', 'custom-commands', 'custom-code', 'economy-deals', 'economy-journal', 'logs', 'moderation', 'moderation-punishments',
-  'moderation-warnings', 'moderation-log', 'tickets-list', 'music', 'server-stats', 'server-stats-channels', 'shop', 'temp-voice', 'temp-voice-stats', 'giveaways', 'polls', 'appearance', 'appearance-cards', 'appearance-panel', 'appearance-members', 'audit']);
+  'moderation-warnings', 'moderation-verdicts', 'moderation-log', 'tickets-list', 'music', 'server-stats', 'server-stats-channels', 'shop', 'temp-voice', 'temp-voice-stats', 'giveaways', 'polls', 'appearance', 'appearance-cards', 'appearance-panel', 'appearance-members', 'audit']);
 const SPLIT_PAGES = new Set([]);
 const layoutOf = (page) => (SPLIT_PAGES.has(page) ? 'layout-split-custom' : WIDE_PAGES.has(page) ? 'layout-wide' : 'layout-form');
 

@@ -133,6 +133,8 @@ const SPECS = {
       violence: { type: 'bool', def: true }, // blood, injuries, gore (CLIP)
       selfHarm: { type: 'bool', def: true }, // cuts, scars (CLIP)
       text: { type: 'bool', def: false }, // the text on pictures goes through the text rules (OCR, imageText.js)
+      custom: { type: 'bool', def: false }, // the server has its own categories on (kept by imageCustom.js, not a form field)
+      qr: { type: 'bool', def: true }, // QR codes on pictures: their links go through the link rules; Discord login QRs removed (imageQr.js)
       level: { type: 'enum', values: ['soft', 'normal', 'strict'], def: 'normal' },
       allowNsfwChannels: { type: 'bool', def: true }, // 18+ is allowed in channels marked age-restricted
       links: { type: 'bool', def: false }, // also the pictures of link previews (Discord shows them a moment later)
@@ -140,6 +142,22 @@ const SPECS = {
       memory: { type: 'bool', def: false }, // «Память примеров»: pictures moderators marked, kept as CLIP's numbers
       learnChannelId: { type: 'id', def: null }, // the AI learning channel: the review cards go there, members vote, moderators approve
       learnLogChannelId: { type: 'id', def: null } // the learning log: votes, approvals and follow-ups
+    }
+  },
+  // «Автомодерация» → «Оскорбления и угрозы (ИИ)»: a small text model reads messages (bot/modules/textAi.js)
+  textai: {
+    column: 'textAiConfig',
+    fields: {
+      enabled: { type: 'bool', def: false },
+      insult: { type: 'bool', def: true }, // insults and humiliation
+      threat: { type: 'bool', def: true }, // threats of harm
+      level: { type: 'enum', values: ['soft', 'normal', 'strict'], def: 'normal' },
+      // verdict: the message stays, the moderators decide together (bot/modules/verdicts.js); delete: removed at once with
+      // the punishment of the rule; log: only a line in the mod-log
+      mode: { type: 'enum', values: ['verdict', 'delete', 'log'], def: 'verdict' },
+      // base: the small Russian model, for everyone; large: the multilingual one, only with the owner's Support Pack
+      // (bot/modules/textAi.js checks it on every message and reads with base when it lapsed)
+      model: { type: 'enum', values: ['base', 'large'], def: 'base' }
     }
   },
   // «Наказания» → roles of punishments, warning points, the ladder of automatic punishments, reason presets
@@ -194,6 +212,13 @@ const SPECS = {
       raidLiftMinutes: { type: 'int', min: 0, max: 1440, def: 30 }, // the automatic lockdown is lifted after this (0: by hand)
       spamChannels: { type: 'int', min: 0, max: 20, def: 4 }, // the same message in so many channels within 20 s: deleted, a timeout (0: off)
       silentDefault: { type: 'bool', def: false },
+      // shared verdicts (bot/modules/verdicts.js): where the cards go (none: the mod-log channel), how many moderators
+      // must choose the same answer, how long the vote is open, who may vote besides those with «Управлять сообщениями»
+      verdictChannelId: { type: 'id', def: null },
+      verdictQuorum: { type: 'int', min: 1, max: 10, def: 2 },
+      verdictHours: { type: 'int', min: 1, max: 168, def: 24 },
+      verdictRoles: { type: 'ids', max: 10, def: [] },
+      verdictMuteMinutes: { type: 'int', min: 1, max: 40320, def: 60 },
       presets: {
         type: 'list', max: 50, def: [],
         item: {

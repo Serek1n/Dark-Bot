@@ -7,7 +7,7 @@
       <tr>
         <td class="nowrap"><% if (l.caseNumber) { %><a href="/dashboard/<%= guild.id %>/moderation-case/<%= l.caseNumber %>">#<%= l.caseNumber %></a><% } else { %>—<% } %></td>
         <td><span class="badge badge-<%= l.action %>"><%= actionRu[l.action] || l.action %></span></td>
-        <td class="nowrap"><span class="person"><% if (tu.avatar) { %><img src="<%= tu.avatar %>" alt="" loading="lazy" /><% } else { %><span class="av-letter" aria-hidden="true"><%= String(tu.name || '?').charAt(0).toUpperCase() %></span><% } %><span><%= tu.name %></span></span></td>
+        <td class="nowrap"><span class="person"><% if (tu.avatar) { %><img src="<%= tu.avatar %>" alt="" loading="lazy" /><% } else { %><span class="av-letter" aria-hidden="true"><%= String(tu.name || '?').charAt(0).toUpperCase() %></span><% } %><a href="/dashboard/<%= guild.id %>/moderation-member/<%= l.userId %>" title="История участника"><%= tu.name %></a></span></td>
         <td class="nowrap"><span class="person"><% if (mu.avatar) { %><img src="<%= mu.avatar %>" alt="" loading="lazy" /><% } else { %><span class="av-letter" aria-hidden="true"><%= String(mu.name || '?').charAt(0).toUpperCase() %></span><% } %><span><%= mu.name %></span></span></td>
         <td class="minw-200"><%= l.reason || '—' %></td>
         <td class="nowrap"><%= l.duration ? formatDuration(Number(l.duration)) + (l.active ? ' · действует' : '') : (l.action === 'ban' ? 'навсегда' : '—') %></td>

@@ -11,7 +11,7 @@
         <p class="page-intro">Бот проверяет каждое сообщение. Если оно нарушает включённое правило, оно удаляется, а автору при желании выдаётся предупреждение или мут.</p>
       </div>
       <nav class="jump" aria-label="Разделы страницы">
-        <a href="#skip">Исключения</a><a href="#words">Фильтр слов</a><a href="#links">Фильтр ссылок</a><a href="#spam">Спам и флуд</a><a href="#images">Картинки (ИИ)</a><a href="#action">Наказание</a><a href="#per-rule">Особые наказания</a><a href="#names">Ники</a>
+        <a href="#skip">Исключения</a><a href="#words">Фильтр слов</a><a href="#links">Фильтр ссылок</a><a href="#spam">Спам и флуд</a><a href="#textai">Текст (ИИ)</a><a href="#images">Картинки (ИИ)</a><a href="#custom">Свои категории</a><a href="#action">Наказание</a><a href="#per-rule">Особые наказания</a><a href="#names">Ники</a>
       </nav>
 
       <% const cats = {}; channels.filter(c => c.type === 4).forEach(c => { cats[c.id] = c; });
@@ -138,6 +138,65 @@
           </div>
         </div>
 
+        <div class="card" id="textai">
+          <h2>Оскорбления и угрозы (ИИ)<span class="sub">Нейросеть читает текст сообщений</span></h2>
+          <% const ts = textAiStatus; %>
+          <p class="set-help">Фильтр мата ловит бранные слова, а эта нейросеть — оскорбления и угрозы без них: «ты ничтожество», «я тебя найду». Работает на сервере бота: бесплатно, без ключей, текст никуда не отправляется и не сохраняется. Лучше всего понимает русский язык.<% if (!ts.allowed) { %> Проверку текста владелец бота отключил.<% } else if (!ts.installed) { %> Не установлено: владельцу бота нужно выполнить <code>npm install</code>.<% } else if (ts.ready) { %> Модель готова<%= ts.checked ? `: проверено сообщений — ${ts.checked}, отмечено — ${ts.flagged}` : '' %>.<% } else if (ts.downloading) { %> Модель скачивается…<% } else if (ts.lastError) { %> <%= ts.lastError %>.<% } else { %> Модель (~12 МБ) скачается, когда вы включите проверку.<% } %></p>
+          <div class="rules">
+            <label class="rule">
+              <span class="rule-text"><b>Проверять текст</b><span>Нейросеть читает сообщения, которые прошли остальные правила. Что делать с отмеченным — выберите ниже.</span></span>
+              <input type="checkbox" name="tai_enabled" <%= textAiCfg.enabled ? 'checked' : '' %> />
+            </label>
+            <label class="rule">
+              <span class="rule-text"><b>Оскорбления</b><span>Унижение и оскорбление участников, даже без мата.</span></span>
+              <input type="checkbox" name="tai_insult" <%= textAiCfg.insult ? 'checked' : '' %> />
+            </label>
+            <label class="rule">
+              <span class="rule-text"><b>Угрозы</b><span>Обещания навредить человеку. Фразы из игр («убей босса») на обычной чувствительности не срабатывают.</span></span>
+              <input type="checkbox" name="tai_threat" <%= textAiCfg.threat ? 'checked' : '' %> />
+            </label>
+            <div class="rule">
+              <span class="rule-text"><b>Что делать с отмеченным</b><span>«На общий вердикт» — сообщение остаётся, модераторы решают вместе кнопками в карточке (настройки — «Наказания» → «Общие вердикты»). «Удалять» — сразу, с наказанием правила. «Только в журнал» — строка в журнале «Наказания».</span></span>
+              <span class="rule-ctl"><select name="tai_mode" aria-label="Что делать с отмеченным">
+                <option value="verdict" <%= textAiCfg.mode === 'verdict' ? 'selected' : '' %>>На общий вердикт</option>
+                <option value="delete" <%= textAiCfg.mode === 'delete' ? 'selected' : '' %>>Удалять</option>
+                <option value="log" <%= textAiCfg.mode === 'log' ? 'selected' : '' %>>Только в журнал</option>
+              </select></span>
+            </div>
+            <div class="rule">
+              <span class="rule-text"><b>Чувствительность</b><span>Строгая отмечает больше, но чаще путает грубоватые шутки с оскорблениями. Мягкая — только явные случаи.</span></span>
+              <span class="rule-ctl"><select name="tai_level" aria-label="Чувствительность текста">
+                <option value="soft" <%= textAiCfg.level === 'soft' ? 'selected' : '' %>>Мягкая</option>
+                <option value="normal" <%= textAiCfg.level === 'normal' ? 'selected' : '' %>>Обычная</option>
+                <option value="strict" <%= textAiCfg.level === 'strict' ? 'selected' : '' %>>Строгая</option>
+              </select></span>
+            </div>
+            <% const tl = ts.large || {}; const largeOn = textAiCfg.model === 'large'; %>
+            <div class="rule">
+              <span class="rule-text"><b>Модель</b><span>«Обычная» — для всех, быстрая, лучше всего понимает русский. «Расширенная» — большая многоязычная нейросеть: понимает английский и другие языки и увереннее ловит оскорбления без мата, но строже — может отметить грубое слово не в адрес человека («игра тупая»). С ней лучше режим «На общий вердикт».<% if (!textAiSp) { %> Расширенная доступна, если у владельца сервера есть <a href="/support-pack">Support Pack или SP+</a>.<% } else if (!tl.allowed) { %> Расширенную модель владелец бота отключил.<% } else if (largeOn && tl.ready) { %> Расширенная модель готова<%= tl.checked ? `: проверено сообщений — ${tl.checked}` : '' %>.<% } else if (largeOn && tl.downloading) { %> Расширенная модель скачивается (~<%= tl.mb %> МБ), пока читает обычная.<% } else if (largeOn && tl.lastError) { %> Расширенная: <%= tl.lastError %>. Пока читает обычная.<% } else { %> Расширенная модель (~<%= tl.mb %> МБ) скачается, когда вы её выберете.<% } %><% if (largeOn && !textAiSp) { %> Support Pack владельца закончился — сейчас читает обычная модель.<% } %></span></span>
+              <span class="rule-ctl"><select name="tai_model" aria-label="Модель для текста">
+                <option value="base" <%= !largeOn ? 'selected' : '' %>>Обычная</option>
+                <option value="large" <%= largeOn ? 'selected' : '' %> <%= textAiSp && tl.allowed ? '' : 'disabled' %>>Расширенная (Support Pack)</option>
+              </select></span>
+            </div>
+          </div>
+          <h3>Точность на этом сервере</h3>
+          <% const accRows = [['insult', 'Оскорбления'], ['threat', 'Угрозы']].map(([k, label]) => ({ k, label, a: textAiAccuracy[k] || { right: 0, wrong: 0, open: 0 } })); %>
+          <% if (!accRows.some((r) => r.a.right + r.a.wrong + r.a.open)) { %>
+            <p class="set-help">Пока нечего считать: точность видна по общим вердиктам на карточках ИИ. Решение с наказанием или удалением — ИИ был прав, «Ничего не делать» — ошибся.</p>
+          <% } else { %>
+            <div class="table-wrap"><table class="data-table rt">
+              <thead><tr><th scope="col">Категория</th><th scope="col">ИИ прав</th><th scope="col">Ошибся</th><th scope="col">Без решения</th><th scope="col">Точность</th></tr></thead>
+              <tbody><% accRows.forEach((r) => { const t = r.a.right + r.a.wrong; %>
+                <tr><td class="rt-head"><b><%= r.label %></b></td>
+                  <td data-label="ИИ прав"><%= r.a.right %></td><td data-label="Ошибся"><%= r.a.wrong %></td><td data-label="Без решения"><%= r.a.open %></td>
+                  <td data-label="Точность"><%= t ? Math.round(r.a.right / t * 100) + '%' : '—' %></td></tr>
+              <% }) %></tbody>
+            </table></div>
+            <p class="set-help">По общим вердиктам на карточках ИИ: решение с наказанием или удалением — ИИ был прав, «Ничего не делать» — ошибся. «Без решения» — голосование идёт, время вышло или его отменили.</p>
+          <% } %>
+        </div>
+
         <div class="card" id="images">
           <h2>Картинки (ИИ)<span class="sub">Нейросеть смотрит картинки в сообщениях</span></h2>
           <% const ago = (t) => { if (!t) return ''; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'только что' : m < 60 ? m + ' мин назад' : Math.round(m / 60) + ' ч назад'; }; %>
@@ -178,6 +237,10 @@
             <label class="rule">
               <span class="rule-text"><b>Текст на картинках</b><span>Бот читает надписи на мемах и скриншотах и проверяет их теми же правилами, что и сообщения: политика, нацистские коды, мат, запрещённые слова. Работает, только если эти правила включены выше.<% const os = imgStatus.ocr; %><% if (!os || !os.allowed) { %> Чтение текста владелец бота отключил.<% } else if (!os.installed) { %> Не установлено: владельцу бота нужно выполнить <code>npm install</code>.<% } %></span></span>
               <input type="checkbox" name="img_text" <%= imgCfg.text ? 'checked' : '' %> />
+            </label>
+            <label class="rule">
+              <span class="rule-text"><b>QR-коды</b><span>Бот читает QR-коды на картинках. Ссылка из кода проверяется правилами ссылок и приглашений выше, как если бы её написали текстом. QR-код входа в Discord удаляется всегда: тот, кто его отсканирует, отдаст свой аккаунт.<% const qs = imgStatus.qr; %><% if (!qs || !qs.allowed) { %> Чтение QR-кодов владелец бота отключил.<% } else if (!qs.installed) { %> Не установлено: владельцу бота нужно выполнить <code>npm install</code>.<% } %></span></span>
+              <input type="checkbox" name="img_qr" <%= imgCfg.qr ? 'checked' : '' %> />
             </label>
             <div class="rule">
               <span class="rule-text"><b>Чувствительность</b><span>Строгая удаляет больше, но чаще ошибается на безобидных картинках. Мягкая — только явные случаи.</span></span>
@@ -318,6 +381,35 @@
         <button class="btn self-start" type="submit" data-save>Сохранить</button>
       </form>
 
+      <div class="card" id="custom">
+        <h2>Свои категории картинок<span class="sub"><%= customs.length %> из <%= customMax %></span></h2>
+        <% if (query.err) { %><%- include('../partials/flash', { head: 'Не получилось:', text: String(query.err).slice(0, 300), error: true, param: 'err' }) %><% } %>
+        <p class="set-help">Опишите словами, какие ещё картинки удалять: скриншоты криптобирж, фото еды, машины. Нейросеть CLIP сравнивает каждую картинку с вашими описаниями так же, как со своими. Описания пишите по-английски — по-русски она понимает только буквы, а не смысл. Чем конкретнее описание, тем меньше ошибок: «a screenshot of a cryptocurrency exchange» лучше, чем «crypto». Порог зависит от чувствительности выше; удаление идёт по правилу «Картинки (ИИ)».<% const cst = customStatus; %><% if (customs.some((c) => !c.ready)) { %><% if (cst.downloading) { %> Модель для чтения описаний (~65 МБ) скачивается…<% } else if (cst.lastError) { %> Модель для описаний: <%= cst.lastError %>.<% } %><% } %><% if (!imgCfg.enabled) { %> Сейчас проверка картинок выключена — включите её выше.<% } %></p>
+        <% if (customs.length) { %>
+          <div class="table-wrap"><table class="data-table rt">
+            <thead><tr><th scope="col">Категория</th><th scope="col">Описания</th><th scope="col">Состояние</th><th scope="col" aria-label="Действия"></th></tr></thead>
+            <tbody><% customs.forEach((c) => { %>
+              <tr><td class="rt-head"><b><%= c.name %></b></td>
+                <td data-label="Описания"><%= c.prompts.join(' · ') %></td>
+                <td data-label="Состояние"><% if (!c.enabled) { %><span class="badge">выключена</span><% } else if (!c.ready) { %><span class="badge badge-warn">готовится</span><% } else { %><span class="badge badge-unban">работает</span><% } %></td>
+                <td><div class="set-actions">
+                  <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/automod/custom/<%= c.id %>/toggle" data-no-guard><input type="hidden" name="enabled" value="<%= c.enabled ? '0' : '1' %>" /><button class="btn btn-secondary btn-sm" type="submit"><%= c.enabled ? 'Выключить' : 'Включить' %></button></form>
+                  <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/automod/custom/<%= c.id %>/delete" data-no-guard data-confirm="Удалить категорию «<%= c.name %>»? Такие картинки больше не будут удаляться." data-confirm-ok="Удалить"><button class="btn btn-secondary btn-sm" type="submit">Удалить</button></form>
+                </div></td></tr>
+            <% }) %></tbody>
+          </table></div>
+        <% } %>
+        <% if (customs.length < customMax) { %>
+          <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/automod/custom" data-no-guard>
+            <div class="set-row"><div class="set-text"><label class="set-title" for="custom-name">Название</label><span class="set-help">Так категория будет названа в причине удаления.</span></div>
+              <div class="set-ctl"><input id="custom-name" name="name" maxlength="40" required placeholder="Криптобиржи" /></div></div>
+            <div class="set-row"><div class="set-text"><label class="set-title" for="custom-prompts">Описания по-английски</label><span class="set-help">По одному в строке, до <%= customPrompts %>. Например: a screenshot of a cryptocurrency exchange, a bitcoin price chart.</span></div>
+              <div class="set-ctl"><textarea id="custom-prompts" name="prompts" rows="4" required placeholder="a screenshot of a cryptocurrency exchange&#10;a bitcoin price chart"></textarea></div></div>
+            <div class="set-actions"><button class="btn btn-primary" type="submit">Добавить категорию</button></div>
+          </form>
+        <% } %>
+      </div>
+
       <div class="card" id="learn">
         <h2>Обучение<span class="sub">Ответы модераторов на удаления нейросети</span></h2>
         <p class="set-help">Сами нейросети не переобучаются. «Ошибка» поднимает порог категории на <%= Math.round(learnStep.bad * 100) %> п. (нейросеть удаляет меньше), «Верно» снижает на <%= Math.round(learnStep.ok * 100) %> п. Порог меняется не больше чем на <%= Math.round(learnStep.min * -100) %> п. вниз и на <%= Math.round(learnStep.max * 100) %> п. вверх от порога выбранной чувствительности. Ответы ждут 14 дней. Кнопки под удалёнными картинками появляются в канале журнала модерации, а если его нет — в ветке «Выдача наказаний» форума «Логи»; отвечают те, у кого есть право «Управлять сообщениями». В канале обучения ИИ голосуют все, кто его видит, а утверждают ответ модераторы; если ИИ пропустил нарушение, утверждённая «Ошибка» снижает порог на <%= Math.round(learnStep.bad * 100) %> п.</p>
@@ -327,7 +419,7 @@
             <tr><td class="rt-head"><b><%= ({ sexual: '18+', suggestive: 'Откровенные картинки', extremism: 'Нацистская символика', violence: 'Жестокость и кровь', selfHarm: 'Самоповреждение' })[r.key] || r.key %></b><% if (!r.on) { %> <span class="badge">выключена</span><% } %></td>
               <td data-label="Порог чувствительности"><%= Math.round(r.base * 100) %>%</td>
               <td data-label="Сейчас"><span><%= Math.round(r.now * 100) %>%<% if (d) { %> <span class="muted">(<%= d > 0 ? '+' : '' %><%= d %> п.)</span><% } %></span></td>
-              <td data-label="Ответы">верно — <%= r.ok %>, ошибка — <%= r.bad %></td>
+              <td data-label="Ответы"><% if (r.ok + r.bad) { %>верно — <%= r.ok %>, ошибка — <%= r.bad %> · <b>точность <%= Math.round(r.ok / (r.ok + r.bad) * 100) %>%</b><% } else { %><span class="muted">ответов нет</span><% } %></td>
               <td><% if (r.ok || r.bad || r.offset) { %><form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/automod/learn/reset" data-no-guard data-confirm="Вернуть порог категории к порогу чувствительности и забыть ответы?" data-confirm-ok="Сбросить"><input type="hidden" name="category" value="<%= r.key %>" /><button class="btn btn-secondary btn-sm" type="submit">Сбросить</button></form><% } %></td></tr>
           <% }) %></tbody>
         </table></div>

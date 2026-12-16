@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: guild.name + ' — Общие вердикты' }) %></head>
+<body>
+  <div class="app-layout with-nav">
+    <%- include('../partials/sidebar') %>
+    <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
+      <div class="page-header">
+        <%- include('../partials/module-head') %>
+        <h1>Общие вердикты</h1>
+        <p class="page-intro">Случаи, которые модераторы решают вместе: карточка в Discord, голоса кнопками, решение с нужным числом голосов бот выполняет сам. Сейчас нужно <b><%= cfg.verdictQuorum %></b> одинаковых голоса, голосование идёт <%= cfg.verdictHours %> ч. <a href="/dashboard/<%= guild.id %>/moderation-settings#verdicts">Настройки</a></p>
+      </div>
+      <% const g = '/dashboard/' + guild.id; const name = (id) => (users[id] && users[id].name) || id;
+         const label = (k) => (k === 'mute' ? 'Мут' : (VD.CHOICES[k] && VD.CHOICES[k].label) || k); %>
+      <div class="card">
+        <div class="chips">
+          <a class="chip <%= !status ? 'active' : '' %>" href="<%= g %>/moderation-verdicts">Все</a>
+          <% Object.entries(VD.STATUS).forEach(([k, t]) => { %><a class="chip <%= status === k ? 'active' : '' %>" href="<%= g %>/moderation-verdicts?status=<%= k %>"><%= t[0].toUpperCase() + t.slice(1) %></a><% }) %>
+        </div>
+        <% if (!list.length) { %>
+          <%- include('../partials/empty-state', { text: status ? 'Таких вердиктов нет.' : 'Вердиктов пока не было. Вынести случай: /verdict или «Shared verdict» в меню сообщения.', compact: true }) %>
+        <% } else { %>
+          <div class="table-wrap"><table class="data-table rt verdict-table">
+            <thead><tr><th>#</th><th>Участник</th><th>Причина</th><th>Голоса</th><th>Итог</th><th>Дата</th><th><span class="sr-only">Действия</span></th></tr></thead>
+            <tbody>
+              <% list.forEach((v) => { const t = VD.tally(v.votes); %>
+                <tr>
+                  <td data-label="#"><%= v.id %></td>
+                  <td data-label="Участник"><a href="<%= g %>/moderation-member/<%= v.targetId %>"><%= name(v.targetId) %></a><div class="muted"><%= v.source === 'manual' ? 'вынес ' + name(v.createdBy) : VD.SOURCES[v.source] %><%= v.score ? ' · ' + Math.round(v.score * 100) + '%' : '' %></div></td>
+                  <td data-label="Причина"><%= v.reason %><% if (v.evidence) { %><div class="muted verdict-quote">«<%= v.evidence.length > 160 ? v.evidence.slice(0, 159) + '…' : v.evidence %>»</div><% } %><% if (v.part) { %><div class="muted verdict-quote">Что смутило ИИ: «<%= v.part %>»</div><% } %></td>
+                  <td data-label="Голоса"><% const ks = Object.keys(t.count); if (!ks.length) { %><span class="muted">нет</span><% } else { ks.forEach((k) => { %><div><%= label(k) %>: <b><%= t.count[k] %></b> <span class="muted"><%= t.who[k].map(name).join(', ') %></span></div><% }) } %></td>
+                  <td data-label="Итог"><span class="badge <%= v.status === 'decided' ? 'badge-unban' : v.status === 'open' ? 'badge-warn' : '' %>"><%= VD.STATUS[v.status] %></span><% if (v.status === 'decided') { %><div><%= label(v.decision) %><%= v.caseNumber ? ' · ' : '' %><% if (v.caseNumber) { %><a href="<%= g %>/moderation-case/<%= v.caseNumber %>">дело #<%= v.caseNumber %></a><% } %></div><% } %><% if (v.note) { %><div class="muted"><%= v.note.replace(/<@\d+>/g, '').trim() %></div><% } %></td>
+                  <td data-label="Дата"><%= fmtDate(v.createdAt, 'numYear') %></td>
+                  <td data-label="Действия"><% if (v.status === 'open') { %><form method="post" action="<%= g %>/moderation-verdicts/<%= v.id %>/cancel" data-no-guard data-confirm="Отменить вердикт #<%= v.id %>? Голосование закроется без решения."><button class="btn btn-secondary btn-sm" type="submit">Отменить</button></form><% } %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table></div>
+        <% } %>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

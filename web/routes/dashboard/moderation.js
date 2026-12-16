@@ -266,6 +266,44 @@ router.get('/:guildId/moderation-log', ensureGuildAccess, async (req, res) => {
   res.render('dashboard/moderation-log', base(req, 'moderation-log', { guild, settings, logs, users, action, user, page, total }));
 });
 
+// ---- Общие вердикты: open ones first, then the decided, expired and cancelled ----
+router.get('/:guildId/moderation-verdicts', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const vd = require('../../../bot/modules/verdicts');
+  const status = Object.keys(vd.STATUS).includes(req.query.status) ? req.query.status : '';
+  const [guild, settings, list] = await Promise.all([getGuild(guildId), getSettings(guildId), vd.list(guildId, { status: status || null, limit: 100 })]);
+  const users = await getUsers([...new Set(list.flatMap((v) => [v.targetId, v.createdBy, ...v.votes.map((x) => x.moderatorId)]))]);
+  const cfg = require('../../../bot/utils/moduleConfig').read(settings, 'mod');
+  res.render('dashboard/moderation-verdicts', base(req, 'moderation-verdicts', { guild, settings, list, users, status, cfg, VD: vd }));
+});
+router.post('/:guildId/moderation-verdicts/:id(\\d+)/cancel', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const v = await require('../../../db').Verdict.findOne({ where: { guildId, id: Number(req.params.id), status: 'open' } });
+  if (v) {
+    await v.update({ status: 'cancelled', decidedAt: new Date(), note: `отменён в панели${req.user?.id ? ` (<@${req.user.id}>)` : ''}` });
+    const g = getClient()?.guilds?.cache?.get(guildId);
+    if (g) await require('../../../bot/modules/verdicts').refresh(g, await getSettings(guildId), v);
+  }
+  res.redirect(saved(guildId, 'moderation-verdicts'));
+});
+
+// ---- История участника: everything about one member, in the viewer's own view of histories ----
+router.get('/:guildId/moderation-member/:userId(\\d{15,25})', ensureGuildAccess, async (req, res) => {
+  const { guildId, userId } = req.params;
+  const h = require('../../../bot/modules/memberHistory');
+  const view = await h.viewOf(req.user?.id || '0');
+  const [guild, settings, hist] = await Promise.all([getGuild(guildId), getSettings(guildId), h.entries(guildId, userId, view)]);
+  const users = await getUsers([...new Set([userId, ...hist.items.map((x) => x.by).filter(Boolean)])]);
+  res.render('dashboard/moderation-member', base(req, 'moderation-log', { guild, settings, userId, hist, users, H: h }));
+});
+router.post('/:guildId/moderation-member/view', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const h = require('../../../bot/modules/memberHistory');
+  if (req.user?.id) await h.saveView(req.user.id, req.body.reset === '1' ? h.DEFAULT_VIEW : h.viewFromForm(req.body));
+  const back = snowflake(req.body.userId);
+  res.redirect(back ? `/dashboard/${guildId}/moderation-member/${back}?saved=1` : saved(guildId, 'moderation-log'));
+});
+
 // ---- Настройки ----
 router.get('/:guildId/moderation-settings', ensureGuildAccess, async (req, res) => {
   const { guildId } = req.params;

@@ -82,7 +82,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     };
     return { m, log };
   };
-  const settingsWith = (cfg, extra = {}) => { const s = { automodEnabled: true, automodAction: 'delete', automodMuteMinutes: 10, automodRules: '{}', ...extra }; mc.write(s, 'images', { enabled: true, ...cfg }); return s; };
+  const settingsWith = (cfg, extra = {}) => { const s = { automodEnabled: true, automodAction: 'delete', automodMuteMinutes: 10, automodRules: '{}', ...extra }; mc.write(s, 'images', { enabled: true, qr: false, ...cfg }) /* QR codes: run_image_qr.js */; return s; };
 
   await test('the verdict: each category by the sensitivity; 18+ allowed in an age-restricted channel; switched-off categories ignored', async () => {
     const cfg = mc.read({}, 'images');
@@ -385,7 +385,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     try {
       assert.strictEqual(fresh().runtime().native, true, 'onnxruntime-node is an optional dependency and installed here');
       process.env.IMAGE_MOD_NATIVE = 'off';
-      const web = fresh().runtime(); assert.strictEqual(web.native, false); assert.strictEqual(web.ort.env.wasm.numThreads, 1);
+      const web = fresh().runtime(); assert.strictEqual(web.native, false); assert.strictEqual(web.ort.env.wasm.numThreads, require('os').cpus().length >= 4 ? 2 : 1, 'by default 2 threads from 4 cores');
     } finally { delete process.env.IMAGE_MOD_NATIVE; delete require.cache[p]; }
   });
 

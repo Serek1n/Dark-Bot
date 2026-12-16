@@ -13,6 +13,7 @@ module.exports = (sequelize) => {
       category: { type: DataTypes.STRING(16), allowNull: false },
       score: { type: DataTypes.FLOAT, allowNull: false },
       threshold: { type: DataTypes.FLOAT, allowNull: false }, // the server's threshold at that moment
+      place: { type: DataTypes.STRING(80), allowNull: true }, // where the AI saw it: «левый верхний угол», «кадр 3 из 8»
       hashes: { type: DataTypes.TEXT, allowNull: true }, // perceptual hashes (imageBans.js), joined by «:»
       emb: { type: DataTypes.TEXT, allowNull: true }, // CLIP embedding, base64 Float32 — only with «Память примеров» on
       flagged: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true }, // false: let through (a picture in the AI learning channel)

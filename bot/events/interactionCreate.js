@@ -121,6 +121,10 @@ module.exports = {
       return;
     }
 
+    if (require('../modules/verdicts').isVerdictButton(interaction)) { // the buttons of a shared verdict's card
+      try { await require('../modules/verdicts').handleButton(interaction); } catch (err) { logger.error('Verdict button failed:', err); await tellFailed(interaction); }
+      return;
+    }
     if (require('../modules/userData').isDmPrefButton(interaction)) { // «не присылать такие сообщения» under an optional DM
       try { await require('../modules/userData').handleDmPrefButton(interaction); } catch (err) { logger.error('DM preference failed:', err); await tellFailed(interaction); }
       return;

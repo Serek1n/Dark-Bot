@@ -31,6 +31,7 @@ module.exports = {
     seedFromGuilds(client);
     startGuildBackup(client);
     startModScheduler(client); // lifts temporary bans when their time is up
+    require('../modules/verdicts').startVerdictScheduler(client); // closes shared verdicts whose time is up
     startGiveawayScheduler(client); // ends giveaways when their time is up
     startReminderScheduler(client); // sends due reminders
     startPollScheduler(client); // posts the results of timed polls

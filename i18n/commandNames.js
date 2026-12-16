@@ -12,7 +12,8 @@ const COMMANDS = {
   calc: 'калькулятор', appeal: 'апелляция', lockdown: 'тревога', mod: 'модерация', report: 'жалоба', temprole: 'временная-роль',
   play: 'играть', repeat: 'повтор', playlist: 'плейлист', diagnostics: 'диагностика', giveaway: 'розыгрыш', help: 'помощь',
   userinfo: 'участник', serverinfo: 'сервер', platform: 'платформа', poll: 'опрос', remind: 'напомнить', setup: 'настройка',
-  stats: 'статистика', ticket: 'тикет', vote: 'голос-за-сервер', webhook: 'вебхук', voice: 'комната'
+  stats: 'статистика', ticket: 'тикет', vote: 'голос-за-сервер', webhook: 'вебхук', voice: 'комната',
+  history: 'история', verdict: 'вердикт'
 };
 
 const SUBCOMMANDS = {
@@ -26,7 +27,7 @@ const SUBCOMMANDS = {
   move: 'переместить', play: 'включить', save: 'сохранить', import: 'импорт', share: 'поделиться', copy: 'копировать',
   start: 'начать', end: 'завершить', reroll: 'перевыбрать', cancel: 'отменить', panel: 'панель', close: 'закрыть', send: 'отправить',
   info: 'инфо', name: 'название', limit: 'лимит', access: 'доступ', trust: 'доверять', untrust: 'снять-доверие', invite: 'пригласить',
-  region: 'регион', bitrate: 'битрейт', transfer: 'передать', claim: 'забрать'
+  region: 'регион', bitrate: 'битрейт', transfer: 'передать', claim: 'забрать', view: 'вид'
 };
 
 const OPTIONS = {
@@ -40,14 +41,16 @@ const OPTIONS = {
   shuffle: 'перемешать', url: 'ссылка', off: 'выключить', prize: 'приз', winners: 'победители', reward: 'награда',
   reward_amount: 'сумма-награды', reward_role: 'роль-награда', reward_time: 'время-награды', options: 'варианты',
   single: 'один-ответ', anonymous: 'анонимно', time: 'время', profile: 'профиль', channels: 'каналы', days: 'дни',
-  avatar: 'аватар', frame: 'рамка', title: 'заголовок', username: 'имя', avatar_url: 'ссылка-на-аватар', region: 'регион', kbps: 'кбит'
+  avatar: 'аватар', frame: 'рамка', title: 'заголовок', username: 'имя', avatar_url: 'ссылка-на-аватар', region: 'регион', kbps: 'кбит',
+  order: 'порядок', style: 'вид-записи', period: 'период', summary: 'сводка', kinds: 'какие-записи', reset: 'сбросить'
 };
 // where the general word does not fit: «command.sub.option» or «command.option»
-const OVERRIDES = { 'level.add.amount': 'количество', 'level.remove.amount': 'количество', 'level.set.amount': 'количество', 'voice.limit.count': 'мест' };
+const OVERRIDES = { 'level.add.amount': 'количество', 'level.remove.amount': 'количество', 'level.set.amount': 'количество', 'voice.limit.count': 'мест', 'history.view.limit': 'сколько-записей' };
 
 const CONTEXT_MENUS = {
   Profile: 'Профиль', 'Allow picture': 'Разрешить картинку', 'Ban picture': 'Запретить картинку',
-  'Report message': 'Пожаловаться на сообщение', 'Report member': 'Пожаловаться на участника'
+  'Report message': 'Пожаловаться на сообщение', 'Report member': 'Пожаловаться на участника',
+  'Shared verdict': 'Общий вердикт'
 };
 
 const NAME = /^[-_\p{L}\p{N}]{1,32}$/u;

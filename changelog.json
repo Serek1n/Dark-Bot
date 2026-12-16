@@ -1,5 +1,47 @@
 [
  {
+  "bot": "4.2.0",
+  "panel": "4.2.0",
+  "codename": "Umbra",
+  "date": "2026-12-16",
+  "botChanges": [
+   "ИИ читает текст сообщений и находит оскорбления и угрозы без мата.",
+   "Общие вердикты: модераторы решают случай вместе кнопками в карточке.",
+   "История участника: /history — наказания, жалобы, вердикты и удаления ИИ.",
+   "Бот читает QR-коды на картинках; QR-код входа в Discord удаляется всегда.",
+   "Свои категории картинок: опишите словами, что ещё удалять.",
+   "Удалённая ИИ картинка: в карточке видно, где нейросеть это увидела.",
+   "Одинаковые кадры GIF и видео проверяются один раз — проверка быстрее.",
+   "С Support Pack владельца можно выбрать расширенную модель для текста."
+  ],
+  "panelChanges": [
+   "«Автомодерация»: блоки «Оскорбления и угрозы (ИИ)» и «Свои категории».",
+   "Выбор модели ИИ для текста: обычная для всех, расширенная — с Support Pack.",
+   "Точность ИИ на сервере по решениям модераторов — для текста и картинок.",
+   "«Наказания»: настройки общих вердиктов и страница всех вердиктов.",
+   "Страница истории участника, вид истории каждый модератор настраивает сам."
+  ],
+  "en": {
+   "botChanges": [
+    "AI reads message text and finds insults and threats without swearing.",
+    "Shared verdicts: moderators decide a case together with buttons on a card.",
+    "Member history: /history — punishments, reports, verdicts and AI removals.",
+    "The bot reads QR codes on pictures; a Discord login QR is always removed.",
+    "Custom picture categories: describe in words what else to remove.",
+    "A picture removed by AI: the card shows where the network saw it.",
+    "Identical GIF and video frames are checked once — checks are faster.",
+    "With the owner's Support Pack, an extended text model can be chosen."
+   ],
+   "panelChanges": [
+    "Automod: «Insults and threats (AI)» and «Custom categories» blocks.",
+    "AI text model choice: standard for everyone, extended with Support Pack.",
+    "AI accuracy on the server from moderators' decisions — text and pictures.",
+    "Punishments: shared verdict settings and a page with all verdicts.",
+    "Member history page; each moderator sets up their own history view."
+   ]
+  }
+ },
+ {
   "bot": "4.1.0",
   "panel": "4.1.0",
   "codename": "Syzygy",

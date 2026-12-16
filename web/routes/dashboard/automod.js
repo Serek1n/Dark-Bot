@@ -8,6 +8,7 @@ const mc = require('../../../bot/utils/moduleConfig');
 const imageMod = require('../../../bot/modules/imageMod');
 const imageBans = require('../../../bot/modules/imageBans');
 const imageLearn = require('../../../bot/modules/imageLearn');
+const imageCustom = require('../../../bot/modules/imageCustom');
 
 const router = express.Router();
 
@@ -25,6 +26,10 @@ router.get('/:guildId/automod', ensureGuildAccess, async (req, res) => {
     ignoredRoles: parseWords(settings.automodIgnoredRoles),
     filters: FILTERS, ruleCfg: (() => { try { const v = JSON.parse(settings.automodRules || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; } })(),
     imgCfg, imgStatus: imageMod.status(),
+    textAiCfg: mc.read(settings, 'textai'), textAiStatus: require('../../../bot/modules/textAi').status(),
+    textAiSp: await require('../../../bot/modules/textAi').ownerHasSp(guild?.owner_id, { fresh: true }),
+    customs: await imageCustom.list(req.params.guildId), customStatus: imageCustom.status(), customMax: imageCustom.MAX_PER_GUILD, customPrompts: imageCustom.MAX_PROMPTS, query: { err: req.query.err ? String(req.query.err) : '' },
+    textAiAccuracy: await require('../../../bot/modules/verdicts').aiAccuracy(req.params.guildId),
     learnTable: await imageLearn.table(req.params.guildId, imgCfg), memCounts, memMax: imageLearn.EXAMPLES_MAX,
     learnJournal, learnUsers,
     learnStep: { bad: imageLearn.STEP_BAD, ok: imageLearn.STEP_OK, min: imageLearn.MIN_OFF, max: imageLearn.MAX_OFF },
@@ -76,7 +81,7 @@ router.post('/:guildId/automod', ensureGuildAccess, async (req, res) => {
   mc.write(settings, 'images', {
     enabled: img.img_enabled === 'on', sexual: img.img_sexual === 'on', suggestive: img.img_suggestive === 'on', extremism: img.img_extremism === 'on', violence: img.img_violence === 'on', selfHarm: img.img_selfHarm === 'on',
     level: ['soft', 'normal', 'strict'].includes(img.img_level) ? img.img_level : 'normal',
-    allowNsfwChannels: img.img_allowNsfw === 'on', links: img.img_links === 'on', text: img.img_text === 'on',
+    allowNsfwChannels: img.img_allowNsfw === 'on', links: img.img_links === 'on', text: img.img_text === 'on', qr: img.img_qr === 'on',
     learn: img.img_learn === 'on', memory: img.img_memory === 'on',
     learnChannelId: snowflake(img.img_learnChannel) || null, learnLogChannelId: snowflake(img.img_learnLog) || null
   });
@@ -84,6 +89,20 @@ router.post('/:guildId/automod', ensureGuildAccess, async (req, res) => {
   const imgNow = mc.read(settings, 'images');
   if (imageMod.usesClip(imgNow)) require('../../../bot/modules/imageClip').ensureModel().catch(() => {});
   if (imageMod.usesVit(imgNow)) require('../../../bot/modules/imageVit').ensureModel().catch(() => {});
+  // Text (AI): insults and threats
+  // the large model only with the owner's Support Pack; without it the choice that was there stays (it comes back with SP)
+  const textAi = require('../../../bot/modules/textAi');
+  // (a lapsed one is shown disabled and selected, so the form sends nothing for it)
+  const taiModel = img.tai_model === 'base' ? 'base' : img.tai_model === 'large' && await textAi.ownerHasSp((await getGuild(req.params.guildId).catch(() => null))?.owner_id, { fresh: true }) ? 'large' : mc.read(settings, 'textai').model;
+  mc.write(settings, 'textai', {
+    enabled: img.tai_enabled === 'on', insult: img.tai_insult === 'on', threat: img.tai_threat === 'on',
+    level: ['soft', 'normal', 'strict'].includes(img.tai_level) ? img.tai_level : 'normal',
+    mode: ['verdict', 'delete', 'log'].includes(img.tai_mode) ? img.tai_mode : 'verdict',
+    model: taiModel
+  });
+  const taiNow = mc.read(settings, 'textai');
+  if (taiNow.enabled) textAi.usable(); // the model is fetched now, not with the first message
+  if (taiNow.enabled && taiNow.model === 'large') textAi.largeUsable();
   // Exceptions
   settings.automodIgnoredChannels = JSON.stringify(ids(req.body.ignoredChannels));
   settings.automodIgnoredRoles = JSON.stringify(ids(req.body.ignoredRoles));
@@ -92,6 +111,20 @@ router.post('/:guildId/automod', ensureGuildAccess, async (req, res) => {
 });
 
 // «Обучение на ответах модераторов»: thresholds back to the sensitivity's own (one category or all); the memory cleared
+// «Свои категории» of pictures (bot/modules/imageCustom.js)
+const customBack = (guildId, err) => (err ? `/dashboard/${guildId}/automod?err=${encodeURIComponent(err)}#custom` : `${saved(guildId, 'automod')}#custom`);
+router.post('/:guildId/automod/custom', ensureGuildAccess, async (req, res) => {
+  const r = await imageCustom.add(req.params.guildId, { name: req.body.name, prompts: req.body.prompts });
+  res.redirect(customBack(req.params.guildId, r.error));
+});
+router.post('/:guildId/automod/custom/:id(\\d+)/toggle', ensureGuildAccess, async (req, res) => {
+  await imageCustom.toggle(req.params.guildId, req.params.id, req.body.enabled === '1');
+  res.redirect(customBack(req.params.guildId));
+});
+router.post('/:guildId/automod/custom/:id(\\d+)/delete', ensureGuildAccess, async (req, res) => {
+  await imageCustom.remove(req.params.guildId, req.params.id);
+  res.redirect(`${saved(req.params.guildId, 'automod', 'deleted')}#custom`);
+});
 router.post('/:guildId/automod/learn/reset', ensureGuildAccess, async (req, res) => {
   const cat = Object.keys(imageMod.CATEGORIES).includes(req.body.category) ? req.body.category : null;
   await imageLearn.reset(req.params.guildId, cat);

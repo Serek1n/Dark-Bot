@@ -129,6 +129,32 @@
         <p class="hint cv-edit-hint">До 50 шаблонов. Шаблон без названия не сохраняется.</p>
         <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
       </form>
+      <form method="post" action="<%= g %>/moderation/modcfg" class="form-stack card set-section" id="verdicts">
+        <h2>Общие вердикты</h2>
+        <p class="set-lead">Случай решает не один модератор, а команда: карточка с участником, причиной и сообщением уходит в канал, модераторы выбирают ответ кнопками — ничего, удалить сообщение, предупреждение, мут или бан. Решение, набравшее нужное число голосов, бот выполняет сам и записывает делом. Вынести вердикт: <code>/verdict</code> или «Приложения» → «Shared verdict» в меню сообщения; ИИ текста тоже может отправлять сюда («Автомодерация» → «Оскорбления и угрозы (ИИ)»). Голос за мут засчитывается от тех, кто может мутить, за бан — только от тех, у кого есть право банить. <a href="<%= g %>/moderation-verdicts">Все вердикты</a></p>
+        <input type="hidden" name="_fields" value="verdictChannelId,verdictQuorum,verdictHours,verdictRoles,verdictMuteMinutes" />
+        <div class="set-row">
+          <div class="set-text"><label for="verdictChannelId">Канал карточек</label><p class="set-help">Не выбран — канал журнала модерации</p></div>
+          <div class="set-ctl"><select id="verdictChannelId" name="verdictChannelId"><option value="">Канал журнала модерации</option><% channels.forEach((c) => { %><option value="<%= c.id %>" <%= cfg.verdictChannelId === c.id ? 'selected' : '' %>>#<%= c.name %></option><% }) %></select></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><label for="verdictQuorum">Голосов для решения</label><p class="set-help">Сколько модераторов должны выбрать один и тот же ответ</p></div>
+          <div class="set-ctl"><input type="number" id="verdictQuorum" name="verdictQuorum" min="1" max="10" value="<%= cfg.verdictQuorum %>" /></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><label for="verdictHours">Сколько идёт голосование</label><p class="set-help">В часах, от 1 до 168. Не набрали голосов — ничего не происходит</p></div>
+          <div class="set-ctl"><input type="number" id="verdictHours" name="verdictHours" min="1" max="168" value="<%= cfg.verdictHours %>" /></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><label for="verdictMuteMinutes">Срок мута по вердикту</label><p class="set-help">В минутах</p></div>
+          <div class="set-ctl"><input type="number" id="verdictMuteMinutes" name="verdictMuteMinutes" min="1" max="40320" value="<%= cfg.verdictMuteMinutes %>" /></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><span class="set-title">Кто ещё голосует</span><p class="set-help">Кроме тех, у кого есть право «Управлять сообщениями». Бан эти роли не дают</p></div>
+          <div class="set-ctl"><%- include('../partials/pick-list', { name: 'verdictRoles', items: (locals.roles || []).map((r) => ({ id: r.id, label: r.name })), selected: cfg.verdictRoles, kind: 'roles', empty: 'Ролей не найдено' }) %></div>
+        </div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
+      </form>
       <% const ld = locals.lockdown; const ldOn = ld && ld.active; %>
       <section class="card set-section<%= ldOn ? ' raid-on' : '' %>" id="raid">
         <h2>Тревожный режим</h2>

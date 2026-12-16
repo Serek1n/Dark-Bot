@@ -1,6 +1,6 @@
 const { SlashCommandBuilder, PermissionFlagsBits, MessageFlags } = require('discord.js');
 const { Warning, ModLog, GuildSettings } = require('../../../db');
-const { recordAndAnnounce, createCase, caseEmbed, LABELS } = require('../../utils/modlog');
+const { recordAndAnnounce, createCase, caseEmbed } = require('../../utils/modlog');
 const embeds = require('../../utils/embeds');
 const logger = require('../../utils/logger');
 const { memberHasPermission, hierarchyError } = require('../../utils/permissions');
@@ -349,11 +349,10 @@ module.exports = {
     }
 
     if (sub === 'history') {
+      // the whole history (cases, reports, verdicts, AI removals), the way this moderator chose to see it (/history view)
       const target = interaction.options.getUser('user');
-      const rows = await ModLog.findAll({ where: { guildId: guild.id, userId: target.id }, order: [['createdAt', 'DESC']], limit: 15 });
-      if (!rows.length) return interaction.reply({ embeds: [embeds.info(`В истории <@${target.id}> пусто.`)], ...ephemeral });
-      const lines = rows.map((r) => `**#${r.caseNumber ?? '—'}** ${LABELS[r.action] || r.action}${r.duration ? ` (${formatDuration(Number(r.duration))})` : ''} — ${short(r.reason || '—', 120)} · ${dateRu(r.createdAt)}`);
-      return interaction.reply({ embeds: [embeds.info(lines.join('\n')).setTitle(`История ${target.username}`)], ...ephemeral });
+      const h = require('../../modules/memberHistory');
+      return interaction.reply({ ...(await h.embedFor(guild, target.id, await h.viewOf(interaction.user.id))), ...ephemeral });
     }
 
     if (sub === 'reason') {

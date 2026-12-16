@@ -130,6 +130,6 @@ async function embeddingOf(buf) {
 }
 
 module.exports = {
-  score, embeddingOf, status, ensureModel, shareOf, sharesOf, KINDS, MODEL,
+  score, embeddingOf, status, ensureModel, shareOf, sharesOf, KINDS, MODEL, labels: labelsOf,
   _test: { inputOf, stop: () => thread.stop(), setEmbed: (fn) => { const old = embed; embed = fn; return old; }, state }
 };
