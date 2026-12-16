@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: guild.name + ' — Тур новичка' }) %></head>
+<body>
+  <div class="app-layout with-nav">
+    <%- include('../partials/sidebar') %>
+    <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
+      <div class="page-header">
+        <%- include('../partials/module-head') %>
+        <h1>Тур новичка</h1>
+        <p class="page-intro">Новичок нажимает «Начать тур» на карточке, и бот показывает шаги по одному — только ему. У каждого шага до пяти ответов: ответ ведёт на другой шаг или заканчивает тур, может добавить роли (интересы, платформы, языки) и может быть отмечен верным или неверным. Роли из ответов выдаются в конце тура. Роль «тур пройден» — только если не было неверных ответов: так можно проверить, что правила прочитаны.</p>
+      </div>
+      <% if (problem) { %><%- include('../partials/flash', { head: 'Не сохранено:', text: problem, error: true }) %><% } %>
+      <% const g = '/dashboard/' + guild.id;
+         const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+         const texts = channels.filter((c) => c.type === 0 || c.type === 5);
+         const usable = roles.filter((r) => r.id !== guild.id && !r.managed);
+         const roleItems = (sel) => usable.filter((r) => !r.blocked || sel.includes(r.id)).map((r) => ({ id: r.id, label: r.name + (r.blocked ? ' (бот не выдаст: ' + r.blocked + ')' : '') }));
+         const roleName = (id) => (roles.find((r) => r.id === id) || {}).name || 'роль ' + id;
+         const chName = (id) => { const c = channels.find((x) => x.id === id); return c ? c.name : null; };
+         const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0); %>
+
+      <form method="post" action="<%= g %>/onboarding/settings" class="form-stack card set-section">
+        <h2>Настройки тура</h2>
+        <input type="hidden" name="_fields" value="tourEnabled,title,intro,passRoleId,retryMinutes" />
+        <div class="set-row">
+          <div class="set-text"><label for="oEnabled">Тур включён</label><p class="set-help">Выключено — кнопка на карточке ответит, что тур выключен</p></div>
+          <div class="set-ctl"><input type="checkbox" class="switch" id="oEnabled" name="tourEnabled" <%= cfg.tourEnabled ? 'checked' : '' %> /></div>
+        </div>
+        <div class="set-row stacked">
+          <div class="set-text"><label for="oTitle">Заголовок</label><p class="set-help">На карточке и над каждым шагом</p></div>
+          <div class="set-ctl"><input type="text" id="oTitle" name="title" maxlength="100" value="<%= cfg.title %>" /></div>
+        </div>
+        <div class="set-row stacked">
+          <div class="set-text"><label for="oIntro">Текст карточки</label></div>
+          <div class="set-ctl"><textarea id="oIntro" name="intro" rows="3" maxlength="1500"><%= cfg.intro %></textarea></div>
+        </div>
+        <div class="set-row<%= errors.includes('passRoleId') ? ' has-error' : '' %>">
+          <div class="set-text"><label for="oPass">Роль «тур пройден»</label><p class="set-help">Выдаётся, если в туре не было неверных ответов. Не выбрано — не выдаётся</p></div>
+          <div class="set-ctl"><select id="oPass" name="passRoleId"><option value="">Без роли</option><% usable.forEach((r) => { if (r.blocked && r.id !== cfg.passRoleId) return; %><option value="<%= r.id %>"<%= r.id === cfg.passRoleId ? ' selected' : '' %>><%= r.name %><%= r.blocked ? ' (бот не выдаст: ' + r.blocked + ')' : '' %></option><% }) %></select></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><label for="oRetry">Новая попытка после ошибки</label><p class="set-help">0 — сразу</p></div>
+          <div class="set-ctl"><input type="number" id="oRetry" name="retryMinutes" min="0" max="1440" step="1" value="<%= cfg.retryMinutes %>" /> <span class="set-unit">мин</span></div>
+        </div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
+      </form>
+
+      <form method="post" action="<%= g %>/onboarding/publish" class="form-stack card set-section" data-no-guard>
+        <h2>Карточка тура</h2>
+        <p class="hint mt-0"><% if (cfg.channelId && cfg.messageId) { %>Карточка висит в #<%= chName(cfg.channelId) || 'канале, которого нет в списке' %>. Опубликовать в тот же канал — обновить её; в другой — отправить новую.<% } else { %>Карточка ещё не опубликована. Обычно её кладут в канал правил или приветствия.<% } %></p>
+        <div class="set-row">
+          <div class="set-text"><label for="oCh">Канал</label></div>
+          <div class="set-ctl"><select id="oCh" name="channelId"><option value="">Выберите канал</option><% texts.forEach((c) => { %><option value="<%= c.id %>"<%= c.id === cfg.channelId ? ' selected' : '' %>>#<%= c.name %></option><% }) %></select></div>
+        </div>
+        <div class="set-actions"><button class="btn" type="submit">Опубликовать</button></div>
+      </form>
+
+      <div class="card set-section">
+        <h2>Как проходят тур</h2>
+        <% if (!stats.started) { %>
+          <div class="empty-block compact"><p>За последние 30 дней тур никто не начинал.</p></div>
+        <% } else { %>
+          <p>За 30 дней начали: <b><%= stats.started %></b> · прошли без ошибок: <b><%= stats.passed %></b> (<%= pct(stats.passed, stats.started) %>%) · закончили с ошибками: <b><%= stats.failed %></b> · бросили на середине или проходят сейчас: <b><%= stats.running %></b>.</p>
+          <p class="hint">У каждого шага ниже — сколько человек до него дошли и сколько выбрали каждый ответ.</p>
+        <% } %>
+      </div>
+
+      <% const stepFields = (s) => { const opts = (s && s.options) || []; %>
+        <div class="set-row">
+          <div class="set-text"><span class="set-title">Ключ шага</span><p class="set-help">Латиница, цифры, «-» и «_». По нему ответы других шагов ведут сюда</p></div>
+          <div class="set-ctl"><input type="text" name="key" aria-label="Ключ шага" maxlength="20" pattern="[a-z0-9_\-]{1,20}" required value="<%= s ? s.key : '' %>" /></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><span class="set-title">Порядок</span><p class="set-help">Тур начинается с шага с самым маленьким числом</p></div>
+          <div class="set-ctl"><input type="number" name="position" aria-label="Порядок шага" min="0" max="999" step="1" value="<%= s ? s.position : '' %>" /></div>
+        </div>
+        <div class="set-row stacked">
+          <div class="set-text"><span class="set-title">Текст шага</span></div>
+          <div class="set-ctl"><textarea name="text" aria-label="Текст шага" rows="3" maxlength="1500" required><%= s ? s.text : '' %></textarea></div>
+        </div>
+        <% for (let i = 0; i < 5; i++) { const o = opts[i] || { label: '', next: '', roles: [], correct: '' }; %>
+          <fieldset class="onb-answer">
+            <legend>Ответ <%= i + 1 %><%= i ? ' (необязательно)' : '' %><% if (s && o.label && stats.started) { %> · выбрали: <%= stats.picks[s.key + ':' + i] || 0 %><% } %></legend>
+            <div class="set-row">
+              <div class="set-text"><span class="set-title">Текст кнопки</span></div>
+              <div class="set-ctl"><input type="text" name="o<%= i %>_label" maxlength="80" value="<%= o.label %>" aria-label="Текст кнопки ответа <%= i + 1 %>" /></div>
+            </div>
+            <div class="set-row">
+              <div class="set-text"><span class="set-title">Куда ведёт</span></div>
+              <div class="set-ctl"><select name="o<%= i %>_next" aria-label="Куда ведёт ответ <%= i + 1 %>"><option value="">Закончить тур</option><% steps.forEach((x) => { if (s && x.key === s.key) return; %><option value="<%= x.key %>"<%= x.key === o.next ? ' selected' : '' %>>Шаг «<%= x.key %>»</option><% }) %></select></div>
+            </div>
+            <div class="set-row">
+              <div class="set-text"><span class="set-title">Проверка</span></div>
+              <div class="set-ctl"><select name="o<%= i %>_correct" aria-label="Проверка ответа <%= i + 1 %>"><option value="">Не проверять</option><option value="yes"<%= o.correct === 'yes' ? ' selected' : '' %>>Верный ответ</option><option value="no"<%= o.correct === 'no' ? ' selected' : '' %>>Неверный ответ</option></select></div>
+            </div>
+            <div class="set-row stacked">
+              <div class="set-text"><span class="set-title">Роли за этот ответ</span><p class="set-help">До 5; выдаются в конце тура</p></div>
+              <div class="set-ctl"><%- include('../partials/pick-list', { name: 'o' + i + '_roles', items: roleItems(o.roles), selected: o.roles, kind: 'roles', empty: 'Нет ролей, которые бот может выдать' }) %></div>
+            </div>
+          </fieldset>
+        <% } %>
+      <% }; %>
+
+      <div class="card set-section">
+        <h2>Шаги</h2>
+        <% if (!steps.length) { %>
+          <div class="empty-block compact"><p>Шагов пока нет. Добавьте первый: например, «Вы прочитали правила?» с ответами «Да» и «Нет».</p></div>
+        <% } %>
+        <% steps.forEach((s, n) => { %>
+          <details class="mb-8">
+            <summary><strong><%= n + 1 %>. «<%= s.key %>»</strong> — <%= s.text.length > 70 ? s.text.slice(0, 70) + '…' : s.text %><span class="muted"> · ответов: <%= s.options.length %><% if (stats.started) { %> · дошли: <%= stats.reached[s.key] || 0 %><% } %><% const rs = [...new Set(s.options.flatMap((o) => o.roles))]; if (rs.length) { %> · роли: <%= rs.map(roleName).join(', ') %><% } %></span></summary>
+            <form class="form-stack" method="post" action="<%= g %>/onboarding/step/<%= s.id %>" data-no-guard>
+              <% stepFields(s) %>
+              <div class="btn-row">
+                <button class="btn" type="submit" data-save>Сохранить шаг</button>
+                <button class="btn btn-danger" type="submit" form="stepdel-<%= s.id %>">Удалить</button>
+              </div>
+            </form>
+            <form class="form-stack" id="stepdel-<%= s.id %>" method="post" action="<%= g %>/onboarding/step/<%= s.id %>/delete" data-no-guard data-confirm="Удалить шаг «<%= s.key %>»?" data-confirm-ok="Удалить"></form>
+          </details>
+        <% }) %>
+      </div>
+
+      <% if (steps.length < 20) { %>
+      <form method="post" action="<%= g %>/onboarding/step" class="form-stack card" id="stepAdd" data-drawer="Новый шаг" data-no-guard>
+        <h2>Новый шаг</h2>
+        <% stepFields(null) %>
+        <div class="set-actions"><button class="btn" type="submit">Добавить шаг</button></div>
+      </form>
+      <% } else { %>
+        <p class="hint">В туре уже 20 шагов — больше нельзя.</p>
+      <% } %>
+    </main>
+  </div>
+</body>
+</html>

@@ -18,7 +18,7 @@ const SCOPES = [
   ['appeals.read', 'Апелляции: просмотр', 'Очередь апелляций и их история'],
   ['appeals.decide', 'Апелляции: решения', 'Одобрять, отклонять и комментировать апелляции, их настройки'],
   ['reports.decide', 'Жалобы', 'Разбирать жалобы участников'],
-  ['tickets.manage', 'Тикеты', 'Обращения, их закрытие и настройки тикетов'],
+  ['tickets.manage', 'Тикеты', 'Обращения, их закрытие, настройки тикетов и база знаний'],
   ['leveling.manage', 'Уровни и достижения', 'Опыт, роли за уровни, множители, достижения'],
   ['economy.manage', 'Экономика', 'Валюты, начисления, казна, сделки, журнал'],
   ['shop.manage', 'Магазин', 'Товары, покупки и настройки магазина'],
@@ -113,6 +113,9 @@ const RULES = [
   R(ANY, /^\/automod(\/|$)/, 'settings.core'), // and its pictures: «Обучение», banned and allowed pictures
   R(READ, /^\/logs$/, 'logs.view'),
   R(WRITE, /^\/logs$/, 'settings.core'),
+  // the newcomer tour gives roles — server settings; the knowledge base is also the ticket team's
+  R(ANY, /^\/onboarding(\/|$)/, 'settings.core'),
+  R(ANY, /^\/onboarding-wiki(\/|$)/, ['settings.core', 'tickets.manage']),
   // tickets
   R(ANY, /^\/tickets(-list)?(\/|$)/, 'tickets.manage'),
   // levels, achievements

@@ -40,7 +40,7 @@ const web = path.join(__dirname, '..', 'web');
     }
     const st = M.moduleState({});
     const where = (k) => st.groups.find((g) => g.modules.some((m) => m.key === k))?.id;
-    const expect = { leveling: 'activity', achievements: 'activity', economy: 'activity', giveaways: 'activity', polls: 'activity', fun: 'activity', groups: 'activity',
+    const expect = { leveling: 'activity', achievements: 'activity', economy: 'activity', giveaways: 'activity', polls: 'activity', fun: 'activity', groups: 'activity', onboarding: 'server',
       moderation: 'moderation', automod: 'moderation', tickets: 'moderation', appeals: 'moderation', logs: 'moderation',
       welcome: 'server', tempVoice: 'server', serverStats: 'server', customCommands: 'server',
       webhooks: 'tools', alerts: 'tools', events: 'tools', music: 'tools', reminders: 'tools', listing: 'tools' };

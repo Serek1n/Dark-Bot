@@ -99,6 +99,14 @@ const LAYOUT = [
   { key: 'report' },
   { key: 'logs', group: 'moderation', pages: ['logs'], keywords: 'логи аудит события форум' },
   // ---- Сервер и общение ----
+  // the newcomer tour and the knowledge base: no switch of its own, each is turned on in its settings
+  { key: 'onboarding', group: 'server', title: 'Тур новичка и база знаний', desc: 'Ветвящийся тур с ролями за ответы и проверкой правил; статьи /wiki с оценками, видные в тикетах',
+    pages: ['onboarding', 'onboarding-wiki'], keywords: 'онбординг тур новичок квиз правила вики wiki faq база знаний статьи',
+    stats: async (g) => {
+      const { OnboardRun, WikiArticle } = db();
+      const [passed, articles] = await Promise.all([OnboardRun.count(where(g, { status: 'passed' })), WikiArticle.count(where(g))]);
+      return [{ value: passed, label: 'прошли тур' }, { value: articles, label: 'статей' }];
+    } },
   { key: 'welcome', group: 'server', pages: ['welcome', 'welcome-rejoin'], keywords: 'приветствие прощание автороль вход' },
   { key: 'tempVoice', group: 'server', pages: VOICE_PAGES, parts: [{ key: 'voiceRoles', tab: 'temp-voice-roles' }], keywords: 'голос войс комнаты приватные',
     stats: async (g) => { const { TempVoiceChannel } = db(); return [{ value: await TempVoiceChannel.count(where(g)), label: 'комнат сейчас' }]; } },
@@ -179,7 +187,7 @@ const BY_KEY = new Map(MODULES.map((m) => [m.key, m]));
 // Pages that are not a module's: what to show in their header instead.
 const PAGE_TITLES = { overview: 'Главная', features: 'Модули', changelog: 'Обновления' };
 // The tabs of a module with several pages (its header shows them; the search finds each).
-const PAGE_LABELS = { groups: 'Сбор и очереди', 'groups-tournaments': 'Турниры', 'custom-commands': 'Правила', 'custom-code': 'Код', leveling: 'Начисление', 'leveling-rewards': 'Награды и роли', 'channel-boosts': 'Множители', 'leveling-notify': 'Уведомления и топ', leaderboard: 'Лидерборд', 'leveling-data': 'Данные и участники', welcome: 'Сообщения', 'welcome-rejoin': 'Автороль и возврат',
+const PAGE_LABELS = { onboarding: 'Тур новичка', 'onboarding-wiki': 'База знаний', groups: 'Сбор и очереди', 'groups-tournaments': 'Турниры', 'custom-commands': 'Правила', 'custom-code': 'Код', leveling: 'Начисление', 'leveling-rewards': 'Награды и роли', 'channel-boosts': 'Множители', 'leveling-notify': 'Уведомления и топ', leaderboard: 'Лидерборд', 'leveling-data': 'Данные и участники', welcome: 'Сообщения', 'welcome-rejoin': 'Автороль и возврат',
   moderation: 'Обзор', 'moderation-punishments': 'Наказания', 'moderation-warnings': 'Предупреждения', 'moderation-auto': 'Автонаказания', 'moderation-verdicts': 'Вердикты',
   'moderation-reports': 'Жалобы', tickets: 'Тикеты', 'tickets-list': 'Обращения', 'moderation-log': 'Журнал', 'moderation-settings': 'Настройки',
   'temp-voice': 'Обзор', 'temp-voice-rooms': 'Создание комнат', 'temp-voice-panel': 'Панель управления', 'temp-voice-access': 'Права доступа',

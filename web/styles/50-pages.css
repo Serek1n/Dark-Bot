@@ -247,3 +247,5 @@ html[data-theme="light"] .theme-tool .ic-moon { display: block; }
 .verdict-quote { overflow-wrap: anywhere; font-size: var(--fs-13); }
 .set-section fieldset.set-row { border: 0; margin: 0; padding-left: 0; padding-right: 0; min-width: 0; }
 .set-section fieldset.set-row > legend { padding: 0; margin-bottom: 4px; }
+fieldset.onb-answer { margin: 0 0 10px; padding: 4px 14px 8px; min-width: 0; border: 1px solid var(--hairline); border-radius: var(--r-control); background: var(--panel); }
+fieldset.onb-answer > legend { padding: 0 6px; font-weight: 600; font-size: var(--fs-13); }

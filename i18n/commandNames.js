@@ -12,7 +12,7 @@ const COMMANDS = {
   calc: 'калькулятор', appeal: 'апелляция', lockdown: 'тревога', mod: 'модерация', report: 'жалоба', temprole: 'временная-роль',
   play: 'играть', repeat: 'повтор', playlist: 'плейлист', diagnostics: 'диагностика', giveaway: 'розыгрыш', help: 'помощь',
   userinfo: 'участник', serverinfo: 'сервер', platform: 'платформа', poll: 'опрос', remind: 'напомнить', setup: 'настройка',
-  stats: 'статистика', space: 'пространство', stage: 'сцена', lfg: 'сбор', queue: 'очередь', tournament: 'турнир', ticket: 'тикет', vote: 'голос-за-сервер', webhook: 'вебхук', voice: 'комната',
+  stats: 'статистика', space: 'пространство', stage: 'сцена', lfg: 'сбор', queue: 'очередь', tournament: 'турнир', wiki: 'вики', ticket: 'тикет', vote: 'голос-за-сервер', webhook: 'вебхук', voice: 'комната',
   history: 'история', verdict: 'вердикт'
 };
 
@@ -33,6 +33,7 @@ const SUBCOMMANDS = {
 };
 
 const OPTIONS = {
+  article: 'статья', public: 'всем',
   slots: 'места', host_role: 'роль-ведущих', team_size: 'игроков-в-команде', max_teams: 'мест', judge_role: 'роль-судей', work_minutes: 'минут-работы', break_minutes: 'минут-перерыва', rounds: 'кругов', silence: 'тишина',
   user: 'участник', amount: 'сумма', what: 'за-что', currency: 'валюта', code: 'код', sides: 'граней', count: 'количество',
   opponent: 'соперник', bet: 'ставка', side: 'сторона', question: 'вопрос', choice: 'выбор', achievement: 'достижение',

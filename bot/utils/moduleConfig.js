@@ -82,6 +82,21 @@ const SPECS = {
       queueExpireHours: { type: 'int', min: 1, max: 72, def: 24 }
     }
   },
+  // the newcomer tour (bot/modules/onboarding.js) and the knowledge base (bot/modules/wiki.js)
+  onboard: {
+    column: 'onboardConfig',
+    fields: {
+      tourEnabled: { type: 'bool', def: false },
+      title: { type: 'str', max: 100, def: 'Знакомство с сервером' },
+      intro: { type: 'str', max: 1500, def: 'Пройдите короткий тур: бот расскажет о сервере и выдаст роли по вашим ответам.' },
+      passRoleId: { type: 'id', def: null }, // given when the tour is passed without a wrong answer
+      retryMinutes: { type: 'int', min: 0, max: 1440, def: 10 }, // after a wrong answer, before the next try
+      channelId: { type: 'id', def: null }, // where the tour's card is (set by «Опубликовать»)
+      messageId: { type: 'id', def: null },
+      wikiEnabled: { type: 'bool', def: true },
+      wikiToTickets: { type: 'bool', def: true } // show the staff what the author read before opening a ticket
+    }
+  },
   // the cleanup of idle threads (archived, maybe locked) and of idle text channels of one category (moved to an archive one)
   cleanup: {
     column: 'cleanupConfig',

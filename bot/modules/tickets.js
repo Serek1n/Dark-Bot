@@ -233,6 +233,9 @@ async function openTicket(interaction, ctx = null) {
     const welcome = embeds.baseEmbed().setTitle(`Обращение №${pad(number)}${topic ? ` · ${topic.emoji ? topic.emoji + ' ' : ''}${topic.label}` : ''}`)
       .setDescription(`${(topic?.welcome || settings.ticketMessage || '').slice(0, 3500)}\n\nКогда вопрос решён, нажмите «Закрыть».${assigneeId ? `\nОбращением занимается <@${assigneeId}>.` : ''}`);
     if (answers.length) welcome.addFields(answers.slice(0, 5).map((x) => ({ name: x.q.slice(0, 256), value: x.a.slice(0, 1024) })));
+    // what the author read in the knowledge base during the last day (bot/modules/wiki.js)
+    const read = await require('./wiki').readsForTicket(guild.id, user.id).catch(() => null);
+    if (read) welcome.addFields(read);
     await channel.send({
       content: `<@${user.id}>${assigneeId ? ` <@${assigneeId}>` : ''}${ping.map((r) => ` <@&${r}>`).join('')}`,
       embeds: [welcome],

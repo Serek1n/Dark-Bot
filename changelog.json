@@ -1,5 +1,43 @@
 [
  {
+  "bot": "4.14.0",
+  "panel": "4.14.0",
+  "codename": "Alpenglow",
+  "date": "2026-12-16",
+  "botChanges": [
+   "Тур новичка: карточка «Начать тур», шаги с кнопками-ответами видит только сам участник.",
+   "Ответ ведёт на нужный шаг и может выдать роли: интересы, платформу, язык.",
+   "Ответы можно отметить верными: без ошибок участник получает роль «тур пройден».",
+   "После ошибки новая попытка — через заданное время; роли с правами бот не выдаёт.",
+   "/wiki — статьи базы знаний с поиском по названию и кнопками «Помогло» / «Не помогло».",
+   "«Не помогло» предлагает открыть обращение; в нём команда видит прочитанные статьи.",
+   "Правила своих команд могут срабатывать, когда участник прошёл тур."
+  ],
+  "panelChanges": [
+   "Новый раздел «Тур новичка и база знаний»: шаги тура, ответы, роли и карточка.",
+   "Видно, сколько человек начали и прошли тур, до какого шага дошли и что выбрали.",
+   "Редактор статей базы знаний; статьи, которые плохо помогают, помечены.",
+   "Базу знаний может вести и команда тикетов — по праву «Тикеты»."
+  ],
+  "en": {
+   "botChanges": [
+    "Newcomer tour: a «Start the tour» card; only the member sees the steps and answer buttons.",
+    "An answer leads to the right step and can give roles: interests, platform, language.",
+    "Answers can be marked right: without mistakes the member gets a «tour passed» role.",
+    "After a mistake a new try comes after a set time; roles with rights are never given.",
+    "/wiki — knowledge base articles with search by title and «Helpful» / «Not helpful».",
+    "«Not helpful» offers a ticket; in it the staff see which articles were read.",
+    "Custom command rules can start when a member passes the tour."
+   ],
+   "panelChanges": [
+    "A new «Newcomer tour and knowledge base» section: steps, answers, roles and the card.",
+    "See how many started and passed the tour, which step they reached and what they picked.",
+    "A knowledge base editor; articles that rarely help are marked.",
+    "The ticket team can also keep the knowledge base — with the «Tickets» right."
+   ]
+  }
+ },
+ {
   "bot": "4.13.0",
   "panel": "4.13.0",
   "codename": "Aphelion",

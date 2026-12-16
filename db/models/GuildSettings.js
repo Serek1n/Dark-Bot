@@ -162,6 +162,7 @@ module.exports = (sequelize) => {
       // the panel in a room's chat, groups, the focus timer, questions of a stage (bot/modules/voiceSessions.js)
       voicePlusConfig: { type: DataTypes.TEXT, defaultValue: '{}' },
       coordConfig: { type: DataTypes.TEXT, defaultValue: '{}' },
+      onboardConfig: { type: DataTypes.TEXT, defaultValue: '{}' },
       pollConfig: { type: DataTypes.TEXT, defaultValue: '{}' },
       funConfig: { type: DataTypes.TEXT, defaultValue: '{}' },
       reminderConfig: { type: DataTypes.TEXT, defaultValue: '{}' },

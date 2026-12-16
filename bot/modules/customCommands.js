@@ -27,6 +27,7 @@ const EVENT_TRIGGERS = {
   'lfg.started': { title: 'Группа собрана', member: false, vars: (e) => ({ title: e.title || '', count: e.count || 0 }) },
   'queue.called': { title: 'Участника вызвали из очереди', member: true, vars: (e) => ({ queue: e.name || '', minutes: Math.round(Number(e.waitSeconds || 0) / 60) }) },
   'tournament.finished': { title: 'Турнир окончен (участник — капитан победителей)', member: true, vars: (e) => ({ title: e.name || '', winner: e.winner || '' }) },
+  'onboarding.passed': { title: 'Участник прошёл тур новичка без ошибок', member: true, vars: () => ({}) },
   'raid.triggered': { title: 'Сработал анти-рейд', member: false, vars: (e) => ({ reason: e.reason || '' }) },
   'lockdown.started': { title: 'Включён тревожный режим', member: false, vars: (e) => ({ changed: e.changed || 0 }) },
   'lockdown.lifted': { title: 'Тревожный режим снят', member: false, vars: (e) => ({ restored: e.restored || 0 }) },

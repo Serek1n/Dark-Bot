@@ -120,6 +120,14 @@ module.exports = {
       try { await require('../modules/lfg').handleComponent(interaction); } catch (err) { logger.error('LFG button failed:', err); await tellFailed(interaction); }
       return;
     }
+    if (require('../modules/onboarding').isOnboardComponent(interaction)) { // the newcomer tour: start, answers
+      try { await require('../modules/onboarding').handleComponent(interaction); } catch (err) { logger.error('Onboarding action failed:', err); await tellFailed(interaction); }
+      return;
+    }
+    if (require('../modules/wiki').isWikiComponent(interaction)) { // knowledge base: «Помогло» / «Не помогло»
+      try { await require('../modules/wiki').handleComponent(interaction); } catch (err) { logger.error('Wiki action failed:', err); await tellFailed(interaction); }
+      return;
+    }
     if (require('../modules/tournaments').isTournamentComponent(interaction)) { // tournaments: sign up, roll, scores, disputes
       try { await require('../modules/tournaments').handleComponent(interaction); } catch (err) { logger.error('Tournament action failed:', err); await tellFailed(interaction); }
       return;

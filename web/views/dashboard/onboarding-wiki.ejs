@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: guild.name + ' — База знаний' }) %></head>
+<body>
+  <div class="app-layout with-nav">
+    <%- include('../partials/sidebar') %>
+    <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
+      <div class="page-header">
+        <%- include('../partials/module-head') %>
+        <h1>База знаний</h1>
+        <p class="page-intro">Короткие статьи с ответами на частые вопросы. Участник открывает статью командой <code>/wiki</code>: начинает вводить название, и бот подсказывает подходящие. Под статьёй — «Помогло» и «Не помогло»; по этим оценкам видно, какие статьи стоит дополнить. Если участник откроет обращение в течение суток после чтения, команда сервера увидит в нём, какие статьи он прочёл и как оценил.</p>
+      </div>
+      <% if (problem) { %><%- include('../partials/flash', { head: 'Не сохранено:', text: problem, error: true }) %><% } %>
+      <% const g = '/dashboard/' + guild.id;
+         const weak = (a) => a.unhelpful >= 3 && a.helpful < a.unhelpful;
+         const fields = (a) => { %>
+        <div class="set-row">
+          <div class="set-text"><span class="set-title">Заголовок</span></div>
+          <div class="set-ctl"><input type="text" name="title" maxlength="100" required value="<%= a ? a.title : '' %>" aria-label="Заголовок статьи" /></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><span class="set-title">Короткий ключ</span><p class="set-help">Короткое имя без пробелов, например <code>правила</code> или <code>роли</code></p></div>
+          <div class="set-ctl"><input type="text" name="slug" maxlength="40" required value="<%= a ? a.slug : '' %>" aria-label="Ключ статьи" /></div>
+        </div>
+        <div class="set-row stacked">
+          <div class="set-text"><span class="set-title">Текст</span><p class="set-help">До 4000 знаков; работает разметка Discord</p></div>
+          <div class="set-ctl"><textarea name="body" rows="6" maxlength="4000" required aria-label="Текст статьи"><%= a ? a.body : '' %></textarea></div>
+        </div>
+        <div class="set-row stacked">
+          <div class="set-text"><span class="set-title">Слова для поиска</span><p class="set-help">Через пробел: как участники могут назвать эту тему</p></div>
+          <div class="set-ctl"><input type="text" name="tags" maxlength="200" value="<%= a ? a.tags : '' %>" aria-label="Слова для поиска" /></div>
+        </div>
+      <% }; %>
+
+      <form method="post" action="<%= g %>/onboarding-wiki/settings" class="form-stack card set-section">
+        <h2>Настройки</h2>
+        <input type="hidden" name="_fields" value="wikiEnabled,wikiToTickets" />
+        <div class="set-row">
+          <div class="set-text"><label for="wOn">База знаний включена</label><p class="set-help">Выключено — <code>/wiki</code> ответит, что база выключена</p></div>
+          <div class="set-ctl"><input type="checkbox" class="switch" id="wOn" name="wikiEnabled" <%= cfg.wikiEnabled ? 'checked' : '' %> /></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><label for="wTk">Показывать прочитанное в обращениях</label><p class="set-help">В новом обращении появится список статей, которые автор читал за последние сутки, и его оценки</p></div>
+          <div class="set-ctl"><input type="checkbox" class="switch" id="wTk" name="wikiToTickets" <%= cfg.wikiToTickets ? 'checked' : '' %> /></div>
+        </div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
+      </form>
+
+      <div class="card set-section">
+        <h2>Статьи</h2>
+        <% if (!articles.length) { %>
+          <div class="empty-block compact"><p>Статей пока нет. Начните с самых частых вопросов: правила, как получить роль, куда писать с проблемой.</p></div>
+        <% } else { %>
+          <% articles.forEach((a) => { const total = a.helpful + a.unhelpful; const open = draft && draft.id === a.id; const v = open ? draft : a; %>
+            <details class="mb-8"<%= open ? ' open' : '' %>>
+              <summary><strong><%= a.title %></strong> <span class="muted">· <code><%= a.slug %></code> · открывали: <%= a.views %><% if (total) { %> · помогла <%= a.helpful %> из <%= total %><% } %></span><% if (weak(a)) { %> <span class="badge badge-warn">стоит дополнить</span><% } %></summary>
+              <form class="form-stack" method="post" action="<%= g %>/onboarding-wiki/article/<%= a.id %>" data-no-guard>
+                <% fields(v) %>
+                <div class="btn-row">
+                  <button class="btn" type="submit" data-save>Сохранить статью</button>
+                  <button class="btn btn-danger" type="submit" form="wikidel-<%= a.id %>">Удалить</button>
+                </div>
+              </form>
+              <form class="form-stack" id="wikidel-<%= a.id %>" method="post" action="<%= g %>/onboarding-wiki/article/<%= a.id %>/delete" data-no-guard data-confirm="Удалить статью «<%= a.title %>»? Оценки и отметки о прочтении тоже удалятся." data-confirm-ok="Удалить"></form>
+            </details>
+          <% }) %>
+          <p class="hint">«Стоит дополнить» — статья, которую чаще оценили как бесполезную, чем как полезную (не меньше трёх оценок «Не помогло»).</p>
+        <% } %>
+      </div>
+
+      <% if (articles.length < max) { %>
+      <form method="post" action="<%= g %>/onboarding-wiki/article" class="form-stack card" id="wikiAdd" data-drawer="Новая статья" data-no-guard>
+        <h2>Новая статья</h2>
+        <% fields(draft && !draft.id ? draft : null) %>
+        <div class="set-actions"><button class="btn" type="submit">Добавить статью</button></div>
+      </form>
+      <% } %>
+    </main>
+  </div>
+</body>
+</html>
