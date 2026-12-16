@@ -20,6 +20,15 @@
       <% } %>
       <% if (!canApply) { %><div class="callout callout-danger" role="alert">Применить мастер могут только владелец сервера и администраторы. Вы можете посмотреть, что он сделает.</div><% } %>
 
+      <% if (locals.unreachable && unreachable.length) { %>
+        <div class="callout callout-warn" role="status" id="suHierarchy">
+          <b>Бот не достаёт до ролей с правами модерации:</b>
+          <%= unreachable.slice(0, 8).map((r) => '«' + r.name + '»').join(', ') %><%= unreachable.length > 8 ? ' и ещё ' + (unreachable.length - 8) : '' %>.
+          Он не сможет наказать их участников. Защиту можно включать: если такой участник начнёт ломать сервер, бот включит тревожный режим.
+          Чтобы бот мог наказывать, в настройках сервера перетащите роль бота выше этих ролей.
+        </div>
+      <% } %>
+
       <nav class="su-profiles" aria-label="Профиль сообщества">
         <% Object.entries(PROFILES).forEach(([k, p]) => { %>
           <a class="card su-profile<%= k === profile ? ' is-on' : '' %>" href="<%= g %>/setup?profile=<%= k %><%= createChannels ? '' : '&channels=0' %>"<%= k === profile ? ' aria-current="true"' : '' %>>

@@ -83,6 +83,27 @@ const owOf = (g, id) => { const o = g.channels.cache.get(id).permissionOverwrite
     assert(by('perm:server')?.level === 'warn' && by('perm:server').perms.includes('ModerateMembers') && r.items.filter((i) => i.key.startsWith('perm:')).length === 1, 'server rights in one line');
     assert(r.bad >= 3 && r.items[0].level === 'bad', 'bad ones first');
   });
+  await test('S6: roles with moderation rights out of the bot\'s reach — listed in the health report, /setup and «Быстрая настройка»', async () => {
+    const perm = (list) => ({ has: (bit) => list.some((n) => P[n] === BigInt(bit)) });
+    const g = fakeGuild({ botPerms: ['ManageRoles', 'BanMembers'], botTop: 5, roles: [
+      { id: '400000000000000011', name: 'Админы', position: 9, permissions: perm(['Administrator']) },
+      { id: '400000000000000012', name: 'Модераторы', position: 5, permissions: perm(['BanMembers', 'KickMembers']) },
+      { id: '400000000000000013', name: 'VIP', position: 8, permissions: perm([]) },
+      { id: '400000000000000014', name: 'Хелперы', position: 2, permissions: perm(['ModerateMembers']) }
+    ] });
+    const out = health.unreachableStaff(g);
+    assert(out.map((r) => r.name).join() === 'Админы,Модераторы', 'only rights holders at or above the bot, highest first: ' + JSON.stringify(out));
+    assert(out[1].perms.length === 2, 'rights named');
+    const r = await health.inspect(g, settings);
+    const it = r.items.find((i) => i.key === 'hier:staff');
+    assert(it && it.level === 'warn' && /«Админы», «Модераторы»/.test(it.text) && /тревожный режим/.test(it.text) && it.roles.length === 2, JSON.stringify(it));
+    assert(health.unreachableStaff({ id: G }) === null, 'no bot: no answer, not «all fine»');
+    const ok = fakeGuild({ botTop: 20, roles: [{ id: '400000000000000011', name: 'Админы', position: 9, permissions: perm(['Administrator']) }] });
+    assert(!(await health.inspect(ok, settings)).items.some((i) => i.key === 'hier:staff'), 'the bot above everyone: nothing');
+    const pv = require('../bot/commands/utility/setup').previewPayload(g, settings, 'hub', false);
+    const f = (pv.embeds[0].data.fields || []).find((x) => /Роль бота/.test(x.name));
+    assert(f && /«Админы»/.test(f.value) && /тревожный режим/.test(f.value), '/setup shows it');
+  });
   await test('health: «fix automatically» forgets a deleted channel and gives the bot the rights in a channel', async () => {
     const g = fakeGuild({ botPerms: ['ManageRoles'], botTop: 30, roles: [{ id: '400000000000000001', name: 'М', position: 5 }], channels: [{ id: '300000000000000002', bot: ['ViewChannel'] }] });
     const done = await health.autofix(g, settings);

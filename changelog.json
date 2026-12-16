@@ -1,5 +1,33 @@
 [
  {
+  "bot": "4.6.0",
+  "panel": "4.6.0",
+  "codename": "Basalt",
+  "date": "2026-12-16",
+  "botChanges": [
+   "Статистика сервера считает обращения, записи журнала наказаний и тревоги анти-рейда.",
+   "Карточки розыгрыша и общей цели правятся не чаще раза в 10 с, итог — сразу.",
+   "/setup предупреждает о ролях с правами модерации, до которых бот не достаёт.",
+   "Проверка здоровья сервера показывает такие роли: их участников бот не накажет."
+  ],
+  "panelChanges": [
+   "Статистика сервера: блок «События бота» — с даты начала счёта, без выдуманных нулей.",
+   "Быстрая настройка предупреждает о ролях модерации выше роли бота."
+  ],
+  "en": {
+   "botChanges": [
+    "Server stats now count tickets, punishment journal entries and anti-raid alarms.",
+    "Giveaway and goal cards are edited at most once in 10 s; the final state goes at once.",
+    "/setup warns about roles with moderation rights that the bot cannot reach.",
+    "The server health check lists such roles: the bot cannot punish their members."
+   ],
+   "panelChanges": [
+    "Server stats: «Bot events» block — counted from its start, no made-up zeros.",
+    "Quick setup warns about moderation roles above the bot's role."
+   ]
+  }
+ },
+ {
   "bot": "4.5.0",
   "panel": "4.5.0",
   "codename": "Obsidian",
@@ -9,18 +37,14 @@
    "События: обращения, тревога рейда, тревожный режим, журнал наказаний, выход из голоса.",
    "Ошибка одного получателя события не мешает остальным и не ломает исходное действие."
   ],
-  "panelChanges": [
-   "План: первый этап начат, шаг «шина событий» сделан."
-  ],
+  "panelChanges": [],
   "en": {
    "botChanges": [
     "The bot now has an internal event bus: modules announce what happened.",
     "Events: tickets, raid alarm, lockdown, punishment journal, leaving voice.",
     "An error in one event listener does not affect the others or the original action."
    ],
-   "panelChanges": [
-    "Plan: stage one started, the «event bus» step is done."
-   ]
+   "panelChanges": []
   }
  },
  {
@@ -32,19 +56,13 @@
    "Общие вердикты: голос за наказание — только от того, чья роль выше роли участника.",
    "Модераторы больше не могут вместе наказать того, кого никто из них не мог бы сам."
   ],
-  "panelChanges": [
-   "План развития: черновики серверной платформы и интерактивных систем сверены с кодом.",
-   "План: решения владельца по пяти спорным местам и порядок работ первого этапа."
-  ],
+  "panelChanges": [],
   "en": {
    "botChanges": [
     "Shared verdicts: a vote to punish counts only from someone ranked above the member.",
     "Moderators can no longer jointly punish someone none of them could punish alone."
    ],
-   "panelChanges": [
-    "Development plan: drafts of the server platform and interactive systems checked.",
-    "Plan: owner's decisions on five open questions and the work order of stage one."
-   ]
+   "panelChanges": []
   }
  },
  {

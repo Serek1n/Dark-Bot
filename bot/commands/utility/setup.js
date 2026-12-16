@@ -17,6 +17,12 @@ function previewPayload(guild, settings, profile, createChannels) {
     const list = items.filter((i) => i.group === g);
     if (list.length) e.addFields({ name: title, value: list.map((i) => `${i.change ? '•' : '✓'} ${i.text}`).join('\n').slice(0, 1024) });
   }
+  // the roles with moderation rights the bot cannot reach (step S6): the protection still works, but only by a lockdown
+  const out = require('../../modules/health').unreachableStaff(guild);
+  if (out?.length) {
+    const names = out.slice(0, 8).map((r) => `«${r.name}»`).join(', ') + (out.length > 8 ? ` и ещё ${out.length - 8}` : '');
+    e.addFields({ name: `${mark('⚠️')} Роль бота`, value: `Бот не достаёт до ролей с правами модерации: ${names}. Он не сможет наказать их участников; если такой участник начнёт ломать сервер, бот включит тревожный режим. Чтобы это исправить, поднимите роль бота выше в настройках сервера.`.slice(0, 1024) });
+  }
   e.setFooter({ text: changes ? `Изменений: ${changes}` : 'Всё уже настроено так' });
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId(`setup:apply:${profile}:${createChannels ? 1 : 0}`).setStyle(ButtonStyle.Success).setLabel(`Применить (${changes})`).setDisabled(!changes),

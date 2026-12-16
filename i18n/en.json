@@ -8933,5 +8933,17 @@
  "Тревога анти-рейда": "Anti-raid alarm",
  "Включён тревожный режим": "Lockdown started",
  "Новый случай в журнале наказаний (заметки — нет)": "New case in the punishment journal (not notes)",
- "Участник вышел из голосового канала": "Member left a voice channel"
+ "Участник вышел из голосового канала": "Member left a voice channel",
+ "{0} Роль бота": "{0} Bot role",
+ "Бот не достаёт до ролей с правами модерации: {0}. Он не сможет наказать их участников; если такой участник начнёт ломать сервер, бот включит тревожный режим. Чтобы это исправить, поднимите роль бота выше в настройках сервера.": "The bot cannot reach roles with moderation rights: {0}. It cannot punish their members; if such a member starts breaking the server, the bot will turn on lockdown. To fix this, move the bot's role higher in the server settings.",
+ "Защита": "Protection",
+ "Роли с правами модерации выше роли бота или на её уровне: {0}. Бот не сможет наказать их участников; если такой участник начнёт ломать сервер, бот сможет только включить тревожный режим.": "Roles with moderation rights above or level with the bot's role: {0}. The bot cannot punish their members; if such a member starts breaking the server, the bot can only turn on lockdown.",
+ "Настройки сервера → Роли: перетащите роль бота выше этих ролей. Владельца сервера бот не может наказать никогда.": "Server Settings → Roles: drag the bot's role above these roles. The bot can never punish the server owner.",
+ "считаются с ": "counted since ",
+ "Пока нет данных: обращения, наказания и тревоги анти-рейда считаются с обновления 4.6.0. Первые числа появятся в течение минуты.": "No data yet: tickets, punishments and anti-raid alarms are counted since update 4.6.0. The first numbers appear within a minute.",
+ "Обращений открыто": "Tickets opened",
+ "Обращений закрыто": "Tickets closed",
+ "Записей в журнале наказаний": "Punishment journal entries",
+ "Тревог анти-рейда": "Anti-raid alarms",
+ "Бот не достаёт до ролей с правами модерации:⟦0⟧ ⟦1⟧⟦2⟧. Он не сможет наказать их участников. Защиту можно включать: если такой участник начнёт ломать сервер, бот включит тревожный режим. Чтобы бот мог наказывать, в настройках сервера перетащите роль бота выше этих ролей.": "The bot cannot reach roles with moderation rights:⟦0⟧ ⟦1⟧⟦2⟧. It cannot punish their members. You can still turn protection on: if such a member starts breaking the server, the bot will turn on lockdown. For the bot to punish them, drag its role above these roles in the server settings."
 }

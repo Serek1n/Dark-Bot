@@ -1,8 +1,10 @@
 // «Статистика сервера»: the numbers of a server by day (members, who came and left, messages, minutes in voice, the most
 // people online and in voice at once) and counters in the names of channels («👥 Участники: 1 234»).
 //
-// Counting: messages, joins and leaves are added up in memory and written to guild_stat_days once a minute (one
+// Counting: messages, joins and leaves are added up in memory and written to guild_stat_days every 30 s (one
 // transaction for all servers); every minute the people sitting in voice are counted from the cache.
+// Events of the bot (tickets, punishment cases, raid alarms) come from the event bus (bot/utils/domainEvents.js) and are
+// counted the same way (stage 1, step S2, DEC-11). A day counted before that keeps NULL there: «no data», not zero.
 // Counters: Discord lets a channel be renamed twice in ten minutes, so a channel is renamed at most once in ten minutes
 // and only when its name really changes. A channel that was deleted leaves the list; a channel the bot may not rename
 // keeps its place and the panel shows why.
@@ -12,6 +14,7 @@ const logger = require('../utils/logger');
 const TZ = process.env.STATS_TZ || 'Europe/Moscow'; // when a server has chosen no zone of its own
 const MAX_COUNTERS = 25;
 const RENAME_EVERY_MS = 10 * 60 * 1000;
+const FLUSH_MS = 30_000; // what was counted in memory goes to the database this often (DEC-11: 10–30 s)
 const NAME_MAX = 100;
 
 const db = () => require('../../db');
@@ -74,7 +77,7 @@ function bucket(guildId) {
   let b = pending.get(guildId);
   if (!b || b.day !== day) {
     if (b && b.day !== day) { const old = b; db().inTransaction((t) => flushOne(guildId, old, t)).catch(() => {}); } // yesterday's rest goes to its own day
-    b = { day, joins: 0, leaves: 0, messages: 0, voiceMinutes: 0, voicePeak: 0, onlinePeak: 0, members: null };
+    b = { day, joins: 0, leaves: 0, messages: 0, voiceMinutes: 0, voicePeak: 0, onlinePeak: 0, members: null, ...zeroEvents() };
     pending.set(guildId, b);
   }
   return b;
@@ -131,6 +134,22 @@ function onLeave(member) {
   whenCounting(member.guild.id, () => { const b = bucket(member.guild.id); b.leaves += 1; b.members = member.guild.memberCount; wake(member.guild); });
 }
 
+// ---- events of the bot, from the event bus ----
+const EVENT_COLS = { 'ticket.opened': 'ticketsOpened', 'ticket.closed': 'ticketsClosed', 'modcase.created': 'modCases', 'raid.triggered': 'raidAlarms' };
+const COLS = Object.values(EVENT_COLS);
+const zeroEvents = () => Object.fromEntries(COLS.map((c) => [c, 0]));
+const anyEvents = (b) => COLS.some((c) => b[c] > 0);
+function onEvent(e) {
+  const col = EVENT_COLS[e.name];
+  if (col) whenCounting(e.guildId, () => { bucket(e.guildId)[col] += 1; });
+}
+let unsubscribe = [];
+function subscribe() {
+  unsubscribe.forEach((off) => off());
+  const bus = require('../utils/domainEvents');
+  unsubscribe = Object.keys(EVENT_COLS).map((name) => bus.on(name, onEvent));
+}
+
 /** People in voice right now: not bots, not in the AFK channel. */
 function inVoice(guild) {
   let n = 0;
@@ -159,6 +178,9 @@ async function flushOne(guildId, b, t = null) {
   const [row] = await GuildStatDay.findOrCreate({ where: { guildId, day: b.day }, defaults: { guildId, day: b.day }, transaction: t });
   const add = { joins: b.joins, leaves: b.leaves, messages: b.messages, voiceMinutes: b.voiceMinutes };
   const set = {};
+  // NULL + n is NULL in SQL, so the event counters are set, not incremented (one process writes them, in a transaction);
+  // a written day gets 0 instead of NULL — it is counted from now on
+  for (const c of COLS) if (row[c] === null || row[c] === undefined || b[c] > 0) set[c] = (row[c] || 0) + (b[c] || 0);
   if (b.members !== null && b.members !== undefined) set.members = b.members;
   if (b.voicePeak > (row.voicePeak || 0)) set.voicePeak = b.voicePeak;
   if (b.onlinePeak > (row.onlinePeak || 0)) set.onlinePeak = b.onlinePeak;
@@ -171,10 +193,10 @@ async function flushAll() {
   if (waiting.size) await Promise.all([...waiting]);
   const items = [];
   for (const [guildId, b] of pending) {
-    if (!b.joins && !b.leaves && !b.messages && !b.voiceMinutes && !b.voicePeak && !b.onlinePeak && b.members === null) continue;
+    if (!b.joins && !b.leaves && !b.messages && !b.voiceMinutes && !b.voicePeak && !b.onlinePeak && b.members === null && !anyEvents(b)) continue;
     if (!(await counting(guildId))) { pending.delete(guildId); continue; }
     items.push([guildId, { ...b }]);
-    b.joins = 0; b.leaves = 0; b.messages = 0; b.voiceMinutes = 0; // peaks stay: they are compared with the saved ones
+    b.joins = 0; b.leaves = 0; b.messages = 0; b.voiceMinutes = 0; for (const c of COLS) b[c] = 0; // peaks stay: they are compared with the saved ones
   }
   const hours = [...pendingHours]; pendingHours.clear();
   if (!items.length && !hours.length) return;
@@ -192,7 +214,7 @@ async function flushAll() {
     });
   } catch (err) {
     // put the counts back: nothing is lost because the database was busy once
-    for (const [g, b] of items) { const cur = bucket(g); if (cur.day === b.day) { cur.joins += b.joins; cur.leaves += b.leaves; cur.messages += b.messages; cur.voiceMinutes += b.voiceMinutes; } }
+    for (const [g, b] of items) { const cur = bucket(g); if (cur.day === b.day) { cur.joins += b.joins; cur.leaves += b.leaves; cur.messages += b.messages; cur.voiceMinutes += b.voiceMinutes; for (const c of COLS) cur[c] += b[c] || 0; } }
     for (const [k, n] of hours) pendingHours.set(k, (pendingHours.get(k) || 0) + n);
     logger.warn(`server stats: ${err.message}`);
   }
@@ -211,10 +233,12 @@ async function history(guildId, days = 30) {
   return keys.map((day) => {
     const r = by.get(day) || { day, members: 0, joins: 0, leaves: 0, messages: 0, voiceMinutes: 0, voicePeak: 0, onlinePeak: 0 };
     const out = { day, members: r.members || null, joins: r.joins || 0, leaves: r.leaves || 0, messages: r.messages || 0, voiceMinutes: r.voiceMinutes || 0, voicePeak: r.voicePeak || 0, onlinePeak: r.onlinePeak || 0 };
+    for (const c of COLS) out[c] = r[c] ?? null; // null: this day was not counted
     if (live && live.day === day) { // what is still in memory
       out.joins += live.joins; out.leaves += live.leaves; out.messages += live.messages; out.voiceMinutes += live.voiceMinutes;
       out.voicePeak = Math.max(out.voicePeak, live.voicePeak); out.onlinePeak = Math.max(out.onlinePeak, live.onlinePeak);
       if (live.members !== null) out.members = live.members;
+      for (const c of COLS) out[c] = (out[c] || 0) + (live[c] || 0); // a bucket in memory: this day is being counted
     }
     return out;
   });
@@ -402,16 +426,18 @@ let timers = [];
 function startServerStats(client) {
   timers.forEach(clearInterval);
   timers = [
-    setInterval(() => { sampleVoice(client); flushAll().catch(() => {}); }, 60_000),
+    setInterval(() => sampleVoice(client), 60_000),
+    setInterval(() => flushAll().catch(() => {}), FLUSH_MS),
     setInterval(() => refreshAll(client).catch(() => {}), RENAME_EVERY_MS + 5_000)
   ];
   timers.forEach((t) => t.unref?.());
   setTimeout(() => refreshAll(client).catch(() => {}), 20_000).unref?.();
+  subscribe();
   require('../utils/scheduler').registerStopHook('serverStats', () => stopServerStats());
 }
-const stopServerStats = () => { timers.forEach(clearInterval); timers = []; return flushAll(); };
+const stopServerStats = () => { timers.forEach(clearInterval); timers = []; unsubscribe.forEach((off) => off()); unsubscribe = []; return flushAll(); };
 
 module.exports = {
-  VARS, VAR_NAMES, MAX_COUNTERS, TZ, dayKey, hourOf, zoneOf, onMessage, onJoin, onLeave, sampleVoice, flushAll, history, values, renderName, inVoice,
+  VARS, VAR_NAMES, MAX_COUNTERS, TZ, EVENT_COLS, FLUSH_MS, subscribe, onEvent, dayKey, hourOf, zoneOf, onMessage, onJoin, onLeave, sampleVoice, flushAll, history, values, renderName, inVoice,
   read, write, refreshGuild, refreshAll, createCounter, removeCounter, problems, startServerStats, stopServerStats, forget, counting, onlineNow, memberSplit, fmtNum
 };

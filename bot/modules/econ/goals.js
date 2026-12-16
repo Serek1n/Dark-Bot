@@ -49,12 +49,21 @@ async function card(goal, settings) {
   return { embeds: [embed], components, allowedMentions: { parse: [] } };
 }
 
-async function refreshCard(goal, settings) {
+// The card is a «live» one (bot/utils/liveEdit.js): money comes in on every click, the card is edited at most once in
+// 10 s and shows the latest sum; the end of the goal (done, failed, cancelled) is shown at once (final: true).
+async function refreshCard(goal, settings, { final = false } = {}) {
   const c = require('../../../web/botBridge').getClient?.();
   if (!c || !goal.channelId || !goal.messageId) return;
-  const ch = c.channels.cache.get(goal.channelId) || (await c.channels.fetch(goal.channelId).catch(() => null));
-  const msg = ch ? await ch.messages.fetch(goal.messageId).catch(() => null) : null;
-  if (msg) await msg.edit(await card(goal, settings)).catch(() => {});
+  const edit = async () => {
+    const fresh = final ? goal : (await EconomyGoal.findByPk(goal.id)) || goal; // the sum at the moment of the edit
+    const ch = c.channels.cache.get(goal.channelId) || (await c.channels.fetch(goal.channelId).catch(() => null));
+    const msg = ch ? await ch.messages.fetch(goal.messageId).catch(() => null) : null;
+    if (!msg) throw Object.assign(new Error('the card is gone'), { code: 10008 });
+    await msg.edit(await card(fresh, settings));
+  };
+  const live = require('../../utils/liveEdit');
+  if (final) await live.now(`goal:${goal.id}`, edit).then(() => live.forget(`goal:${goal.id}`));
+  else live.schedule(`goal:${goal.id}`, edit);
 }
 
 /** Opens a goal and posts its card. Returns { goal } or { error }. */
@@ -134,7 +143,7 @@ async function complete(goal, settings) {
       if (m && (await m.roles.add(goal.roleId, `Общая цель «${goal.title}»`).then(() => true).catch(() => false))) given++;
     }
   }
-  await refreshCard(goal, settings);
+  await refreshCard(goal, settings, { final: true });
   const extra = goal.action === 'boost' ? `Опыт ×${goal.boostMult} для всех на ${goal.boostHours} ч — уже действует.` : goal.action === 'role' ? `Роль выдана вкладчикам: ${given}.` : (goal.reward || '');
   await events.post(settings, embeds.baseEmbed(embeds.COLORS.success).setTitle(`Цель собрана: ${goal.title}`).setDescription(`Сервер собрал ${fmt(goal.target)} ${settings.currencyName || 'монет'}. ${extra}`.trim()), null, 'goal_done');
 }
@@ -156,7 +165,7 @@ async function refundAll(goal, status) {
   });
   if (!done) return false;
   goal.status = status;
-  await refreshCard(goal, settings);
+  await refreshCard(goal, settings, { final: true });
   await events.post(settings, embeds.baseEmbed(embeds.COLORS.danger).setTitle(`${status === 'failed' ? 'Не успели' : 'Цель отменена'}: ${goal.title}`).setDescription(`Собрано ${fmt(goal.raised)} из ${fmt(goal.target)}. Все вложения вернулись.`), null, 'goal_failed');
   return true;
 }

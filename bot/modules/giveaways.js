@@ -213,9 +213,7 @@ async function finishGiveaway(client, giveaway, { reroll = false } = {}) {
 
     giveaway.ended = true;
     giveaway.winners = JSON.stringify(winnerIds);
-    const pendingEdit = counterEdits.get(giveaway.id); // no counter refresh after the end
-    if (pendingEdit?.timer) clearTimeout(pendingEdit.timer);
-    counterEdits.delete(giveaway.id);
+    require('../utils/liveEdit').forget(`giveaway:${giveaway.id}`); // no counter refresh after the end
     await giveaway.save();
 
     const settings = giveaway.rewardType ? await getOrCreateSettings(giveaway.guildId).catch(() => ({})) : {};
@@ -268,26 +266,15 @@ async function handleGiveawayButton(interaction) {
   scheduleCounterEdit(giveaway, interaction.message);
 }
 
-// The counter on the button is refreshed at most once per 5 s per giveaway: hundreds of clicks must not mean
-// hundreds of message edits (Discord would start refusing them).
-const COUNTER_EDIT_MS = 5000;
-const counterEdits = new Map(); // giveaway id -> { timer, lastAt }
+// The counter on the button is a «live» card (bot/utils/liveEdit.js): at most one edit in 10 s per giveaway, with the
+// count read at the moment of the edit — hundreds of clicks must not mean hundreds of edits (Discord would refuse them).
 function scheduleCounterEdit(giveaway, message) {
   if (!message?.edit) return;
-  const state = counterEdits.get(giveaway.id) || { timer: null, lastAt: 0 };
-  counterEdits.set(giveaway.id, state);
-  if (state.timer) return; // an edit is already planned; it will read the fresh count
-  const run = async () => {
-    state.timer = null;
-    state.lastAt = Date.now();
+  require('../utils/liveEdit').schedule(`giveaway:${giveaway.id}`, async () => {
     const count = await GiveawayEntry.count({ where: { giveawayId: giveaway.id } }).catch(() => null);
     const settings = giveaway.rewardType ? await getOrCreateSettings(giveaway.guildId).catch(() => ({})) : {};
-    if (count !== null) await message.edit({ embeds: [giveawayEmbed(giveaway, { count, settings })], components: [joinRow(giveaway, count)] }).catch(() => {});
-  };
-  const wait = Math.max(0, state.lastAt + COUNTER_EDIT_MS - Date.now());
-  if (!wait) return run();
-  state.timer = setTimeout(run, wait);
-  state.timer.unref?.();
+    if (count !== null) await message.edit({ embeds: [giveawayEmbed(giveaway, { count, settings })], components: [joinRow(giveaway, count)] });
+  });
 }
 
 async function tick(client) {

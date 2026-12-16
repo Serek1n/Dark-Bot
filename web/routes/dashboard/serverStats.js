@@ -31,13 +31,16 @@ router.get('/:guildId/server-stats', ensureGuildAccess, async (req, res) => {
     live ? Promise.resolve({ bots: live.members.cache.filter((m) => m.user?.bot).size, exact: live.members.cache.size >= live.memberCount * 0.98 }) : null
   ]);
   const users = await getUsers([...byMessages, ...byVoice].map((r) => r.userId));
+  // events of the bot by day (from the event bus): only the days that were counted, never zeros for the days before
+  const evDays = hist.filter((d) => Object.values(ss().EVENT_COLS).some((c) => d[c] !== null && d[c] !== undefined));
+  const events = { since: evDays[0]?.day || null, full: evDays.length === hist.length, ...Object.fromEntries(Object.values(ss().EVENT_COLS).map((c) => [c, evDays.reduce((s, d) => s + (d[c] || 0), 0)])) };
   const busiest = hist.reduce((b, d) => (d.messages > (b?.messages || 0) ? d : b), null);
   res.render('dashboard/server-stats', {
     guild, settings, active: 'server-stats', days, PERIODS, hist, chart: require('../../utils/statChart').forLang(req.lang), live, online, split, users,
     totals: { messages: sum('messages'), joins: sum('joins'), leaves: sum('leaves'), voiceHours: Math.round(sum('voiceMinutes') / 60), voicePeak: Math.max(0, ...hist.map((d) => d.voicePeak)) },
     members: live?.memberCount ?? guild?.approximate_member_count ?? null, firstMembers, busiest,
     byMessages: byMessages.filter((r) => r.messageCount > 0), byVoice: byVoice.filter((r) => r.voiceSeconds > 0), inVoice: live ? ss().inVoice(live) : null, tz: ss().zoneOf(guildId),
-    compare, insight, recentAlerts, yesterday: live2, minBase: si.MIN_BASE, channelName: (id) => channelsAll.find((c) => c.id === id)?.name || null
+    events, compare, insight, recentAlerts, yesterday: live2, minBase: si.MIN_BASE, channelName: (id) => channelsAll.find((c) => c.id === id)?.name || null
   });
 });
 

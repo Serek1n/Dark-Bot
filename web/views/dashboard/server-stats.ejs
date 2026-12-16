@@ -33,6 +33,19 @@
         <div class="stat-box"><div class="value"><%= f(totals.voicePeak) %></div><div class="label">Больше всего в голосе сразу</div></div>
       </div>
 
+      <div class="card" id="ssEvents">
+        <h2>События бота<span class="sub"><%= events.since && !events.full ? 'считаются с ' + dayName(events.since) : 'за ' + days + ' дней' %></span></h2>
+        <% if (!events.since) { %><p class="hint m-0">Пока нет данных: обращения, наказания и тревоги анти-рейда считаются с обновления 4.6.0. Первые числа появятся в течение минуты.</p>
+        <% } else { %>
+        <div class="stat-row four">
+          <div class="stat-box"><div class="value"><%= f(events.ticketsOpened) %></div><div class="label">Обращений открыто</div></div>
+          <div class="stat-box"><div class="value"><%= f(events.ticketsClosed) %></div><div class="label">Обращений закрыто</div></div>
+          <div class="stat-box"><div class="value"><%= f(events.modCases) %></div><div class="label">Записей в журнале наказаний</div></div>
+          <div class="stat-box"><div class="value"><%= f(events.raidAlarms) %></div><div class="label">Тревог анти-рейда</div></div>
+        </div>
+        <% } %>
+      </div>
+
       <% const CMP = [['messages', 'Сообщения'], ['joins', 'Пришли'], ['leaves', 'Ушли'], ['voiceMinutes', 'Время в голосе']];
          const MNAME = { joins: 'Пришли', leaves: 'Ушли', messages: 'Сообщения', voiceMinutes: 'Минут в голосе' }; %>
       <div class="card" id="ssCompare">

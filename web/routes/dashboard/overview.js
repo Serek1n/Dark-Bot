@@ -137,7 +137,8 @@ router.get('/:guildId/setup', ensureGuildAccess, async (req, res) => {
   const profile = wizard().PROFILES[req.query.profile] ? String(req.query.profile) : (settings.setupProfile && wizard().PROFILES[settings.setupProfile] ? settings.setupProfile : 'gaming');
   const createChannels = req.query.channels !== '0' && Boolean(live);
   const items = require('../../../i18n').runWith({ lang: req.lang === 'en' ? 'en' : 'ru' }, () => wizard().plan(live || { id: guildId }, settings, profile, { createChannels })); // the ladder's terms in the viewer's language
-  res.render('dashboard/setup', { guild, settings, PROFILES: wizard().PROFILES, profile, items, createChannels, botHere: Boolean(live), canApply: Boolean(req.access?.full),
+  const unreachable = live ? require('../../../bot/modules/health').unreachableStaff(live) : null; // roles the bot cannot punish (S6)
+  res.render('dashboard/setup', { guild, settings, PROFILES: wizard().PROFILES, profile, items, createChannels, unreachable, botHere: Boolean(live), canApply: Boolean(req.access?.full),
     result: req.query.done ? { done: Number(req.query.done) || 0, failed: Number(req.query.failed) || 0, why: String(req.query.why || '').slice(0, 200) } : null, active: 'overview' });
 });
 

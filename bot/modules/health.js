@@ -6,7 +6,9 @@
 //   · The server-wide rights the switched-on modules need.
 // Each problem: { key, level: 'bad' | 'warn', area, text, steps, fix, href }. fix is what the bot can do itself (give itself
 // the missing rights in a channel, forget a deleted channel or role) — or null, then steps tell what a person does.
-// The same list in the panel («Обзор») and in /diagnostics.
+//   · Roles with rights to break the server (bans, channels, roles…) that stand at or above the bot's role: the bot cannot
+//     punish their members, so against them the protection can only lock the server down (stage 1, step S6, DEC-11).
+// The same list in the panel («Обзор») and in /diagnostics; the roles out of reach also in /setup and «Быстрая настройка».
 const { PermissionFlagsBits: P, ChannelType } = require('discord.js');
 const permNames = require('../utils/permissionNames');
 const { isEnabled } = require('../utils/features');
@@ -47,6 +49,9 @@ const GUILD_PERMS = [
 ];
 const AREA = { moderation: 'Наказания', report: 'Жалобы', leveling: 'Уровни', logs: 'Логи', welcome: 'Приветствие', shop: 'Магазин', economy: 'Экономика', achievements: 'Достижения',
   tickets: 'Обращения', tempVoice: 'Голосовые комнаты', webhooks: 'Вебхуки', automod: 'Автомодерация', voiceRoles: 'Голосовые роли', bot: 'Бот' };
+
+// rights that let a member break the server or punish others: a role with any of them out of the bot's reach matters
+const STAFF_PERMS = ['Administrator', 'ManageGuild', 'ManageRoles', 'ManageChannels', 'ManageWebhooks', 'BanMembers', 'KickMembers', 'ModerateMembers'];
 
 const has = (perms, name) => { try { return Boolean(perms?.has(P[name])); } catch { return false; } };
 const on = (settings, key) => !key || isEnabled(settings, key);
@@ -136,6 +141,17 @@ async function inspect(guild, settings) {
         steps: `Настройки сервера → Роли: перетащите роль бота выше «${role.name}».`, href: r.href, roleId: role.id });
     }
   }
+  // ---- the roles out of the bot's reach ----
+  if (on(settings, 'moderation')) {
+    const out = unreachableStaff(guild);
+    checked++;
+    if (out?.length) {
+      const names = out.slice(0, 8).map((r) => `«${r.name}»`).join(', ') + (out.length > 8 ? ` и ещё ${out.length - 8}` : '');
+      add({ key: 'hier:staff', level: 'warn', area: 'Защита', roles: out.map((r) => r.id),
+        text: `Роли с правами модерации выше роли бота или на её уровне: ${names}. Бот не сможет наказать их участников; если такой участник начнёт ломать сервер, бот сможет только включить тревожный режим.`,
+        steps: 'Настройки сервера → Роли: перетащите роль бота выше этих ролей. Владельца сервера бот не может наказать никогда.', href: 'moderation-settings' });
+    }
+  }
   const order = { bad: 0, warn: 1 };
   items.sort((a, b) => order[a.level] - order[b.level]);
   return { items, bad: items.filter((i) => i.level === 'bad').length, warn: items.filter((i) => i.level === 'warn').length, checked };
@@ -166,6 +182,23 @@ async function autofix(guild, settings, keys = null) {
   return out;
 }
 
+/**
+ * Roles with STAFF_PERMS at or above the bot's highest role — the bot cannot touch their members:
+ * [{ id, name, position, managed, perms: [names] }], highest first; null when the bot is not on the server.
+ */
+function unreachableStaff(guild) {
+  const top = guild?.members?.me?.roles?.highest?.position;
+  if (top === undefined || !guild.roles?.cache) return null;
+  const myTop = guild.members.me.roles.highest.id;
+  const out = [];
+  for (const r of guild.roles.cache.values()) {
+    if (r.id === guild.id || r.id === myTop || r.position < top) continue;
+    const perms = STAFF_PERMS.filter((p) => has(r.permissions, p));
+    if (perms.length) out.push({ id: r.id, name: r.name, position: r.position, managed: Boolean(r.managed), perms: perms.map((p) => permNames.name(p)) });
+  }
+  return out.sort((a, b) => b.position - a.position);
+}
+
 /** Roles above the bot's highest one (ids), for the badges of role lists in the panel; null when the bot is not here. */
 function rolesAboveBot(guild) {
   const top = guild?.members?.me?.roles?.highest?.position;
@@ -173,4 +206,4 @@ function rolesAboveBot(guild) {
   return new Set([...guild.roles.cache.values()].filter((r) => r.position >= top && r.id !== guild.id).map((r) => r.id));
 }
 
-module.exports = { inspect, autofix, rolesInUse, rolesAboveBot, CHANNELS, GUILD_PERMS, AREA };
+module.exports = { inspect, autofix, rolesInUse, rolesAboveBot, unreachableStaff, STAFF_PERMS, CHANNELS, GUILD_PERMS, AREA };

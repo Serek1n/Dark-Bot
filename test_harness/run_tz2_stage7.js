@@ -335,6 +335,19 @@ function fakeGuild() {
   await test('«Быстрая настройка» in the panel: the page; only owners and administrators apply; unticked steps are skipped', async () => {
     const page = await (await fetch(`${base}/setup?profile=clan`)).text();
     assert(/Быстрая настройка/.test(page) && /Обучение \/ клан/.test(page) && /name="step"/.test(page), 'page');
+    // S6: the bot on the server below a role with moderation rights — the page says so
+    const bridge = require('../web/botBridge'); const was = bridge.getClient;
+    const lg = fakeGuild(); lg.members.me.roles = { highest: { id: '400000000000000003', position: 1 } };
+    lg.roles.cache.get('400000000000000009').position = 5;
+    lg.roles.cache.get('400000000000000009').permissions = { has: (bit) => BigInt(bit) === P.Administrator };
+    lg.roles.cache.get('400000000000000002').position = 0;
+    lg.roles.cache.get('400000000000000002').permissions = { has: () => false };
+    bridge.getClient = () => ({ guilds: { cache: new Map([[G, lg]]) } });
+    try {
+      const warned = await (await fetch(`${base}/setup?profile=clan&channels=0`)).text();
+      assert(/id="suHierarchy"/.test(warned) && /«Админ»/.test(warned), 'the unreachable roles are shown');
+    } finally { bridge.getClient = was; }
+    assert(!/id="suHierarchy"/.test(page), 'no bot: no warning');
     full = false;
     let r = await post('/setup', { profile: 'clan', step: 'module:tickets' });
     assert(/noperm/.test(r.headers.get('location')), 'refused for scopes');

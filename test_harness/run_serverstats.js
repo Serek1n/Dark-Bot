@@ -66,6 +66,32 @@ const { Collection } = require('discord.js');
     assert(h.length === 7 && h[6].day === ss.dayKey() && h[6].messages === 9 && h[0].messages === 0, JSON.stringify(h.map((d) => d.messages)));
   });
 
+  await test('events of the bot (S2): tickets, cases, raid alarms from the event bus, written in one batch; older days stay «no data»', async () => {
+    const bus = require('../bot/utils/domainEvents'); bus._reset();
+    ss.subscribe();
+    const old = ss.dayKey(new Date(Date.now() - 3 * 86400000));
+    await GuildStatDay.create({ guildId: G, day: old, messages: 4 }); // a day counted before the event counters existed
+    for (let i = 0; i < 3; i++) bus.emit('ticket.opened', { guildId: G, ticketId: i });
+    bus.emit('ticket.closed', { guildId: G, ticketId: 1 });
+    bus.emit('modcase.created', { guildId: G, caseNumber: 1, action: 'warn' }); bus.emit('modcase.created', { guildId: G, caseNumber: 2, action: 'ban' });
+    bus.emit('raid.triggered', { guildId: G, reason: 'x' });
+    bus.emit('voice.ended', { guildId: G, userId: '1', seconds: 5 }); // not a counter of the day
+    await bus.drain();
+    let h = await ss.history(G, 7);
+    assert(h[6].ticketsOpened === 3 && h[6].modCases === 2, 'live numbers before the write ' + JSON.stringify(h[6]));
+    await ss.flushAll();
+    const row = await GuildStatDay.findOne({ where: { guildId: G, day: ss.dayKey() } });
+    assert(row.ticketsOpened === 3 && row.ticketsClosed === 1 && row.modCases === 2 && row.raidAlarms === 1, JSON.stringify(row.get()));
+    bus.emit('ticket.opened', { guildId: G, ticketId: 9 }); await bus.drain(); await ss.flushAll();
+    assert((await row.reload()).ticketsOpened === 4, 'added, not replaced');
+    h = await ss.history(G, 7);
+    const o = h.find((d) => d.day === old);
+    assert(o.messages === 4 && o.ticketsOpened === null && o.raidAlarms === null, 'an old day is «no data», not zero ' + JSON.stringify(o));
+    assert(h[0].ticketsOpened === null, 'a day with no row: no data');
+    assert(ss.FLUSH_MS <= 30_000, 'written at least every 30 s');
+    bus._reset();
+  });
+
   await test('the module off: nothing is written', async () => {
     const G2 = '777000000000000004';
     await GuildSettings.create({ guildId: G2, serverStatsEnabled: false });
@@ -232,6 +258,7 @@ const { Collection } = require('discord.js');
       const r = await fetch(`${base}/${p}`); const t = await r.text();
       assert(r.status === 200, p + ' ' + r.status + ' ' + t.slice(0, 300));
       if (p.startsWith('server-stats?')) assert(t.includes('class="sc-svg"') && t.includes('<summary>Таблица</summary>'), 'charts');
+      if (p === 'server-stats') assert(/События бота/.test(t) && /Обращений открыто/.test(t) && /Тревог анти-рейда/.test(t), 'events block');
       if (p === 'server-stats' || p.startsWith('server-stats?')) assert(/С прошлым периодом/.test(t) && /Необычные дни/.test(t) && /Сообщения по часам и каналам|Сообщения по часам/.test(t), 'insight blocks ' + p);
     }
     const M = require('../web/modules');
