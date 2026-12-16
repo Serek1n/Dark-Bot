@@ -1,5 +1,29 @@
 [
  {
+  "bot": "4.5.0",
+  "panel": "4.5.0",
+  "codename": "Obsidian",
+  "date": "2026-12-16",
+  "botChanges": [
+   "Внутри бота появилась шина событий: модули сообщают, что случилось.",
+   "События: обращения, тревога рейда, тревожный режим, журнал наказаний, выход из голоса.",
+   "Ошибка одного получателя события не мешает остальным и не ломает исходное действие."
+  ],
+  "panelChanges": [
+   "План: первый этап начат, шаг «шина событий» сделан."
+  ],
+  "en": {
+   "botChanges": [
+    "The bot now has an internal event bus: modules announce what happened.",
+    "Events: tickets, raid alarm, lockdown, punishment journal, leaving voice.",
+    "An error in one event listener does not affect the others or the original action."
+   ],
+   "panelChanges": [
+    "Plan: stage one started, the «event bus» step is done."
+   ]
+  }
+ },
+ {
   "bot": "4.4.1",
   "panel": "4.4.1",
   "codename": "Lagrange",

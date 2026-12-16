@@ -7,6 +7,9 @@ const { totalBoost } = require('./xpBoosts');
 
 // userId+guildId -> timestamp (ms) when the current counting window started.
 const sessions = new Map();
+// userId+guildId -> when the member came into voice (the windows above restart every flush; this does not). It gives
+// the length of the whole stay for the event voice.ended (bot/utils/domainEvents.js). After a restart: since the bot saw him.
+const joined = new Map();
 const FLUSH_MS = 5 * 60 * 1000;
 const XP_TICK_MS = 60 * 1000;
 const key = (guildId, userId) => `${guildId}:${userId}`;
@@ -34,6 +37,7 @@ const addSeconds = (guildId, userId, seconds) => addSecondsBatch([[guildId, user
 
 function startSession(guildId, userId) {
   if (!sessions.has(key(guildId, userId))) sessions.set(key(guildId, userId), Date.now());
+  if (!joined.has(key(guildId, userId))) joined.set(key(guildId, userId), Date.now());
 }
 
 async function endSession(guildId, userId) {
@@ -41,7 +45,16 @@ async function endSession(guildId, userId) {
   const started = sessions.get(k);
   if (started === undefined) return;
   sessions.delete(k);
+  stayEnded(guildId, userId, started);
   await addSeconds(guildId, userId, Math.floor((Date.now() - started) / 1000));
+}
+
+/** The whole stay is over: the event with its length (from joined, or from the window when the bot missed the join). */
+function stayEnded(guildId, userId, fallback) {
+  const k = key(guildId, userId);
+  const since = joined.get(k) ?? fallback;
+  joined.delete(k);
+  require('../utils/domainEvents').emit('voice.ended', { guildId, userId, seconds: Math.max(0, Math.floor((Date.now() - since) / 1000)) });
 }
 
 const isMuted = (m) => Boolean(m.voice?.deaf || m.voice?.mute || m.voice?.selfDeaf || m.voice?.selfMute);
@@ -170,7 +183,8 @@ async function flushAll(client = null) {
   await addSecondsBatch(entries);
   for (const [k, started, stillIn] of done) {
     if (sessions.get(k) !== started) continue; // the member left or rejoined meanwhile: that event already handled his window
-    if (stillIn) sessions.set(k, now); else sessions.delete(k);
+    if (stillIn) sessions.set(k, now);
+    else { sessions.delete(k); const [guildId, userId] = k.split(':'); stayEnded(guildId, userId, started); }
   }
 }
 

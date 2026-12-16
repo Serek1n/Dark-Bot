@@ -3,7 +3,7 @@ plan_id: PLAN-2026-DARK
 title: DARK-BOT — порядок работ этапа 1
 doc_role: execution-dag
 modifications: [pure-project, draft]
-version: 0.1.0
+version: 0.2.0
 last_reviewed: 2026-12-16
 ---
 
@@ -51,6 +51,8 @@ S2 + S4 + S7 ──► S9 нагрузочный прогон (ворота GATE
 - **S1 — шина событий** `[3 дн. / 5 дн. / 8 дн.]`. Один общий модуль событий внутри процесса: имена вида
   `ticket.closed`, `raid.triggered`, `verification.passed`; ошибка одного подписчика не ломает остальных. Сначала
   события только объявляются в уже работающих местах, поведение не меняется.
+  **Сделано в `4.5.0`:** `bot/utils/domainEvents.js`; события `ticket.opened`, `ticket.closed`, `raid.triggered`,
+  `lockdown.started`, `lockdown.lifted`, `modcase.created`, `voice.ended`; тесты — `test_harness/run_domain_events.js`.
 - **S2 — счётчики пачкой** `[2 дн. / 4 дн. / 6 дн.]`. Счётчики копятся в памяти и пишутся в SQLite одной транзакцией
   раз в 10–30 с и при остановке процесса. Потеря при падении — не больше одного окна; это записать в описании модуля.
 - **S5 — правила на событиях** `[4 дн. / 6 дн. / 10 дн.]`. Правила `customCommands.js` получают триггеры от шины;

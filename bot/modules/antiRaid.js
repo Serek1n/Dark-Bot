@@ -76,6 +76,7 @@ async function trigger(guild, settings, why, now = Date.now()) {
   const cfg = cfgOf(settings);
   const notify = settings?.modLogChannelId ? guild.channels.cache.get(settings.modLogChannelId) : null;
   logger.warn(`Anti-raid on ${guild.id}: ${why}`);
+  require('../utils/domainEvents').emit('raid.triggered', { guildId: guild.id, reason: why, action: cfg.raidAction });
   if (cfg.raidAction === 'alert') {
     if (cfg.raidPauseInvites && typeof guild.disableInvites === 'function') await guild.disableInvites(true).catch(() => {});
     await notify?.send?.({ embeds: [embeds.baseEmbed(embeds.COLORS.danger).setTitle('Похоже на рейд').setDescription(`${why}\nТревожный режим не включён (так настроено). Включить: /lockdown on${cfg.raidPauseInvites ? '\nПриглашения на сервер приостановлены.' : ''}`)], allowedMentions: { parse: [] } }).catch(() => {});

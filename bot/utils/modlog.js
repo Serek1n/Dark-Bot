@@ -71,6 +71,7 @@ async function recordAndAnnounce(guild, { userId, moderatorId, action, reason, d
 /** Announces a case already written (the journal forum and the mod-log channel). */
 async function announceCase(guild, entry) {
   const userId = entry.userId; const action = entry.action;
+  require('./domainEvents').emit('modcase.created', { guildId: guild.id, caseNumber: entry.caseNumber, action, userId, moderatorId: entry.moderatorId, duration: entry.duration || null });
   // Tell the Discord-event log that this action is already known (a ban would be logged twice otherwise).
   serverLog.markReported(guild.id, userId, action);
 

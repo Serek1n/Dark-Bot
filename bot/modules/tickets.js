@@ -190,8 +190,9 @@ async function openTicket(interaction, ctx = null) {
     }
 
     try {
-      await Ticket.create({ guildId: guild.id, channelId: channel.id, userId: user.id, number, category: topic?.label || null, answers: answers.length ? JSON.stringify(answers) : null, lastActivityAt: new Date() });
+      const made = await Ticket.create({ guildId: guild.id, channelId: channel.id, userId: user.id, number, category: topic?.label || null, answers: answers.length ? JSON.stringify(answers) : null, lastActivityAt: new Date() });
       openChannels.add(channel.id);
+      require('../utils/domainEvents').emit('ticket.opened', { guildId: guild.id, ticketId: made.id, number, userId: user.id, channelId: channel.id, category: made.category });
     } catch (err) { // no record means nobody could ever close it: take the channel back
       logger.error(`Ticket was not saved in ${guild.id}: ${err.message}`);
       await channel.delete('Обращение не удалось записать').catch(() => {});
@@ -256,6 +257,7 @@ async function closeCore(guild, channel, ticket, { by = null, reason = null, del
   });
   if (!claimed) return { ok: false };
   openChannels.delete(ticket.channelId);
+  require('../utils/domainEvents').emit('ticket.closed', { guildId: guild.id, ticketId: ticket.id, number: ticket.number, userId: ticket.userId, closedBy: by, reason: ticket.closeReason });
 
   const msgs = channel ? await messagesOf(channel) : Object.assign([], { complete: false });
   const title = `Обращение №${pad(ticket.number)}${ticket.category ? ` · ${ticket.category}` : ''}`;

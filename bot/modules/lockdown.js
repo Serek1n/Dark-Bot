@@ -61,6 +61,7 @@ async function start(guild, { mode = 'lock', slowmodeSec = 30, reason = '', by =
     endsAt: minutes > 0 ? new Date(Date.now() + minutes * 60000) : null, liftedAt: null, liftedBy: null, channelsJson: JSON.stringify(saved), invitesPaused, messageJson: null };
   const state = prev ? await prev.update(values) : await GuildLockdownState.create(values);
   if (values.endsAt) schedule(guild, state);
+  require('../utils/domainEvents').emit('lockdown.started', { guildId: guild.id, mode, auto, by, changed: saved.length });
   if (notify?.send) {
     const msg = await notify.send(alarmPayload(state, saved.length, failed.length)).catch(() => null);
     if (msg) await state.update({ messageJson: JSON.stringify({ channelId: notify.id, messageId: msg.id }) });
@@ -89,6 +90,7 @@ async function lift(guild, { by = null } = {}) {
   }
   if (state.invitesPaused && typeof guild.disableInvites === 'function') await guild.disableInvites(false).catch((err) => failed.push({ id: 'invites', error: err.message }));
   await state.update({ active: false, liftedAt: new Date(), liftedBy: by });
+  require('../utils/domainEvents').emit('lockdown.lifted', { guildId: guild.id, by, restored });
   const ref = parse(state.messageJson, null);
   if (ref) {
     const ch = guild.channels.cache.get(ref.channelId);
