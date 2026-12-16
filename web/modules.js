@@ -71,6 +71,14 @@ const LAYOUT = [
   { key: 'polls', group: 'activity', pages: ['polls'], keywords: 'опрос голосование',
     stats: async (g) => { const { Poll } = db(); return [{ value: await Poll.count(where(g, { ended: false })), label: 'идёт сейчас' }]; } },
   { key: 'fun', group: 'activity', pages: ['fun'], keywords: 'игры кубик монетка' },
+  // gathering groups (/lfg) and live queues (/queue): no switch of its own, the gathering is turned off in its settings
+  { key: 'groups', group: 'activity', title: 'Сбор групп и очереди', desc: 'Карточки сбора с местами по ролям, резервом и перекличкой; живые очереди к ведущим с отдельной комнатой: /lfg, /queue',
+    pages: ['groups'], keywords: 'lfg сбор пати группа рейд очередь ментор',
+    stats: async (g) => {
+      const { LfgGroup, QueueEntry } = db();
+      const [open, waiting] = await Promise.all([LfgGroup.count(where(g, { status: { [Op.in]: ['open', 'checkin'] } })), QueueEntry.count(where(g, { status: 'waiting' }))]);
+      return [{ value: open, label: 'сборов идёт' }, { value: waiting, label: 'ждут в очередях' }];
+    } },
   // ---- Модерация и безопасность ----
   { key: 'moderation', group: 'moderation', pages: MOD_PAGES, keywords: 'бан мут варн предупреждение кик наказание журнал',
     stats: async (g) => {

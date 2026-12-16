@@ -116,6 +116,14 @@ module.exports = {
       try { await require('../modules/reports').handleReportComponent(interaction); } catch (err) { logger.error('Report action failed:', err); await tellFailed(interaction); }
       return;
     }
+    if (require('../modules/lfg').isLfgComponent(interaction)) { // the buttons of a group being gathered (/lfg)
+      try { await require('../modules/lfg').handleComponent(interaction); } catch (err) { logger.error('LFG button failed:', err); await tellFailed(interaction); }
+      return;
+    }
+    if (require('../modules/helpQueues').isQueueComponent(interaction)) { // live queues: buttons and the question form
+      try { await require('../modules/helpQueues').handleComponent(interaction); } catch (err) { logger.error('Queue action failed:', err); await tellFailed(interaction); }
+      return;
+    }
     if (interaction.isModalSubmit?.() && interaction.customId?.startsWith('repmodal:')) {
       try { await require('../commands/moderation/reportUser').handleModal(interaction); } catch (err) { logger.error('Report window failed:', err); await tellFailed(interaction); }
       return;

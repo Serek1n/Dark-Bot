@@ -12,7 +12,7 @@ const COMMANDS = {
   calc: 'калькулятор', appeal: 'апелляция', lockdown: 'тревога', mod: 'модерация', report: 'жалоба', temprole: 'временная-роль',
   play: 'играть', repeat: 'повтор', playlist: 'плейлист', diagnostics: 'диагностика', giveaway: 'розыгрыш', help: 'помощь',
   userinfo: 'участник', serverinfo: 'сервер', platform: 'платформа', poll: 'опрос', remind: 'напомнить', setup: 'настройка',
-  stats: 'статистика', space: 'пространство', stage: 'сцена', ticket: 'тикет', vote: 'голос-за-сервер', webhook: 'вебхук', voice: 'комната',
+  stats: 'статистика', space: 'пространство', stage: 'сцена', lfg: 'сбор', queue: 'очередь', ticket: 'тикет', vote: 'голос-за-сервер', webhook: 'вебхук', voice: 'комната',
   history: 'история', verdict: 'вердикт'
 };
 
@@ -33,7 +33,7 @@ const SUBCOMMANDS = {
 };
 
 const OPTIONS = {
-  work_minutes: 'минут-работы', break_minutes: 'минут-перерыва', rounds: 'кругов', silence: 'тишина',
+  slots: 'места', host_role: 'роль-ведущих', work_minutes: 'минут-работы', break_minutes: 'минут-перерыва', rounds: 'кругов', silence: 'тишина',
   user: 'участник', amount: 'сумма', what: 'за-что', currency: 'валюта', code: 'код', sides: 'граней', count: 'количество',
   opponent: 'соперник', bet: 'ставка', side: 'сторона', question: 'вопрос', choice: 'выбор', achievement: 'достижение',
   rating: 'рейтинг', level: 'уровень', action: 'действие', mode: 'режим', reason: 'причина', minutes: 'минуты',
@@ -48,7 +48,7 @@ const OPTIONS = {
   order: 'порядок', style: 'вид-записи', period: 'период', summary: 'сводка', kinds: 'какие-записи', reset: 'сбросить'
 };
 // where the general word does not fit: «command.sub.option» or «command.option»
-const OVERRIDES = { 'voice.breakout.count': 'групп', 'level.add.amount': 'количество', 'level.remove.amount': 'количество', 'level.set.amount': 'количество', 'voice.limit.count': 'мест', 'history.view.limit': 'сколько-записей' };
+const OVERRIDES = { 'lfg.title': 'название', 'lfg.minutes': 'через-минут', 'voice.breakout.count': 'групп', 'level.add.amount': 'количество', 'level.remove.amount': 'количество', 'level.set.amount': 'количество', 'voice.limit.count': 'мест', 'history.view.limit': 'сколько-записей' };
 
 const CONTEXT_MENUS = {
   Profile: 'Профиль', 'Allow picture': 'Разрешить картинку', 'Ban picture': 'Запретить картинку',

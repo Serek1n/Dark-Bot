@@ -70,6 +70,18 @@ const SPECS = {
       stagePending: { type: 'int', min: 1, max: 200, def: 50 }
     }
   },
+  coord: {
+    column: 'coordConfig',
+    fields: {
+      lfgEnabled: { type: 'bool', def: true },
+      lfgCreatorRoles: { type: 'ids', max: 10, def: [] }, // none — anyone
+      lfgMaxOpen: { type: 'int', min: 1, max: 50, def: 15 }, // groups gathering at once on the server
+      lfgPerUser: { type: 'int', min: 1, max: 5, def: 2 },
+      lfgCheckinMinutes: { type: 'int', min: 0, max: 60, def: 15 }, // 0 — no check-in
+      queueCategoryId: { type: 'id', def: null }, // where the rooms of calls go; none — next to the queue's channel
+      queueExpireHours: { type: 'int', min: 1, max: 72, def: 24 }
+    }
+  },
   // the cleanup of idle threads (archived, maybe locked) and of idle text channels of one category (moved to an archive one)
   cleanup: {
     column: 'cleanupConfig',

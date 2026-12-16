@@ -1,5 +1,39 @@
 [
  {
+  "bot": "4.12.0",
+  "panel": "4.12.0",
+  "codename": "Chasm",
+  "date": "2026-12-16",
+  "botChanges": [
+   "/lfg — сбор группы: места по ролям, резерв и кнопки на карточке.",
+   "Ушёл кто-то из группы — его место занимает первый из резерва, бот пишет ему в личку.",
+   "Перед стартом перекличка «Я готов»: не отметившихся заменяют готовые из резерва.",
+   "/queue create — живая очередь к ведущим: вопрос через форму, вызов следующего кнопкой.",
+   "При вызове бот создаёт закрытую комнату и ветку с вопросом и считает время ожидания.",
+   "Правила своих команд срабатывают на сбор группы, переход из резерва и вызов из очереди."
+  ],
+  "panelChanges": [
+   "Новый раздел «Сбор групп и очереди»: настройки, идущие сборы и очереди.",
+   "Очередям можно менять название и ведущих, закрывать и удалять; видно, сколько ждут.",
+   "Новое право доступа «Сбор групп и очереди» для ролей панели."
+  ],
+  "en": {
+   "botChanges": [
+    "/lfg — gather a group: places by role, a waitlist and buttons on the card.",
+    "Someone leaves the group — the first on the waitlist takes the place and gets a DM.",
+    "An «I'm ready» check-in before the start: ready waiters replace the unconfirmed.",
+    "/queue create — a live queue to hosts: a question via a form, a button calls the next.",
+    "On a call the bot makes a private room and a thread with the question and counts the wait.",
+    "Custom command rules can start on a gathered group, a waitlist move and a queue call."
+   ],
+   "panelChanges": [
+    "A new «Groups and queues» section: settings, running gatherings and queues.",
+    "Queues can be renamed, given hosts, closed and deleted; the wait is shown.",
+    "A new panel right «Groups and queues» for panel roles."
+   ]
+  }
+ },
+ {
   "bot": "4.11.0",
   "panel": "4.11.0",
   "codename": "Rift",

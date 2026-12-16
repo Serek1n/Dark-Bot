@@ -25,6 +25,9 @@ const EVENTS = {
   'lockdown.lifted': { title: 'Тревожный режим снят', fields: ['by', 'restored'] },
   'modcase.created': { title: 'Новый случай в журнале наказаний (заметки — нет)', fields: ['caseNumber', 'action', 'userId', 'moderatorId', 'duration'] },
   'nuke.detected': { title: 'Сработала защита от сноса сервера', fields: ['userId', 'kind', 'count', 'action'] },
+  'lfg.promoted': { title: 'Участник перешёл из резерва в группу', fields: ['userId', 'groupId', 'title', 'slot'] },
+  'lfg.started': { title: 'Группа собрана', fields: ['groupId', 'title', 'count'] },
+  'queue.called': { title: 'Участника вызвали из очереди', fields: ['userId', 'queueId', 'name', 'hostId', 'waitSeconds'] },
   'voice.ended': { title: 'Участник вышел из голосового канала', fields: ['userId', 'seconds'] }
 };
 

@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: guild.name + ' — Сбор групп и очереди' }) %></head>
+<body>
+  <div class="app-layout with-nav">
+    <%- include('../partials/sidebar') %>
+    <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
+      <div class="page-header">
+        <%- include('../partials/module-head') %>
+        <h1>Сбор групп и очереди</h1>
+        <p class="page-intro">Сбор группы — карточка с местами по ролям: кто пришёл позже, встаёт в резерв и занимает место, когда оно освобождается. Перед стартом бот проводит перекличку. Живая очередь — карточка, где участники ждут ведущего: тот вызывает следующего, и бот создаёт для них отдельную комнату и ветку с вопросом. Команды в Discord: <code>/lfg</code>, <code>/queue create</code>.</p>
+      </div>
+      <% const g = '/dashboard/' + guild.id;
+         const cats = channels.filter((c) => c.type === 4);
+         const roleItems = roles.filter((r) => r.id !== guild.id && !r.managed).map((r) => ({ id: r.id, label: r.name }));
+         const opt = (list, cur, none) => '<option value="">' + none + '</option>' + list.map((c) => '<option value="' + c.id + '"' + (cur === c.id ? ' selected' : '') + '>' + c.name.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch])) + '</option>').join('');
+         const chName = (id) => { const c = channels.find((x) => x.id === id); return c ? c.name : null; };
+         const parse = (t) => { try { return JSON.parse(t || '[]') || []; } catch { return []; } }; %>
+
+      <form method="post" action="<%= g %>/groups/settings" class="form-stack card set-section">
+        <h2>Сбор групп</h2>
+        <input type="hidden" name="_fields" value="lfgEnabled,lfgCreatorRoles,lfgMaxOpen,lfgPerUser,lfgCheckinMinutes" />
+        <div class="set-row">
+          <div class="set-text"><label for="gEnabled">Разрешить сбор групп</label><p class="set-help">Выключено — команда <code>/lfg</code> ответит, что сбор выключен. Уже идущие сборы доживут до старта</p></div>
+          <div class="set-ctl"><input type="checkbox" class="switch" id="gEnabled" name="lfgEnabled" <%= cfg.lfgEnabled ? 'checked' : '' %> /></div>
+        </div>
+        <div class="set-row stacked" data-depends="lfgEnabled">
+          <div class="set-text"><span class="set-title">Кто может собирать</span><p class="set-help">Не выбрано — любой участник. Люди с правом «Управлять сервером» могут всегда</p></div>
+          <div class="set-ctl"><%- include('../partials/pick-list', { name: 'lfgCreatorRoles', items: roleItems, selected: cfg.lfgCreatorRoles, kind: 'roles', empty: 'Ролей не найдено' }) %></div>
+        </div>
+        <div class="set-row" data-depends="lfgEnabled">
+          <div class="set-text"><label for="gMax">Сборов на сервере одновременно</label></div>
+          <div class="set-ctl"><input type="number" id="gMax" name="lfgMaxOpen" min="1" max="50" step="1" value="<%= cfg.lfgMaxOpen %>" /></div>
+        </div>
+        <div class="set-row" data-depends="lfgEnabled">
+          <div class="set-text"><label for="gPer">Сборов у одного участника</label></div>
+          <div class="set-ctl"><input type="number" id="gPer" name="lfgPerUser" min="1" max="5" step="1" value="<%= cfg.lfgPerUser %>" /></div>
+        </div>
+        <div class="set-row" data-depends="lfgEnabled">
+          <div class="set-text"><label for="gCheck">Перекличка до старта</label><p class="set-help">Бот упомянет группу и попросит нажать «Я готов». К старту место того, кто не отметился, займёт отметившийся из резерва того же места. 0 — без переклички</p></div>
+          <div class="set-ctl"><input type="number" id="gCheck" name="lfgCheckinMinutes" min="0" max="60" step="1" value="<%= cfg.lfgCheckinMinutes %>" /> <span class="set-unit">мин</span></div>
+        </div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
+      </form>
+
+      <div class="card set-section">
+        <h2>Сборы сейчас</h2>
+        <% if (!groups.length) { %>
+          <div class="empty-block compact"><p>Сейчас никто не собирает группу. Сбор начинают командой <code>/lfg</code> в нужном канале.</p></div>
+        <% } else { %>
+          <div class="table-scroll"><table>
+            <thead><tr><th>Сбор</th><th>Собирает</th><th>Места</th><th>Старт</th><th></th></tr></thead>
+            <tbody>
+              <% groups.forEach((gr) => { const u = users[gr.ownerId] || { name: gr.ownerId, avatar: '' };
+                 const total = parse(gr.slots).reduce((a, s) => a + s.count, 0);
+                 const main = counts.filter((c) => c.groupId === gr.id && c.state === 'main').length;
+                 const wait = counts.filter((c) => c.groupId === gr.id && c.state === 'wait').length; %>
+                <tr>
+                  <td><%= gr.title %><br /><span class="hint">#<%= chName(gr.channelId) || 'канала нет в списке' %><%= gr.status === 'checkin' ? ' · идёт перекличка' : '' %></span></td>
+                  <td class="nowrap"><span class="person"><% if (u.avatar) { %><img src="<%= u.avatar %>" alt="" loading="lazy" /><% } else { %><span class="av-letter" aria-hidden="true"><%= String(u.name || '?').charAt(0).toUpperCase() %></span><% } %><span><%= u.name %></span></span></td>
+                  <td class="nowrap"><%= main %> из <%= total %><%= wait ? ', в резерве ' + wait : '' %></td>
+                  <td class="nowrap"><%= fmtDate(gr.startsAt, 'num') %></td>
+                  <td><form class="form-stack" method="post" action="<%= g %>/groups/lfg/<%= gr.id %>/cancel" data-no-guard data-confirm="Отменить сбор «<%= gr.title %>»? Карточка закроется, в канале появится сообщение об отмене." data-confirm-ok="Отменить сбор"><button class="btn btn-danger btn-sm" type="submit">Отменить</button></form></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table></div>
+        <% } %>
+      </div>
+
+      <form method="post" action="<%= g %>/groups/settings" class="form-stack card set-section">
+        <h2>Живые очереди</h2>
+        <input type="hidden" name="_fields" value="queueCategoryId,queueExpireHours" />
+        <div class="set-row">
+          <div class="set-text"><label for="qCat">Категория для комнат вызова</label><p class="set-help">Не выбрана — рядом с каналом очереди. Комнату видят только ведущий и вызванный; она удаляется, когда разговор завершён или пустует 3 минуты</p></div>
+          <div class="set-ctl"><select id="qCat" name="queueCategoryId"><%- opt(cats, cfg.queueCategoryId, 'Рядом с каналом очереди') %></select></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><label for="qExp">Убирать из очереди через</label><p class="set-help">Кого так и не вызвали за это время, бот убирает из очереди</p></div>
+          <div class="set-ctl"><input type="number" id="qExp" name="queueExpireHours" min="1" max="72" step="1" value="<%= cfg.queueExpireHours %>" /> <span class="set-unit">ч</span></div>
+        </div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
+      </form>
+
+      <% if (!queues.length) { %>
+        <div class="card set-section">
+          <h2>Очереди</h2>
+          <div class="empty-block compact"><p>Очередей пока нет. Создайте её командой <code>/queue create</code> в канале, где должна висеть карточка.</p></div>
+        </div>
+      <% } else { queues.forEach((row) => { const q = row.queue; %>
+          <form method="post" action="<%= g %>/groups/queue/<%= q.id %>" class="form-stack card set-section">
+            <input type="hidden" name="_fields" value="name,hostRoles,open" />
+            <h2>Очередь «<%= q.name %>» <span class="hint">· #<%= chName(q.channelId) || 'канала нет в списке' %></span></h2>
+            <p class="hint mt-0">Ждут сейчас: <b><%= row.waiting %></b> · вызовов за 7 дней: <b><%= row.calls %></b><%= row.medianMin != null ? ' · обычно ждут ' + row.medianMin + ' мин' : '' %></p>
+            <div class="set-row">
+              <div class="set-text"><span class="set-title">Название</span></div>
+              <div class="set-ctl"><input type="text" aria-label="Название очереди" name="name" maxlength="60" value="<%= q.name %>" /></div>
+            </div>
+            <div class="set-row stacked">
+              <div class="set-text"><span class="set-title">Ведущие</span><p class="set-help">Кто может вызывать. Не выбрано — участники с правом «Управлять сервером»</p></div>
+              <div class="set-ctl"><%- include('../partials/pick-list', { name: 'hostRoles', items: roleItems, selected: row.hostRoles, kind: 'roles', empty: 'Ролей не найдено' }) %></div>
+            </div>
+            <div class="set-row">
+              <div class="set-text"><span class="set-title">Очередь открыта</span><p class="set-help">Закрытая очередь не принимает новых, но ведущие вызывают тех, кто уже ждёт</p></div>
+              <div class="set-ctl"><input type="checkbox" class="switch" aria-label="Очередь открыта" name="open" <%= q.open ? 'checked' : '' %> /></div>
+            </div>
+            <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
+          </form>
+          <form method="post" action="<%= g %>/groups/queue/<%= q.id %>/delete" class="form-stack set-section" data-no-guard data-confirm="Удалить очередь «<%= q.name %>»? Её карточка исчезнет, а те, кто ждёт, выйдут из очереди." data-confirm-ok="Удалить"><button class="btn btn-danger btn-sm" type="submit">Удалить очередь «<%= q.name %>»</button></form>
+      <% }) } %>
+    </main>
+  </div>
+</body>
+</html>

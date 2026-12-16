@@ -35,6 +35,22 @@ function registerKinds() {
     await msg.edit({ embeds: [gw.giveawayEmbed(g, { count, settings })], components: [gw.joinRow(g, count)] });
     return true;
   });
+  live.register('lfg', async (row, client) => {
+    const { LfgGroup } = require('../../db');
+    const lfg = require('./lfg');
+    const g = await LfgGroup.findByPk(Number(row.ref));
+    if (!g) return false;
+    const msg = await messageOf(client, row);
+    await msg.edit(lfg.card(g, await lfg.membersOf(g)));
+    return ['open', 'checkin'].includes(g.status);
+  });
+  live.register('queue', async (row, client) => {
+    const q = await require('../../db').HelpQueue.findByPk(Number(row.ref));
+    if (!q) return false;
+    const msg = await messageOf(client, row);
+    await msg.edit(await require('./helpQueues').card(q));
+    return true;
+  });
   live.register('player', async (row, client) => {
     const msg = await messageOf(client, row);
     const { renderEnded } = require('./music/panelView');

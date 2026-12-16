@@ -26,6 +26,7 @@ const SCOPES = [
   ['webhooks.manage', 'Вебхуки', 'Создавать и удалять вебхуки, отправлять через них'],
   ['giveaways.manage', 'Розыгрыши', 'Завершать и перевыбирать розыгрыши'],
   ['polls.manage', 'Голосования', 'Голосования и их правила'],
+  ['groups.manage', 'Сбор групп и очереди', 'Сборы групп, живые очереди и их настройки'],
   ['tempvoice.manage', 'Голосовые комнаты', 'Временные голосовые и голосовые роли'],
   ['logs.view', 'Логи', 'Логи сервера и журнал панели'],
   ['settings.core', 'Настройки сервера', 'Модули, автомодерация, приветствие, оформление, базовые настройки'],
@@ -39,7 +40,7 @@ const SCOPE_TITLE = Object.fromEntries(SCOPES.map((s) => [s[0], s[1]]));
 const ROLE_PRESETS = [
   ['panel-admin', 'Администратор панели', SCOPES.map((s) => s[0])],
   ['moderator', 'Модератор', ['overview.view', 'moderation.read', 'moderation.act', 'reports.decide', 'appeals.read', 'appeals.decide', 'tickets.manage', 'logs.view']],
-  ['community', 'Комьюнити-менеджер', ['overview.view', 'messages.send', 'webhooks.manage', 'giveaways.manage', 'polls.manage', 'tempvoice.manage', 'leveling.manage']],
+  ['community', 'Комьюнити-менеджер', ['overview.view', 'messages.send', 'webhooks.manage', 'giveaways.manage', 'polls.manage', 'groups.manage', 'tempvoice.manage', 'leveling.manage']],
   ['economist', 'Экономист', ['overview.view', 'economy.manage', 'shop.manage', 'leveling.manage']],
   ['analyst', 'Аналитик', ['overview.view', 'logs.view', 'moderation.read', 'appeals.read']],
   ['viewer', 'Только просмотр', ['overview.view']]
@@ -49,7 +50,7 @@ const PRESETS = [
   ['junior-mod', 'Младший модератор', ['overview.view', 'moderation.read', 'reports.decide']],
   ['senior-mod', 'Старший модератор', ['overview.view', 'moderation.read', 'moderation.act', 'reports.decide', 'appeals.read', 'appeals.decide', 'logs.view']],
   ['tickets', 'Саппорт тикетов', ['overview.view', 'tickets.manage', 'reports.decide']],
-  ['events', 'Ивент-менеджер и контент', ['overview.view', 'giveaways.manage', 'polls.manage', 'messages.send', 'webhooks.manage']],
+  ['events', 'Ивент-менеджер и контент', ['overview.view', 'giveaways.manage', 'polls.manage', 'groups.manage', 'messages.send', 'webhooks.manage']],
   ['economy', 'Менеджер экономики', ['overview.view', 'leveling.manage', 'economy.manage', 'shop.manage']],
   ['auditor', 'Аудитор (только чтение)', ['overview.view', 'moderation.read', 'appeals.read', 'logs.view']]
 ];
@@ -68,6 +69,7 @@ const MATRIX = [
   ['Вебхуки', null, 'webhooks.manage'],
   ['Розыгрыши', null, 'giveaways.manage'],
   ['Голосования', null, 'polls.manage'],
+  ['Сбор групп и очереди', null, 'groups.manage'],
   ['Голосовые комнаты', null, 'tempvoice.manage'],
   ['Настройки сервера', null, 'settings.core'],
   ['Права доступа', null, 'access.manage']
@@ -126,6 +128,7 @@ const RULES = [
   R(ANY, /^\/messages(\/|$)/, 'messages.send'),
   // events of the community
   R(ANY, /^\/giveaways(\/|$)/, 'giveaways.manage'),
+  R(ANY, /^\/groups(\/|$)/, 'groups.manage'),
   R(ANY, /^\/polls(\/|$)/, 'polls.manage'),
   R(WRITE, /^\/config\/polls$/, 'polls.manage'),
   R(ANY, /^\/(temp-voice|temp-voice-rooms|temp-voice-panel|temp-voice-access|temp-voice-roles|temp-voice-auto|temp-voice-stats|temp-voice-spaces|temp-voice-sessions|temp-voice-settings|voice-roles)(\/|$)/, 'tempvoice.manage'),
