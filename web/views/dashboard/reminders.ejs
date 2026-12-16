@@ -33,7 +33,7 @@
           <div class="set-ctl"><input type="checkbox" class="switch" id="dmOnly" name="dmOnly" <%= cfg.dmOnly ? 'checked' : '' %> /></div>
         </div>
         <div class="set-row">
-          <div class="set-text"><label for="stripMentions">Убирать упоминания ролей</label><p class="set-help">@everyone и @here не срабатывают никогда; с этой настройкой — и упоминания ролей</p></div>
+          <div class="set-text"><label for="stripMentions">Убирать упоминания ролей</label><p class="set-help">Напоминание пингует только автора: роли, @everyone и @here не срабатывают. Включено — упоминание роли заменяется словом «@роль»</p></div>
           <div class="set-ctl"><input type="checkbox" class="switch" id="stripMentions" name="stripMentions" <%= cfg.stripMentions ? 'checked' : '' %> /></div>
         </div>
         <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>

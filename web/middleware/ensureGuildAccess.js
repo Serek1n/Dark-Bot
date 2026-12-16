@@ -18,10 +18,10 @@ async function withModules(req, res, next) {
     if (req.method === 'GET') {
       try {
         const api = require('../discordApi');
-        const [ch, ro] = await Promise.all([api.getGuildChannels(req.params.guildId), api.getGuildRoles(req.params.guildId)]);
+        const [ch, ro] = await Promise.all([api.getGuildChannels(req.params.guildId).catch(() => null), api.getGuildRoles(req.params.guildId).catch(() => null)]);
         res.locals.entities = { channels: (ch || []).map((c) => ({ id: c.id, n: c.name, t: c.type, p: c.parent_id || null, o: c.position || 0 })), roles: (ro || []).map((r) => ({ id: r.id, c: r.color || 0 })) };
-        // saved channels and roles that are gone in Discord (only when both lists came: an empty answer proves nothing)
-        if (settings && ch && ch.length && ro && ro.length) res.locals.entities.gone = require('../utils/goneRefs')(settings, ch, ro);
+        // saved channels and roles the lists must keep: the gone ones, or — when Discord did not answer — all of them
+        if (settings) res.locals.entities.gone = require('../utils/goneRefs')(settings, ch, ro);
       } catch (_) { res.locals.entities = null; }
     }
   }

@@ -252,7 +252,8 @@
     var el = form.querySelector('[name="' + m[1] + '"]:not([type=hidden])') || document.querySelector('[name="' + m[1] + '"]:not([type=hidden])');
     if (!el) return true;
     var val = el.type === 'checkbox' ? (el.checked ? 'on' : '') : el.value;
-    if (!m[2]) return Boolean(val);
+    // a number counts as «on» when it is not 0 («0 — выключено» in the help of such fields), not merely when it is typed
+    if (!m[2]) return el.type === 'number' ? Boolean(Number(val)) : Boolean(val);
     return m[2] === '=' ? val === m[3] : val !== m[3];
   }
   function apply() {

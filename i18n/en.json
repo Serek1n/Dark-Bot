@@ -4987,7 +4987,7 @@
  "Только в личные сообщения": "Only in direct messages",
  "Выключено — в канале, где создали, если участник может там писать": "Off — in the channel where it was created, if the member may write there",
  "Убирать упоминания ролей": "Remove role mentions",
- "@everyone и @here не срабатывают никогда; с этой настройкой — и упоминания ролей": "@everyone and @here never work; with this setting — role mentions neither",
+ "Напоминание пингует только автора: роли, @everyone и @here не срабатывают. Включено — упоминание роли заменяется словом «@роль»": "A reminder pings only its author: roles, @everyone and @here never ping. On — a role mention is replaced with the word «@role»",
  "Ждут отправки": "Waiting to be sent",
  "ID участника или слово из текста": "A member's ID or a word from the text",
  "Найти напоминание": "Find a reminder",
@@ -9052,5 +9052,9 @@
  "Новый ответ": "New answer",
  "Например, приветствие": "For example, greeting",
  "[{\"f\":\"name\",\"t\":\"Название\"},{\"f\":\"text\",\"t\":\"Текст\"}]": "[{\"f\":\"name\",\"t\":\"Name\"},{\"f\":\"text\",\"t\":\"Text\"}]",
- "+ Добавить ответ": "+ Add answer"
+ "+ Добавить ответ": "+ Add answer",
+ "Канала нет в списке": "Channel not in the list",
+ "Роли нет в списке": "Role not in the list",
+ "Роль (ID: {0})": "Role (ID: {0})",
+ "Канал (ID: {0})": "Channel (ID: {0})"
 }

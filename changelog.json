@@ -1,5 +1,45 @@
 [
  {
+  "bot": "4.8.1",
+  "panel": "4.8.1",
+  "codename": "Trench",
+  "date": "2026-12-16",
+  "botChanges": [
+   "/repeat теперь тоже слушается настройки «Только DJ», как кнопка повтора в плеере."
+  ],
+  "panelChanges": [
+   "На iPhone текст подсказок больше не увеличивается сам и не раздвигает настройки.",
+   "Поиск в «Напоминаниях» и «Обращениях» снова обычной высоты.",
+   "Фильтр журнала наказаний, предупреждений и экономики — в одну строку с кнопкой.",
+   "Предпросмотр сообщения в боковой форме открывается над полями, текст не сжимается.",
+   "На телефоне панель кнопок редактора больше не делает страницу шире экрана.",
+   "Карточки настроек и списков на одной странице теперь одной ширины.",
+   "Выбранные роли и каналы не стираются, если Discord не прислал список.",
+   "Роль или канал, которых нет в списке, остаются отмеченными — их можно снять.",
+   "Свои команды: перезарядка 0 больше не превращается молча в 3 или 30 секунд.",
+   "Поля «0 — выключено» правильно гасят зависящие от них настройки.",
+   "Напоминания: подсказка честно говорит, что роли не пингуются никогда."
+  ],
+  "en": {
+   "botChanges": [
+    "/repeat now follows «DJ only» too, like the repeat button of the player."
+   ],
+   "panelChanges": [
+    "On iPhone help text no longer grows by itself and pushes settings apart.",
+    "Search in «Reminders» and «Tickets» has its normal height again.",
+    "Filters of the punishment, warning and economy logs sit in one row with the button.",
+    "Message preview in a side form opens above the fields; the text is not squeezed.",
+    "On a phone the editor toolbar no longer makes the page wider than the screen.",
+    "Settings and list cards on one page now have the same width.",
+    "Chosen roles and channels are not erased when Discord did not send the list.",
+    "A role or channel missing from the list stays ticked — it can be unticked.",
+    "Custom commands: a cooldown of 0 no longer silently becomes 3 or 30 seconds.",
+    "«0 — off» fields correctly dim the settings that depend on them.",
+    "Reminders: the help now says that roles are never pinged."
+   ]
+  }
+ },
+ {
   "bot": "4.8.0",
   "panel": "4.8.0",
   "codename": "Trench",

@@ -95,7 +95,7 @@
             <div class="fld" data-depends="act_thread"><label for="ccThread">Название ветки</label><input type="text" id="ccThread" name="act_threadName" maxlength="80" value="<%= E.actions.threadName %>" placeholder="Слово · имя участника" /></div>
           </div>
           <div class="fld"><label for="ccDelay">Выполнить через, минут</label><input type="number" id="ccDelay" name="act_delayMin" min="0" max="<%= 7 * 24 * 60 %>" value="<%= E.actions.delayMin || 0 %>" /><small class="hint">0 — сразу. До 7 дней; ожидание переживает перезапуск бота. С задержкой нельзя открыть ветку, а ответ уходит в тот же канал или в личные сообщения.</small></div>
-          <div class="fld"><label for="ccCd">Перезарядка для участника, сек</label><input type="number" id="ccCd" name="cooldownSec" min="0" max="86400" value="<%= E.cooldownSec %>" /><small class="hint">Пока она идёт, правило этому участнику не отвечает и наград не даёт.</small></div>
+          <div class="fld"><label for="ccCd">Перезарядка для участника, сек</label><input type="number" id="ccCd" name="cooldownSec" min="1" max="86400" value="<%= E.cooldownSec %>" /><small class="hint">Пока она идёт, правило этому участнику не отвечает и наград не даёт.</small></div>
         </fieldset>
         <fieldset class="cc-step">
           <legend>4. Иначе <small class="muted">— если условия не выполнены, необязательно</small></legend>

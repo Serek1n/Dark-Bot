@@ -299,7 +299,8 @@ button, input, select, textarea, optgroup { font-family: inherit; }
 .econ-gauge i { display: block; height: 100%; background: var(--ember); }
 .econ-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; gap: 10px; align-items: end; }
 .econ-filters label { margin-top: 0; }
-.econ-filters > .btn { align-self: end; min-height: 44px; }
+/* «form.» outweighs the general «form > .btn[type=submit]» (40-refinements.css), which would lift the button up */
+form.econ-filters > .btn { align-self: end; justify-self: start; min-height: 44px; }
 .econ-amt { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .econ-amt.plus { color: var(--success); }
 .econ-flag { font-size: var(--fs-12); padding: 1px 6px; border-radius: var(--r-6); border: 1px solid var(--ember); color: var(--ember); margin-left: 6px; }

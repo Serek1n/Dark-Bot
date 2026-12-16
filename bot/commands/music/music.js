@@ -158,6 +158,10 @@ module.exports = {
       const queue = getQueue(interaction.guild.id);
       if (!queue || !queue.playing) return interaction.reply({ embeds: [embeds.error('Сейчас ничего не играет.')], flags: MessageFlags.Ephemeral });
       if (interaction.member.voice?.channelId !== queue.voiceChannel.id) return interaction.reply({ embeds: [embeds.error(`Управлять музыкой можно из голосового канала **${queue.voiceChannel.name}**.`)], flags: MessageFlags.Ephemeral });
+      // the repeat button of the player is for DJs under «Только DJ» — the command follows the same rule
+      const dj = require('../../modules/music/dj');
+      const settings = await require('../../modules/leveling').getOrCreateSettings(interaction.guild.id).catch(() => null);
+      if (!dj.canControl(interaction.member, settings, queue)) return interaction.reply({ embeds: [embeds.error(dj.DJ_ONLY)], flags: MessageFlags.Ephemeral });
       const mode = interaction.options.getString('mode');
       if (!queue.setLoop(mode)) return interaction.reply({ embeds: [embeds.error('Повтор плейлиста включается, когда играет плейлист: /playlist play.')], flags: MessageFlags.Ephemeral });
       queue.refreshPanel();

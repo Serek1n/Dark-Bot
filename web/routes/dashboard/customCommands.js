@@ -72,7 +72,10 @@ function ruleFromBody(body, prefix) {
     else: { response: body.else_response, giveRole: body.else_giveRole, takeRole: body.else_takeRole } }, kind);
   const hasReply = actions.reply && (response || hasBody(parseEmbed(embed)));
   if (!hasReply && !actions.giveRole && !actions.takeRole && !actions.xp && !actions.coins && !actions.thread) return { error: 'action' };
-  const cooldownSec = Math.max(0, Math.min(86400, Math.trunc(Number(body.cooldownSec)) || 0)) || (kind === 'keyword' ? 30 : 3);
+  // an empty field takes the default; anything else is kept as typed, from 1 s (the bot never waits less than 1 s, and a
+  // typed 0 used to turn silently into 3 or 30)
+  const cdRaw = String(body.cooldownSec ?? '').trim();
+  const cooldownSec = cdRaw === '' || !Number.isFinite(Number(cdRaw)) ? (kind === 'keyword' ? 30 : 3) : Math.max(1, Math.min(86400, Math.trunc(Number(cdRaw))));
   return { kind, key, row: { kind, response, embed, conditionsJson: JSON.stringify(conditions), actionsJson: JSON.stringify(actions), cooldownSec, enabled: body.enabled !== 'off' } };
 }
 
@@ -105,4 +108,5 @@ router.post('/:guildId/custom-commands/delete/:id', ensureGuildAccess, async (re
   res.redirect(saved(req.params.guildId, 'custom-commands', 'deleted'));
 });
 
+router.ruleFromBody = ruleFromBody; // the form → rule, for tests (test_harness/run_ui_fixes.js)
 module.exports = router;

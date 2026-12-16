@@ -163,6 +163,9 @@
 }
 
 html { color-scheme: dark; }
+/* phones must not enlarge text on their own: iOS Safari makes long paragraphs bigger (in landscape — always), and the
+   help under a setting then grows larger than its title and pushes the controls apart */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html[data-theme="light"] { color-scheme: light; }
 
 body {

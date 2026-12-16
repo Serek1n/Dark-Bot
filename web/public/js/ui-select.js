@@ -12,8 +12,10 @@
     document.querySelectorAll('.content select[name="' + field + '"]').forEach(function (sel) {
       if (sel.querySelector('option[value="' + g.id + '"]')) return;
       var o = document.createElement('option');
-      o.value = g.id; o.setAttribute('data-gone', g.kind); o.selected = true; o.defaultSelected = true;
-      o.textContent = window.darkFmt(g.kind === 'role' ? 'Удалённая роль (ID: {0})' : 'Удалённый канал (ID: {0})', g.id);
+      o.value = g.id; o.selected = true; o.defaultSelected = true;
+      // unknown: Discord did not send its lists this time — the saved value is kept as it is, not called deleted
+      if (g.unknown) o.textContent = window.darkFmt(g.kind === 'role' ? 'Роль (ID: {0})' : 'Канал (ID: {0})', g.id);
+      else { o.setAttribute('data-gone', g.kind); o.textContent = window.darkFmt(g.kind === 'role' ? 'Удалённая роль (ID: {0})' : 'Удалённый канал (ID: {0})', g.id); }
       sel.appendChild(o);
     });
   });

@@ -5,8 +5,8 @@
 
 /* ---------- the page grids: every page names its own on <main> (web/modules.js layoutOf) ----------
    .layout-form          settings as rows in a reading-width column; the default
-   .layout-wide          tables, journals, lists, catalogs and charts across the width (settings sections in it keep the
-                         reading width)
+   .layout-wide          tables, journals, lists, catalogs and charts across the width (settings sections in it take the
+                         same width, so the cards of one page line up; their help text keeps the reading width, 60ch)
    .layout-split-custom  a builder with its preview beside it (the messages builder)
    Everything in a page follows in one column with one gap; nothing is placed beside something else by the page grid. */
 .app-layout > .content { box-sizing: border-box; }
@@ -15,7 +15,6 @@
 .app-layout > .content.layout-split-custom { max-width: 1440px; }
 .app-layout > .content:is(.layout-form, .layout-wide, .layout-split-custom) { display: block; }
 .app-layout > .content > form:not(.card) { display: block; }
-.layout-wide .set-section, .layout-wide .set-page { max-width: var(--w-form); }
 @media (min-width: 1200px) {
   .app-layout > .content:is(.layout-form, .layout-wide, .layout-split-custom) { padding-left: 32px; padding-right: 32px; }
   .app-layout > .content > .card, .app-layout > .content > form:not(.card) > .card { display: block; }
@@ -57,6 +56,9 @@
 .set-help { margin: 4px 0 0; color: var(--text-secondary); }
 .set-ctl { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
 .set-row.stacked .set-ctl { justify-content: flex-start; flex-wrap: wrap; }
+/* what fills a row (a toolbar, a list) may shrink to the row: without it a toolbar that does not wrap under a finger
+   widens the whole page on a phone */
+.set-ctl > * { min-width: 0; max-width: 100%; }
 .set-ctl > input[type=number] { width: 112px; margin: 0; text-align: right; }
 .set-ctl > input[type=text], .set-ctl > select, .set-ctl > .fs, .set-ctl > textarea { flex: 1; min-width: 0; margin: 0; }
 .set-row.stacked .set-ctl > :is(input[type=text], select, textarea, .fs, .embed-editor, div) { flex-basis: 100%; }
@@ -92,7 +94,7 @@ form.is-saving { opacity: 0.7; transition: opacity .15s ease; }
 
 
 /* ---------- tables of things: a toolbar above (search on the left, «Добавить» on the right), one-line rows ---------- */
-.table-toolbar { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
+.table-toolbar { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
 .table-toolbar .tt-search { flex: 0 1 320px; margin: 0; }
 .table-toolbar .tt-add { margin-left: auto; }
 .data-table td, .data-table th { vertical-align: middle; height: 48px; }
@@ -149,7 +151,7 @@ input[type=search]:focus { outline: none; border-color: var(--ember); box-shadow
 .pv-toggle:hover { border-color: var(--ember); }
 .pv-toggle:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
 .pv-toggle .pv-eye { color: var(--fog); flex: none; }
-.pv-title { font-weight: 500; white-space: nowrap; }
+.pv-title { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .pv-badge { color: var(--fog); font-size: var(--fs-12); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .pv-badge.bad { color: var(--danger); }
 .pv-act { margin-left: auto; padding: 4px 10px; border-radius: var(--r-pill); background: var(--ember-tint); color: var(--ember); font-size: var(--fs-13); font-weight: 500; flex: none; }
@@ -171,6 +173,10 @@ input[type=search]:focus { outline: none; border-color: var(--ember); box-shadow
   [data-pv-grid].pv-open > :not(.pv-group) { grid-column: 1; min-width: 0; }
   /* the embed editor has two parts beside the preview: the switch and the fields — explicit rows, so 1 / -1 spans both */
   .embed-editor.pv-open { grid-template-rows: auto 1fr; }
+  /* a side drawer is narrow whatever the screen: there the preview opens above the fields, as on a small screen */
+  .drawer [data-pv-grid].pv-open { display: block; }
+  .drawer [data-pv-grid].pv-open > .pv-group { position: static; max-height: none; margin: 0 0 var(--sp-2); display: block; }
+  .drawer [data-pv-grid].pv-open > .pv-group > .pv-body { max-height: 46vh; overflow-y: auto; overscroll-behavior: contain; }
   .app-layout > .content .card.wide-card { max-width: var(--w-table); }
   .app-layout > .content.layout-form.has-wide-card { max-width: calc(var(--w-table) + 64px); }
 }
@@ -244,6 +250,8 @@ input[type=search]:focus { outline: none; border-color: var(--ember); box-shadow
   .app-layout .content .card .fld-inline:not(.me-group .fld) > :is(.hint, small, p) { grid-column: 1; margin: 4px 0 0; }
   .app-layout .content .card > h2 + .fld, .app-layout .content .card > h2 + .fld-pair > .fld:first-child,
   .app-layout .content .card > .card-lead + .fld, .app-layout .content .card > p + .fld { border-top: 0; }
+  /* a filter bar (field + «Показать») is one line, not a list of settings: no divider rows in it */
+  .app-layout .content .card :is(.econ-filters, .table-toolbar) .fld:not(.me-group .fld) { padding: 0; border-top: 0; }
 }
 
 /* ---------- small parts of the fields ---------- */
@@ -358,8 +366,8 @@ input[type=search]:focus { outline: none; border-color: var(--ember); box-shadow
 /* ---------- CollectionView (js/collection-mode.js, partials/cv-head.ejs): a list in «Превью (компактно)» or
    «Редактирование». The preview hides every control; editing shows them with the tools of each record. ---------- */
 .cv-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 var(--sp-2); }
-.cv-seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: var(--r-control); background: var(--panel-raised); border: 1px solid var(--hairline); }
-.cv-seg-btn { min-height: 32px; padding: 0 12px; border: 0; border-radius: var(--r-control); background: transparent; color: var(--fog); font: inherit; font-size: var(--fs-13); cursor: pointer; white-space: nowrap; }
+.cv-seg { display: inline-flex; max-width: 100%; padding: 3px; gap: 2px; border-radius: var(--r-control); background: var(--panel-raised); border: 1px solid var(--hairline); }
+.cv-seg-btn { min-width: 0; overflow: hidden; text-overflow: ellipsis; min-height: 32px; padding: 0 12px; border: 0; border-radius: var(--r-control); background: transparent; color: var(--fog); font: inherit; font-size: var(--fs-13); cursor: pointer; white-space: nowrap; }
 .cv-seg-btn[aria-pressed="true"] { background: var(--ember-tint); color: var(--paper); box-shadow: inset 0 -2px 0 var(--ember); }
 .cv-seg-btn:focus-visible { outline: 2px solid var(--ember); outline-offset: 1px; }
 .cv-count { color: var(--fog); font-size: var(--fs-13); white-space: nowrap; }
