@@ -5,6 +5,7 @@ const path = require('path');
 const { EmbedBuilder } = require('discord.js');
 const logger = require('../utils/logger');
 const { fmtDate } = require('../../shared/time');
+const { codename } = require('../../shared/codenames');
 
 const FILE = path.join(__dirname, '..', '..', 'changelog.json');
 let cached = null;
@@ -26,11 +27,20 @@ function releases() {
 
 const latest = () => releases()[0] || null;
 
-/** A release with its lists in this language (an entry may carry "en": { botChanges, panelChanges }). */
+/** The release's code name in this language: { key, name, about } (name is the Russian one, none in English), or null. */
+function codenameOf(r, lang = 'ru') {
+  const c = codename(r?.codename);
+  if (!c) return null;
+  return lang === 'en' ? { key: c.key, name: '', about: c.aboutEn } : { key: c.key, name: c.ru, about: c.about };
+}
+
+/** A release with its lists in this language (an entry may carry "en": { botChanges, panelChanges }) and its code name (cn). */
 function inLang(r, lang) {
-  if (lang !== 'en' || !r?.en) return r;
+  if (!r) return r;
+  const cn = codenameOf(r, lang);
+  if (lang !== 'en' || !r.en) return { ...r, cn };
   const pick = (k) => (Array.isArray(r.en[k]) ? r.en[k] : r[k]);
-  return { ...r, botChanges: pick('botChanges'), panelChanges: pick('panelChanges') };
+  return { ...r, cn, botChanges: pick('botChanges'), panelChanges: pick('panelChanges') };
 }
 
 /** Releases newer than the one with `lastId` (all of them if it is unknown), at most `max`, newest first. */
@@ -49,7 +59,10 @@ function releaseEmbed(r, { panelUrl, lang = 'ru' } = {}) {
   const e = new EmbedBuilder().setColor(0x9a93ff).setTitle(`Dark обновлён: бот v${r.bot} · панель v${r.panel}`);
   if (r.botChanges.length) e.addFields({ name: 'Бот', value: bullets(r.botChanges) });
   if (r.panelChanges.length) e.addFields({ name: 'Веб-панель', value: bullets(r.panelChanges) });
-  if (!r.botChanges.length && !r.panelChanges.length) e.setDescription('Мелкие исправления.');
+  const lines = [];
+  if (r.cn) lines.push(`**${r.cn.key}**${r.cn.name ? ` · ${r.cn.name}` : ''} — ${r.cn.about}`);
+  if (!r.botChanges.length && !r.panelChanges.length) lines.push('Мелкие исправления.');
+  if (lines.length) e.setDescription(lines.join('\n'));
   if (panelUrl) e.setURL(panelUrl);
   if (r.date) e.setFooter({ text: dateRu(r.date, lang) });
   return e;
@@ -88,4 +101,4 @@ async function announceUpdates(client) {
 /** For tests. */
 function resetUpdates() { cached = null; }
 
-module.exports = { releases, latest, newerThan, releaseEmbed, announceUpdates, resetUpdates, inLang };
+module.exports = { releases, latest, newerThan, releaseEmbed, announceUpdates, resetUpdates, inLang, codenameOf };

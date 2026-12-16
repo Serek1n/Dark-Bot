@@ -126,6 +126,9 @@ tbody tr:hover { background: var(--soft); }
 .release-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .release-head .rv { font-size: var(--fs-13); color: var(--fog); }
 .release-head .rv b { color: var(--paper); font-family: var(--font-num); font-weight: 600; }
+.release-head .rcode { font-size: var(--fs-13); color: var(--fog); padding: 1px 8px; border: 1px solid var(--hairline); border-radius: var(--r-pill); }
+.release-head .rcode b { color: var(--ember); font-weight: 600; }
+.release .rcode-about { margin: 4px 0 0; font-size: var(--fs-13); color: var(--fog-dim); }
 .release-head .rdate { margin-left: auto; font-size: var(--fs-13); color: var(--fog); }
 .release-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 4px 24px; margin-top: 8px; }
 .release-body h3 { margin: 6px 0 4px; font-size: var(--fs-12); font-weight: 600; color: var(--ember); }

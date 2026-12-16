@@ -49,6 +49,25 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     assert.strictEqual(updates.releaseEmbed({ bot: '1', panel: '1', botChanges: [], panelChanges: [] }).toJSON().description, 'Мелкие исправления.');
   });
 
+  await test('code names: from the catalog, required from 4.0.0 on, shown in the message and on the page', async () => {
+    const { CODENAMES, codename, codenameLabel } = require('../shared/codenames');
+    assert.strictEqual(new Set(CODENAMES.map((c) => c.key)).size, CODENAMES.length, 'unique keys');
+    for (const c of CODENAMES) assert(/^[A-Z][a-z]+$/.test(c.key) && /[а-яё]/i.test(c.ru) && c.about && c.aboutEn && !/[а-яё]/i.test(c.aboutEn), 'complete: ' + c.key);
+    for (const r of updates.releases()) {
+      if (r.codename !== undefined) assert(codename(r.codename), 'known code name: ' + r.id);
+      if (Number(r.bot.split('.')[0]) >= 4) assert(r.codename, 'a release from 4.0.0 on has a code name: ' + r.id);
+    }
+    assert.strictEqual(codenameLabel('Monolith'), 'Monolith (Монолит)');
+    assert.strictEqual(codenameLabel('Monolith', 'en'), 'Monolith');
+    assert.strictEqual(codenameLabel('Nope'), '');
+    const rel = { bot: '9.9.9', panel: '8.8.8', codename: 'Monolith', botChanges: ['a'], panelChanges: [] };
+    assert.strictEqual(updates.releaseEmbed(rel).toJSON().description, '**Monolith** · Монолит — основы безопасности и стабильности');
+    assert.strictEqual(updates.releaseEmbed(rel, { lang: 'en' }).toJSON().description, '**Monolith** — foundations of security and stability');
+    assert.strictEqual(updates.releaseEmbed({ ...rel, botChanges: [] }).toJSON().description.split('\n')[1], 'Мелкие исправления.');
+    assert.strictEqual(updates.releaseEmbed({ ...rel, codename: 'Nope' }).toJSON().description, undefined, 'an unknown name is not shown');
+    assert.strictEqual(updates.inLang(rel, 'ru').cn.name, 'Монолит');
+  });
+
   await test('after a restart the bot posts once per release, only where a channel is set', async () => {
     const top = updates.latest();
     await db.GuildSettings.create({ guildId: G, updatesChannelId: CH, updatesLastPosted: updates.releases()[1]?.id || null });

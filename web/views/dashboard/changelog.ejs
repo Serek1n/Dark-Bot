@@ -42,9 +42,11 @@
               <div class="release-head">
                 <span class="rv">Бот <b>v<%= r.bot %></b></span>
                 <span class="rv">Панель <b>v<%= r.panel %></b></span>
+                <% if (r.cn) { %><span class="rcode" title="<%= r.cn.about %>"><b><%= r.cn.key %></b><% if (r.cn.name) { %> · <%= r.cn.name %><% } %></span><% } %>
                 <% if (i === 0) { %><span class="badge badge-unban">сейчас</span><% } %>
                 <span class="rdate"><%= r.date ? fmtDate(r.date, 'date') : '' %></span>
               </div>
+              <% if (r.cn) { %><p class="rcode-about"><%= r.cn.about %></p><% } %>
               <div class="release-body">
                 <% if (r.botChanges.length) { %><div><h3>Бот</h3><ul><% r.botChanges.forEach(x => { %><li><%= x %></li><% }) %></ul></div><% } %>
                 <% if (r.panelChanges.length) { %><div><h3>Веб-панель</h3><ul><% r.panelChanges.forEach(x => { %><li><%= x %></li><% }) %></ul></div><% } %>

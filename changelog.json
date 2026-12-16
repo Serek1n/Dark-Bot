@@ -1,7 +1,28 @@
 [
  {
+  "bot": "4.1.0",
+  "panel": "4.1.0",
+  "codename": "Syzygy",
+  "date": "2026-12-16",
+  "botChanges": [
+   "У каждого выпуска есть кодовое название, оно видно в заметке об обновлении."
+  ],
+  "panelChanges": [
+   "На странице «Обновления» у выпуска видно кодовое название и что оно значит."
+  ],
+  "en": {
+   "botChanges": [
+    "Each release has a code name, shown in the update note."
+   ],
+   "panelChanges": [
+    "The Updates page shows each release's code name and what it means."
+   ]
+  }
+ },
+ {
   "bot": "4.0.0",
   "panel": "4.0.0",
+  "codename": "Monolith",
   "date": "2026-12-15",
   "botChanges": [
    "Фильтр мата ловит слова с повтором букв, особыми шрифтами и знаками вместо букв.",
