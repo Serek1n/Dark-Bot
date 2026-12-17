@@ -128,6 +128,7 @@ const RULES = [
   // messages and webhooks
   R(READ, /^\/webhooks$/, ['messages.send', 'webhooks.manage']),
   R(WRITE, /^\/webhooks(\/|$)/, 'webhooks.manage'),
+  R(ANY, /^\/webhooks-inbound(\/|$)/, 'webhooks.manage'),
   R(ANY, /^\/messages(\/|$)/, 'messages.send'),
   // events of the community
   R(ANY, /^\/giveaways(\/|$)/, 'giveaways.manage'),

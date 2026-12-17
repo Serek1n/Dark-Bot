@@ -1,0 +1,47 @@
+<%# The fields of an incoming webhook (web/views/dashboard/webhooks-inbound.ejs): name, channel, the message map, the filter,
+    the forum bridge and the signature. Locals: v, opts, fieldsText, tagsText, idp (id prefix), edit. %>
+<div class="panel-grid-2">
+  <div class="fld"><label for="<%= idp %>Name">Название</label><input id="<%= idp %>Name" type="text" name="name" maxlength="60" required value="<%= v.name %>" placeholder="GitHub проекта" /></div>
+  <div class="fld"><label for="<%= idp %>Ch">Канал</label><select id="<%= idp %>Ch" name="channelId" required><%- opts(v.channelId) %></select></div>
+</div>
+<% if (edit) { %><input type="hidden" name="enabled" value="" /><div class="set-row"><div class="set-text"><label for="<%= idp %>On">Принимать запросы</label></div><div class="set-ctl"><input type="checkbox" class="switch" id="<%= idp %>On" name="enabled" value="on"<%= v.enabled ? ' checked' : '' %> /></div></div><% } %>
+<h3>Сообщение</h3>
+<div class="fld"><label for="<%= idp %>Title">Заголовок</label><input id="<%= idp %>Title" type="text" name="title" maxlength="300" value="<%= v.t.title || '' %>" /></div>
+<div class="fld"><label for="<%= idp %>Desc">Текст</label><textarea id="<%= idp %>Desc" name="description" rows="3" maxlength="3500"><%= v.t.description || '' %></textarea></div>
+<div class="panel-grid-2">
+  <div class="fld"><label for="<%= idp %>Url">Ссылка заголовка</label><input id="<%= idp %>Url" type="text" name="url" maxlength="500" value="<%= v.t.url || '' %>" /></div>
+  <div class="fld"><label for="<%= idp %>Color">Цвет полосы</label><input id="<%= idp %>Color" type="text" name="color" maxlength="7" value="<%= v.t.color || '' %>" placeholder="#9a93ff" /></div>
+</div>
+<div class="fld"><label for="<%= idp %>Fields">Поля, по одному в строке: «Название = {{amount}}»</label><textarea id="<%= idp %>Fields" name="fields" rows="3"><%= fieldsText(v.t) %></textarea></div>
+<div class="panel-grid-2">
+  <div class="fld"><label for="<%= idp %>Foot">Подпись внизу</label><input id="<%= idp %>Foot" type="text" name="footer" maxlength="200" value="<%= v.t.footer || '' %>" /></div>
+  <div class="fld"><label for="<%= idp %>Content">Текст над рамкой</label><input id="<%= idp %>Content" type="text" name="content" maxlength="1500" value="<%= v.t.content || '' %>" /></div>
+</div>
+<div class="panel-grid-2">
+  <div class="fld"><label for="<%= idp %>BL">Кнопка-ссылка: надпись</label><input id="<%= idp %>BL" type="text" name="buttonLabel" maxlength="80" value="<%= v.t.buttonLabel || '' %>" /></div>
+  <div class="fld"><label for="<%= idp %>BU">Кнопка-ссылка: адрес</label><input id="<%= idp %>BU" type="text" name="buttonUrl" maxlength="500" value="<%= v.t.buttonUrl || '' %>" /></div>
+</div>
+<h3>Фильтр</h3>
+<div class="panel-grid-2">
+  <div class="fld"><label for="<%= idp %>FP">Поле</label><input id="<%= idp %>FP" type="text" name="filterPath" maxlength="120" value="<%= v.f.path || '' %>" placeholder="action или header.x-github-event" /></div>
+  <div class="fld"><label for="<%= idp %>FV">Пропускать значения (через запятую)</label><input id="<%= idp %>FV" type="text" name="filterValues" maxlength="600" value="<%= (v.f.values || []).join(', ') %>" placeholder="opened, closed" /></div>
+</div>
+<p class="hint">Пустое поле — пропускать всё.</p>
+<h3>Посты форума</h3>
+<p class="hint mt-0">Только для канала-форума. Укажите поле с номером задачи или заказа — у каждого будет свой пост, обновления пойдут в него. Без поля каждый запрос создаёт новый пост.</p>
+<div class="panel-grid-2">
+  <div class="fld"><label for="<%= idp %>Key">Поле с номером</label><input id="<%= idp %>Key" type="text" name="keyPath" maxlength="120" value="<%= v.b.keyPath || '' %>" placeholder="issue.number" /></div>
+  <div class="fld"><label for="<%= idp %>State">Поле состояния</label><input id="<%= idp %>State" type="text" name="statePath" maxlength="120" value="<%= v.b.statePath || '' %>" placeholder="issue.state" /></div>
+</div>
+<div class="panel-grid-2">
+  <div class="fld"><label for="<%= idp %>Tags">Теги по состоянию: «значение = тег форума»</label><textarea id="<%= idp %>Tags" name="tags" rows="2"><%= tagsText(v.b) %></textarea></div>
+  <div class="fld"><label for="<%= idp %>Close">Закрывать пост при состояниях (через запятую)</label><input id="<%= idp %>Close" type="text" name="close" maxlength="300" value="<%= (v.b.close || []).join(', ') %>" placeholder="closed" /></div>
+</div>
+<p class="hint">Теги должны уже быть в форуме — бот их не создаёт и меняет только те, что указаны здесь.</p>
+<h3>Подпись запросов</h3>
+<div class="panel-grid-2">
+  <div class="fld"><label for="<%= idp %>Secret">Секрет подписи (HMAC-SHA256)</label><input id="<%= idp %>Secret" type="password" name="secret" maxlength="200" autocomplete="new-password" placeholder="<%= v.hasSecret ? 'задан — впишите новый, чтобы заменить' : 'необязательно' %>" /></div>
+  <div class="fld"><label for="<%= idp %>Hdr">Заголовок с подписью</label><input id="<%= idp %>Hdr" type="text" name="signatureHeader" maxlength="60" value="<%= v.header %>" /></div>
+</div>
+<% if (edit && v.hasSecret) { %><div class="set-row"><div class="set-text"><label for="<%= idp %>Clr">Убрать секрет и не проверять подпись</label></div><div class="set-ctl"><input type="checkbox" class="switch" id="<%= idp %>Clr" name="clearSecret" /></div></div><% } %>
+<p class="hint">С секретом бот принимает только запросы с верной подписью тела — как у GitHub («Secret» в настройках вебхука). Секрет хранится зашифрованным.</p>

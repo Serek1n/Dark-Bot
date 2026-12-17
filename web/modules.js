@@ -124,7 +124,7 @@ const LAYOUT = [
     stats: async (g) => { const { CustomCommand, GuildScript } = db(); return [{ value: await CustomCommand.count(where(g)), label: 'команд' }, { value: await GuildScript.count(where(g)), label: 'скриптов' }]; } },
   // ---- Инструменты и медиа ----
   { key: 'webhooks', group: 'tools', title: 'Сообщения и вебхуки', desc: 'Конструктор сообщений с эмбедами и кнопками, отправка от бота или через вебхук, черновики и расписание',
-    pages: ['webhooks'], keywords: 'эмбед конструктор сообщение рассылка расписание' },
+    pages: ['webhooks', 'webhooks-inbound'], keywords: 'эмбед конструктор сообщение рассылка расписание входящий вебхук github интеграция json' },
   { key: 'alerts', group: 'tools', pages: ['alerts'], keywords: 'youtube twitch reddit стрим видео уведомления',
     stats: async (g) => { const { Alert } = db(); return [{ value: await Alert.count(where(g)), label: 'подписок' }]; } },
   { key: 'events', group: 'tools', pages: ['events'], keywords: 'объявления анонсы',
@@ -187,7 +187,7 @@ const BY_KEY = new Map(MODULES.map((m) => [m.key, m]));
 // Pages that are not a module's: what to show in their header instead.
 const PAGE_TITLES = { overview: 'Главная', features: 'Модули', changelog: 'Обновления' };
 // The tabs of a module with several pages (its header shows them; the search finds each).
-const PAGE_LABELS = { 'leveling-kudos': 'Благодарности', onboarding: 'Тур новичка', 'onboarding-wiki': 'База знаний', groups: 'Сбор и очереди', 'groups-tournaments': 'Турниры', 'groups-meet': 'Встречи и задачи', 'custom-commands': 'Правила', 'custom-code': 'Код', leveling: 'Начисление', 'leveling-rewards': 'Награды и роли', 'channel-boosts': 'Множители', 'leveling-notify': 'Уведомления и топ', leaderboard: 'Лидерборд', 'leveling-data': 'Данные и участники', welcome: 'Сообщения', 'welcome-rejoin': 'Автороль и возврат',
+const PAGE_LABELS = { webhooks: 'Отправка', 'webhooks-inbound': 'Входящие', 'leveling-kudos': 'Благодарности', onboarding: 'Тур новичка', 'onboarding-wiki': 'База знаний', groups: 'Сбор и очереди', 'groups-tournaments': 'Турниры', 'groups-meet': 'Встречи и задачи', 'custom-commands': 'Правила', 'custom-code': 'Код', leveling: 'Начисление', 'leveling-rewards': 'Награды и роли', 'channel-boosts': 'Множители', 'leveling-notify': 'Уведомления и топ', leaderboard: 'Лидерборд', 'leveling-data': 'Данные и участники', welcome: 'Сообщения', 'welcome-rejoin': 'Автороль и возврат',
   moderation: 'Обзор', 'moderation-punishments': 'Наказания', 'moderation-warnings': 'Предупреждения', 'moderation-auto': 'Автонаказания', 'moderation-verdicts': 'Вердикты',
   'moderation-reports': 'Жалобы', tickets: 'Тикеты', 'tickets-list': 'Обращения', 'moderation-log': 'Журнал', 'moderation-settings': 'Настройки',
   'temp-voice': 'Обзор', 'temp-voice-rooms': 'Создание комнат', 'temp-voice-panel': 'Панель управления', 'temp-voice-access': 'Права доступа',

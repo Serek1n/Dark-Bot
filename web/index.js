@@ -64,7 +64,8 @@ app.use('/app-emoji', express.static(path.join(__dirname, '..', 'bot', 'assets',
 app.use(/^\/dashboard\/\d+\/settings\/import$/, express.urlencoded({ extended: true, limit: '2mb' }));
 // the forms with the card constructor's layouts (one JSON field, up to four cards of 60 elements) are larger
 app.use(/^\/(designs\/(new|draft\/\w+\.png|layout\/\w+\.png)|dashboard\/\d+\/appearance-cards(\/\w+\.png)?)$/, express.urlencoded({ extended: true, limit: '600kb' }));
-app.use(express.urlencoded({ extended: true, limit: '100kb' }));
+const formBody = express.urlencoded({ extended: true, limit: '100kb' });
+app.use((req, res, next) => (req.path.startsWith('/hooks/in/') ? next() : formBody(req, res, next))); // incoming webhooks read the raw body
 
 // Basic hardening headers. The panel loads only its own assets plus Discord's CDN for avatars.
 const httpsSite = (process.env.WEB_BASE_URL || '').startsWith('https://');
@@ -110,6 +111,13 @@ app.post('/pay/platega/callback', express.json({ limit: '32kb' }), async (req, r
     require('../bot/utils/logger').error('Platega callback failed:', err);
     res.status(500).json({ ok: false }); // Platega retries
   }
+});
+// Incoming webhooks of servers (bot/modules/inboundHooks.js): an outside service, not a browser — before the CSRF guard,
+// no session; it proves itself with the secret address (and, when set, an HMAC signature of the raw body).
+app.post('/hooks/in/:slug/:token', express.raw({ type: () => true, limit: '64kb' }), async (req, res) => {
+  const headers = Object.fromEntries(Object.entries(req.headers).map(([k, v]) => [k.toLowerCase(), Array.isArray(v) ? v[0] : v]));
+  const r = await require('../bot/modules/inboundHooks').receive({ slug: req.params.slug, token: req.params.token, headers, raw: Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0), client: require('./botBridge').getClient() });
+  res.set('Cache-Control', 'no-store').status(r.code).json(r.body);
 });
 app.use(require('./middleware/fetchProtocol').fetchProtocol); // a form sent in the background gets JSON: { ok, error, fieldErrors }
 app.use(csrfGuard);

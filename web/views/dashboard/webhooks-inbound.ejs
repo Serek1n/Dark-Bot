@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: guild.name + ' — Входящие вебхуки' }) %></head>
+<body>
+  <div class="app-layout with-nav">
+    <%- include('../partials/sidebar') %>
+    <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
+      <div class="page-header">
+        <%- include('../partials/module-head') %>
+        <h1>Входящие вебхуки</h1>
+        <p class="page-intro">Секретный адрес, на который другой сервис (GitHub, магазин, игровой сервер, форма на сайте) отправляет JSON. Бот превращает его в сообщение по вашей карте полей и пишет в канал. В форуме бот ведёт один пост на каждую задачу или заказ и дописывает в него обновления.</p>
+      </div>
+      <% const g = '/dashboard/' + guild.id;
+         const chName = (id) => { const c = channels.find((x) => x.id === id); return c ? '#' + c.name : 'канал удалён'; };
+         const isForum = (id) => { const c = channels.find((x) => x.id === id); return c && (c.type === 15 || c.type === 16); };
+         const STATUS = { ok: 'доставлено', filtered: 'отсеяно фильтром', bad_signature: 'неверная подпись', bad_json: 'не JSON', disabled: 'выключен', bot_offline: 'бот не в сети', no_channel: 'канал не найден', send_failed: 'Discord не принял сообщение', empty: 'по карте вышло пустое сообщение' };
+         const fieldsText = (t) => (t.fields || []).map((f) => f.name + ' = ' + f.value).join('\n');
+         const tagsText = (b) => Object.entries(b.tags || {}).map(([k, v]) => k + ' = ' + v).join('\n');
+         const opts = (sel) => channels.map((c) => '<option value="' + c.id + '"' + (c.id === sel ? ' selected' : '') + '>' + (c.type === 15 || c.type === 16 ? 'Форум: ' : '#') + c.name.replace(/[<>&"]/g, '') + '</option>').join(''); %>
+      <% if (error) { %><%- include('../partials/flash', { head: 'Не сохранено:', text: error, error: true, param: 'error' }) %><% } %>
+
+      <% if (fresh) { %>
+      <div class="card set-section" role="status">
+        <h2>Адрес вебхука</h2>
+        <p class="hint mt-0">Скопируйте его сейчас и вставьте в настройках сервиса: целиком он больше не покажется — бот хранит только его отпечаток. Потеряли — нажмите «Новая ссылка».</p>
+        <div class="fld"><input type="text" readonly value="<%= fresh.url %>" aria-label="Адрес вебхука" /></div>
+        <div class="btn-row"><button type="button" class="btn btn-secondary" data-copy="<%= fresh.url %>">Скопировать</button></div>
+        <p class="hint">Метод POST, тело — JSON (Content-Type: application/json), до 64 КБ, не больше <%= perMinute %> запросов в минуту.</p>
+      </div>
+      <% } %>
+
+      <% hooks.forEach((h) => { const t = h.t; const f = h.f; const b = h.b; const pv = preview && preview.id === h.id ? preview : null; %>
+      <div class="card set-section" id="hook-<%= h.id %>">
+        <h2><%= h.name %> <span class="muted">· <%= chName(h.channelId) %><%= h.enabled ? '' : ' · выключен' %></span></h2>
+        <p class="hint mt-0">Получено: <%= h.received %> · доставлено: <%= h.delivered %><% if (h.lastAt) { %> · последний запрос <%= fmtDate(h.lastAt, 'short') %>: <%= STATUS[h.lastStatus] || h.lastStatus %><% } %><%= h.hasSecret ? ' · подпись проверяется' : '' %></p>
+        <details>
+          <summary>Карта полей и настройки</summary>
+          <form method="post" action="<%= g %>/webhooks-inbound/<%= h.id %>" class="form-stack" data-no-guard>
+            <%- include('../partials/inbound-fields', { v: { name: h.name, channelId: h.channelId, enabled: h.enabled, t, f, b, header: h.signatureHeader, hasSecret: h.hasSecret }, opts, fieldsText, tagsText, idp: 'h' + h.id, edit: true }) %>
+            <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+          </form>
+        </details>
+        <details<%= pv ? ' open' : '' %>>
+          <summary>Проверить на примере</summary>
+          <form method="post" action="<%= g %>/webhooks-inbound/<%= h.id %>/preview" class="form-stack" data-no-guard>
+            <div class="fld"><label for="s<%= h.id %>">Пример JSON</label><textarea id="s<%= h.id %>" name="sample" rows="6" placeholder='{"title": "Заказ 15", "text": "Оплачен"}'><%= pv ? pv.sample : '' %></textarea></div>
+            <div class="fld fld-inline"><label for="e<%= h.id %>">Событие GitHub (заголовок X-GitHub-Event), если нужно</label><input id="e<%= h.id %>" type="text" name="event" maxlength="60" value="<%= pv ? pv.event : '' %>" placeholder="issues" /></div>
+            <div class="set-row"><div class="set-text"><label for="snd<%= h.id %>">Отправить пробное сообщение в канал</label></div><div class="set-ctl"><input type="checkbox" class="switch" id="snd<%= h.id %>" name="send" /></div></div>
+            <div class="set-actions"><button class="btn btn-secondary" type="submit">Проверить</button></div>
+          </form>
+          <% if (pv) { %>
+            <div class="tpl-preview" role="status">
+              <% if (pv.error) { %><p class="hint"><%= pv.error %></p>
+              <% } else if (!pv.passes) { %><p class="hint">Фильтр не пропустит этот запрос — сообщения не будет.</p>
+              <% } else if (!pv.embed && !pv.content) { %><p class="hint">По карте вышло пустое сообщение: проверьте пути к полям.</p>
+              <% } else { %>
+                <% if (pv.content) { %><p><%= pv.content %></p><% } %>
+                <% if (pv.embed) { %><blockquote>
+                  <% if (pv.embed.title) { %><b><%= pv.embed.title %></b><% if (pv.embed.url) { %> <span class="muted">(<%= pv.embed.url %>)</span><% } %><br /><% } %>
+                  <% if (pv.embed.description) { %><span class="pre-wrap"><%= pv.embed.description %></span><br /><% } %>
+                  <% pv.embed.fields.forEach((x) => { %><span><b><%= x.name %>:</b> <%= x.value %></span><br /><% }) %>
+                  <% if (pv.embed.footer) { %><span class="muted"><%= pv.embed.footer %></span><% } %>
+                </blockquote><% } %>
+                <% if (pv.button) { %><p class="hint">Кнопка «<%= pv.button.label %>» → <%= pv.button.url %></p><% } %>
+                <% if (pv.key) { %><p class="hint">Пост форума для «<%= pv.key %>»<%= pv.state ? ', состояние «' + pv.state + '»' : '' %>.</p><% } %>
+              <% } %>
+              <% if (pv.sent) { %><p class="hint">Пробное сообщение: <%= STATUS[pv.sent] || pv.sent %>.</p><% } %>
+            </div>
+          <% } %>
+        </details>
+        <div class="btn-row">
+          <form method="post" action="<%= g %>/webhooks-inbound/<%= h.id %>/rotate" data-no-guard data-confirm="Выдать новый адрес? Старый сразу перестанет работать — его нужно будет заменить в настройках сервиса." data-confirm-ok="Новая ссылка"><button class="btn btn-secondary" type="submit">Новая ссылка</button></form>
+          <form method="post" action="<%= g %>/webhooks-inbound/<%= h.id %>/delete" data-no-guard data-confirm="Удалить вебхук «<%= h.name %>»? Его адрес перестанет работать." data-confirm-ok="Удалить"><button class="btn btn-danger" type="submit">Удалить</button></form>
+        </div>
+      </div>
+      <% }) %>
+
+      <% if (hooks.length < max) { %>
+      <form method="post" action="<%= g %>/webhooks-inbound" class="form-stack card set-section" data-no-guard>
+        <h2>Новый входящий вебхук</h2>
+        <p class="hint mt-0">Можно <%= max %> на сервер<%= ownerSp ? ' (Support Pack владельца)' : ' — с Support Pack владельца больше' %>. В тексте пишите путь к полю в двойных фигурных скобках: например <code>{{issue.title}}</code> или <code>{{items.0.name}}</code>. Код не выполняется, упоминания не срабатывают, ссылки — только http и https.</p>
+        <div class="fld">
+          <label for="nPreset">Заготовка</label>
+          <select id="nPreset" name="preset">
+            <% Object.entries(presets).forEach(([k, p]) => { %><option value="<%= k %>"><%= p.title %></option><% }) %>
+          </select>
+          <p class="hint">Заготовка заполнит карту полей; потом её можно поправить. Для GitHub выберите в настройках вебхука тип содержимого application/json.</p>
+        </div>
+        <%- include('../partials/inbound-fields', { v: { name: '', channelId: '', enabled: true, t: presets.custom.template, f: {}, b: {}, header: 'x-hub-signature-256', hasSecret: false }, opts, fieldsText, tagsText, idp: 'n', edit: false }) %>
+        <div class="set-actions"><button class="btn" type="submit">Создать</button></div>
+      </form>
+      <% } else { %>
+        <%- include('../partials/empty-state', { text: 'Достигнут предел входящих вебхуков на сервере.', compact: true }) %>
+      <% } %>
+    </main>
+  </div>
+</body>
+</html>

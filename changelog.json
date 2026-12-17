@@ -1,5 +1,39 @@
 [
  {
+  "bot": "4.19.0",
+  "panel": "4.19.0",
+  "codename": "Syzygy",
+  "date": "2026-12-17",
+  "botChanges": [
+   "Входящие вебхуки: сервисы вроде GitHub пишут в канал по вашему шаблону.",
+   "В форум каждая задача идёт своим постом, обновления — ответами в него.",
+   "Метки поста меняются по состоянию задачи, закрытая задача архивирует пост.",
+   "Подпись запроса проверяется по секрету, лишние события отсекает фильтр.",
+   "Упоминания из чужих данных не срабатывают, ссылки — только http и https."
+  ],
+  "panelChanges": [
+   "«Вебхуки» → «Входящие»: адрес, шаблон, фильтр, форум и метки состояний.",
+   "Готовые шаблоны для задач, запросов на слияние и коммитов GitHub.",
+   "Проверка шаблона на примере данных, по желанию — с отправкой в канал.",
+   "Смена ключа ссылки, счётчики и итог последнего запроса."
+  ],
+  "en": {
+   "botChanges": [
+    "Incoming webhooks: services like GitHub post into a channel with your template.",
+    "In a forum each item gets its own post, updates go in as replies.",
+    "Post tags follow the item state, a closed item archives the post.",
+    "The request signature is checked with a secret, a filter drops extra events.",
+    "Mentions from outside data do not ping, links are http and https only."
+   ],
+   "panelChanges": [
+    "“Webhooks” → “Incoming”: the address, template, filter, forum and state tags.",
+    "Ready templates for GitHub issues, pull requests and commits.",
+    "Template check on sample data, optionally with sending to the channel.",
+    "Changing the link key, counters and the result of the last request."
+   ]
+  }
+ },
+ {
   "bot": "4.18.0",
   "panel": "4.18.0",
   "codename": "Lagrange",

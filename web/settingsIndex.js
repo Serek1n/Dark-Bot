@@ -26,7 +26,8 @@ function pageEntries(file, own) {
   };
   for (const m of src.matchAll(/<h2[^>]*>([\s\S]*?)(?:<span class="sub"|<\/h2>)/g)) add(m[1], 'card');
   for (const m of src.matchAll(/<span class="rule-text">\s*<b>([\s\S]*?)<\/b>/g)) add(m[1], 'switch');
-  for (const m of src.matchAll(/<label(?![^>]*class="(?:rule|msg-radio|msg-check|checkbox-row)")[^>]*>([\s\S]*?)<\/label>/g)) {
+  // template code inside the opening tag (for="x<%= id %>") has its own '>', so it is skipped as a whole
+  for (const m of src.matchAll(/<label(?![^>]*class="(?:rule|msg-radio|msg-check|checkbox-row)")(?:<%[\s\S]*?%>|[^>])*>([\s\S]*?)<\/label>/g)) {
     const text = m[1].split(/<(?:input|select|textarea|span class="muted")/)[0];
     add(text, 'field');
   }

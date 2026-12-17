@@ -23,7 +23,7 @@ const FIELDS = {
   CustomCommand: ['createdBy'], GuildScript: ['updatedBy'], Achievement: ['createdBy'], SavedMessage: ['createdBy'], ScheduledMessage: ['createdBy'],
   UserPref: ['userId'], ImageModEvent: ['userId', 'decidedBy'], ImageModExample: ['addedBy'], ImageModVote: ['userId'], SpTag: ['createdBy', 'decidedBy'], SpTagVote: ['userId'], SpTagLink: ['addedBy'], AutomationRun: ['userId'], AutomationJob: ['userId'],
   Design: ['authorId'], DesignPurchase: ['userId'], DesignMedia: ['ownerId'],
-  Verdict: ['targetId', 'createdBy'], VerdictVote: ['moderatorId'], Kudos: ['fromId', 'toId'], Auction: ['createdBy', 'leaderId', 'winnerId']
+  Verdict: ['targetId', 'createdBy'], VerdictVote: ['moderatorId'], Kudos: ['fromId', 'toId'], Auction: ['createdBy', 'leaderId', 'winnerId'], InboundHook: ['createdBy']
 };
 // Deleted on request: rows where the field is his id.
 const ERASE = {
