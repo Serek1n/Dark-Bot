@@ -378,6 +378,9 @@ html.lb-lock { overflow: hidden; }
 .me-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 2px; }
 .me-list li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--hairline-soft); font-size: var(--fs-14); }
 .me-list li:last-child { border-bottom: 0; }
+.me-list li { align-items: center; flex-wrap: wrap; }
+.me-list .btn-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.me-list .btn-row form { margin: 0; }
 .me-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
 .me-row input[type=text] { width: 100%; height: auto; min-height: 0; margin: 0; }
 .me-state { color: var(--fog); font-size: var(--fs-14); text-align: left; }

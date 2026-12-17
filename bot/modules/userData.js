@@ -24,14 +24,14 @@ const FIELDS = {
   UserPref: ['userId'], ImageModEvent: ['userId', 'decidedBy'], ImageModExample: ['addedBy'], ImageModVote: ['userId'], SpTag: ['createdBy', 'decidedBy'], SpTagVote: ['userId'], SpTagLink: ['addedBy'], AutomationRun: ['userId'], AutomationJob: ['userId'],
   Design: ['authorId'], DesignPurchase: ['userId'], DesignMedia: ['ownerId'],
   Verdict: ['targetId', 'createdBy'], VerdictVote: ['moderatorId'], Kudos: ['fromId', 'toId'], Auction: ['createdBy', 'leaderId', 'winnerId'], InboundHook: ['createdBy'],
-  Bounty: ['authorId', 'workerId'], ServerCluster: ['ownerId'], ClusterNode: ['addedBy'], ApiKey: ['createdBy'], OutboundHook: ['createdBy']
+  Bounty: ['authorId', 'workerId'], ServerCluster: ['ownerId'], ClusterNode: ['addedBy'], ApiKey: ['createdBy'], OutboundHook: ['createdBy'], LinkedAccount: ['userId']
 };
 // Deleted on request: rows where the field is his id.
 const ERASE = {
   MemberProfile: 'userId', MemberAchievement: 'userId', MemberSnapshot: 'userId', EconomyTx: 'userId', EconomyEarn: 'userId', EconomyBadge: 'userId',
   EconomyGoalContrib: 'userId', Purchase: 'userId', GiveawayEntry: 'userId', Reminder: 'userId', VoiceRoomPref: 'userId',
   CommunityVote: 'userId', CommunityFavorite: 'userId', CommunityJoin: 'userId', CommunityReviewReport: 'userId', CommunityReport: 'userId',
-  DarkDaily: 'userId', DarkCoinPending: 'userId', UserEmail: 'userId', ImageModEvent: 'userId', ImageModVote: 'userId', SpTagVote: 'userId', AutomationRun: 'userId', AutomationJob: 'userId'
+  DarkDaily: 'userId', DarkCoinPending: 'userId', UserEmail: 'userId', ImageModEvent: 'userId', ImageModVote: 'userId', SpTagVote: 'userId', AutomationRun: 'userId', AutomationJob: 'userId', LinkedAccount: 'userId'
 };
 // Kept, and why — shown on the page before deleting.
 const KEPT = [

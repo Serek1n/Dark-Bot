@@ -23,7 +23,10 @@ module.exports = (sequelize) => {
       received: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
       delivered: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
       lastAt: { type: DataTypes.DATE, allowNull: true },
-      lastStatus: { type: DataTypes.STRING(24), allowNull: true }
+      lastStatus: { type: DataTypes.STRING(24), allowNull: true },
+      // forum replies go back to GitHub as issue comments: «owner/repo» and a token that may write comments (encrypted)
+      replyRepo: { type: DataTypes.STRING(140), allowNull: true },
+      replyToken: { type: DataTypes.TEXT, allowNull: true }
     },
     { sequelize, modelName: 'InboundHook', tableName: 'inbound_hooks', indexes: [{ fields: ['guildId'] }] }
   );

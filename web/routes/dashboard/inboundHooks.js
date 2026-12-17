@@ -48,7 +48,7 @@ router.post(`/:guildId/${PAGE}`, limit, ensureGuildAccess, needRights, async (re
     const values = hooks().fromForm(body);
     if (!channels.some((c) => c.id === values.channelId && TYPES.includes(c.type))) throw new Error('Этот канал не подходит: нужен текстовый канал, новости или форум.');
     const guild = await getGuild(guildId);
-    const { hook, url } = await hooks().create(guildId, guild?.owner_id, values, { createdBy: req.user?.id || null, secret: String(req.body.secret || '').trim() });
+    const { hook, url } = await hooks().create(guildId, guild?.owner_id, values, { createdBy: req.user?.id || null, secret: String(req.body.secret || '').trim(), replyToken: String(req.body.replyToken || '').trim() });
     if (req.session) req.session.inboundUrl = { id: hook.id, url };
     res.redirect(saved(guildId, PAGE, 'created'));
   } catch (err) {
@@ -66,8 +66,11 @@ router.post(`/:guildId/${PAGE}/:id(\\d+)`, limit, ensureGuildAccess, needRights,
     if (!channels.some((c) => c.id === values.channelId && TYPES.includes(c.type))) throw new Error('Этот канал не подходит: нужен текстовый канал, новости или форум.');
     const secret = String(req.body.secret || '').trim();
     const extra = req.body.clearSecret === 'on' ? { signingSecret: null } : secret ? { signingSecret: require('../../../db/crypto').encrypt(secret.slice(0, 200)) } : {};
+    const replyToken = String(req.body.replyToken || '').trim();
+    if (req.body.clearReply === 'on') { extra.replyToken = null; values.replyRepo = null; } else if (replyToken) extra.replyToken = require('../../../db/crypto').encrypt(replyToken.slice(0, 300));
     if (values.channelId !== hook.channelId) await db().InboundThread.destroy({ where: { hookId: hook.id } }); // posts of the old forum are not followed
     await hook.update({ ...values, ...extra });
+    hooks().forgetReplyThreads();
     res.redirect(saved(guildId, PAGE));
   } catch (err) {
     res.redirect(back(guildId, `error=${encodeURIComponent(err.message)}`));

@@ -1,5 +1,41 @@
 [
  {
+  "bot": "4.23.0",
+  "panel": "4.23.0",
+  "codename": "Syzygy",
+  "date": "2026-12-17",
+  "botChanges": [
+   "Привязка аккаунтов GitHub, Twitch и Steam: вход подтверждает сам сервис.",
+   "Бот хранит только номер и имя аккаунта, без паролей и токенов.",
+   "Сервер может выдавать роль за привязанный аккаунт и снимает её при отвязке.",
+   "Ответы в посте форума задачи GitHub уходят в задачу комментарием.",
+   "Свои же комментарии из Discord бот не возвращает обратно в пост.",
+   "API: найти участника по привязанному аккаунту, если он сам это разрешил."
+  ],
+  "panelChanges": [
+   "«Мои данные» → «Привязанные аккаунты»: привязать, отвязать, видимость серверам.",
+   "«Приветствие» → «Привязанные аккаунты»: роль за GitHub, Twitch или Steam.",
+   "«Входящие» вебхуки: репозиторий и токен для ответов из форума в GitHub.",
+   "Роли с правами управления сервером за привязку не выдаются."
+  ],
+  "en": {
+   "botChanges": [
+    "Link GitHub, Twitch and Steam accounts: the service itself confirms the sign-in.",
+    "The bot keeps only the account number and name, no passwords or tokens.",
+    "A server can give a role for a linked account and takes it on unlinking.",
+    "Replies in a forum post of a GitHub issue go to the issue as comments.",
+    "The bot does not bring its own Discord comments back into the post.",
+    "API: find a member by a linked account, if they allowed it themselves."
+   ],
+   "panelChanges": [
+    "“My data” → “Linked accounts”: link, unlink, visibility to servers.",
+    "“Welcome” → “Linked accounts”: a role for GitHub, Twitch or Steam.",
+    "“Incoming” webhooks: a repository and a token for forum replies to GitHub.",
+    "Roles with server management rights are never given for a link."
+   ]
+  }
+ },
+ {
   "bot": "4.22.0",
   "panel": "4.22.0",
   "codename": "Basalt",

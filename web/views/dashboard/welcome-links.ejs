@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: guild.name + ' — Привязанные аккаунты' }) %></head>
+<body>
+  <div class="app-layout with-nav">
+    <%- include('../partials/sidebar') %>
+    <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
+      <div class="page-header">
+        <%- include('../partials/module-head') %>
+        <h1>Роли за привязанные аккаунты</h1>
+        <p class="page-intro">Участник привязывает свой GitHub, Twitch или Steam на странице «Мои данные» сайта бота — вход подтверждает сам сервис. За привязку бот выдаёт выбранную здесь роль на этом сервере, а при отвязке снимает её.</p>
+      </div>
+      <% if (error) { %><%- include('../partials/flash', { head: 'Не сохранено:', text: error, error: true, param: 'error' }) %><% } %>
+      <form method="post" class="form-stack">
+        <section class="card set-section">
+          <h2>Роли</h2>
+          <% providers.forEach((p) => { const cur = p.roleId ? roles.find((r) => r.id === p.roleId) : null; %>
+          <div class="set-row">
+            <div class="set-text"><label for="role_<%= p.key %>"><%= p.title %></label><p class="set-help"><%= p.ready ? 'Роль тем, кто привязал аккаунт ' + p.title : 'Привязка ' + p.title + ' пока не подключена владельцем бота — роль начнёт выдаваться, когда её подключат' %></p></div>
+            <div class="set-ctl"><select id="role_<%= p.key %>" name="role_<%= p.key %>">
+              <option value="">Не выдавать</option>
+              <% roles.forEach((r) => { %><option value="<%= r.id %>" <%= p.roleId === r.id ? 'selected' : (r.blocked ? 'disabled' : '') %>>@<%= r.name %><%= r.blocked ? ' — ' + r.blocked : '' %></option><% }) %>
+              <% if (p.roleId && !cur) { %><option value="<%= p.roleId %>" selected data-gone="role">Удалённая роль (ID: <%= p.roleId %>)</option><% } %>
+            </select></div>
+            <% if (cur && cur.blocked) { %><div class="gone-note" role="note">⚠️ Эту роль бот выдать не сможет: <%= cur.blocked %>.</div><% } %>
+          </div>
+          <% }) %>
+          <p class="hint">Роль выдаётся сразу после привязки и каждому, кто заходит на сервер с уже привязанным аккаунтом. Роли с правами управления сервером бот не выдаёт.</p>
+          <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+        </section>
+      </form>
+    </main>
+  </div>
+</body>
+</html>

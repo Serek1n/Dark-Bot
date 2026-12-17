@@ -45,3 +45,11 @@
 </div>
 <% if (edit && v.hasSecret) { %><div class="set-row"><div class="set-text"><label for="<%= idp %>Clr">Убрать секрет и не проверять подпись</label></div><div class="set-ctl"><input type="checkbox" class="switch" id="<%= idp %>Clr" name="clearSecret" /></div></div><% } %>
 <p class="hint">С секретом бот принимает только запросы с верной подписью тела — как у GitHub («Secret» в настройках вебхука). Секрет хранится зашифрованным.</p>
+<h3>Ответы в GitHub</h3>
+<p class="hint mt-0">Только для форума с полем номера задачи (пресет «GitHub: задачи»). Ответ участника в посте уйдёт комментарием к задаче. Нужен токен GitHub с правом писать в задачи этого репозитория (fine-grained token: Issues — Read and write). Токен хранится зашифрованным и нигде не показывается.</p>
+<div class="panel-grid-2">
+  <div class="fld"><label for="<%= idp %>Repo">Репозиторий «владелец/название»</label><input id="<%= idp %>Repo" type="text" name="replyRepo" maxlength="140" value="<%= v.replyRepo || '' %>" placeholder="my-org/my-project" /></div>
+  <div class="fld"><label for="<%= idp %>Tok">Токен GitHub</label><input id="<%= idp %>Tok" type="password" name="replyToken" maxlength="300" autocomplete="new-password" placeholder="<%= v.hasReply ? 'задан — впишите новый, чтобы заменить' : 'необязательно' %>" /></div>
+</div>
+<% if (edit && v.hasReply) { %><div class="set-row"><div class="set-text"><label for="<%= idp %>ClrR">Убрать токен и не отправлять ответы</label></div><div class="set-ctl"><input type="checkbox" class="switch" id="<%= idp %>ClrR" name="clearReply" /></div></div><% } %>
+<p class="hint">Комментарии, которые бот сам отправил из Discord, обратно в пост не приходят.</p>

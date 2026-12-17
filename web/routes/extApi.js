@@ -29,6 +29,10 @@ router.get('/members/:userId', wrap(async (req) => {
   keys().need(req.apiKey, 'members.read');
   return { member: await keys().member(req.apiKey.guildId, req.params.userId) };
 }));
+router.get('/links/:provider/:externalId', wrap(async (req) => {
+  keys().need(req.apiKey, 'members.read');
+  return { member: await keys().byLink(client(), req.apiKey.guildId, req.params.provider, req.params.externalId) };
+}));
 router.get('/leaderboard', wrap(async (req) => {
   keys().need(req.apiKey, 'members.read');
   return { leaderboard: await keys().leaderboard(req.apiKey.guildId, { track: String(req.query.track || 'total'), limit: req.query.limit }) };

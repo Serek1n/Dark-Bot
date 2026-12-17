@@ -160,7 +160,7 @@ const RULES = [
   // the deeper statistics and its export: the server's own numbers, for those who run its setup
   R(READ, /^\/server-stats-(depth|staff|export)$/, 'settings.core'),
   // everything else of the server's own setup
-  R(ANY, /^\/(setup|settings|features|modules|language|config|welcome|welcome-rejoin|custom-commands|custom-code|alerts|events|server-stats|server-stats-channels|community|appearance(-levels|-achievements|-community|-fun|-voice|-mod|-cards|-panel|-members)?|replacers|music|fun|reminders)(\/|$)/, 'settings.core')
+  R(ANY, /^\/(setup|settings|features|modules|language|config|welcome|welcome-rejoin|welcome-links|custom-commands|custom-code|alerts|events|server-stats|server-stats-channels|community|appearance(-levels|-achievements|-community|-fun|-voice|-mod|-cards|-panel|-members)?|replacers|music|fun|reminders)(\/|$)/, 'settings.core')
 ];
 
 /** The scopes that open this request (any one is enough), or null when no rule names it (refused unless full). */

@@ -144,6 +144,21 @@ async function member(guildId, userId) {
   return { userId: p.userId, found: true, level: p.level, xp: Number(p.xp), chatLevel: p.chatLevel, voiceLevel: p.voiceLevel, coins: Number(p.balance || 0), crystals: Number(p.crystals || 0), rank };
 }
 
+/**
+ * A member found by an outside account linked on /me (bot/modules/identity.js). Answers only when the person turned
+ * «show to servers» on and is a member of this key's server; otherwise the same «not found», so nothing leaks.
+ */
+async function byLink(client, guildId, provider, externalId) {
+  const id = require('./identity');
+  if (!id.KINDS.includes(String(provider))) throw new ApiError(400, 'provider', `Сервис — один из: ${id.KINDS.join(', ')}.`);
+  const guild = client?.guilds?.cache?.get(guildId);
+  if (!guild) throw new ApiError(503, 'offline', 'Бот сейчас не в сети. Попробуйте позже.');
+  const link = await id.findShared(provider, externalId);
+  const inGuild = link ? await guild.members.fetch(link.userId).catch(() => null) : null;
+  if (!link || !inGuild) throw new ApiError(404, 'not_found', 'Участник с таким аккаунтом не найден или скрыл привязку.');
+  return { ...(await member(guildId, link.userId)), links: await id.sharedOf(link.userId) };
+}
+
 async function leaderboard(guildId, { track = 'total', limit = 10 } = {}) {
   const tr = ['total', 'chat', 'voice'].includes(track) ? track : 'total';
   const n = Math.min(50, Math.max(1, Math.trunc(Number(limit)) || 10));
@@ -198,4 +213,5 @@ async function sweep(now = new Date()) {
   return db().ApiKeyOp.destroy({ where: { createdAt: { [Op.lt]: new Date(now.getTime() - OPS_KEEP_DAYS * 86_400_000) } } });
 }
 
-module.exports = { ApiError, SCOPES, MAX_FREE, MAX_SP, PER_MINUTE, MAX_OP, DAILY_MAX, EXPIRY_DAYS, limitFor, clean, create, update, revoke, authenticate, need, guildInfo, member, leaderboard, movedToday, moveCoins, sweep, scopesOf, _reset: () => { fails.clear(); minute.clear(); } };
+module.exports = {
+  byLink, ApiError, SCOPES, MAX_FREE, MAX_SP, PER_MINUTE, MAX_OP, DAILY_MAX, EXPIRY_DAYS, limitFor, clean, create, update, revoke, authenticate, need, guildInfo, member, leaderboard, movedToday, moveCoins, sweep, scopesOf, _reset: () => { fails.clear(); minute.clear(); } };

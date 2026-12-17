@@ -50,4 +50,25 @@ router.post('/:guildId/welcome-rejoin', ensureGuildAccess, async (req, res) => {
   res.redirect(saved(req.params.guildId, 'welcome-rejoin'));
 });
 
+// ---- Roles for linked accounts (bot/modules/identity.js): a member who linked GitHub, Twitch or Steam on /me gets the role ----
+router.get('/:guildId/welcome-links', ensureGuildAccess, async (req, res) => {
+  const id = require('../../../bot/modules/identity');
+  const [guild, allRoles, guard, now] = await Promise.all([getGuild(req.params.guildId), getGuildRoles(req.params.guildId), roleGuard(req.params.guildId, req.user?.id), id.rolesOf(req.params.guildId)]);
+  res.render('dashboard/welcome-links', {
+    guild, roles: guard.annotate(allRoles), active: 'welcome-links',
+    providers: id.KINDS.map((key) => ({ key, title: id.PROVIDERS[key].title, ready: id.configured(key), roleId: now.find((x) => x.provider === key)?.roleId || '' })),
+    error: req.query.error ? String(req.query.error).slice(0, 300) : null
+  });
+});
+
+router.post('/:guildId/welcome-links', ensureGuildAccess, async (req, res) => {
+  const id = require('../../../bot/modules/identity');
+  const guard = await roleGuard(req.params.guildId, req.user?.id);
+  const wanted = {};
+  for (const k of id.KINDS) wanted[k] = snowflake(req.body[`role_${k}`]);
+  const errors = await id.setRoles(req.params.guildId, wanted, guard.check);
+  if (errors.length) return res.redirect(`/dashboard/${req.params.guildId}/welcome-links?error=${encodeURIComponent(`Эти роли бот выдать не может — ${errors.join('; ')}.`)}`);
+  res.redirect(saved(req.params.guildId, 'welcome-links'));
+});
+
 module.exports = router;

@@ -18,6 +18,7 @@ const PER_MINUTE = 30;
 const MAX_FREE = 5;
 const MAX_SP = 25;
 const KEEP_THREADS_DAYS = 180;
+const REPO = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9_.-]{1,100}$/;
 const FORBIDDEN = new Set(['__proto__', 'prototype', 'constructor']);
 const PRESETS = {
   custom: { title: 'Своя карта', template: { title: '{{title}}', description: '{{text}}', url: '{{url}}' }, filter: {}, bridge: {} },
@@ -133,15 +134,18 @@ function fromForm(body) {
   const filter = String(body.filterPath || '').trim() ? { path: String(body.filterPath).trim().slice(0, 120), values: list(body.filterValues) } : {};
   const bridge = String(body.keyPath || '').trim() ? { keyPath: String(body.keyPath).trim().slice(0, 120), statePath: String(body.statePath || '').trim().slice(0, 120), tags: parseTags(body.tags), close: list(body.close) } : {};
   const header = String(body.signatureHeader || '').trim().toLowerCase();
-  return { name, channelId, template: JSON.stringify(template), filter: JSON.stringify(filter), bridge: JSON.stringify(bridge), signatureHeader: /^[a-z0-9-]{1,60}$/.test(header) ? header : 'x-hub-signature-256', enabled: body.enabled === undefined ? true : [].concat(body.enabled).some((x) => ['on', '1', 'true'].includes(String(x))) };
+  const replyRepo = String(body.replyRepo || '').trim().replace(/^https:\/\/github\.com\//i, '').replace(/\/+$/, '');
+  if (replyRepo && !REPO.test(replyRepo)) throw new Error('Репозиторий для ответов — в виде «владелец/название».');
+  return { replyRepo: replyRepo || null, name, channelId, template: JSON.stringify(template), filter: JSON.stringify(filter), bridge: JSON.stringify(bridge), signatureHeader: /^[a-z0-9-]{1,60}$/.test(header) ? header : 'x-hub-signature-256', enabled: body.enabled === undefined ? true : [].concat(body.enabled).some((x) => ['on', '1', 'true'].includes(String(x))) };
 }
 
 /** A new hook; returns { hook, url } — the only moment the address is known in full. */
-async function create(guildId, ownerId, values, { createdBy = null, secret = '' } = {}) {
+async function create(guildId, ownerId, values, { createdBy = null, secret = '', replyToken = '' } = {}) {
   const max = await maxFor(ownerId);
   if ((await db.InboundHook.count({ where: { guildId } })) >= max) throw new Error(`На сервере уже ${max} входящих вебхуков — это предел${max === MAX_FREE ? ` (с Support Pack владельца — ${MAX_SP})` : ''}.`);
   const { slug, token } = tokens();
-  const hook = await db.InboundHook.create({ guildId, ...values, slug, tokenHash: sha256(token), signingSecret: secret ? encrypt(String(secret).slice(0, 200)) : null, createdBy });
+  const hook = await db.InboundHook.create({ guildId, ...values, slug, tokenHash: sha256(token), signingSecret: secret ? encrypt(String(secret).slice(0, 200)) : null, replyToken: replyToken ? encrypt(String(replyToken).slice(0, 300)) : null, createdBy });
+  replyThreads = null;
   return { hook, url: urlOf(slug, token) };
 }
 
@@ -157,6 +161,7 @@ async function rotate(guildId, id) {
 async function remove(guildId, id) {
   const hook = await db.InboundHook.findOne({ where: { guildId, id: Number(id) } });
   if (!hook) return false;
+  replyThreads = null;
   await db.InboundThread.destroy({ where: { hookId: hook.id } });
   await hook.destroy();
   return true;
@@ -201,6 +206,7 @@ async function receive({ slug, token, headers = {}, raw = Buffer.alloc(0), clien
     let data;
     try { data = JSON.parse(raw.toString('utf8') || '{}'); } catch { await note(hook, 'bad_json'); return { code: 400, body: { ok: false, error: 'body is not JSON' } }; }
     if (!data || typeof data !== 'object') { await note(hook, 'bad_json'); return { code: 400, body: { ok: false, error: 'body is not a JSON object' } }; }
+    if (isEcho(hook, data, headers)) { await note(hook, 'echo'); return { code: 202, body: { ok: true, delivered: false } }; }
     if (!passes(hook, data, headers)) { await note(hook, 'filtered'); return { code: 202, body: { ok: true, delivered: false } }; }
     if (!client) { await note(hook, 'bot_offline'); return { code: 503, body: { ok: false, error: 'try again later' } }; }
     const status = await deliver(client, hook, data, headers);
@@ -246,6 +252,7 @@ async function deliver(client, hook, data, headers = {}) {
     if (!thread) {
       thread = await channel.threads.create({ name: title, message: payload });
       if (row) await row.update({ threadId: thread.id, state }); else await db.InboundThread.create({ hookId: hook.id, itemKey: key, threadId: thread.id, state });
+      if (replyThreads && hook.replyRepo) replyThreads.set(thread.id, { hookId: hook.id, itemKey: key });
     } else {
       if (thread.archived) await thread.setArchived(false, 'Входящий вебхук: обновление').catch(() => {});
       await thread.send(payload);
@@ -275,8 +282,77 @@ function preview(hook, sample, headers = {}) {
   };
 }
 
+// ---------------------------------------------------------------- forum replies back to GitHub
+// A member's reply in a forum post of an issue goes to the issue as a comment (the hook's replyRepo + an encrypted token).
+// The comment carries a hidden mark of the hook; when GitHub sends that comment back as «issue_comment», receive() skips it,
+// so nothing goes round in a circle. Nobody is pinged on GitHub (an «@» is broken by an invisible space).
+const REPLY_PER_MINUTE = 30;
+const markOf = (hook) => `<!-- dark:${sha256(`reply:${hook.id}:${hook.slug}`).slice(0, 16)} -->`;
+function isEcho(hook, data, headers = {}) {
+  if (!hook.replyRepo || headers['x-github-event'] !== 'issue_comment') return false;
+  return String(data?.comment?.body || '').includes(markOf(hook));
+}
+let replyThreads = null; // threadId → { hookId, itemKey } of hooks with replies on; null — load again
+let replyLoadedAt = 0;
+async function loadReplyThreads(now = Date.now()) {
+  if (replyThreads && now - replyLoadedAt < 10 * 60 * 1000) return replyThreads;
+  const ids = (await db.InboundHook.findAll({ where: { replyRepo: { [require('sequelize').Op.ne]: null } }, attributes: ['id'] })).map((h) => h.id);
+  const map = new Map();
+  if (ids.length) for (const t of await db.InboundThread.findAll({ where: { hookId: ids }, attributes: ['hookId', 'itemKey', 'threadId'] })) map.set(t.threadId, { hookId: t.hookId, itemKey: t.itemKey });
+  replyThreads = map; replyLoadedAt = now;
+  return map;
+}
+const replyWindows = new Map(); // hookId → { n, reset }
+function replyLimited(id, now = Date.now()) {
+  const w = replyWindows.get(id);
+  if (!w || w.reset <= now) { replyWindows.set(id, { n: 1, reset: now + 60000 }); return false; }
+  w.n += 1;
+  return w.n > REPLY_PER_MINUTE;
+}
+async function githubPost(url, token, body) {
+  const axios = require('axios');
+  const r = await axios.post(url, body, { headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}`, 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'DarkBot-Replies' }, timeout: 8000, maxRedirects: 0, validateStatus: () => true });
+  return { status: r.status };
+}
+let replyTransport = githubPost;
+
+/** The comment text for GitHub: who wrote it, the text without pings, links to the files, and the hidden mark. */
+function replyBody(hook, message) {
+  const name = String(message.member?.displayName || message.author?.globalName || message.author?.username || 'участник').replace(/[*_`~|\\]/g, '').slice(0, 80);
+  const files = [...(message.attachments?.values?.() || [])].map((a) => a.url).filter((u) => /^https:\/\//.test(u)).slice(0, 5);
+  let text = String(message.content || '').trim();
+  if (!text && !files.length) return null;
+  text = [text, ...files].filter(Boolean).join('\n').replace(/@/g, '@\u200b').replace(/<!--/g, '&lt;!--');
+  return `**${name}** (Discord):\n\n${cut(text, 3800)}\n\n${markOf(hook)}`;
+}
+
+/** messageCreate: a member's reply in a forum post of an issue → a comment on GitHub. Returns a short status. */
+async function onForumReply(message) {
+  if (!message?.guild || message.author?.bot || message.webhookId || message.system) return 'skip';
+  const ch = message.channel;
+  if (!ch?.isThread?.() || !FORUMS.includes(ch.parent?.type)) return 'skip';
+  if (message.id === ch.id) return 'skip'; // the post's own first message
+  const map = await loadReplyThreads();
+  const item = map.get(ch.id);
+  if (!item || !/^\d{1,10}$/.test(item.itemKey)) return 'skip';
+  const hook = await db.InboundHook.findByPk(item.hookId);
+  if (!hook || hook.guildId !== message.guild.id || !hook.enabled || !hook.replyRepo || !hook.replyToken || !REPO.test(hook.replyRepo)) return 'skip';
+  const body = replyBody(hook, message);
+  if (!body) return 'skip';
+  if (replyLimited(hook.id)) return 'limited';
+  const token = decrypt(hook.replyToken);
+  if (!token) return 'no_token';
+  try {
+    const r = await replyTransport(`https://api.github.com/repos/${hook.replyRepo}/issues/${item.itemKey}/comments`, token, { body });
+    if (r.status >= 200 && r.status < 300) return 'sent';
+    logger.warn(`Inbound hook ${hook.id}: GitHub answered ${r.status} to a forum reply`);
+  } catch (err) { logger.warn(`Inbound hook ${hook.id}: forum reply failed: ${err.message}`); }
+  await message.react('⚠️').catch(() => {}); // the writer sees that it did not go
+  return 'failed';
+}
+
 async function prune(now = Date.now()) {
   return db.InboundThread.destroy({ where: { updatedAt: { [require('sequelize').Op.lt]: new Date(now - KEEP_THREADS_DAYS * 86400000) } } });
 }
 
-module.exports = { PRESETS, PER_MINUTE, MAX_FREE, MAX_SP, pick, fill, build, passes, parseFields, parseTags, fromForm, create, rotate, remove, receive, deliver, preview, prune, urlOf, sha256, _windows: windows };
+module.exports = { REPO, REPLY_PER_MINUTE, markOf, isEcho, replyBody, onForumReply, _setReplyTransport: (fn) => { replyTransport = fn || githubPost; }, forgetReplyThreads: () => { replyThreads = null; }, _resetReplies: () => { replyThreads = null; replyWindows.clear(); }, PRESETS, PER_MINUTE, MAX_FREE, MAX_SP, pick, fill, build, passes, parseFields, parseTags, fromForm, create, rotate, remove, receive, deliver, preview, prune, urlOf, sha256, _windows: windows };

@@ -13,7 +13,7 @@
       <% const g = '/dashboard/' + guild.id;
          const chName = (id) => { const c = channels.find((x) => x.id === id); return c ? '#' + c.name : 'канал удалён'; };
          const isForum = (id) => { const c = channels.find((x) => x.id === id); return c && (c.type === 15 || c.type === 16); };
-         const STATUS = { ok: 'доставлено', filtered: 'отсеяно фильтром', bad_signature: 'неверная подпись', bad_json: 'не JSON', disabled: 'выключен', bot_offline: 'бот не в сети', no_channel: 'канал не найден', send_failed: 'Discord не принял сообщение', empty: 'по карте вышло пустое сообщение' };
+         const STATUS = { ok: 'доставлено', filtered: 'отсеяно фильтром', bad_signature: 'неверная подпись', bad_json: 'не JSON', disabled: 'выключен', bot_offline: 'бот не в сети', no_channel: 'канал не найден', send_failed: 'Discord не принял сообщение', empty: 'по карте вышло пустое сообщение', echo: 'свой комментарий из Discord — пропущен' };
          const fieldsText = (t) => (t.fields || []).map((f) => f.name + ' = ' + f.value).join('\n');
          const tagsText = (b) => Object.entries(b.tags || {}).map(([k, v]) => k + ' = ' + v).join('\n');
          const opts = (sel) => channels.map((c) => '<option value="' + c.id + '"' + (c.id === sel ? ' selected' : '') + '>' + (c.type === 15 || c.type === 16 ? 'Форум: ' : '#') + c.name.replace(/[<>&"]/g, '') + '</option>').join(''); %>
@@ -32,11 +32,11 @@
       <% hooks.forEach((h) => { const t = h.t; const f = h.f; const b = h.b; const pv = preview && preview.id === h.id ? preview : null; %>
       <div class="card set-section" id="hook-<%= h.id %>">
         <h2><%= h.name %> <span class="muted">· <%= chName(h.channelId) %><%= h.enabled ? '' : ' · выключен' %></span></h2>
-        <p class="hint mt-0">Получено: <%= h.received %> · доставлено: <%= h.delivered %><% if (h.lastAt) { %> · последний запрос <%= fmtDate(h.lastAt, 'short') %>: <%= STATUS[h.lastStatus] || h.lastStatus %><% } %><%= h.hasSecret ? ' · подпись проверяется' : '' %></p>
+        <p class="hint mt-0">Получено: <%= h.received %> · доставлено: <%= h.delivered %><% if (h.lastAt) { %> · последний запрос <%= fmtDate(h.lastAt, 'short') %>: <%= STATUS[h.lastStatus] || h.lastStatus %><% } %><%= h.hasSecret ? ' · подпись проверяется' : '' %><%= h.replyRepo && h.replyToken ? ' · ответы уходят в ' + h.replyRepo : '' %></p>
         <details>
           <summary>Карта полей и настройки</summary>
           <form method="post" action="<%= g %>/webhooks-inbound/<%= h.id %>" class="form-stack" data-no-guard>
-            <%- include('../partials/inbound-fields', { v: { name: h.name, channelId: h.channelId, enabled: h.enabled, t, f, b, header: h.signatureHeader, hasSecret: h.hasSecret }, opts, fieldsText, tagsText, idp: 'h' + h.id, edit: true }) %>
+            <%- include('../partials/inbound-fields', { v: { name: h.name, channelId: h.channelId, enabled: h.enabled, t, f, b, header: h.signatureHeader, hasSecret: h.hasSecret, replyRepo: h.replyRepo || '', hasReply: Boolean(h.replyToken) }, opts, fieldsText, tagsText, idp: 'h' + h.id, edit: true }) %>
             <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
           </form>
         </details>
@@ -86,7 +86,7 @@
           </select>
           <p class="hint">Заготовка заполнит карту полей; потом её можно поправить. Для GitHub выберите в настройках вебхука тип содержимого application/json.</p>
         </div>
-        <%- include('../partials/inbound-fields', { v: { name: '', channelId: '', enabled: true, t: presets.custom.template, f: {}, b: {}, header: 'x-hub-signature-256', hasSecret: false }, opts, fieldsText, tagsText, idp: 'n', edit: false }) %>
+        <%- include('../partials/inbound-fields', { v: { name: '', channelId: '', enabled: true, t: presets.custom.template, f: {}, b: {}, header: 'x-hub-signature-256', hasSecret: false, replyRepo: '', hasReply: false }, opts, fieldsText, tagsText, idp: 'n', edit: false }) %>
         <div class="set-actions"><button class="btn" type="submit">Создать</button></div>
       </form>
       <% } else { %>

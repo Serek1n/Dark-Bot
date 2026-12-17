@@ -6,6 +6,8 @@ const { rateLimit } = require('../middleware/rateLimit');
 
 const router = express.Router();
 const ud = () => require('../../bot/modules/userData');
+const id = () => require('../../bot/modules/identity');
+const client = () => require('../botBridge').getClient?.() || null;
 require('../../shared/time'); // fmtDate / fmtNum for the templates
 const limit = rateLimit({ windowMs: 60 * 1000, max: 6, message: 'Слишком много запросов. Подождите минуту.' });
 
@@ -23,15 +25,17 @@ const NAMES = {
   DarkCoinPending: 'Ожидающие награды DARK Coins', DarkDaily: 'Ежедневный бонус DARK Coins', DarkCoinOrder: 'Заказы DARK Coins в Telegram', RubOrder: 'Оплаты в рублях', UserEmail: 'Почта для чеков', Design: 'Ваши дизайны в галерее', DesignPurchase: 'Дизайны, которые вы взяли',
   CustomCommand: 'Свои команды, созданные вами', GuildScript: 'Код серверов, который вы последним меняли', Achievement: 'Достижения, созданные вами', SavedMessage: 'Сохранённые сообщения', ScheduledMessage: 'Отложенные сообщения',
   Kudos: 'Благодарности за полезные сообщения', Auction: 'Аукционы: созданные, ведущие ставки и выигрыши', InboundHook: 'Входящие вебхуки, которые вы создали', Bounty: 'Биржа задач: ваши задания и взятые вами задачи',
+  LinkedAccount: 'Привязанные аккаунты GitHub, Twitch и Steam',
   ServerCluster: 'Кластеры ваших серверов', ClusterNode: 'Серверы, которые вы добавили в кластер', ApiKey: 'API-ключи серверов, которые вы создали', OutboundHook: 'Исходящие вебхуки, которые вы создали',
   UserPref: 'Ваши настройки',
   ImageModEvent: 'Картинки, удалённые ИИ-модерацией (без самих картинок)', ImageModExample: 'Примеры картинок, которые вы отметили как модератор'
 };
 
 router.get('/', signedIn, async (req, res) => {
-  const [counts, prefs] = await Promise.all([ud().summary(req.user.id), ud().prefsOf(req.user.id)]);
+  const [counts, prefs, links] = await Promise.all([ud().summary(req.user.id), ud().prefsOf(req.user.id), id().listOf(req.user.id)]);
   res.render('me/index', {
-    title: 'Мои данные', counts, NAMES, ERASE: ud().ERASE, KEPT: ud().KEPT, dmOn: !prefs.dmOff, prefs,
+    title: 'Мои данные', counts, NAMES, ERASE: ud().ERASE, KEPT: ud().KEPT, dmOn: !prefs.dmOff, prefs, links,
+    providers: id().KINDS.map((key) => ({ key, title: id().PROVIDERS[key].title, ready: id().configured(key) })),
     done: String(req.query.done || ''), error: req.query.err ? String(req.query.err).slice(0, 300) : null
   });
 });
@@ -65,6 +69,30 @@ router.post('/tiles', signedIn, tilesLimit, express.json({ limit: '24kb' }), asy
   if (!page) return res.status(400).json({ ok: false, error: 'Эта страница без плиток.' });
   const kept = await T.set(req.user.id, page, body.reset ? null : body);
   res.json({ ok: true, layout: kept });
+});
+
+// «Привязанные аккаунты» (bot/modules/identity.js): to the provider and back. The state in the session is checked there.
+const linkLimit = rateLimit({ windowMs: 60 * 1000, max: 10, message: 'Слишком много попыток привязки. Подождите минуту.' });
+const kindOk = (req, res, next) => (id().KINDS.includes(req.params.provider) ? next() : res.redirect('/me'));
+router.get('/links/:provider/start', signedIn, linkLimit, kindOk, (req, res) => {
+  try { res.redirect(id().startUrl(req.params.provider, req.session)); } catch (err) { res.redirect(`/me?err=${encodeURIComponent(err.message)}#links`); }
+});
+router.get('/links/:provider/callback', signedIn, linkLimit, kindOk, async (req, res) => {
+  try {
+    await id().finish(req.params.provider, req.session, req.query, req.user.id, client());
+    res.redirect('/me?done=linked#links');
+  } catch (err) {
+    if (!(err instanceof id().LinkError)) require('../../bot/utils/logger').warn(`Account link (${req.params.provider}) failed: ${err.message}`);
+    res.redirect(`/me?err=${encodeURIComponent(err instanceof id().LinkError ? err.message : 'Сервис не ответил. Попробуйте позже.')}#links`);
+  }
+});
+router.post('/links/:provider/unlink', signedIn, limit, kindOk, express.urlencoded({ extended: false }), async (req, res) => {
+  await id().unlink(req.user.id, req.params.provider, client());
+  res.redirect('/me?done=unlinked#links');
+});
+router.post('/links/:provider/share', signedIn, limit, kindOk, express.urlencoded({ extended: false }), async (req, res) => {
+  await id().setShare(req.user.id, req.params.provider, req.body.share === 'on');
+  res.redirect('/me?done=share#links');
 });
 
 router.post('/delete', signedIn, limit, express.urlencoded({ extended: false }), async (req, res) => {
