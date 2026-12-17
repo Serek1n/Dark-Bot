@@ -57,6 +57,7 @@
     goalfund: ['Деньги из казны вложены в цель', false],
     goalcancel: ['Цель отменена, вложения вернулись', false],
     dealdone: ['Сделка закрыта', false],
+    auctioncancel: ['Аукцион отменён, ставка вернулась участнику', false],
     codes: ['Коды выпущены', false],
     code_revoked: ['Код отозван', false],
     holdback: ['Перевод вернулся отправителю', false],

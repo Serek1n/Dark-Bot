@@ -49,7 +49,7 @@ const LAYOUT = [
       return [{ value: total, label: 'достижений открыто' }, { value: members, label: 'участников с достижениями' }];
     } },
   { key: 'economy', group: 'activity', pages: ['economy', 'shop', 'economy-quests', 'economy-bank', 'economy-treasury', 'economy-deals', 'economy-journal'],
-    parts: [{ key: 'shop', tab: 'shop' }], keywords: 'монеты кристаллы валюта деньги баланс магазин банк казна квесты задания',
+    parts: [{ key: 'shop', tab: 'shop' }], keywords: 'монеты кристаллы валюта деньги баланс магазин банк казна квесты задания аукцион ставки перк',
     stats: async (g) => {
       const { MemberProfile } = db();
       const [coins, crystals, holders] = await Promise.all([MemberProfile.sum('balance', where(g)), MemberProfile.sum('crystals', where(g)),
@@ -196,9 +196,9 @@ const PAGE_LABELS = { 'leveling-kudos': 'Благодарности', onboarding
   appearance: 'Палитра и стиль', 'appearance-levels': 'Профиль, уровни и достижения', 'appearance-community': 'Сообщество и вход', 'appearance-fun': 'Игры, медиа и события', 'appearance-mod': 'Служебные и модерация', 'appearance-cards': 'Конструктор карточек', 'appearance-panel': 'Тема панели', 'appearance-members': 'Для участников',
   access: 'Кто и что может', audit: 'Журнал изменений',
   'server-stats': 'Обзор', 'server-stats-depth': 'Удержание и каналы', 'server-stats-staff': 'Работа команды', 'server-stats-channels': 'Каналы-счётчики',
-  economy: 'Валюты и награды', shop: 'Магазин', 'economy-bank': 'Центробанк', 'economy-treasury': 'Казна и цели', 'economy-quests': 'Квесты', 'economy-deals': 'Сделки и коды', 'economy-journal': 'Журнал' };
+  economy: 'Валюты и награды', shop: 'Магазин', 'economy-bank': 'Центробанк', 'economy-treasury': 'Казна и цели', 'economy-quests': 'Квесты', 'economy-deals': 'Сделки, коды, аукционы', 'economy-journal': 'Журнал' };
 // A page shown only while one of these economy sections is on (bot/modules/econ/config.js).
-const PAGE_NEEDS = { 'economy-bank': ['bank', 'seasons'], 'economy-treasury': ['treasury', 'goals'], 'economy-deals': ['deals', 'gifts'] };
+const PAGE_NEEDS = { 'economy-bank': ['bank', 'seasons'], 'economy-treasury': ['treasury', 'goals'], 'economy-deals': ['deals', 'gifts', 'auctions'] };
 // Tabs whose pages are not built yet in this version (they appear as soon as their stage ships).
 const PAGE_LATER = new Set([]);
 const pageVisible = (page, settings) => !PAGE_LATER.has(page) && (!PAGE_NEEDS[page] || PAGE_NEEDS[page].some((k) => require('../bot/modules/econ/config').isOn(settings, k)));

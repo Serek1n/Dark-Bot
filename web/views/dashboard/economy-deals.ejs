@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><%- include('../partials/head', { title: guild.name + ' — Сделки и коды' }) %></head>
+<head><%- include('../partials/head', { title: guild.name + ' — Сделки, коды, аукционы' }) %></head>
 <body>
   <div class="app-layout with-nav">
     <%- include('../partials/sidebar') %>
     <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
       <div class="page-header">
         <%- include('../partials/module-head') %>
-        <h1>Сделки и коды</h1>
-        <p class="page-intro">Сделки с гарантом (<code>/deal</code>): бот держит деньги покупателя, пока обе стороны не подтвердят. Подарочные коды (<code>/gift</code>): одноразовые коды на сумму.</p>
+        <h1>Сделки, коды, аукционы</h1>
+        <p class="page-intro">Сделки с гарантом (<code>/deal</code>): бот держит деньги покупателя, пока обе стороны не подтвердят. Подарочные коды (<code>/gift</code>): одноразовые коды на сумму. Аукционы перков (<code>/auction</code>): торги за роль или другой перк сервера.</p>
       </div>
       <% const n = (v) => fmtNum(Math.round(Number(v || 0)));
          const cur = settings.currencyName || 'монет';
@@ -16,6 +16,39 @@
          const dealsOn = on.includes('deals'); const giftsOn = on.includes('gifts');
          const STATUS = { pending: 'Ждёт продавца', active: 'В работе', disputed: 'Спор', done: 'Оплачена', refunded: 'Возврат' };
          const dateOf = (d) => fmtDate(d, 'short'); %>
+
+      <% if (on.includes('auctions')) {
+           const roleName = (id) => ((roles || []).find((r) => r.id === id) || { name: 'удалённая роль' }).name;
+           const AST = { open: 'Идут торги', ended: 'Окончен', cancelled: 'Отменён' };
+           const OUT = { won: 'выигран', none: 'без ставок', failed: 'перк не выдан, ставка вернулась' }; %>
+      <div class="card">
+        <h2>Аукционы перков</h2>
+        <p class="hint mt-0">Создаёт администратор командой <code>/auction create</code> в нужном канале. Держится только ведущая ставка: перебитому участнику монеты возвращаются сразу, бот пишет ему в личку с кнопкой ответной ставки. Ставка в последние <%= auctionParams.snipeSec %> с продлевает торги на <%= auctionParams.extendSec %> с. Права модерации не продаются: роль с ними выставить нельзя. Монеты победителя уходят в казну, если она включена, иначе выходят из оборота.</p>
+        <% if (!auctions.length) { %>
+          <div class="empty-block compact"><p>Аукционов пока не было.</p></div>
+        <% } else { %>
+          <div class="table-wrap"><div class="table-scroll"><table>
+            <thead><tr><th>Лот</th><th>Ставка</th><th>Ведёт / победитель</th><th>Статус</th><th>Окончание</th><th></th></tr></thead>
+            <tbody>
+              <% auctions.forEach((a) => { const who = a.status === 'open' ? a.leaderId : a.winnerId; %>
+                <tr>
+                  <td>№<%= a.id %> · <%= a.title %><div class="hint m-0"><%= a.roleId ? ('Роль ' + roleName(a.roleId) + (a.termDays > 0 ? ' на ' + a.termDays + ' дн.' : ' навсегда')) : 'Перк выдаёт команда сервера' %></div></td>
+                  <td class="econ-amt"><%= a.leaderId ? n(a.price) : 'от ' + n(a.startPrice) %> <%= cur %><div class="hint m-0">ставок: <%= a.bids %><%= a.extended ? ', продлён ' + a.extended + ' раз' : '' %></div></td>
+                  <td><%= who ? name(who) : '—' %></td>
+                  <td><%= AST[a.status] || a.status %><%= a.outcome ? ' · ' + (OUT[a.outcome] || a.outcome) : '' %></td>
+                  <td><%= dateOf(a.status === 'open' ? a.endsAt : (a.endedAt || a.endsAt)) %></td>
+                  <td>
+                    <% if (a.status === 'open') { %>
+                      <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/economy-deals/auction/<%= a.id %>/cancel" data-no-guard data-confirm="Отменить аукцион «<%= a.title %>»? Ведущая ставка вернётся участнику." data-confirm-ok="Отменить"><button class="btn btn-danger" type="submit">Отменить</button></form>
+                    <% } %>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table></div></div>
+        <% } %>
+      </div>
+      <% } %>
 
       <% if (dealsOn) { const disputed = deals.filter((d) => d.status === 'disputed').length; %>
       <div class="card">

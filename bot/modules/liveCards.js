@@ -65,6 +65,13 @@ function registerKinds() {
     await msg.edit(await require('./meetPlanner').card(p));
     return p.status === 'open';
   });
+  live.register('auction', async (row, client) => {
+    const a = await require('../../db').Auction.findByPk(Number(row.ref));
+    if (!a) return false;
+    const msg = await messageOf(client, row);
+    await msg.edit(await require('./auctions').card(a));
+    return a.status === 'open';
+  });
   live.register('player', async (row, client) => {
     const msg = await messageOf(client, row);
     const { renderEnded } = require('./music/panelView');

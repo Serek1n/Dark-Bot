@@ -147,6 +147,7 @@ const KIND_LABELS = {
   goal: 'Вклад в общую цель', goal_refund: 'Возврат из общей цели', deal_hold: 'Сделка: деньги заморожены', deal_in: 'Сделка: оплата', deal_refund: 'Сделка: возврат',
   gift_out: 'Подарочный код', gift_in: 'Подарок по коду', season: 'Конец сезона', fun_bet: 'Ставка в мини-игре', fun_win: 'Выигрыш в мини-игре',
   pvp_bet: 'Ставка в дуэли', pvp_win: 'Выигрыш в дуэли', pvp_refund: 'Возврат ставки дуэли',
+  auction_bid: 'Ставка на аукционе', auction_refund: 'Ставку перебили — возврат',
   command: 'Своя команда', quest: 'Награда за квест'
 };
 const kindLabel = (k) => KIND_LABELS[k] || k;

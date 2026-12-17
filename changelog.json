@@ -1,5 +1,39 @@
 [
  {
+  "bot": "4.18.0",
+  "panel": "4.18.0",
+  "codename": "Lagrange",
+  "date": "2026-12-17",
+  "botChanges": [
+   "/auction — аукционы перков сервера за монеты: роль на срок или навсегда, другой перк.",
+   "Ставки с карточки: кнопка с минимальной ставкой или своя сумма.",
+   "Держится только ведущая ставка: перебитому монеты возвращаются сразу.",
+   "Перебитому приходит личное сообщение с кнопкой ответной ставки.",
+   "Ставка в последние 10 секунд продлевает торги на минуту.",
+   "Роли с правами модерации и управления сервером на торги не выставить.",
+   "Если роль выдать не удалось, монеты возвращаются победителю."
+  ],
+  "panelChanges": [
+   "В «Экономика» — раздел «Аукционы перков»: предел торгов, срок, продление.",
+   "Страница «Сделки, коды, аукционы»: список аукционов и отмена с возвратом ставки."
+  ],
+  "en": {
+   "botChanges": [
+    "/auction — server perk auctions for coins: a role for a term or for good, another perk.",
+    "Bids from the card: a button with the minimum bid or your own amount.",
+    "Only the leading bid is held: an outbid member gets the coins back at once.",
+    "An outbid member gets a DM with a button for a counter bid.",
+    "A bid in the last 10 seconds extends the bidding by a minute.",
+    "Roles with moderation or server management rights cannot be put up.",
+    "If the role cannot be given, the coins go back to the winner."
+   ],
+   "panelChanges": [
+    "“Economy” has a “Perk auctions” section: the limit, the length, the extension.",
+    "“Deals, codes, auctions” page: the list of auctions and cancelling with a refund."
+   ]
+  }
+ },
+ {
   "bot": "4.17.0",
   "panel": "4.17.0",
   "codename": "Alpenglow",

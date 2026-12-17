@@ -132,6 +132,10 @@ module.exports = {
       try { await require('../modules/kudos').handleComponent(interaction); } catch (err) { logger.error('Kudos action failed:', err); await tellFailed(interaction); }
       return;
     }
+    if (require('../modules/auctions').isAuctionComponent(interaction)) { // perk auctions: bids from the card and from the outbid DM
+      try { await require('../modules/auctions').handleComponent(interaction); } catch (err) { logger.error('Auction action failed:', err); await tellFailed(interaction); }
+      return;
+    }
     if (require('../modules/meetPlanner').isMeetComponent(interaction)) { // /meet: marking times, choosing the final one
       try { await require('../modules/meetPlanner').handleComponent(interaction); } catch (err) { logger.error('Meet action failed:', err); await tellFailed(interaction); }
       return;

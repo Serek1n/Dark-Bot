@@ -22,6 +22,7 @@ const NAMES = {
   CommunityJoin: 'Переходы на серверы из каталога', PromoJoin: 'Переходы по рекламе серверов', PromoPlan: 'Планы обмена рекламой, которые вы меняли', SupportPack: 'Support Pack', CommunityPromotion: 'Купленное продвижение', DarkWallet: 'Кошелёк DARK Coins', DarkCoinTx: 'Операции DARK Coins',
   DarkCoinPending: 'Ожидающие награды DARK Coins', DarkDaily: 'Ежедневный бонус DARK Coins', DarkCoinOrder: 'Заказы DARK Coins в Telegram', RubOrder: 'Оплаты в рублях', UserEmail: 'Почта для чеков', Design: 'Ваши дизайны в галерее', DesignPurchase: 'Дизайны, которые вы взяли',
   CustomCommand: 'Свои команды, созданные вами', GuildScript: 'Код серверов, который вы последним меняли', Achievement: 'Достижения, созданные вами', SavedMessage: 'Сохранённые сообщения', ScheduledMessage: 'Отложенные сообщения',
+  Kudos: 'Благодарности за полезные сообщения', Auction: 'Аукционы: созданные, ведущие ставки и выигрыши',
   UserPref: 'Ваши настройки',
   ImageModEvent: 'Картинки, удалённые ИИ-модерацией (без самих картинок)', ImageModExample: 'Примеры картинок, которые вы отметили как модератор'
 };

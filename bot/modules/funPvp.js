@@ -126,7 +126,7 @@ async function payout(m, winnerId) {
 async function recoverEscrows({ now = new Date(), expiredOnly = false } = {}) {
   const { EconomyHold, inTransaction } = db();
   const { Op } = require('sequelize');
-  const where = { status: 'escrow', ...(expiredOnly ? { releaseAt: { [Op.lte]: now } } : {}) };
+  const where = { status: 'escrow', toId: { [Op.like]: 'pvp:%' }, ...(expiredOnly ? { releaseAt: { [Op.lte]: now } } : {}) };
   const rows = await EconomyHold.findAll({ where, limit: 500 });
   let n = 0;
   for (const h of rows) {
