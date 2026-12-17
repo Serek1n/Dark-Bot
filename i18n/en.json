@@ -6338,7 +6338,6 @@
  "Канал создания комнат": "Room creation channel",
  "Категория комнат": "Room category",
  "Канал панели комнат": "Room panel channel",
- "Доска лучших сообщений": "Starboard",
  "Новости бота": "Bot news",
  "Канал панели вебхуков": "Webhook panel channel",
  "Наказание «{0}»": "Punishment «{0}»",
@@ -6522,8 +6521,6 @@
  "приветствия": "welcome",
  "добро-пожаловать": "welcome",
  "приветствие": "greetings",
- "доска лучших сообщений": "starboard",
- "лучшее": "best",
  "избранное": "starred",
  "лучшие": "highlights",
  "жалобы": "reports",
@@ -6553,7 +6550,6 @@
  "Лестница наказаний: {0}": "Punishment ladder: {0}",
  "{0} пред. → {1}{2}": "{0} warns → {1}{2}",
  "Анти-рейд: 10 входов за 15 сек — медленный режим, пауза приглашений": "Anti-raid: 10 joins in 15 s — slow mode, invites paused",
- "Доска лучших сообщений: ⭐ от 3 реакций": "Starboard: ⭐ from 3 reactions",
  "Канал «{0}»: уже {1}{2}": "Channel «{0}»: already {1}{2}",
  "Канал «{0}»: привязать {1}{2}": "Channel «{0}»: bind {1}{2}",
  "Канал «{0}»: не выбран (создание каналов выключено)": "Channel «{0}»: not chosen (creating channels is off)",
@@ -8606,7 +8602,6 @@
  "откуда вы впервые пришли на сайт (метка рекламной ссылки, ссылка-приглашение или адрес другого сайта) и кто вас пригласил — в файлах cookie на 30 дней. В заказе сохраняется только название источника, в приглашении — кто кого пригласил (для награды пригласившему).": "where you first came to the site from (an ad link tag, an invitation link or another site address) and who invited you — in cookies for 30 days. An order keeps only the source name, an invitation keeps who invited whom (for the inviter’s reward).",
  "Отключённые модули": "Disabled modules",
  "Dark — бот для Discord с набором функций для сообществ: уровни, достижения и валюта сервера, модерация и автомодерация, жалобы и апелляции, музыка в голосовых каналах, оповещения о видео и стримах, приветствия, свои команды, статистика сервера. Настройки доступны в Discord и в веб-панели. На сайте есть открытый каталог сообществ, где администраторы рассказывают о своих серверах.": "Dark is a Discord bot with features for communities: levels, achievements and a server currency, moderation and automod, reports and appeals, music in voice channels, video and stream alerts, welcomes, custom commands, server statistics. Settings are available in Discord and in the web panel. The site has an open community catalog where admins present their servers.",
- "Доска лучших работ, уровни и достижения, приветствие с карточкой": "A starboard of the best works, levels and achievements, a welcome with a card",
  "О серверах⟦0⟧ (то, что настраивают администраторы): каналы и роли из настроек, тексты приветствий и сообщений, запрещённые слова, свои команды, подписки на оповещения, магазин, достижения, ежедневная статистика сервера (число участников, входов и выходов, сообщений и голосовых минут — без данных отдельных людей); число сообщений по часам и по каналам — тоже без авторов, не дольше 31 дня; число сообщений, разных авторов и ответов по каналам за день — без имён авторов, не дольше 90 дней; найденные «необычные дни» (дата, какой показатель и насколько он отличался от обычного) — не дольше 180 дней.": "About servers⟦0⟧ (what admins set up): channels and roles in the settings, welcome and message texts, banned words, custom commands, alert subscriptions, the shop, achievements, daily server statistics (members, joins and leaves, messages and voice minutes — with no data about individuals); message counts by hour and by channel — also without authors, for at most 31 days; the number of messages, different authors and replies per channel a day — without the authors' names, at most 90 days; the “unusual days” found (the date, which figure and how far it was from usual) — for at most 180 days.",
  "Эта панель больше не работает: модуль ролей по кнопкам удалён.": "This panel no longer works: the button roles module was removed.",
  "Dark Bot — бесплатный бот для Discord: уровни, модерация и автомодерация, тикеты, музыка, оповещения и каталог сообществ. Всё настраивается в одной панели.": "Dark Bot is a free Discord bot: levels, moderation and automod, tickets, music, alerts and a community catalog. Everything is set up in one panel.",
@@ -10593,5 +10588,6 @@
  "исходящие вебхуки (панель → «Исходящие»): адрес и секрет подписи (зашифрованы), выбранные события и последние 20 доставок (время, событие, код ответа). Ещё не доставленное событие хранится до доставки, но не дольше суток, чтобы не потеряться при перезапуске бота. Наружу уходят только поля события: ID участников и модераторов, номера и названия, без текста сообщений. Удаляются вместе с вебхуком;": "outgoing webhooks (panel → «Outgoing»): the address and the signing secret (encrypted), the chosen events and the last 20 deliveries (time, event, response code). An event not delivered yet is kept until delivery, but no longer than a day, so it is not lost when the bot restarts. Only the event's fields go out: IDs of members and moderators, numbers and names, without message text. Deleted with the webhook;",
  "Этот аккаунт {0} уже привязан. Обновите страницу.": "This {0} account is already linked. Refresh the page.",
  "Сбор групп, живые очереди, турниры, подбор времени и доска задач: /lfg, /queue, /tournament, /meet, /board": "Group gathering, live queues, tournaments, time planner and task board: /lfg, /queue, /tournament, /meet, /board",
- "Тур для новичков с ролями за ответы и статьи /wiki": "Newcomer tour with roles for answers and /wiki articles"
+ "Тур для новичков с ролями за ответы и статьи /wiki": "Newcomer tour with roles for answers and /wiki articles",
+ "Уровни и достижения, экономика, голосования и розыгрыши, приветствие с карточкой": "Levels and achievements, economy, polls and giveaways, a welcome with a card"
 }

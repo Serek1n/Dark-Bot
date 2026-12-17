@@ -32,7 +32,6 @@ const CHANNELS = [
   ['tempVoiceJoinChannelId', 'tempVoice', 'Канал создания комнат', ['ViewChannel', 'Connect', 'MoveMembers'], 'temp-voice-settings'],
   ['tempVoiceCategoryId', 'tempVoice', 'Категория комнат', ['ViewChannel', 'ManageChannels', 'ManageRoles', 'MoveMembers', 'Connect'], 'temp-voice-settings'],
   ['tempVoicePanelChannelId', 'tempVoice', 'Канал панели комнат', SEND, 'temp-voice-panel'],
-  ['starboardChannelId', null, 'Доска лучших сообщений', SEND_FILES, null],
   ['panelAuditChannelId', null, 'Журнал панели', SEND, 'access'],
   ['updatesChannelId', null, 'Новости бота', SEND, 'changelog'],
   ['webhookPanelChannelId', 'webhooks', 'Канал панели вебхуков', ['ViewChannel', 'SendMessages', 'EmbedLinks', 'ManageWebhooks'], 'webhooks']

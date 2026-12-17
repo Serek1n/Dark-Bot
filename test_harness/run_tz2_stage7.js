@@ -327,6 +327,9 @@ function fakeGuild() {
     const r2 = await wizard.apply(g, s, 'hub', { createChannels: false, skip: ['theme'] });
     await s.reload();
     assert(mc.read(s, 'mod').ladder.length === 2 && mc.read(s, 'mod').antiRaid && s.automodBlockLinks && JSON.parse(s.appearance).theme === 'neon' && r2.done.length > 0, 'hub on top');
+    // «Творческий» no longer offers the removed «Доска почёта»: no step, no channel «лучшее»
+    const cr = wizard.plan(g, s, 'creative', { createChannels: true });
+    assert(!cr.some((i) => /starboard|лучш/i.test(i.key + i.text)), 'a step of the removed starboard: ' + JSON.stringify(cr.map((i) => i.key)));
     // the /setup preview
     const pv = require('../bot/commands/utility/setup').previewPayload(g, s, 'hub', true);
     assert(pv.components[0].components[0].data.custom_id === 'setup:apply:hub:1', 'buttons');

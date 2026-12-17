@@ -1,5 +1,21 @@
 [
  {
+  "bot": "4.25.1",
+  "panel": "4.25.1",
+  "codename": "Prism",
+  "date": "2026-12-17",
+  "botChanges": [
+   "/setup «Творческий» больше не создаёт канал «лучшее» для давно удалённой доски почёта."
+  ],
+  "panelChanges": [],
+  "en": {
+   "botChanges": [
+    "/setup «Creative» no longer makes a «лучшее» channel for the long-removed starboard."
+   ],
+   "panelChanges": []
+  }
+ },
+ {
   "bot": "4.25.0",
   "panel": "4.25.0",
   "codename": "Prism",

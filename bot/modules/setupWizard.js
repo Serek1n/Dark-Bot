@@ -22,7 +22,6 @@ const LADDERS = {
 const CHANNELS = {
   modLog: { field: 'modLogChannelId', title: 'журнал наказаний', name: 'журнал-наказаний', alt: ['mod-log', 'modlog', 'логи-модерации', 'наказания'], type: ChannelType.GuildText, private: true },
   welcome: { field: 'welcomeChannelId', title: 'приветствия', name: 'добро-пожаловать', alt: ['welcome', 'приветствие', 'приветствия'], type: ChannelType.GuildText },
-  starboard: { field: 'starboardChannelId', title: 'доска лучших сообщений', name: 'лучшее', alt: ['starboard', 'избранное', 'лучшие'], type: ChannelType.GuildText },
   reports: { field: 'reportChannelId', title: 'жалобы', name: 'жалобы', alt: ['reports', 'репорты'], type: ChannelType.GuildText, private: true },
   tickets: { field: 'ticketCategoryId', title: 'категория обращений', name: 'Обращения', alt: ['tickets', 'тикеты', 'поддержка'], type: ChannelType.GuildCategory },
   tempVoice: { field: 'tempVoiceJoinChannelId', title: 'канал создания голосовых комнат', name: '➕ Создать комнату', alt: ['создать комнату', 'create room', '➕ создать'], type: ChannelType.GuildVoice }
@@ -36,10 +35,10 @@ const PROFILES = {
     channels: ['modLog', 'welcome', 'tempVoice']
   },
   creative: {
-    title: 'Творческий', badge: 'appearance', theme: 'violet', automod: 'soft', ladder: 'soft', antiRaid: false, starboard: true,
-    desc: 'Доска лучших работ, уровни и достижения, приветствие с карточкой',
+    title: 'Творческий', badge: 'appearance', theme: 'violet', automod: 'soft', ladder: 'soft', antiRaid: false,
+    desc: 'Уровни и достижения, экономика, голосования и розыгрыши, приветствие с карточкой',
     modules: ['leveling', 'achievements', 'economy', 'polls', 'giveaways', 'welcome', 'automod', 'moderation'],
-    channels: ['modLog', 'welcome', 'starboard']
+    channels: ['modLog', 'welcome']
   },
   clan: {
     title: 'Обучение / клан', badge: 'tickets', theme: 'ocean', automod: 'medium', ladder: 'medium', antiRaid: false,
@@ -106,9 +105,6 @@ function steps(guild, settings, profileKey, { createChannels = true } = {}) {
     } });
   if (p.antiRaid) {
     out.push({ key: 'antiRaid', group: 'moderation', text: 'Анти-рейд: 10 входов за 15 сек — медленный режим, пауза приглашений', change: !mod.antiRaid, run: (s) => { mc.write(s, 'mod', { antiRaid: true }); } });
-  }
-  if (p.starboard) {
-    out.push({ key: 'starboard', group: 'modules', text: 'Доска лучших сообщений: ⭐ от 3 реакций', change: settings.starboardEnabled === false || settings.starboardEnabled === 0, run: (s) => { s.starboardEnabled = true; } });
   }
   // channels: bind what is there, create what is not (when allowed)
   for (const ck of p.channels) {
