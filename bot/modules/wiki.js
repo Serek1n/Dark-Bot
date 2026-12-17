@@ -140,6 +140,8 @@ async function handleComponent(interaction) {
  * Off when the server turned «wikiToTickets» off.
  */
 async function readsForTicket(guildId, userId, now = Date.now()) {
+  const settings = await require('./leveling').getOrCreateSettings(guildId);
+  if (!require('../utils/features').isEnabled(settings, 'onboarding')) return null; // the module is switched off
   const cfg = await cfgOf(guildId);
   if (!cfg.wikiToTickets) return null;
   const reads = await db.WikiRead.findAll({ where: { guildId, userId, readAt: { [Op.gte]: new Date(now - TICKET_WINDOW_MS) } }, order: [['readAt', 'DESC']], limit: 5 });

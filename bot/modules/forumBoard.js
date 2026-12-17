@@ -202,6 +202,8 @@ async function command(interaction, sub, opts = {}) {
 /** A new post in a forum chosen in the panel gets a card by itself. */
 async function onThreadCreate(thread, newlyCreated) {
   if (!newlyCreated || !thread?.guild || thread.parent?.type !== ChannelType.GuildForum) return;
+  const settings = await require('./leveling').getOrCreateSettings(thread.guild.id);
+  if (!require('../utils/features').isEnabled(settings, 'groups')) return; // the module is switched off
   const cfg = await cfgOf(thread.guild.id);
   if (!(cfg.boardForums || []).includes(thread.parentId)) return;
   await new Promise((r) => setTimeout(r, 1500)); // the post's first message comes a moment after the post

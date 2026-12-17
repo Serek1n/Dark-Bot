@@ -23,6 +23,15 @@ const tellFailed = async (interaction) => { // the person sees why nothing happe
   else await interaction.reply(payload).catch(() => {});
 };
 
+/** The switchable module a button or form belongs to (bot/utils/features.js), or null. */
+function gatedModule(interaction) {
+  const m = (name) => require(`../modules/${name}`);
+  if (m('lfg').isLfgComponent(interaction) || m('tournaments').isTournamentComponent(interaction) || m('meetPlanner').isMeetComponent(interaction)
+    || m('forumBoard').isBoardComponent(interaction) || m('helpQueues').isQueueComponent(interaction)) return 'groups';
+  if (m('onboarding').isOnboardComponent(interaction) || m('wiki').isWikiComponent(interaction)) return 'onboarding';
+  return null;
+}
+
 module.exports = {
   name: 'interactionCreate',
   async execute(interaction) {
@@ -115,6 +124,16 @@ module.exports = {
     if (require('../modules/reports').isReportComponent(interaction)) {
       try { await require('../modules/reports').handleReportComponent(interaction); } catch (err) { logger.error('Report action failed:', err); await tellFailed(interaction); }
       return;
+    }
+    // the buttons of «Сбор групп и очереди» and «Тур новичка и база знаний»: nothing happens while the module is switched off
+    const gated = interaction.guildId ? gatedModule(interaction) : null;
+    if (gated) {
+      const st = await getOrCreateSettings(interaction.guildId);
+      if (!isEnabled(st, gated)) {
+        const note = { embeds: [embeds.info(disabledText(st, gated))], flags: MessageFlags.Ephemeral };
+        await (interaction.replied || interaction.deferred ? interaction.followUp(note) : interaction.reply(note)).catch(() => {});
+        return;
+      }
     }
     if (require('../modules/lfg').isLfgComponent(interaction)) { // the buttons of a group being gathered (/lfg)
       try { await require('../modules/lfg').handleComponent(interaction); } catch (err) { logger.error('LFG button failed:', err); await tellFailed(interaction); }

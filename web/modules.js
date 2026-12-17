@@ -71,7 +71,7 @@ const LAYOUT = [
   { key: 'polls', group: 'activity', pages: ['polls'], keywords: 'опрос голосование',
     stats: async (g) => { const { Poll } = db(); return [{ value: await Poll.count(where(g, { ended: false })), label: 'идёт сейчас' }]; } },
   { key: 'fun', group: 'activity', pages: ['fun'], keywords: 'игры кубик монетка' },
-  // gathering groups (/lfg) and live queues (/queue): no switch of its own, the gathering is turned off in its settings
+  // gathering groups (/lfg), live queues (/queue), tournaments, /meet and the board: one switch for all (groupsEnabled)
   { key: 'groups', group: 'activity', title: 'Сбор групп и очереди', desc: 'Карточки сбора с местами по ролям, резервом и перекличкой; живые очереди к ведущим; турниры с сеткой; подбор общего времени и доска задач в форумах: /lfg, /queue, /tournament, /meet, /board',
     pages: ['groups', 'groups-tournaments', 'groups-meet'], keywords: 'lfg сбор пати группа рейд очередь ментор турнир сетка встреча время канбан доска задачи форум',
     stats: async (g) => {
@@ -99,7 +99,7 @@ const LAYOUT = [
   { key: 'report' },
   { key: 'logs', group: 'moderation', pages: ['logs'], keywords: 'логи аудит события форум' },
   // ---- Сервер и общение ----
-  // the newcomer tour and the knowledge base: no switch of its own, each is turned on in its settings
+  // the newcomer tour and the knowledge base: one switch for both (onboardingEnabled); each part also has its own in its settings
   { key: 'onboarding', group: 'server', title: 'Тур новичка и база знаний', desc: 'Ветвящийся тур с ролями за ответы и проверкой правил; статьи /wiki с оценками, видные в тикетах',
     pages: ['onboarding', 'onboarding-wiki'], keywords: 'онбординг тур новичок квиз правила вики wiki faq база знаний статьи',
     stats: async (g) => {

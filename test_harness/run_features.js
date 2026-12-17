@@ -33,9 +33,9 @@ const express = require('express');
   });
 
   const ic = require('../bot/events/interactionCreate');
-  const run = async (name) => {
+  const run = async (name, userId) => {
     let ran = false; const replies = [];
-    const interaction = { client: { commands: new Map([[name, { execute: async () => { ran = true; } }]]) }, commandName: name, guildId: G, isChatInputCommand: () => true, isContextMenuCommand: () => false, replied: false, deferred: false, reply: async (x) => replies.push(JSON.stringify(x)) };
+    const interaction = { user: userId ? { id: userId } : undefined, client: { commands: new Map([[name, { execute: async () => { ran = true; } }]]) }, commandName: name, guildId: G, isChatInputCommand: () => true, isContextMenuCommand: () => false, replied: false, deferred: false, reply: async (x) => replies.push(JSON.stringify(x)) };
     await ic.execute(interaction); return { ran, text: replies.join() };
   };
   await test('a switched-off command answers with a note and does not run; switching back works', async () => {
@@ -120,6 +120,39 @@ const express = require('express');
     const post = (b) => fetch(base + '/features', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(b).toString() });
     assert((await post({ musicEnabled: 'on', levelingEnabled: 'on' })).status === 302, 'redirect');
     server.close();
+  });
+  await test('«Сбор групп и очереди» and «Тур новичка и база знаний» switch off: commands, buttons, forum cards and ticket notes stop', async () => {
+    let n = 0; const uid = () => 'gate' + (++n); // a new person each time: the flood guard counts presses per person
+    for (const [name, flag, title] of [['lfg', 'groupsEnabled', 'Сбор групп'], ['queue', 'groupsEnabled', 'Сбор групп'], ['tournament', 'groupsEnabled', 'Сбор групп'], ['meet', 'groupsEnabled', 'Сбор групп'], ['board', 'groupsEnabled', 'Сбор групп'], ['wiki', 'onboardingEnabled', 'Тур новичка']]) {
+      await setFlags({ [flag]: false });
+      let r = await run(name, uid()); assert(!r.ran && r.text.includes('отключена') && r.text.includes(title), name + ' ' + r.text);
+      await setFlags({ [flag]: true });
+      r = await run(name, uid()); assert(r.ran, name + ' back on');
+    }
+    // the buttons of cards already posted answer quietly instead of working
+    const press = async (customId) => {
+      const answers = [];
+      await ic.execute({ customId, guildId: G, user: { id: uid() }, member: { id: 'u' }, isChatInputCommand: () => false, isButton: () => true, isStringSelectMenu: () => false, isModalSubmit: () => false, isAutocomplete: () => false, isUserContextMenuCommand: () => false, isMessageContextMenuCommand: () => false, isContextMenuCommand: () => false, isAnySelectMenu: () => false, isMessageComponent: () => true, isRepliable: () => true, replied: false, deferred: false, reply: async (x) => { answers.push(JSON.stringify(x)); }, followUp: async (x) => { answers.push(JSON.stringify(x)); } });
+      return answers.join();
+    };
+    await setFlags({ groupsEnabled: false, onboardingEnabled: false });
+    for (const id of ['lfg:j:1', 'hq:join:1', 'trn:in:1', 'meet:open:1', 'brd:take:1']) assert((await press(id)).includes('Сбор групп'), 'button ' + id);
+    for (const id of ['onb:start', 'wiki:v:1:1']) assert((await press(id)).includes('Тур новичка'), 'button ' + id);
+    // a new forum post gets no card, a ticket gets no wiki note
+    const fb = require('../bot/modules/forumBoard');
+    const { ChannelType } = require('discord.js');
+    let touched = false;
+    const thread = { id: 't1', guild: { id: G }, parent: { type: ChannelType.GuildForum, id: 'f1' }, get parentId() { touched = true; return 'f1'; }, send: async () => { touched = true; } };
+    await fb.onThreadCreate(thread, true); assert(!touched, 'a forum card was made while off');
+    const art = await db.WikiArticle.create({ guildId: G, title: 'Как', slug: 'kak', body: 'текст', createdBy: 'x' });
+    await db.WikiRead.create({ guildId: G, userId: 'u', articleId: art.id, readAt: new Date() });
+    const wiki = require('../bot/modules/wiki');
+    assert((await wiki.readsForTicket(G, 'u')) === null, 'a wiki note while off');
+    await setFlags({ groupsEnabled: true, onboardingEnabled: true });
+    const note = await wiki.readsForTicket(G, 'u');
+    const cfgOn = await db.GuildSettings.findOne({ where: { guildId: G } });
+    assert(cfgOn.groupsEnabled && cfgOn.onboardingEnabled, 'both back on');
+    assert(note === null || /Как/.test(note.value), 'the wiki note works again when on');
   });
   results.forEach((r) => console.log(r.ok ? '✅' : '❌', r.l, r.ok ? '' : '\n   ' + r.e));
   console.log(`\nИтого: ${results.filter((r) => r.ok).length}/${results.length} прошли успешно`);

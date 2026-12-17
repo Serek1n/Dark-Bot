@@ -1,5 +1,27 @@
 [
  {
+  "bot": "4.25.0",
+  "panel": "4.25.0",
+  "codename": "Prism",
+  "date": "2026-12-17",
+  "botChanges": [
+   "«Сбор групп и очереди» можно выключить целиком: команды, кнопки и карточки форума.",
+   "«Тур новичка и база знаний» можно выключить целиком: тур, /wiki и подсказки в тикетах."
+  ],
+  "panelChanges": [
+   "У этих двух модулей на странице «Модули» появился выключатель вместо пометки «всегда»."
+  ],
+  "en": {
+   "botChanges": [
+    "«Groups and queues» can be switched off fully: commands, buttons and forum cards.",
+    "«Newcomer tour and wiki» can be switched off fully: the tour, /wiki and ticket notes."
+   ],
+   "panelChanges": [
+    "These two modules got a switch on the Modules page instead of the «always» mark."
+   ]
+  }
+ },
+ {
   "bot": "4.24.1",
   "panel": "4.24.1",
   "codename": "Monolith",

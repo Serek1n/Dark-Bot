@@ -238,6 +238,9 @@ module.exports = (sequelize) => {
       updatesLastPosted: { type: DataTypes.STRING, allowNull: true },
       // "Доска почёта": messages with enough reactions are copied into this channel.
       starboardEnabled: { type: DataTypes.BOOLEAN, defaultValue: true },
+      // the main switches of «Сбор групп и очереди» and «Тур новичка и база знаний» (bot/utils/features.js)
+      groupsEnabled: { type: DataTypes.BOOLEAN, defaultValue: true },
+      onboardingEnabled: { type: DataTypes.BOOLEAN, defaultValue: true },
       moderationEnabled: { type: DataTypes.BOOLEAN, defaultValue: true },
       logsEnabled: { type: DataTypes.BOOLEAN, defaultValue: true },
       voiceRolesEnabled: { type: DataTypes.BOOLEAN, defaultValue: true },
