@@ -12,7 +12,7 @@ const COMMANDS = {
   calc: 'калькулятор', appeal: 'апелляция', lockdown: 'тревога', mod: 'модерация', report: 'жалоба', temprole: 'временная-роль',
   play: 'играть', repeat: 'повтор', playlist: 'плейлист', diagnostics: 'диагностика', giveaway: 'розыгрыш', help: 'помощь',
   userinfo: 'участник', serverinfo: 'сервер', platform: 'платформа', poll: 'опрос', remind: 'напомнить', setup: 'настройка',
-  stats: 'статистика', space: 'пространство', stage: 'сцена', lfg: 'сбор', queue: 'очередь', tournament: 'турнир', wiki: 'вики', meet: 'встреча', board: 'доска', ticket: 'тикет', vote: 'голос-за-сервер', webhook: 'вебхук', voice: 'комната',
+  stats: 'статистика', space: 'пространство', stage: 'сцена', lfg: 'сбор', queue: 'очередь', tournament: 'турнир', wiki: 'вики', meet: 'встреча', board: 'доска', passport: 'паспорт', ticket: 'тикет', vote: 'голос-за-сервер', webhook: 'вебхук', voice: 'комната',
   history: 'история', verdict: 'вердикт'
 };
 

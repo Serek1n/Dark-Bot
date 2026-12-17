@@ -1,5 +1,31 @@
 [
  {
+  "bot": "4.16.0",
+  "panel": "4.16.0",
+  "codename": "Nadir",
+  "date": "2026-12-17",
+  "botChanges": [
+   "/passport — паспорт участника картинкой в оформлении сервера.",
+   "Сколько участник на сервере, уровень, сообщения, часы в голосе и достижения.",
+   "Победы в турнирах, помощь в живых очередях, закрытые задачи и сборы с группой.",
+   "Отметка о пройденном туре новичка.",
+   "Активность за 30 дней — по начислениям за чат и голос; нет записей — «нет данных».",
+   "Если картинку нарисовать не удалось, паспорт приходит текстом."
+  ],
+  "panelChanges": [],
+  "en": {
+   "botChanges": [
+    "/passport — a member passport as a picture in the server's look.",
+    "Time on the server, level, messages, hours in voice and achievements.",
+    "Tournament wins, help in live queues, tasks closed and group gatherings.",
+    "A mark that the newcomer tour is passed.",
+    "Activity in 30 days — by coins for chat and voice; no records — «no data».",
+    "If the picture cannot be drawn, the passport comes as text."
+   ],
+   "panelChanges": []
+  }
+ },
+ {
   "bot": "4.15.0",
   "panel": "4.15.0",
   "codename": "Occultation",
