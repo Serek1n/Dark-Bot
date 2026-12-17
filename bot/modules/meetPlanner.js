@@ -294,7 +294,7 @@ function start(client) {
   let lastPrune = 0;
   const run = oneAtATime(async () => {
     await tick(client);
-    if (Date.now() - lastPrune > 6 * 3600 * 1000) { lastPrune = Date.now(); await prune(); await require('./forumBoard').prune(client); await require('./kudos').prune(); await require('./inboundHooks').prune(); await require('./apiKeys').sweep(); }
+    if (Date.now() - lastPrune > 6 * 3600 * 1000) { lastPrune = Date.now(); await prune(); await require('./forumBoard').prune(client); await require('./kudos').prune(); await require('./inboundHooks').prune(); await require('./apiKeys').sweep(); await require('./outboundHooks').prune(); }
   }, (err) => logger.warn(`meet: ${err.message}`));
   clearInterval(timer);
   timer = setInterval(run, 60_000);

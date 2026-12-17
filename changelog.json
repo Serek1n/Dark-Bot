@@ -1,5 +1,31 @@
 [
  {
+  "bot": "4.24.0",
+  "panel": "4.24.0",
+  "codename": "Monolith",
+  "date": "2026-12-17",
+  "botChanges": [
+   "Исходящие вебхуки не теряют доставки при перезапуске бота: они уходят после него.",
+   "Повтор после перезапуска идёт с тем же номером доставки — получатель видит дубль.",
+   "Недоставленное событие хранится не дольше суток.",
+   "Удаление своих данных снимает и роли серверов за привязанные аккаунты."
+  ],
+  "panelChanges": [
+   "«Исходящие»: в памятке сказано, что доставки переживают перезапуск бота."
+  ],
+  "en": {
+   "botChanges": [
+    "Outgoing webhooks keep their deliveries over a restart of the bot and send them after.",
+    "A retry after a restart has the same delivery number, so the receiver sees a repeat.",
+    "An undelivered event is kept no longer than a day.",
+    "Deleting your data also takes the servers' roles for linked accounts."
+   ],
+   "panelChanges": [
+    "“Outgoing”: the help says that deliveries survive a restart of the bot."
+   ]
+  }
+ },
+ {
   "bot": "4.23.0",
   "panel": "4.23.0",
   "codename": "Syzygy",

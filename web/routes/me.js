@@ -98,7 +98,7 @@ router.post('/links/:provider/share', signedIn, limit, kindOk, express.urlencode
 router.post('/delete', signedIn, limit, express.urlencoded({ extended: false }), async (req, res) => {
   if (!['УДАЛИТЬ', 'DELETE'].includes(String(req.body.confirm || '').trim().toUpperCase())) // the word in either language of the panel
     return res.redirect(`/me?err=${encodeURIComponent('Чтобы удалить данные, впишите слово УДАЛИТЬ.')}`);
-  await ud().erase(req.user.id);
+  await ud().erase(req.user.id, client());
   res.redirect('/me?done=deleted');
 });
 

@@ -230,6 +230,32 @@ async function until(fn, ms = 3000) { const end = Date.now() + ms; while (Date.n
     assert(out.logOf(on).length <= out.LOG_KEEP && out.logOf(on).some((x) => x.error === 'адрес ведёт во внутреннюю сеть'));
   });
 
+  await test('outgoing: a delivery waiting for its retry survives a restart; finished ones leave the table; older than a day are dropped', async () => {
+    await until(async () => (await db.OutboundDelivery.count()) === 0);
+    assert.strictEqual(await db.OutboundDelivery.count(), 0, 'delivered and finally failed deliveries are not kept');
+    calls.length = 0; answer = 503;
+    out._tune({ retry: [600000, 600000] }); // the retry would come in 10 minutes — the bot «restarts» before that
+    bus.emit('ticket.closed', { guildId: G, ticketId: 7, number: 13, userId: U, closedBy: OWNER });
+    await bus.drain();
+    assert(await until(async () => calls.length === 1 && (await db.OutboundDelivery.findOne())?.tries === 1));
+    const kept = await db.OutboundDelivery.findOne({ raw: true });
+    assert(!kept.body.includes('hooks.example') && JSON.parse(kept.body).data.ticketId === 7, 'only the body, not the address');
+    out._reset(); // the memory of the process is gone
+    await db.OutboundDelivery.create({ hookId: hook.id, event: 'ticket.closed', delivery: 'old-one', body: '{}', tries: 1, dueAt: new Date(), createdAt: new Date(Date.now() - 2 * out.KEEP_MS) });
+    answer = 200;
+    assert.strictEqual(await out.resume(Date.now() + 700000), 1, 'the waiting one is queued again, the old one dropped');
+    assert(await until(() => calls.length === 2));
+    assert.strictEqual(calls[1].headers['x-dark-delivery'], calls[0].headers['x-dark-delivery'], 'the same delivery id after the restart');
+    assert(await until(async () => (await db.OutboundDelivery.count()) === 0));
+    out._tune({ retry: [5, 5] });
+    await db.OutboundDelivery.create({ hookId: hook.id, event: 'x', delivery: 'gone', body: '{}', dueAt: new Date() });
+    const tmp = await out.create(G, OWNER, { name: 'Временный', url: 'https://t.example/h', events: ['ticket.opened'] });
+    await db.OutboundDelivery.create({ hookId: tmp.row.id, event: 'x', delivery: 'tmp', body: '{}', dueAt: new Date() });
+    await out.remove(G, tmp.row.id);
+    assert.strictEqual(await db.OutboundDelivery.count({ where: { hookId: tmp.row.id } }), 0, 'a deleted hook takes its deliveries');
+    await db.OutboundDelivery.destroy({ where: {} });
+  });
+
   await test('outgoing: the number of hooks; a new secret; delete', async () => {
     await out.create(G, OWNER, { name: 'Второй', url: 'https://b.example/h', events: ['ticket.opened'] });
     await out.create(G, OWNER, { name: 'Третий', url: 'https://c.example/h', events: ['ticket.opened'] });

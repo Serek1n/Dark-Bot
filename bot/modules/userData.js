@@ -77,9 +77,11 @@ async function exportData(userId) {
 }
 
 /** Deletes the person's own data (see ERASE). Returns the number of deleted rows by table. */
-async function erase(userId) {
+async function erase(userId, client = null) {
   const id = String(userId); const done = {};
   const { inTransaction } = db();
+  // linked accounts: the servers' roles for them are taken too (when the bot is in this process)
+  const linked = (await db().LinkedAccount.findAll({ where: { userId: id }, attributes: ['provider'], raw: true })).map((r) => r.provider);
   // reviews go through the catalog, so the community's rating stays right
   const reviews = await db().CommunityReview.findAll({ where: { userId: id }, attributes: ['communityId'], raw: true });
   for (const r of reviews) if (await require('./communities').deleteReview(r.communityId, id)) done.CommunityReview = (done.CommunityReview || 0) + 1;
@@ -106,6 +108,7 @@ async function erase(userId) {
     const n = await inTransaction((t) => db().DarkWallet.destroy({ where: { userId: id }, transaction: t }));
     if (n) done.DarkWallet = n;
   }
+  if (client) for (const p of linked) await require('./identity').syncUser(client, id, p, false).catch(() => {});
   return done;
 }
 

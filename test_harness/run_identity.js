@@ -229,8 +229,11 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     const data = await ud.exportData(U);
     assert.strictEqual(data.tables.LinkedAccount[0].provider, 'twitch');
     assert((await ud.summary(U)).LinkedAccount >= 1);
-    await ud.erase(STRANGER);
+    await id.setRoles(G, { github: ROLE, steam: STEAM_ROLE });
+    assert(people[G].get(STRANGER)._set.has(STEAM_ROLE), 'given for Steam before');
+    await ud.erase(STRANGER, client);
     assert.strictEqual(await db.LinkedAccount.count({ where: { userId: STRANGER } }), 0);
+    assert(!people[G].get(STRANGER)._set.has(STEAM_ROLE), 'deleting the data takes the roles for the links too');
     const access = require('../web/utils/access');
     assert.deepStrictEqual(access.scopeFor('POST', '/welcome-links'), ['settings.core']);
     assert.strictEqual(require('../web/modules').moduleOfPage('welcome-links').key, 'welcome');

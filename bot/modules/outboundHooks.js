@@ -117,6 +117,7 @@ async function rotate(guildId, id) {
 
 async function remove(guildId, id) {
   const n = await db().OutboundHook.destroy({ where: { guildId, id: Number(id) || 0 } });
+  if (n) await db().OutboundDelivery.destroy({ where: { hookId: Number(id) || 0 } }).catch(() => {});
   forget(guildId);
   return n > 0;
 }
@@ -192,7 +193,11 @@ async function attempt(hookId, body, { event, delivery }) {
   }
 }
 
-// the queue: { hookId, event, delivery, body, tries }
+// the queue: { hookId, event, delivery, body, tries, rowId }. Every job is also a row of outbound_deliveries, so a delivery
+// that waits for its retry (or was not sent yet) is not lost when the bot restarts: resume() puts them back. A delivery cut
+// off right after the receiver answered can come once more after a restart — with the same x-dark-delivery, so the
+// receiver can tell. Rows older than a day are not sent any more.
+const KEEP_MS = 24 * 3600 * 1000;
 const queue = [];
 let running = 0;
 let dropped = 0;
@@ -203,15 +208,20 @@ function pump() {
     run(job).catch((e) => logger.warn(`[outbound] ${e.message}`)).finally(() => { running--; pump(); });
   }
 }
+const done = (job) => (job.rowId ? db().OutboundDelivery.destroy({ where: { id: job.rowId } }).catch(() => {}) : null);
+function later(job, ms) { setTimeout(() => { queue.push(job); pump(); }, Math.max(0, ms)).unref?.(); }
 async function run(job) {
   job.tries++;
   const r = await attempt(job.hookId, job.body, job);
-  if (r.gone) return;
-  if (r.ok) { await note(job.hookId, { at: new Date().toISOString(), event: job.event, delivery: job.delivery, status: r.status, ms: r.ms, attempt: job.tries }, true); return; }
+  if (r.gone) { await done(job); return; }
+  if (r.ok) { await done(job); await note(job.hookId, { at: new Date().toISOString(), event: job.event, delivery: job.delivery, status: r.status, ms: r.ms, attempt: job.tries }, true); return; }
   if (job.tries <= RETRY_MS.length) {
-    setTimeout(() => { queue.push(job); pump(); }, RETRY_MS[job.tries - 1]).unref?.();
+    const wait = RETRY_MS[job.tries - 1];
+    if (job.rowId) await db().OutboundDelivery.update({ tries: job.tries, dueAt: new Date(Date.now() + wait) }, { where: { id: job.rowId } }).catch(() => {});
+    later(job, wait);
     return;
   }
+  await done(job);
   await note(job.hookId, { at: new Date().toISOString(), event: job.event, delivery: job.delivery, status: r.status, ms: r.ms, attempt: job.tries, error: r.error }, false);
 }
 
@@ -227,10 +237,34 @@ async function dispatch(event, e, now = Date.now()) {
       continue;
     }
     const p = payload(event, e, new Date(now));
-    queue.push({ hookId: h.id, event, delivery: p.id, body: JSON.stringify(p), tries: 0 });
+    const job = { hookId: h.id, event, delivery: p.id, body: JSON.stringify(p), tries: 0 };
+    const row = await db().OutboundDelivery.create({ hookId: h.id, event, delivery: p.id, body: job.body, tries: 0, dueAt: new Date(now) }).catch((err) => { logger.warn(`[outbound] cannot keep a delivery: ${err.message}`); return null; });
+    job.rowId = row?.id || null;
+    queue.push(job);
     n++;
   }
   pump();
+  return n;
+}
+
+/** Daily: deliveries older than a day are not sent any more. */
+async function prune(now = Date.now()) {
+  return db().OutboundDelivery.destroy({ where: { createdAt: { [require('sequelize').Op.lt]: new Date(now - KEEP_MS) } } });
+}
+
+/** After a restart: the deliveries that were waiting are sent again (each at its own time); those older than a day are dropped. */
+async function resume(now = Date.now()) {
+  const { Op } = require('sequelize');
+  await db().OutboundDelivery.destroy({ where: { createdAt: { [Op.lt]: new Date(now - KEEP_MS) } } });
+  const rows = await db().OutboundDelivery.findAll({ order: [['id', 'ASC']], limit: MAX_QUEUE });
+  const busy = new Set(queue.map((j) => j.rowId));
+  let n = 0;
+  for (const r of rows) {
+    if (busy.has(r.id)) continue;
+    later({ hookId: r.hookId, event: r.event, delivery: r.delivery, body: r.body, tries: r.tries, rowId: r.id }, new Date(r.dueAt).getTime() - now);
+    n++;
+  }
+  if (n) logger.info(`[outbound] ${n} deliveries from before the restart are queued again`);
   return n;
 }
 
@@ -250,11 +284,12 @@ function start() {
   for (const off of unsubscribe) off();
   const bus = require('../utils/domainEvents');
   unsubscribe = Object.keys(EVENTS()).map((name) => bus.on(name, (e) => { dispatch(name, e).catch((err) => logger.warn(`[outbound] ${name}: ${err.message}`)); }));
+  resume().catch((err) => logger.warn(`[outbound] resume: ${err.message}`));
 }
 
 module.exports = {
   HookError, MAX_FREE, MAX_SP, PER_MINUTE, DISABLE_AFTER, RETRY_MS, LOG_KEEP, checkUrl, cleanEvents, create, update, setEnabled, rotate, remove,
-  dispatch, ping, start, sign, payload, eventsOf, logOf, limitFor, forget,
+  dispatch, resume, prune, ping, start, KEEP_MS, sign, payload, eventsOf, logOf, limitFor, forget,
   _setTransport: (fn) => { transport = fn || axiosTransport; }, _state: () => ({ queue: queue.length, running, dropped }), _reset: () => { queue.length = 0; minute.clear(); cache.clear(); },
   _tune: ({ retry } = {}) => { if (retry) RETRY_MS = retry; }
 };
