@@ -148,6 +148,7 @@ const KIND_LABELS = {
   gift_out: 'Подарочный код', gift_in: 'Подарок по коду', season: 'Конец сезона', fun_bet: 'Ставка в мини-игре', fun_win: 'Выигрыш в мини-игре',
   pvp_bet: 'Ставка в дуэли', pvp_win: 'Выигрыш в дуэли', pvp_refund: 'Возврат ставки дуэли',
   auction_bid: 'Ставка на аукционе', auction_refund: 'Ставку перебили — возврат',
+  bounty_hold: 'Биржа задач: награда удержана', bounty_in: 'Биржа задач: оплата', bounty_refund: 'Биржа задач: возврат',
   command: 'Своя команда', quest: 'Награда за квест'
 };
 const kindLabel = (k) => KIND_LABELS[k] || k;

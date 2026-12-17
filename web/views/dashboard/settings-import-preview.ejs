@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: guild.name + ' — Перенос настроек' }) %></head>
+<body>
+  <div class="app-layout with-nav">
+    <%- include('../partials/sidebar') %>
+    <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
+      <div class="page-header">
+        <%- include('../partials/module-head') %>
+        <h1>Что изменится</h1>
+        <p class="page-intro">Проверка файла<%= from ? ' с сервера «' + from + '»' : '' %> (<code><%= format %></code>). Пока ничего не сохранено: посмотрите изменения и нажмите «Загрузить».<% if (dropped) { %> Каналов и ролей без замены: <%= dropped %> — эти параметры останутся пустыми.<% } %></p>
+      </div>
+      <% const g = '/dashboard/' + guild.id; %>
+      <form method="post" action="<%= g %>/settings/import" class="form-stack" data-no-guard>
+        <input type="hidden" name="confirm" value="1" />
+        <input type="hidden" name="mapDone" value="1" />
+        <% Object.entries(map).forEach(([k, v]) => { %><input type="hidden" name="map_<%= k %>" value="<%= v %>" /><% }) %>
+        <textarea name="json" hidden><%= json %></textarea>
+        <section class="card set-section">
+          <h2>Настройки <span class="muted"><%= diff.settings.length %> изменится</span></h2>
+          <% if (!diff.settings.length) { %>
+            <p class="set-lead">Настройки в файле такие же, как здесь.</p>
+          <% } else { %>
+            <div class="table-wrap"><div class="table-scroll"><table>
+              <thead><tr><th>Параметр</th><th>Сейчас</th><th>Из файла</th></tr></thead>
+              <tbody>
+                <% diff.settings.slice(0, 200).forEach((c) => { %><tr><td><code><%= c.field %></code></td><td><%= c.before %></td><td><%= c.after %></td></tr><% }) %>
+              </tbody>
+            </table></div></div>
+            <% if (diff.settings.length > 200) { %><p class="hint">…и ещё <%= diff.settings.length - 200 %>.</p><% } %>
+          <% } %>
+        </section>
+        <% if (diff.collections.length) { %>
+        <section class="card set-section">
+          <h2>Списки сервера</h2>
+          <p class="set-lead">Элемент из файла обновляет такой же здесь (команду — по её слову, товар и достижение — по названию) или добавляется. Здесь ничего не удаляется: заработанные участниками достижения и покупки остаются.</p>
+          <% diff.collections.forEach((c) => { %>
+            <div class="set-row">
+              <div class="set-text"><label for="apply_<%= c.key %>"><%= c.title %></label><p class="set-help">В файле: <%= c.total %> · добавится <%= c.added %> · изменится <%= c.changed %> · без изменений <%= c.same %><% if (!c.allowed) { %> · <b>нужны права «<%= c.scope === 'full' ? 'полный доступ' : c.scope %>»</b><% } %></p></div>
+              <div class="set-ctl"><input type="checkbox" class="switch" id="apply_<%= c.key %>" name="apply_<%= c.key %>" <%= c.allowed && (c.added || c.changed) ? 'checked' : '' %> <%= c.allowed ? '' : 'disabled' %> /></div>
+            </div>
+          <% }) %>
+        </section>
+        <% } %>
+        <div class="set-actions">
+          <button class="btn" type="submit" data-confirm="Загрузить настройки из файла на этот сервер?" data-confirm-ok="Загрузить">Загрузить</button>
+          <a class="btn btn-secondary" href="<%= g %>/settings">Отмена</a>
+        </div>
+      </form>
+    </main>
+  </div>
+</body>
+</html>

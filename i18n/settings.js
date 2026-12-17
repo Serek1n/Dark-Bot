@@ -10,7 +10,7 @@ function attach(models) {
   const { GuildSettings } = models;
   if (!GuildSettings || GuildSettings.__i18n) return;
   GuildSettings.__i18n = true;
-  const remember = (row) => { if (row?.guildId) i18n.setGuildLang(row.guildId, row.language); };
+  const remember = (row) => { if (row?.guildId) { i18n.setGuildLang(row.guildId, row.language); if (row.channelLanguages !== undefined) i18n.setChannelLangs(row.guildId, row.channelLanguages); } };
   GuildSettings.addHook('afterCreate', remember);
   GuildSettings.addHook('afterSave', remember);
   GuildSettings.addHook('afterUpdate', remember);
@@ -18,8 +18,8 @@ function attach(models) {
 }
 
 async function load(GuildSettings) {
-  const rows = await GuildSettings.findAll({ attributes: ['guildId', 'language'], raw: true });
-  for (const r of rows) i18n.setGuildLang(r.guildId, r.language);
+  const rows = await GuildSettings.findAll({ attributes: ['guildId', 'language', 'channelLanguages'], raw: true });
+  for (const r of rows) { i18n.setGuildLang(r.guildId, r.language); i18n.setChannelLangs(r.guildId, r.channelLanguages); }
   return rows.length;
 }
 

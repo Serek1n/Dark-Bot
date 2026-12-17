@@ -242,7 +242,13 @@ const owOf = (g, id) => { const o = g.channels.cache.get(id).permissionOverwrite
     const html = await r.text();
     assert(r.status === 200 && html.includes('Сопоставление каналов и ролей') && html.includes('name="map_310000000000000001"'), `step: ${r.status}`);
     assert(/value="300000000000000002" selected/.test(html) && /value="400000000000000002" selected/.test(html), 'guessed by name in any case');
-    r = await post('/settings/import', { json: JSON.stringify(file), mapDone: '1', map_310000000000000001: '300000000000000002', map_410000000000000001: '400000000000000002', map_310000000000000002: '' });
+    const mapped = { json: JSON.stringify(file), mapDone: '1', map_310000000000000001: '300000000000000002', map_410000000000000001: '400000000000000002', map_310000000000000002: '' };
+    // the dry run first: what would change, the choices carried on; nothing saved yet
+    r = await post('/settings/import', mapped);
+    const preview = await r.text();
+    assert(r.status === 200 && preview.includes('Что изменится') && preview.includes('modLogChannelId') && preview.includes('name="map_310000000000000001" value="300000000000000002"'), `preview: ${r.status}`);
+    assert(!(await GuildSettings.findByPk(G)).modLogChannelId, 'not saved by the dry run');
+    r = await post('/settings/import', { ...mapped, confirm: '1' });
     assert(r.status === 302 && /importdone=1/.test(r.headers.get('location')), r.headers.get('location'));
     const s = await GuildSettings.findByPk(G);
     assert(s.modLogChannelId === '300000000000000002' && s.autoRoleId === '400000000000000002' && !s.welcomeChannelId, JSON.stringify({ m: s.modLogChannelId, a: s.autoRoleId, w: s.welcomeChannelId }));

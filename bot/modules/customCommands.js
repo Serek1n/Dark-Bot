@@ -30,6 +30,7 @@ const EVENT_TRIGGERS = {
   'onboarding.passed': { title: 'Участник прошёл тур новичка без ошибок', member: true, vars: () => ({}) },
   'meet.chosen': { title: 'Выбрано время встречи (участник — кто выбрал)', member: true, vars: (e) => ({ title: e.title || '', count: e.count || 0 }) },
   'auction.won': { title: 'Участник выиграл аукцион (участник — победитель)', member: true, vars: (e) => ({ title: e.title || '', price: e.price || 0 }) },
+  'bounty.done': { title: 'Задача на бирже принята (участник — исполнитель)', member: true, vars: (e) => ({ title: e.title || '', reward: e.reward || 0 }) },
   'kudos.given': { title: 'Участнику сказали спасибо за полезное сообщение (участник — кого благодарят)', member: true, vars: (e) => ({ kind: e.category || '' }) },
   'board.moved': { title: 'Карточка задачи сменила этап (участник — кто сменил)', member: true, vars: (e) => ({ title: e.title || '', stage: e.to || '' }) },
   'raid.triggered': { title: 'Сработал анти-рейд', member: false, vars: (e) => ({ reason: e.reason || '' }) },

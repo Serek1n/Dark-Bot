@@ -33,7 +33,10 @@ const EVENTS = {
   'meet.chosen': { title: 'Выбрано время встречи', fields: ['userId', 'pollId', 'title', 'at', 'count'] },
   'kudos.given': { title: 'Участнику сказали спасибо за полезное сообщение', fields: ['userId', 'fromId', 'category', 'messageId'] },
   'auction.won': { title: 'Участник выиграл аукцион', fields: ['userId', 'auctionId', 'title', 'price'] },
+  'bounty.done': { title: 'Задача на бирже принята и оплачена', fields: ['userId', 'bountyId', 'title', 'reward', 'authorId'] },
   'board.moved': { title: 'Карточка задачи сменила этап', fields: ['userId', 'cardId', 'title', 'from', 'to', 'assigneeId'] },
+  'cluster.joined': { title: 'Сервер вошёл в кластер серверов', fields: ['clusterId', 'name', 'hubGuildId', 'by'] },
+  'cluster.synced': { title: 'Бан или разбан пришёл с другого сервера кластера', fields: ['userId', 'clusterId', 'fromGuildId', 'kind'] },
   'voice.ended': { title: 'Участник вышел из голосового канала', fields: ['userId', 'seconds'] }
 };
 

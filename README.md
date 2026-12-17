@@ -12,7 +12,7 @@
 # Dark
 
 Discord-бот с веб-панелью. Всё, что бот умеет, настраивается в браузере после входа через Discord; команды в чате
-нужны участникам и модераторам, а не для настройки. Текущая версия: бот 4.19.0, панель 4.19.0 (`version.json`). У каждого выпуска с 4.0.0 есть кодовое название из `shared/codenames.js`.
+нужны участникам и модераторам, а не для настройки. Текущая версия: бот 4.20.0, панель 4.20.0 (`version.json`). У каждого выпуска с 4.0.0 есть кодовое название из `shared/codenames.js`.
 
 ## Требования
 
@@ -118,7 +118,7 @@ sudo chmod a+rx /usr/local/bin/yt-dlp
 cd /opt
 git clone git@github.com:ВАШ_АККАУНТ/ВАШ_РЕПОЗИТОРИЙ.git dark-bot
 cd dark-bot
-npm install
+ONNXRUNTIME_NODE_INSTALL=skip npm install
 cp .env.example .env
 nano .env
 npm run deploy-commands
@@ -212,7 +212,7 @@ sudo nginx -t && sudo systemctl reload nginx
 ```bash
 cd /opt/dark-bot
 git pull
-npm install
+ONNXRUNTIME_NODE_INSTALL=skip npm install
 pm2 restart dark-bot
 ```
 
@@ -254,7 +254,7 @@ git pull
 | Команд нет в списке | `npm run deploy-commands`, перезапустить Discord (Ctrl+R), проверить scope `applications.commands` у приглашения |
 | Команды задвоились или остались старые | `npm run deploy-commands`: он регистрирует команды на каждом сервере на выбранном языке, а глобально оставляет только команды для ЛС. Затем Ctrl+R в Discord |
 | Изменений нет на сервере | Закоммичено → Push origin → видно на github.com → `git pull` → `pm2 restart` |
-| `Cannot find module …` или `X.init is not a function` | `pm2 stop all && rm -rf node_modules && npm ci && pm2 restart all` (`package-lock.json` теперь лежит в git и фиксирует версии) |
+| `Cannot find module …` или `X.init is not a function` | `pm2 stop all && rm -rf node_modules && ONNXRUNTIME_NODE_INSTALL=skip npm ci && pm2 restart all` (`package-lock.json` теперь лежит в git и фиксирует версии) |
 | Музыка: «Не удалось воспроизвести … возрастное ограничение / 403 / не бот» | Бот пишет причину в чат. Для YouTube: `sudo yt-dlp -U` (JS-рантайм Node бот передаёт yt-dlp сам, начиная с yt-dlp 2025.11.12); для возрастных видео и проверки «не бот» — файл cookies и `YTDLP_COOKIES=/путь/cookies.txt` (см. `.env.example`), затем `pm2 restart dark-bot --update-env` |
 | Музыка: «Не удалось воспроизвести» | Проверить `yt-dlp --version`, `ffmpeg -version`; в `package.json` должен быть `@discordjs/opus`; обновить `sudo yt-dlp -U`; смотреть `pm2 logs dark-bot --lines 60` |
 | Панель не открывается | `sudo nginx -t`; `WEB_PORT` должен быть 3000; порты: `sudo ss -tlnp \| grep -E ':443\|:80 \|3000'` |

@@ -64,6 +64,7 @@ module.exports = {
     require('../modules/voiceSessions').start(client); // groups of rooms, focus timers and questions of stages: their times
     require('../modules/lfg').start(client); // groups being gathered: the check-in and the start
     require('../modules/helpQueues').start(client); // live queues: empty rooms of calls, places waiting too long
+    require('../modules/bounties').start(client); // the task board: tasks past their date, handed-in work nobody answered
     require('../modules/auctions').start(client); // perk auctions: the end of bidding, held bids after a restart
     require('../modules/meetPlanner').start(client); // /meet: reminders before the chosen time, closing old polls
     require('../modules/tournaments').startJobs(client); // tournaments: ended ones are deleted after 30 days

@@ -11,7 +11,7 @@ module.exports = (sequelize) => {
       toId: { type: DataTypes.STRING, allowNull: false },
       channelId: { type: DataTypes.STRING, allowNull: true },
       messageId: { type: DataTypes.STRING, allowNull: false },
-      category: { type: DataTypes.STRING(12), allowNull: false } // clear | fix | resource
+      category: { type: DataTypes.STRING(12), allowNull: false } // clear | fix | resource | task (an accepted task of the task board)
     },
     {
       sequelize, modelName: 'Kudos', tableName: 'kudos', updatedAt: false,

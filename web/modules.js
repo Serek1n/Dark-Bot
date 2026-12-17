@@ -29,7 +29,7 @@ const n = (v) => Number(v || 0);
 // Экономика); a part has no card of its own and no pages of its own. depends: switching this one off is offered for
 // these too (they lose their sense without it). stats: the numbers on the home page — [{ value, label }], the first
 // one also goes into the module list. field: the on/off flag when the module is not in bot/utils/features.js.
-const MOD_PAGES = ['moderation', 'moderation-punishments', 'moderation-warnings', 'moderation-auto', 'moderation-verdicts', 'moderation-log', 'moderation-settings'];
+const MOD_PAGES = ['moderation', 'moderation-punishments', 'moderation-warnings', 'moderation-auto', 'moderation-verdicts', 'moderation-log', 'moderation-cluster', 'moderation-settings'];
 const LOOK_PAGES = ['appearance', 'appearance-levels', 'appearance-community', 'appearance-fun', 'appearance-mod', 'appearance-cards', 'appearance-panel', 'appearance-members'];
 const VOICE_PAGES = ['temp-voice', 'temp-voice-rooms', 'temp-voice-panel', 'temp-voice-access', 'temp-voice-roles', 'temp-voice-auto', 'temp-voice-stats', 'temp-voice-spaces', 'temp-voice-sessions', 'temp-voice-settings'];
 const LAYOUT = [
@@ -80,7 +80,7 @@ const LAYOUT = [
       return [{ value: open, label: 'сборов идёт' }, { value: waiting, label: 'ждут в очередях' }];
     } },
   // ---- Модерация и безопасность ----
-  { key: 'moderation', group: 'moderation', pages: MOD_PAGES, keywords: 'бан мут варн предупреждение кик наказание журнал',
+  { key: 'moderation', group: 'moderation', pages: MOD_PAGES, keywords: 'бан мут варн предупреждение кик наказание журнал кластер серверы общие баны',
     stats: async (g) => {
       const { Warning, ModLog } = db();
       const [warns, actions] = await Promise.all([Warning.count({ where: { guildId: g, revokedAt: null } }), ModLog.count(where(g))]);
@@ -189,7 +189,7 @@ const PAGE_TITLES = { overview: 'Главная', features: 'Модули', chan
 // The tabs of a module with several pages (its header shows them; the search finds each).
 const PAGE_LABELS = { webhooks: 'Отправка', 'webhooks-inbound': 'Входящие', 'leveling-kudos': 'Благодарности', onboarding: 'Тур новичка', 'onboarding-wiki': 'База знаний', groups: 'Сбор и очереди', 'groups-tournaments': 'Турниры', 'groups-meet': 'Встречи и задачи', 'custom-commands': 'Правила', 'custom-code': 'Код', leveling: 'Начисление', 'leveling-rewards': 'Награды и роли', 'channel-boosts': 'Множители', 'leveling-notify': 'Уведомления и топ', leaderboard: 'Лидерборд', 'leveling-data': 'Данные и участники', welcome: 'Сообщения', 'welcome-rejoin': 'Автороль и возврат',
   moderation: 'Обзор', 'moderation-punishments': 'Наказания', 'moderation-warnings': 'Предупреждения', 'moderation-auto': 'Автонаказания', 'moderation-verdicts': 'Вердикты',
-  'moderation-reports': 'Жалобы', tickets: 'Тикеты', 'tickets-list': 'Обращения', 'moderation-log': 'Журнал', 'moderation-settings': 'Настройки',
+  'moderation-reports': 'Жалобы', tickets: 'Тикеты', 'tickets-list': 'Обращения', 'moderation-log': 'Журнал', 'moderation-cluster': 'Кластер', 'moderation-settings': 'Настройки',
   'temp-voice': 'Обзор', 'temp-voice-rooms': 'Создание комнат', 'temp-voice-panel': 'Панель управления', 'temp-voice-access': 'Права доступа',
   'temp-voice-roles': 'Голосовые роли', 'temp-voice-auto': 'Автоматизация', 'temp-voice-stats': 'Статистика', 'temp-voice-spaces': 'Пространства и уборка', 'temp-voice-sessions': 'Группы, фокус и сцены', 'temp-voice-settings': 'Настройки',
   achievements: 'Обзор', 'achievements-catalog': 'Каталог', 'achievements-edit': 'Создать', 'achievements-members': 'Участники', 'achievements-settings': 'Настройки',
@@ -198,7 +198,7 @@ const PAGE_LABELS = { webhooks: 'Отправка', 'webhooks-inbound': 'Вхо�
   'server-stats': 'Обзор', 'server-stats-depth': 'Удержание и каналы', 'server-stats-staff': 'Работа команды', 'server-stats-channels': 'Каналы-счётчики',
   economy: 'Валюты и награды', shop: 'Магазин', 'economy-bank': 'Центробанк', 'economy-treasury': 'Казна и цели', 'economy-quests': 'Квесты', 'economy-deals': 'Сделки, коды, аукционы', 'economy-journal': 'Журнал' };
 // A page shown only while one of these economy sections is on (bot/modules/econ/config.js).
-const PAGE_NEEDS = { 'economy-bank': ['bank', 'seasons'], 'economy-treasury': ['treasury', 'goals'], 'economy-deals': ['deals', 'gifts', 'auctions'] };
+const PAGE_NEEDS = { 'economy-bank': ['bank', 'seasons'], 'economy-treasury': ['treasury', 'goals'], 'economy-deals': ['deals', 'gifts', 'auctions', 'bounties'] };
 // Tabs whose pages are not built yet in this version (they appear as soon as their stage ships).
 const PAGE_LATER = new Set([]);
 const pageVisible = (page, settings) => !PAGE_LATER.has(page) && (!PAGE_NEEDS[page] || PAGE_NEEDS[page].some((k) => require('../bot/modules/econ/config').isOn(settings, k)));

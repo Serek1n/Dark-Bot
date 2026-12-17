@@ -400,7 +400,10 @@
     if (f.size > 2 * 1024 * 1024) { if (window.darkToast) window.darkToast('Файл больше 2 МБ — это не файл настроек', true); return; }
     var r = new FileReader();
     r.onload = function () {
-      try { var j = JSON.parse(String(r.result)); if (j.format !== 'dark-settings/1') throw new Error('format'); ta.value = String(r.result); go.disabled = false; } catch (e) { if (window.darkToast) window.darkToast('Это не файл настроек Dark', true); }
+      var text = String(r.result);
+      // JSON is checked here; YAML is read by the server (it shows what would change before anything is saved)
+      var ok = /\.ya?ml$/i.test(f.name) ? /format:\s*[\x27\x22]?dark-settings\/[12]/.test(text) : (function () { try { return /^dark-settings\/[12]$/.test(JSON.parse(text).format); } catch (e) { return false; } })();
+      if (ok) { ta.value = text; go.disabled = false; } else if (window.darkToast) window.darkToast('Это не файл настроек Dark', true);
     };
     r.readAsText(f);
   });

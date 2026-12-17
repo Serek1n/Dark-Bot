@@ -12,7 +12,7 @@ const COMMANDS = {
   calc: 'калькулятор', appeal: 'апелляция', lockdown: 'тревога', mod: 'модерация', report: 'жалоба', temprole: 'временная-роль',
   play: 'играть', repeat: 'повтор', playlist: 'плейлист', diagnostics: 'диагностика', giveaway: 'розыгрыш', help: 'помощь',
   userinfo: 'участник', serverinfo: 'сервер', platform: 'платформа', poll: 'опрос', remind: 'напомнить', setup: 'настройка',
-  stats: 'статистика', space: 'пространство', stage: 'сцена', lfg: 'сбор', queue: 'очередь', tournament: 'турнир', wiki: 'вики', meet: 'встреча', board: 'доска', passport: 'паспорт', kudos: 'польза', auction: 'аукцион', ticket: 'тикет', vote: 'голос-за-сервер', webhook: 'вебхук', voice: 'комната',
+  stats: 'статистика', space: 'пространство', stage: 'сцена', lfg: 'сбор', queue: 'очередь', tournament: 'турнир', wiki: 'вики', meet: 'встреча', board: 'доска', passport: 'паспорт', kudos: 'польза', auction: 'аукцион', bounty: 'задание', ticket: 'тикет', vote: 'голос-за-сервер', webhook: 'вебхук', voice: 'комната',
   history: 'история', verdict: 'вердикт'
 };
 
@@ -33,7 +33,7 @@ const SUBCOMMANDS = {
 };
 
 const OPTIONS = {
-  article: 'статья', public: 'всем', step: 'шаг', forum: 'форум',
+  article: 'статья', voters: 'кто-голосует', min_days: 'дней-на-сервере', weighted: 'с-весом', delegation: 'передача-голоса', public: 'всем', step: 'шаг', forum: 'форум',
   slots: 'места', host_role: 'роль-ведущих', team_size: 'игроков-в-команде', max_teams: 'мест', judge_role: 'роль-судей', work_minutes: 'минут-работы', break_minutes: 'минут-перерыва', rounds: 'кругов', silence: 'тишина',
   user: 'участник', amount: 'сумма', what: 'за-что', currency: 'валюта', code: 'код', sides: 'граней', count: 'количество',
   opponent: 'соперник', bet: 'ставка', side: 'сторона', question: 'вопрос', choice: 'выбор', achievement: 'достижение',
@@ -49,7 +49,7 @@ const OPTIONS = {
   order: 'порядок', style: 'вид-записи', period: 'период', summary: 'сводка', kinds: 'какие-записи', reset: 'сбросить'
 };
 // where the general word does not fit: «command.sub.option» or «command.option»
-const OVERRIDES = { 'lfg.title': 'название', 'lfg.minutes': 'через-минут', 'voice.breakout.count': 'групп', 'level.add.amount': 'количество', 'level.remove.amount': 'количество', 'level.set.amount': 'количество', 'voice.limit.count': 'мест', 'history.view.limit': 'сколько-записей', 'auction.create.title': 'лот', 'auction.create.start': 'стартовая-цена', 'auction.create.hours': 'часов', 'auction.create.description': 'описание', 'auction.create.note': 'что-получит', 'auction.create.days': 'дней-роли', 'meet.create.title': 'что', 'meet.create.from': 'с-часа', 'meet.create.to': 'до-часа', 'meet.create.start': 'с-даты', 'board.card.title': 'задача' };
+const OVERRIDES = { 'lfg.title': 'название', 'lfg.minutes': 'через-минут', 'voice.breakout.count': 'групп', 'level.add.amount': 'количество', 'level.remove.amount': 'количество', 'level.set.amount': 'количество', 'voice.limit.count': 'мест', 'history.view.limit': 'сколько-записей', 'auction.create.title': 'лот', 'auction.create.start': 'стартовая-цена', 'auction.create.hours': 'часов', 'auction.create.description': 'описание', 'auction.create.note': 'что-получит', 'auction.create.days': 'дней-роли', 'meet.create.title': 'что', 'meet.create.from': 'с-часа', 'meet.create.to': 'до-часа', 'meet.create.start': 'с-даты', 'board.card.title': 'задача', 'bounty.create.title': 'что-сделать', 'bounty.create.description': 'подробности', 'bounty.create.days': 'срок-дней' };
 
 const CONTEXT_MENUS = {
   Profile: 'Профиль', 'Allow picture': 'Разрешить картинку', 'Ban picture': 'Запретить картинку',

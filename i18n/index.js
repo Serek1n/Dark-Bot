@@ -123,9 +123,32 @@ function setGuildLang(guildId, lang) { if (guildId) guildLangs.set(String(guildI
 const userLangs = new Map(); // userId -> 'ru' | 'en' (no entry: 'auto')
 function setUserLang(userId, lang) { if (!userId) return; if (lang === 'ru' || lang === 'en') userLangs.set(String(userId), lang); else userLangs.delete(String(userId)); }
 const userLangOf = (userId) => (userId ? userLangs.get(String(userId)) || null : null);
-/** The language the bot speaks on this server: the panel setting, or by the server's own language (Discord) when not chosen. */
-function langOf(guildId) {
+// A channel's own language (GuildSettings.channelLanguages): over the server's for what everyone in that channel (and its
+// threads) sees; a person's own language still wins for what only they see. channelId -> 'ru' | 'en'
+const channelLangs = new Map();
+const guildChannels = new Map(); // guildId -> Set(channelId), to forget a server's old list when it changes
+function setChannelLangs(guildId, map) {
+  if (!guildId) return;
+  for (const id of guildChannels.get(String(guildId)) || []) channelLangs.delete(id);
+  const ids = new Set();
+  let obj = map;
+  if (typeof obj === 'string') { try { obj = JSON.parse(obj || '{}'); } catch { obj = {}; } }
+  for (const [ch, lang] of Object.entries(obj && typeof obj === 'object' ? obj : {})) {
+    if ((lang === 'ru' || lang === 'en') && /^\d{15,25}$/.test(ch)) { channelLangs.set(ch, lang); ids.add(ch); }
+  }
+  if (ids.size) guildChannels.set(String(guildId), ids); else guildChannels.delete(String(guildId));
+}
+/** The language set for this channel (or the channel a thread is in), or null. */
+const channelLangOf = (channelId, parentId = null) => (channelId && channelLangs.get(String(channelId))) || (parentId && channelLangs.get(String(parentId))) || null;
+
+/**
+ * The language the bot speaks on this server: the channel's own when it has one, else the panel setting, or by the
+ * server's own language (Discord) when not chosen.
+ */
+function langOf(guildId, channelId = null, parentId = null) {
   if (!guildId) return null;
+  const ch = channelLangOf(channelId, parentId);
+  if (ch) return ch;
   const set = guildLangs.get(String(guildId));
   if (set === 'ru' || set === 'en') return set;
   if (set === undefined && !guildLangs.size) return 'ru';
@@ -135,7 +158,7 @@ function langOf(guildId) {
 }
 const current = () => store.getStore() || null;
 /** The language right now: of the server the current event is about, or Russian. */
-function currentLang() { const c = current(); return c?.lang || langOf(c?.guildId) || 'ru'; }
+function currentLang() { const c = current(); return c?.lang || langOf(c?.guildId, c?.channelId, c?.parentId) || 'ru'; }
 const runWith = (ctx, fn) => store.run({ ...(current() || {}), ...ctx }, fn);
 
 /** Text in the current (or given) language. For strings the bot puts into pictures and names. */
@@ -172,4 +195,4 @@ function translatePayload(payload, lang) {
   try { return deep(payload, lang); } catch { return payload; }
 }
 
-module.exports = { toEnglish, t, translatePayload, langOf, setGuildLang, setUserLang, userLangOf, userLangs, setClient, currentLang, runWith, current, LANGS, CYR, exact, guildLangs };
+module.exports = { toEnglish, t, translatePayload, langOf, setGuildLang, setChannelLangs, channelLangOf, channelLangs, setUserLang, userLangOf, userLangs, setClient, currentLang, runWith, current, LANGS, CYR, exact, guildLangs };

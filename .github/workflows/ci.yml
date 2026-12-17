@@ -11,6 +11,7 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm }
       - run: npm ci
+        env: { ONNXRUNTIME_NODE_INSTALL: skip }
       - run: npm run lint
       - run: npm test
       # known vulnerabilities in what the bot runs with (does not stop the build: an advisory can appear overnight)

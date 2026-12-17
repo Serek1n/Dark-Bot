@@ -8,7 +8,7 @@
       <div class="page-header">
         <%- include('../partials/module-head') %>
         <h1>Голосования</h1>
-        <p class="page-intro">Участники создают голосования командой <code>/poll</code>: вопрос, варианты через « | », срок. Здесь — кто может их создавать, правила, вид итогов и голосования, которые идут сейчас.</p>
+        <p class="page-intro">Участники создают голосования командой <code>/poll</code>: вопрос, варианты через « | », срок; можно рейтинговое, с весом ролей, для одной роли или с передачей голоса. Здесь — кто может их создавать, правила, вид итогов и голосования, которые идут сейчас.</p>
       </div>
       <% const g = '/dashboard/' + guild.id; const roleItems = roles.map((r) => ({ id: r.id, label: r.name }));
          const when = (d) => fmtDate(d, 'num', settings); %>
@@ -25,7 +25,8 @@
                 <tr>
                   <td><a href="https://discord.com/channels/<%= guild.id %>/<%= p.channelId %>/<%= p.messageId %>" target="_blank" rel="noopener"><%= p.question %></a></td>
                   <td class="num"><%= n %></td>
-                  <td><%= p.anonymous ? 'анонимно, кнопками' : 'реакциями' %><%= p.multi === false ? ' · один ответ' : '' %></td>
+                  <% let r = {}; try { r = JSON.parse(p.rules || '{}') || {}; } catch (e) {} %>
+                  <td><%= r.mode === 'ranked' ? 'рейтинговое' : p.anonymous ? 'анонимно, кнопками' : 'реакциями' %><%= p.multi === false ? ' · один ответ' : '' %><%= r.weighted ? ' · с весом' : '' %><%= r.delegation ? ' · с передачей' : '' %><%= r.roleId || r.minDays ? ' · не все голосуют' : '' %></td>
                   <td class="nowrap"><%= forever ? 'без срока' : (p.ended ? 'подведены ' : '') + when(p.endsAt) %></td>
                   <td><%= p.authorId ? ((users[p.authorId] || {}).name || p.authorId) : '—' %></td>
                   <td class="row-act"><% if (!p.ended) { %><form class="form-stack" method="post" action="<%= g %>/polls/<%= p.id %>/end" data-no-guard data-confirm="Завершить голосование «<%= p.question %>» сейчас и отправить итоги?" data-confirm-ok="Завершить"><button class="btn btn-sm btn-secondary" type="submit">Завершить</button></form><% } %></td>
@@ -66,6 +67,30 @@
         <div class="set-row">
           <div class="set-text"><label for="thread">Ветка для обсуждения</label><p class="set-help">Под каждым голосованием бот открывает ветку</p></div>
           <div class="set-ctl"><input type="checkbox" class="switch" id="thread" name="thread" <%= cfg.thread ? 'checked' : '' %> /></div>
+        </div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
+      </form>
+
+      <form method="post" action="<%= g %>/config/polls" class="form-stack card set-section">
+        <h2>Вес голоса и передача</h2>
+        <p class="set-lead">Для <code>/poll</code> с параметром «с-весом»: голос участника весит столько, сколько у самой «тяжёлой» из его ролей в этом списке, остальные — 1. Например, «Совет» — 3. Кто может голосовать (роль, стаж) и рейтинговый подсчёт выбирает создатель голосования в команде. Чтобы убрать строку, сотрите роль.</p>
+        <input type="hidden" name="_fields" value="roleWeights,delegation" />
+        <% const weightRow = (w, i) => { const p = 'roleWeights_' + i + '_'; %>
+          <details class="cv-card" data-cv-item<%= w.isNew ? ' open' : '' %>>
+            <summary><b><% if (w.isNew) { %>Новая роль<% } else { %><%= (roles.find((r) => r.id === w.roleId) || { name: 'удалённая роль' }).name %> — <%= w.weight %><% } %></b></summary>
+            <div class="cv-card-tools" data-cv-tools-slot></div>
+            <div class="fld"><label for="<%= p %>roleId">Роль</label><select id="<%= p %>roleId" name="<%= p %>roleId"><option value="">—</option><% roles.forEach((r) => { %><option value="<%= r.id %>" <%= r.id === w.roleId ? 'selected' : '' %>><%= r.name %></option><% }) %></select></div>
+            <div class="fld"><label for="<%= p %>weight">Вес голоса</label><input type="number" id="<%= p %>weight" name="<%= p %>weight" min="1" max="10" step="1" value="<%= w.weight %>" /></div>
+          </details>
+        <% }; %>
+        <div class="cv" data-cv="pollWeights" data-cv-prefix="roleWeights" data-cv-max="10" data-cv-cols='[{"f":"roleId","t":"Роль"},{"f":"weight","t":"Вес"}]'>
+          <%- include('../partials/cv-head', { addLabel: '+ Добавить роль' }) %>
+          <div data-cv-items><% cfg.roleWeights.forEach((w, i) => weightRow(w, i)) %></div>
+          <template data-cv-template><% weightRow({ roleId: '', weight: 2, isNew: true }, '__i__') %></template>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><label for="delegation">Можно передавать голос</label><p class="set-help">Создатель голосования включает это параметром «передача-голоса». Участник отдаёт свой голос другому на одно голосование; передать дальше полученные голоса нельзя, а свой голос отменяет передачу</p></div>
+          <div class="set-ctl"><input type="checkbox" class="switch" id="delegation" name="delegation" <%= cfg.delegation ? 'checked' : '' %> /></div>
         </div>
         <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
       </form>

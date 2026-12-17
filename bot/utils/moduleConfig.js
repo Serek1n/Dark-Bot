@@ -138,7 +138,11 @@ const SPECS = {
       resultColor: { type: 'hex', def: '' },
       barFull: { type: 'str', max: 2, def: '█' },
       barEmpty: { type: 'str', max: 2, def: '░' },
-      footer: { type: 'str', max: 100, def: '' }
+      footer: { type: 'str', max: 100, def: '' },
+      // advanced polls: the weight of a vote by role (the largest of the member's roles counts; others weigh 1),
+      // and whether a member may hand their vote to another for one poll
+      roleWeights: { type: 'list', max: 10, def: [], item: { roleId: { type: 'id', def: null }, weight: { type: 'int', min: 1, max: 10, def: 2 } } },
+      delegation: { type: 'bool', def: true }
     }
   },
   fun: {

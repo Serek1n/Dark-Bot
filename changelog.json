@@ -1,5 +1,49 @@
 [
  {
+  "bot": "4.20.0",
+  "panel": "4.20.0",
+  "codename": "Rift",
+  "date": "2026-12-17",
+  "botChanges": [
+   "Биржа задач /bounty: работа за монеты, награда удерживается до приёмки.",
+   "Исполнитель сдаёт работу в ветке под карточкой, спор решает модератор.",
+   "Принятая задача идёт в рейтинг пользы и в паспорт участника.",
+   "Голосования: рейтинговый подсчёт с турами, вес голоса по ролям.",
+   "Голосовать можно только с ролью или стажем; голос можно передать другому.",
+   "Кластер серверов: общие баны и разбаны между вашими серверами.",
+   "Объявления кластера уходят на все серверы, на языке каждого канала.",
+   "Язык канала: бот пишет в канале на его языке, а не на языке сервера."
+  ],
+  "panelChanges": [
+   "«Модерация» → «Кластер»: серверы, общие баны, канал и отправка объявлений.",
+   "Файл настроек в JSON или YAML, теперь со своими командами, магазином и правами.",
+   "Перед загрузкой файла видно, что изменится; списки только дополняются.",
+   "«Голосования»: вес голоса по ролям и включение передачи голоса.",
+   "«Базовые настройки» → «Язык»: свой язык для отдельных каналов.",
+   "«Сделки, коды, аукционы»: список задач биржи и их отмена."
+  ],
+  "en": {
+   "botChanges": [
+    "Task board /bounty: work for coins, the reward is held until accepted.",
+    "The worker hands in work in a thread under the card, a moderator settles disputes.",
+    "An accepted task counts in the usefulness rating and the member passport.",
+    "Polls: ranked counting with rounds, vote weight by roles.",
+    "Voting can need a role or days on the server; a vote can be handed over.",
+    "Server cluster: shared bans and unbans between your servers.",
+    "Cluster announcements go to all servers, in each channel's language.",
+    "Channel language: the bot writes in a channel in its own language."
+   ],
+   "panelChanges": [
+    "“Moderation” → “Cluster”: servers, shared bans, the channel and announcements.",
+    "Settings file in JSON or YAML, now with own commands, shop and rights.",
+    "Before loading a file you see what will change; lists are only added to.",
+    "“Polls”: vote weight by roles and turning on vote handover.",
+    "“Basic settings” → “Language”: an own language for single channels.",
+    "“Deals, codes, auctions”: the list of board tasks and cancelling them."
+   ]
+  }
+ },
+ {
   "bot": "4.19.0",
   "panel": "4.19.0",
   "codename": "Syzygy",

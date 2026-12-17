@@ -8,7 +8,7 @@
       <div class="page-header">
         <%- include('../partials/module-head') %>
         <h1>Сделки, коды, аукционы</h1>
-        <p class="page-intro">Сделки с гарантом (<code>/deal</code>): бот держит деньги покупателя, пока обе стороны не подтвердят. Подарочные коды (<code>/gift</code>): одноразовые коды на сумму. Аукционы перков (<code>/auction</code>): торги за роль или другой перк сервера.</p>
+        <p class="page-intro">Сделки с гарантом (<code>/deal</code>): бот держит деньги покупателя, пока обе стороны не подтвердят. Подарочные коды (<code>/gift</code>): одноразовые коды на сумму. Аукционы перков (<code>/auction</code>): торги за роль или другой перк сервера. Биржа задач (<code>/bounty</code>): работа за монеты с удержанием награды.</p>
       </div>
       <% const n = (v) => fmtNum(Math.round(Number(v || 0)));
          const cur = settings.currencyName || 'монет';
@@ -40,6 +40,37 @@
                   <td>
                     <% if (a.status === 'open') { %>
                       <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/economy-deals/auction/<%= a.id %>/cancel" data-no-guard data-confirm="Отменить аукцион «<%= a.title %>»? Ведущая ставка вернётся участнику." data-confirm-ok="Отменить"><button class="btn btn-danger" type="submit">Отменить</button></form>
+                    <% } %>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table></div></div>
+        <% } %>
+      </div>
+      <% } %>
+
+      <% if (on.includes('bounties')) { const BST = bountyStatus; %>
+      <div class="card">
+        <h2>Биржа задач</h2>
+        <p class="hint mt-0">Участник публикует задачу командой <code>/bounty create</code>: награда сразу удерживается у бота. Исполнитель берёт задачу, сдаёт результат в ветке под карточкой, автор принимает — награда уходит исполнителю<%= on.includes('treasury') ? ' (минус налог на сделки в казну)' : '' %>, а в рейтинг пользы идёт благодарность «Выполненная задача». Спор решает модератор, который не участвует в задаче. Если автор не ответил на сданную работу за <%= bountyReviewDays %> дн., она принимается сама.</p>
+        <% if (!bounties.length) { %>
+          <div class="empty-block compact"><p>Задач пока не было.</p></div>
+        <% } else { %>
+          <div class="table-wrap"><div class="table-scroll"><table>
+            <thead><tr><th>Задача</th><th>Награда</th><th>Автор</th><th>Исполнитель</th><th>Статус</th><th>Срок</th><th></th></tr></thead>
+            <tbody>
+              <% bounties.forEach((b) => { const live = ['open', 'taken', 'review', 'disputed'].includes(b.status); %>
+                <tr>
+                  <td>№<%= b.id %> · <% if (b.messageId) { %><a href="https://discord.com/channels/<%= guild.id %>/<%= b.channelId %>/<%= b.messageId %>" target="_blank" rel="noopener"><%= b.title %></a><% } else { %><%= b.title %><% } %></td>
+                  <td class="econ-amt"><%= n(b.reward) %> <%= cur %></td>
+                  <td><%= name(b.authorId) %></td>
+                  <td><%= b.workerId ? name(b.workerId) : '—' %></td>
+                  <td><%= BST[b.status] || b.status %></td>
+                  <td><%= dateOf(live ? b.dueAt : (b.endedAt || b.dueAt)) %></td>
+                  <td>
+                    <% if (live) { %>
+                      <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/economy-deals/bounty/<%= b.id %>/cancel" data-no-guard data-confirm="Отменить задачу «<%= b.title %>»? Награда вернётся автору." data-confirm-ok="Отменить"><button class="btn btn-danger" type="submit">Отменить</button></form>
                     <% } %>
                   </td>
                 </tr>

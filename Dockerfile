@@ -9,6 +9,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg ca-certi
 WORKDIR /app
 COPY package*.json ./
 # the lock file pins the exact versions; the native opus package is optional (opusscript is the fallback)
+# onnxruntime-node: only its CPU part is used — no CUDA download during the install
+ENV ONNXRUNTIME_NODE_INSTALL=skip
 RUN npm ci --omit=dev
 COPY . .
 

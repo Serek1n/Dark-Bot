@@ -161,17 +161,22 @@ router.post('/:guildId/economy-treasury/goal/:id/cancel', ensureGuildAccess, gua
 router.get('/:guildId/economy-deals', ensureGuildAccess, guard('economy-deals'), async (req, res) => {
   const settings = req.econSettings;
   const { guildId } = req.params;
-  const [guild, deals, codes, auctions] = await Promise.all([getGuild(guildId),
+  const [guild, deals, codes, auctions, bounties] = await Promise.all([getGuild(guildId),
     EconomyDeal.findAll({ where: { guildId }, order: [[sequelize.literal("CASE status WHEN 'disputed' THEN 0 WHEN 'active' THEN 1 WHEN 'pending' THEN 2 ELSE 3 END"), 'ASC'], ['id', 'DESC']], limit: 40, raw: true }),
     econ('gifts').list(guildId, { limit: 100 }),
-    Auction.findAll({ where: { guildId }, order: [[sequelize.literal("CASE status WHEN 'open' THEN 0 ELSE 1 END"), 'ASC'], ['id', 'DESC']], limit: 30, raw: true })]);
-  const users = await getUsers([...new Set(deals.flatMap((d) => [d.buyerId, d.sellerId]).concat(codes.map((c) => c.redeemedBy), auctions.flatMap((a) => [a.leaderId, a.winnerId])).filter(Boolean))]);
+    Auction.findAll({ where: { guildId }, order: [[sequelize.literal("CASE status WHEN 'open' THEN 0 ELSE 1 END"), 'ASC'], ['id', 'DESC']], limit: 30, raw: true }),
+    require('../../../db').Bounty.findAll({ where: { guildId }, order: [[sequelize.literal("CASE status WHEN 'disputed' THEN 0 WHEN 'review' THEN 1 WHEN 'taken' THEN 2 WHEN 'open' THEN 3 ELSE 4 END"), 'ASC'], ['id', 'DESC']], limit: 40, raw: true })]);
+  const users = await getUsers([...new Set(deals.flatMap((d) => [d.buyerId, d.sellerId]).concat(codes.map((c) => c.redeemedBy), auctions.flatMap((a) => [a.leaderId, a.winnerId]), bounties.flatMap((b) => [b.authorId, b.workerId])).filter(Boolean))]);
   const roles = auctions.some((a) => a.roleId) ? await getGuildRoles(guildId).catch(() => []) : [];
-  res.render('dashboard/economy-deals', { guild, settings, deals, codes, auctions, roles, users, on: config.enabledKeys(settings), giftParams: config.params(settings, 'gifts'), auctionParams: config.params(settings, 'auctions'), active: 'economy-deals' });
+  res.render('dashboard/economy-deals', { guild, settings, deals, codes, auctions, roles, users, on: config.enabledKeys(settings), giftParams: config.params(settings, 'gifts'), auctionParams: config.params(settings, 'auctions'), bounties, bountyStatus: require('../../../bot/modules/bounties').STATUS, bountyReviewDays: require('../../../bot/modules/bounties').REVIEW_DAYS, active: 'economy-deals' });
 });
 router.post('/:guildId/economy-deals/auction/:id(\\d+)/cancel', ensureGuildAccess, guard('economy-deals'), async (req, res) => {
   const ok = await require('../../../bot/modules/auctions').cancel(bridge().getClient(), req.params.guildId, req.params.id);
   res.redirect(saved(req.params.guildId, 'economy-deals', ok ? 'auctioncancel' : 'invalid'));
+});
+router.post('/:guildId/economy-deals/bounty/:id(\\d+)/cancel', ensureGuildAccess, guard('economy-deals'), async (req, res) => {
+  const ok = await require('../../../bot/modules/bounties').cancelByAdmin(bridge().getClient(), req.params.guildId, req.params.id);
+  res.redirect(saved(req.params.guildId, 'economy-deals', ok ? 'bountycancel' : 'invalid'));
 });
 router.post('/:guildId/economy-deals/:id/resolve', ensureGuildAccess, guard('economy-deals'), async (req, res) => {
   const deal = await EconomyDeal.findOne({ where: { id: clampInt(req.params.id, 1, 2147483647, 0), guildId: req.params.guildId } });

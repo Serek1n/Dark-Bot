@@ -207,9 +207,9 @@ const json = (x) => JSON.stringify(x, (k, v) => (typeof v === 'bigint' ? String(
     // the colours, marks, footer and dates of replies moved to «Оформление → Палитра и стиль» (appearance v2); the privacy switch stays
     for (const m of ['name="ephemeral"', '/appearance"', '/settings/export', '/settings/import', '/settings/reset-module']) assert(html.includes(m), m);
     const file = await (await fetch(base + '/settings/export')).json();
-    assert(file.format === 'dark-settings/1' && file.settings.welcomeChannelId === CH, 'export');
+    assert(file.format === 'dark-settings/2' && file.settings.welcomeChannelId === CH && Array.isArray(file.collections.customCommands), 'export');
     file.settings.welcomeMessage = 'Из файла';
-    let r = await post('/settings/import', { json: JSON.stringify(file) });
+    let r = await post('/settings/import', { json: JSON.stringify(file), confirm: '1' });
     assert(r.headers.get('location').includes('importdone=1&imp='), r.headers.get('location'));
     assert.strictEqual((await getOrCreateSettings(G)).welcomeMessage, 'Из файла');
     html = await (await fetch(r.headers.get('location').replace(/^\/dashboard\/\d+/, base))).text();

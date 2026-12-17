@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: guild.name + ' — Кластер серверов' }) %></head>
+<body>
+  <div class="app-layout with-nav">
+    <%- include('../partials/sidebar') %>
+    <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
+      <div class="page-header">
+        <%- include('../partials/module-head') %>
+        <h1>Кластер серверов</h1>
+        <p class="page-intro">Несколько серверов одного проекта под одним владельцем: бан на одном ставится на остальных, объявление с основного сервера уходит во все. Связать можно только серверы, которыми вы владеете сами. Бесплатно — до <%= LIMIT_FREE %> серверов, с Support Pack — до <%= LIMIT_SP %>.</p>
+      </div>
+      <% if (error) { %><%- include('../partials/flash', { head: 'Не получилось:', text: error, error: true, param: 'error' }) %><% } %>
+      <% if (result) { %><%- include('../partials/flash', { text: 'Объявление отправлено: ' + result.sent + (result.failed ? ', не дошло — ' + result.failed : '') + (result.noChannel ? ', без канала — ' + result.noChannel : ''), error: result.failed > 0, param: 'sent,failed,nochannel' }) %><% } %>
+      <% const g = '/dashboard/' + guild.id; const chOpts = (sel) => '<option value="">— не присылать —</option>' + channels.map((c) => '<option value="' + c.id + '"' + (c.id === sel ? ' selected' : '') + '>#' + String(c.name).replace(/[<>&"]/g, '') + '</option>').join(''); %>
+      <% if (!online) { %><p class="hint">Бот сейчас не в сети: состояние серверов может быть неточным, изменения подождут его.</p><% } %>
+
+      <% if (!cluster) { %>
+        <section class="card set-section">
+          <h2>Этот сервер не в кластере</h2>
+          <% if (isOwner) { %>
+            <p class="set-lead">Создайте кластер — этот сервер станет основным, потом добавьте к нему другие свои серверы.</p>
+            <form method="post" action="<%= g %>/moderation-cluster/create" class="form-stack" data-no-guard>
+              <div class="fld"><label for="clName">Название</label><input id="clName" name="name" maxlength="60" minlength="2" required placeholder="Например, мой проект" /></div>
+              <div class="set-actions"><button class="btn" type="submit">Создать кластер</button></div>
+            </form>
+          <% } else { %>
+            <%- include('../partials/empty-state', { text: 'Кластер создаёт владелец сервера: в нём только серверы одного владельца.', compact: true }) %>
+          <% } %>
+        </section>
+      <% } else { %>
+        <section class="card set-section">
+          <h2><%= cluster.name %> <span class="muted"><%= nodes.length %> из <%= limit %></span></h2>
+          <div class="table-wrap"><table class="data-table rt">
+            <thead><tr><th>Сервер</th><th>Состояние</th><th>Канал объявлений</th><th><span class="sr-only">Действия</span></th></tr></thead>
+            <tbody>
+              <% nodes.forEach((n) => { %>
+                <tr>
+                  <td data-label="Сервер"><%= n.name || n.guildId %><% if (n.hub) { %> <span class="badge">основной</span><% } %><% if (n.guildId === guild.id) { %> <span class="muted">— этот</span><% } %></td>
+                  <td data-label="Состояние"><% if (!n.inBot) { %><span class="badge badge-warn">бота нет на сервере</span><% } else if (!n.verified) { %><span class="badge badge-warn">сменился владелец — не участвует</span><% } else if (!n.canBan) { %><span class="badge badge-warn">у бота нет права банить</span><% } else { %><span class="badge badge-unban">участвует</span><% } %></td>
+                  <td data-label="Канал объявлений"><%= n.announceChannelId ? 'выбран' : '—' %></td>
+                  <td data-label="Действия"><% if ((manages && (!n.hub || nodes.length === 1)) || (n.guildId === guild.id && isOwner && !n.hub)) { %><form method="post" action="<%= g %>/moderation-cluster/remove" data-no-guard data-confirm="Убрать «<%= n.name || n.guildId %>» из кластера? Баны, уже поставленные кластером, останутся." data-confirm-ok="Убрать"><input type="hidden" name="guild" value="<%= n.guildId %>" /><button class="btn btn-secondary btn-sm" type="submit">Убрать</button></form><% } %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table></div>
+          <% if (manages) { %>
+            <% if (nodes.length >= limit) { %>
+              <p class="hint">В кластере наибольшее число серверов<%= limit < LIMIT_SP ? ' без Support Pack. С Support Pack владельца — до ' + LIMIT_SP + '.' : '.' %></p>
+            <% } else if (candidates.length) { %>
+              <form method="post" action="<%= g %>/moderation-cluster/add" class="form-row" data-no-guard>
+                <div class="fld"><label for="clAdd">Добавить сервер</label><select id="clAdd" name="guild" required><% candidates.forEach((c) => { %><option value="<%= c.id %>"><%= c.name %></option><% }) %></select></div>
+                <button class="btn" type="submit">Добавить</button>
+              </form>
+            <% } else { %>
+              <p class="hint">Добавить нечего: нужен ваш сервер, где есть бот и который ещё не в кластере.</p>
+            <% } %>
+          <% } %>
+        </section>
+
+        <section class="card set-section">
+          <h2>Канал объявлений этого сервера</h2>
+          <p class="set-lead">Сюда придут объявления кластера. Язык текста — по языку канала (русский или английский).</p>
+          <form method="post" action="<%= g %>/moderation-cluster/channel" class="form-row" data-no-guard>
+            <div class="fld"><label for="clCh">Канал</label><select id="clCh" name="channelId"><%- chOpts(node && node.announceChannelId) %></select></div>
+            <button class="btn" type="submit">Сохранить</button>
+          </form>
+        </section>
+
+        <% if (manages) { %>
+          <section class="card set-section">
+            <h2>Что общее</h2>
+            <form method="post" action="<%= g %>/moderation-cluster/options" class="form-stack" data-no-guard>
+              <div class="fld"><label for="clName2">Название</label><input id="clName2" name="name" maxlength="60" minlength="2" required value="<%= cluster.name %>" /></div>
+              <div class="set-row">
+                <div class="set-text"><label for="clBans">Общие баны</label><p class="set-help">Бан на любом сервере кластера ставится на остальных с причиной «Кластер: бан на сервере …». Уже забаненного бот не трогает.</p></div>
+                <div class="set-ctl"><input type="checkbox" class="switch" id="clBans" name="syncBans" <%= cluster.syncBans ? 'checked' : '' %> /></div>
+              </div>
+              <div class="set-row">
+                <div class="set-text"><label for="clUnbans">Общие разбаны</label><p class="set-help">Разбан на одном сервере снимает бан и на остальных.</p></div>
+                <div class="set-ctl"><input type="checkbox" class="switch" id="clUnbans" name="syncUnbans" <%= cluster.syncUnbans ? 'checked' : '' %> /></div>
+              </div>
+              <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+            </form>
+          </section>
+          <% if (cluster.hubGuildId === guild.id) { %>
+            <section class="card set-section">
+              <h2>Объявление на все серверы</h2>
+              <p class="set-lead">Уйдёт в канал объявлений каждого сервера. Английский текст — для каналов на английском; если его нет, везде будет русский. Не чаще раза в минуту, без упоминаний.</p>
+              <form method="post" action="<%= g %>/moderation-cluster/announce" class="form-stack" data-no-guard>
+                <div class="fld"><label for="clRu">Текст на русском</label><textarea id="clRu" name="ru" maxlength="2000" rows="4"></textarea></div>
+                <div class="fld"><label for="clEn">Текст на английском</label><textarea id="clEn" name="en" maxlength="2000" rows="4"></textarea></div>
+                <div class="set-actions"><button class="btn" type="submit" data-confirm="Отправить объявление на все серверы кластера?" data-confirm-ok="Отправить">Отправить</button></div>
+              </form>
+            </section>
+          <% } %>
+        <% } %>
+
+        <section class="card set-section">
+          <h2>Последние общие действия</h2>
+          <% if (!log.length) { %>
+            <%- include('../partials/empty-state', { text: 'Пока ничего не было.', compact: true }) %>
+          <% } else { %>
+            <div class="table-wrap"><table class="data-table rt">
+              <thead><tr><th>Когда</th><th>Что</th><th>Откуда</th><th>Итог</th></tr></thead>
+              <tbody>
+                <% const nm = (id) => { const n = nodes.find((x) => x.guildId === id); return (n && n.name) || id; }; %>
+                <% log.forEach((e) => { %>
+                  <tr>
+                    <td data-label="Когда"><%= fmtDate(new Date(e.at), 'numYear') %></td>
+                    <td data-label="Что"><%= e.kind === 'ban' ? 'Бан' : e.kind === 'unban' ? 'Разбан' : 'Объявление' %><% if (e.kind !== 'announce') { %> <code><%= e.userId %></code><% } %></td>
+                    <td data-label="Откуда"><%= nm(e.from) %></td>
+                    <td data-label="Итог">готово: <%= e.ok %><%= e.failed ? ', не вышло: ' + e.failed : '' %><%= e.skipped ? ', пропущено: ' + e.skipped : '' %></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table></div>
+          <% } %>
+        </section>
+
+        <% if (manages) { %>
+          <form method="post" action="<%= g %>/moderation-cluster/dissolve" data-no-guard data-confirm="Распустить кластер «<%= cluster.name %>»? Серверы перестанут делиться банами. Уже поставленные баны останутся." data-confirm-ok="Распустить">
+            <button class="btn btn-danger" type="submit">Распустить кластер</button>
+          </form>
+        <% } %>
+      <% } %>
+    </main>
+  </div>
+</body>
+</html>

@@ -27,7 +27,13 @@ module.exports = {
     .addStringOption((o) => o.setName('options').setDescription('Варианты через « | » (от 2 до 10). Без вариантов будет «да / нет»').setMaxLength(1500))
     .addStringOption((o) => o.setName('duration').setDescription('Через сколько закончить и показать итоги: 30m, 2h, 1d. Без срока — как задано на сервере'))
     .addBooleanOption((o) => o.setName('single').setDescription('Только один ответ у каждого участника'))
-    .addBooleanOption((o) => o.setName('anonymous').setDescription('Анонимно: голоса кнопками, никто не видит, кто как ответил (нужен срок)')),
+    .addBooleanOption((o) => o.setName('anonymous').setDescription('Анонимно: голоса кнопками, никто не видит, кто как ответил (нужен срок)'))
+    .addStringOption((o) => o.setName('mode').setDescription('Как считать: обычное или рейтинговое (участники расставляют варианты по порядку)')
+      .addChoices({ name: 'Обычное', value: 'plain' }, { name: 'Рейтинговое: выбывает последний, пока у кого-то нет больше половины', value: 'ranked' }))
+    .addRoleOption((o) => o.setName('voters').setDescription('Голосуют только участники с этой ролью'))
+    .addIntegerOption((o) => o.setName('min_days').setDescription('Голосуют только те, кто на сервере не меньше стольких дней').setMinValue(1).setMaxValue(3650))
+    .addBooleanOption((o) => o.setName('weighted').setDescription('Голос весит по ролям — веса задаются в панели, «Голосования»'))
+    .addBooleanOption((o) => o.setName('delegation').setDescription('Можно передать свой голос другому участнику на это голосование')),
 
   async execute(interaction) {
     if (!interaction.guild) return interaction.reply({ embeds: [embeds.error('Голосования работают только на сервере.')], flags: MessageFlags.Ephemeral });
@@ -50,26 +56,44 @@ module.exports = {
     if (durationText && (!durationMs || durationMs < 10_000 || durationMs > maxMs)) return deny(`Срок голосования — от 10 секунд до ${cfg.maxDays} дн., например: 30m, 2h или 1d.`);
     if (durationMs && durationMs > maxMs) durationMs = maxMs;
     const single = interaction.options.getBoolean('single') ?? !cfg.multi;
-    const anonymous = Boolean(interaction.options.getBoolean('anonymous'));
-    if (anonymous && !cfg.anonymous) return deny('Анонимные голосования на этом сервере выключены.');
+    // the counting rules (bot/modules/polls.js): any of them makes the poll a button poll the bot counts itself
+    const rules = {
+      mode: interaction.options.getString('mode') === 'ranked' ? 'ranked' : 'plain', roleId: interaction.options.getRole?.('voters')?.id || null,
+      minDays: interaction.options.getInteger?.('min_days') || 0, weighted: Boolean(interaction.options.getBoolean('weighted')), delegation: Boolean(interaction.options.getBoolean('delegation'))
+    };
+    const polls = require('../../modules/polls');
+    const advanced = polls.isAdvanced(rules);
+    if (rules.roleId === interaction.guildId) rules.roleId = null; // @everyone: everybody votes anyway
+    if (rules.delegation && !cfg.delegation) return deny('Передача голосов на этом сервере выключена (панель → «Голосования»).');
+    if (rules.weighted && !cfg.roleWeights.some((r) => r.roleId)) return deny('Веса ролей ещё не заданы: панель → «Голосования» → «Вес голоса по ролям».');
+    if (rules.mode === 'ranked' && options.length < 3) return deny('Рейтинговому голосованию нужно хотя бы 3 варианта.');
+    if (advanced && !durationMs) return deny('У такого голосования должен быть срок: укажите его, например 1d.');
+    const anonymous = Boolean(interaction.options.getBoolean('anonymous')) || advanced;
+    if (anonymous && !advanced && !cfg.anonymous) return deny('Анонимные голосования на этом сервере выключены.');
     if (anonymous && !durationMs) return deny('У анонимного голосования должен быть срок: укажите его, например 1d.');
 
     const reactions = options.length ? NUMBERS.slice(0, options.length) : ['👍', '👎'];
     const labels = options.length ? options : ['Да', 'Нет'];
     const body = reactions.map((e, i) => `${e} ${labels[i]}`).join('\n');
-    const how = anonymous ? 'Голосуйте кнопками ниже — никто не увидит, кто как ответил.' : 'Голосуйте реакциями под сообщением.';
+    const howParts = [rules.mode === 'ranked' ? 'Нажмите «Расставить варианты» и выберите их по порядку: от лучшего к худшему. Никто не увидит, кто как ответил.'
+      : anonymous ? 'Голосуйте кнопками ниже — никто не увидит, кто как ответил.' : 'Голосуйте реакциями под сообщением.'];
+    if (rules.roleId) howParts.push(`Голосуют участники с ролью <@&${rules.roleId}>.`);
+    if (rules.minDays) howParts.push(`Голосуют те, кто на сервере не меньше ${rules.minDays} дн.`);
+    if (rules.weighted) howParts.push('Голос весит по ролям.');
+    if (rules.delegation) howParts.push('Свой голос можно передать другому участнику.');
+    const how = howParts.join(' ');
     const color = cfg.color ? parseInt(cfg.color.slice(1), 16) : undefined;
     const embed = embeds.baseEmbed(color).setTitle(`${question}`)
-      .setDescription(`${body}\n\n${how}${single ? ' Один ответ.' : ''}${durationMs ? `\n⏳ Итоги будут <t:${Math.floor((Date.now() + durationMs) / 1000)}:R>` : ''}`)
+      .setDescription(`${body}\n\n${how}${single && rules.mode !== 'ranked' ? ' Один ответ.' : ''}${durationMs ? `\n⏳ Итоги будут <t:${Math.floor((Date.now() + durationMs) / 1000)}:R>` : ''}`)
       .setFooter({ text: cfg.footer || `Голосование от ${interaction.member?.displayName || interaction.user.username}` });
     await interaction.reply({ embeds: [embed], allowedMentions: { parse: [] } });
     const message = await interaction.fetchReply();
     const row = (durationMs || single || anonymous)
       ? await Poll.create({ guildId: interaction.guildId, channelId: message.channelId || interaction.channelId, messageId: message.id, question,
         options: JSON.stringify(reactions.map((emoji, i) => ({ emoji, label: labels[i] }))), endsAt: durationMs ? new Date(Date.now() + durationMs) : require('../../modules/polls').NEVER,
-        anonymous, multi: !single, authorId: interaction.user.id })
+        anonymous, multi: rules.mode === 'ranked' ? true : !single, authorId: interaction.user.id, rules: advanced ? JSON.stringify(rules) : null })
       : null;
-    if (anonymous) await interaction.editReply({ components: require('../../modules/polls').voteButtons(row) }).catch(() => {});
+    if (anonymous) await interaction.editReply({ components: polls.voteButtons(row) }).catch(() => {});
     else for (const emoji of reactions) await message.react(emoji).catch(() => {}); // one by one, so the order is kept
     if (cfg.thread && message.startThread) await message.startThread({ name: `Обсуждение: ${question}`.slice(0, 100) }).catch(() => {});
     if (row && durationMs) require('../../utils/scheduler').poke('polls');

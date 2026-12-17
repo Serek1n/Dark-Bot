@@ -28,7 +28,9 @@ function wrap(proto, name, langOf) {
   proto[name] = fn;
 }
 
-const byGuild = (self) => i18n.langOf(self?.guildId || self?.guild?.id) || i18n.currentLang();
+// the channel a send goes to: a channel itself (its id and, for a thread, its parent), or what holds its channelId
+const chOf = (self) => (self && typeof self.send === 'function' && self.guild ? [self.id, self.parentId] : [self?.channelId || self?.channel?.id, self?.channel?.parentId]);
+const byGuild = (self) => { const [c, p] = chOf(self); return i18n.langOf(self?.guildId || self?.guild?.id, c, p) || i18n.currentLang(); };
 // Is this answer seen by the person alone? A hidden reply or follow-up, an edit of a hidden reply, a form, anything in DMs.
 const EPHEMERAL = 64;
 const hasEphemeral = (flags) => {
@@ -48,13 +50,27 @@ function seenAlone(self, args, name) {
 }
 // The language of an answer: the person's own (UserPref.lang) when he alone sees it; otherwise the server's; in DMs without
 // a choice of his own — his Discord language, as before.
+// Then the channel's own language (public: channel → server; seen alone: person → channel → server).
 const byInteraction = (self, args, name) => {
   const own = seenAlone(self, args, name) ? i18n.userLangOf(self.user?.id) : null;
   if (own) return own;
-  return self.guildId ? i18n.langOf(self.guildId) : (String(self.locale || '').startsWith('ru') ? 'ru' : 'en');
+  if (!self.guildId) return String(self.locale || '').startsWith('ru') ? 'ru' : 'en';
+  let parent = null;
+  try { parent = self.channel?.parentId || null; } catch { parent = null; } // the getter reads the client's cache
+  return i18n.langOf(self.guildId, self.channelId, parent);
 };
 // A DM: the person's own language when he chose one, otherwise the language of the server it is about
 const byDm = (self) => i18n.userLangOf(self?.recipientId) || byGuild(self);
+
+// The channel an event happened in (a message, an interaction, a reaction's message), for the channel's own language.
+const channelIdOf = (args) => {
+  for (const a of args) {
+    if (!a || typeof a !== 'object') continue;
+    const id = a.channelId || a.message?.channelId;
+    if (id) return [id, a.channel?.parentId || a.message?.channel?.parentId || null];
+  }
+  return [null, null];
+};
 
 let installed = false;
 function install(client) {
@@ -64,7 +80,8 @@ function install(client) {
     const emit = client.emit;
     client.emit = function (event, ...args) {
       const gid = guildIdOf(args);
-      return gid ? i18n.runWith({ guildId: gid, lang: null }, () => emit.call(this, event, ...args)) : emit.call(this, event, ...args);
+      const [cid, pid] = channelIdOf(args);
+      return gid ? i18n.runWith({ guildId: gid, channelId: cid, parentId: pid, lang: null }, () => emit.call(this, event, ...args)) : emit.call(this, event, ...args);
     };
     client.emit.__i18n = true;
   }
@@ -127,4 +144,4 @@ function localizeCommand(json) {
   return walk(JSON.parse(JSON.stringify(json)));
 }
 
-module.exports = { install, localizeCommand, guildIdOf, byInteraction, byDm, seenAlone };
+module.exports = { install, localizeCommand, guildIdOf, channelIdOf, byGuild, byInteraction, byDm, seenAlone };

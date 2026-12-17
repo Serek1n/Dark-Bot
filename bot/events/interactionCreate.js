@@ -132,6 +132,14 @@ module.exports = {
       try { await require('../modules/kudos').handleComponent(interaction); } catch (err) { logger.error('Kudos action failed:', err); await tellFailed(interaction); }
       return;
     }
+    if (require('../modules/polls').isPollExtra(interaction)) { // advanced polls: the ranked ballot, handing the vote
+      try { await require('../modules/polls').handleExtra(interaction); } catch (err) { logger.error('Poll action failed:', err); await tellFailed(interaction); }
+      return;
+    }
+    if (require('../modules/bounties').isBountyComponent(interaction)) { // the task board: take, hand in, accept, dispute
+      try { await require('../modules/bounties').handleComponent(interaction); } catch (err) { logger.error('Bounty action failed:', err); await tellFailed(interaction); }
+      return;
+    }
     if (require('../modules/auctions').isAuctionComponent(interaction)) { // perk auctions: bids from the card and from the outbid DM
       try { await require('../modules/auctions').handleComponent(interaction); } catch (err) { logger.error('Auction action failed:', err); await tellFailed(interaction); }
       return;

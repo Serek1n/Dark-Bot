@@ -52,8 +52,9 @@ async function gather(guildId, userId, { member = null, now = Date.now() } = {})
     db.sequelize.query('SELECT COUNT(*) AS n FROM tournament_entrants e JOIN tournaments t ON t.id = e.tournamentId WHERE t.guildId = ? AND e.captainId = ? AND t.status = \'finished\'',
       { replacements: [guildId, userId], type: QueryTypes.SELECT }).then((r) => Number(r[0]?.n) || 0),
     db.QueueEntry.count({ where: { guildId, calledBy: userId, status: { [Op.in]: ['called', 'done'] } } }),
-    db.BoardCard.count({ where: { guildId, assigneeId: userId, stage: 'done' } }),
-    db.BoardCard.count({ where: { guildId, assigneeId: userId, stage: { [Op.in]: ['doing', 'check'] } } }),
+    // closed tasks: the forum board's cards and the accepted work of the task board (bot/modules/bounties.js)
+    Promise.all([db.BoardCard.count({ where: { guildId, assigneeId: userId, stage: 'done' } }), db.Bounty.count({ where: { guildId, workerId: userId, status: 'done' } })]).then(([a, b]) => a + b),
+    Promise.all([db.BoardCard.count({ where: { guildId, assigneeId: userId, stage: { [Op.in]: ['doing', 'check'] } } }), db.Bounty.count({ where: { guildId, workerId: userId, status: { [Op.in]: ['taken', 'review'] } } })]).then(([a, b]) => a + b),
     db.sequelize.query('SELECT COUNT(*) AS n FROM lfg_members m JOIN lfg_groups g ON g.id = m.groupId WHERE g.guildId = ? AND m.userId = ? AND m.state = \'main\' AND g.status = \'started\'',
       { replacements: [guildId, userId], type: QueryTypes.SELECT }).then((r) => Number(r[0]?.n) || 0).catch(() => 0),
     activity(guildId, userId, now),

@@ -14,7 +14,9 @@ const PREFIX = 'kudo:'; // kudo:<messageId>:<toId>
 const CATEGORIES = [
   { key: 'clear', name: 'Чёткое объяснение', skill: 'объясняет' },
   { key: 'fix', name: 'Помощь с проблемой', skill: 'решает проблемы' },
-  { key: 'resource', name: 'Полезный ресурс', skill: 'делится ресурсами' }
+  { key: 'resource', name: 'Полезный ресурс', skill: 'делится ресурсами' },
+  // not in the menu: written by the task board when an author accepts the work (bot/modules/bounties.js)
+  { key: 'task', name: 'Выполненная задача', skill: 'выполняет задачи', menu: false }
 ];
 const BY_KEY = new Map(CATEGORIES.map((c) => [c.key, c]));
 const KEEP_DAYS = 365;
@@ -50,13 +52,13 @@ async function open(interaction) {
     throw err;
   }
   const row = new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(`${PREFIX}${message.id}:${message.author.id}`).setPlaceholder('Чем полезно сообщение')
-    .addOptions(CATEGORIES.map((c) => ({ label: c.name, value: c.key }))));
+    .addOptions(CATEGORIES.filter((c) => c.menu !== false).map((c) => ({ label: c.name, value: c.key }))));
   return interaction.reply({ content: `Чем полезно сообщение <@${message.author.id}>?`, components: [row], flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
 }
 
 /** Saves a thanks (after the checks). Returns the row. */
 async function give(guildId, giver, author, { messageId, channelId = null, category, now = Date.now() }) {
-  if (!BY_KEY.has(category)) fail('Такого вида благодарности нет.');
+  if (!BY_KEY.has(category) || BY_KEY.get(category).menu === false) fail('Такого вида благодарности нет.');
   const cfg = await cfgOf(guildId);
   await check(guildId, giver, author, cfg, { messageId, now });
   const row = await db.Kudos.create({ guildId, fromId: giver.id, toId: author.id, messageId, channelId, category, createdAt: new Date(now) })

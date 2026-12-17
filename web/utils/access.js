@@ -104,6 +104,9 @@ const RULES = [
   R(WRITE, /^\/moderation-snapshot\/\d+\/(step\/[a-z]+|delete)$/, 'settings.core'),
   R(WRITE, /^\/moderation\/snapshots$/, 'settings.core'),
   // shared verdicts and a member's history; a moderator's own view of histories is only theirs
+  // a cluster of servers: the page and this server's channel for announcements — server settings; linking, bans and
+  // announcements are checked against the owner of the servers themselves (bot/modules/clusters.js)
+  R(ANY, /^\/moderation-cluster(\/|$)/, 'settings.core'),
   R(READ, /^\/moderation-verdicts$/, 'moderation.read'),
   R(READ, /^\/moderation-member\/\d+$/, 'moderation.read'),
   R(WRITE, /^\/moderation-member\/view$/, 'moderation.read'),

@@ -8,7 +8,7 @@
       <div class="page-header">
         <%- include('../partials/module-head') %>
         <h1>Сопоставление каналов и ролей</h1>
-        <p class="page-intro">В файле<%= from ? ' с сервера «' + from + '»' : '' %> есть каналы и роли, которых на этом сервере нет. Выберите для каждого замену здесь — или оставьте «Пропустить», тогда этот параметр останется пустым. Ничего не сохранено, пока вы не нажмёте «Загрузить».</p>
+        <p class="page-intro">В файле<%= from ? ' с сервера «' + from + '»' : '' %> есть каналы и роли, которых на этом сервере нет. Выберите для каждого замену здесь — или оставьте «Пропустить», тогда этот параметр останется пустым. Ничего не сохранено: дальше бот покажет, что изменится.</p>
       </div>
       <% const g = '/dashboard/' + guild.id;
          const sel = (o) => (o.kind === 'channel' ? channels.filter((c) => o.type === undefined || c.type === o.type) : roles); %>
@@ -31,7 +31,7 @@
         <% }) %>
         <% if (more) { %><p class="hint">…и ещё <%= more %> — они будут пропущены, выберите их потом на страницах модулей.</p><% } %>
         <div class="set-actions">
-          <button class="btn" type="submit">Загрузить</button>
+          <button class="btn" type="submit">Дальше</button>
           <a class="btn btn-secondary" href="<%= g %>/settings">Отмена</a>
         </div>
       </form>
