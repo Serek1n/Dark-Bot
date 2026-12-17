@@ -1045,6 +1045,16 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     } finally { srv.close(); }
   });
 
+  await test('ban picture keypoints: the thread keeps at most MAX_KNOWN, the least recently used go and free their memory', async () => {
+    const W = require('../bot/modules/imageKeypointsWorker');
+    const freed = []; const fake = (id) => ({ des: { delete: () => freed.push(id) }, q: { delete: () => {} } });
+    W._known.clear();
+    for (let i = 1; i <= W.MAX_KNOWN + 5; i++) W._known.set(i, fake(i));
+    W._touch(1); // used just now: stays
+    W._trim();
+    assert(W._known.size === W.MAX_KNOWN && W._known.has(1) && !W._known.has(2) && freed.length === 5, 'trimmed ' + W._known.size + ' freed ' + freed);
+    W._known.clear();
+  });
   await test('regions: whole and corners as before; a long picture also on a fill and in overlapping squares along it', async () => {
     const R = require('../bot/utils/imageRegions');
     const sq = R.regionsOf(300, 300, 'clip');

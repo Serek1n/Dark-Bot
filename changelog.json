@@ -1,5 +1,25 @@
 [
  {
+  "bot": "4.25.2",
+  "panel": "4.25.2",
+  "codename": "Prism",
+  "date": "2026-12-17",
+  "botChanges": [
+   "ИИ-модерация текста видит замаскированные оскорбления: «т у п о й», «тyпoй».",
+   "Статистика новичков и проверка картинок по ключевым точкам больше не копят память.",
+   "Обновлены библиотеки: закрыты найденные уязвимости в зависимостях."
+  ],
+  "panelChanges": [],
+  "en": {
+   "botChanges": [
+    "Text AI moderation sees masked insults: spaced letters, Latin or digits in Russian words.",
+    "Newcomer stats and keypoint image matching no longer pile up memory.",
+    "Libraries updated: known vulnerabilities in dependencies closed."
+   ],
+   "panelChanges": []
+  }
+ },
+ {
   "bot": "4.25.1",
   "panel": "4.25.1",
   "codename": "Prism",

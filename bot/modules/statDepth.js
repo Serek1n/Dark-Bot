@@ -18,8 +18,21 @@ const AWAIT_DAYS = 30; // a newcomer's first message is watched this long
 // ---- counting ----
 const channels = new Map(); // `${guildId}|${day}|${channelId}` -> { messages, replies, authors: Set, written: number }
 const events = []; // [type, guildId, userId, at] in the order they happened: join | first | leave
-const awaiting = new Map(); // guildId -> Set of newcomers who have not written yet
+const awaiting = new Map(); // guildId -> Map of newcomers who have not written yet: userId -> when they came (ms)
 let loaded = false;
+let sweptAt = 0;
+/** Watches a newcomer's first message for AWAIT_DAYS from when they came. */
+function watch(guildId, userId, at = Date.now()) {
+  if (!awaiting.has(guildId)) awaiting.set(guildId, new Map());
+  awaiting.get(guildId).set(userId, Number(new Date(at)) || Date.now());
+}
+/** Forgets newcomers watched longer than AWAIT_DAYS (silent ones would stay in memory for ever otherwise). */
+function sweep(now = Date.now()) {
+  for (const [g, w] of awaiting) {
+    for (const [uid, at] of w) if (now - at > AWAIT_DAYS * DAY) w.delete(uid);
+    if (!w.size) awaiting.delete(g);
+  }
+}
 
 function channelOf(message) {
   return (message.channel?.isThread?.() ? message.channel.parentId : message.channelId) || message.channelId || null;
@@ -39,14 +52,17 @@ function noteMessage(message, day) {
   }
   if (!uid) return;
   const w = awaiting.get(g);
-  if (w && w.has(uid)) { w.delete(uid); events.push(['first', g, uid, new Date()]); }
+  if (w && w.has(uid)) {
+    const fresh = Date.now() - w.get(uid) <= AWAIT_DAYS * DAY; // the same window as after a restart
+    w.delete(uid);
+    if (fresh) events.push(['first', g, uid, new Date()]);
+  }
 }
 function noteJoin(member) {
   const g = member.guild.id;
   if (!member.id) return;
   events.push(['join', g, member.id, new Date()]);
-  if (!awaiting.has(g)) awaiting.set(g, new Set());
-  awaiting.get(g).add(member.id);
+  watch(g, member.id);
 }
 function noteLeave(member) {
   if (!member.id) return;
@@ -58,8 +74,8 @@ function noteLeave(member) {
 async function load() {
   if (loaded) return;
   loaded = true;
-  const rows = await db().MemberJoin.findAll({ where: { firstMessageAt: null, leftAt: null, joinedAt: { [Op.gte]: new Date(Date.now() - AWAIT_DAYS * DAY) } }, attributes: ['guildId', 'userId'], raw: true }).catch(() => []);
-  for (const r of rows) { if (!awaiting.has(r.guildId)) awaiting.set(r.guildId, new Set()); awaiting.get(r.guildId).add(r.userId); }
+  const rows = await db().MemberJoin.findAll({ where: { firstMessageAt: null, leftAt: null, joinedAt: { [Op.gte]: new Date(Date.now() - AWAIT_DAYS * DAY) } }, attributes: ['guildId', 'userId', 'joinedAt'], raw: true }).catch(() => []);
+  for (const r of rows) watch(r.guildId, r.userId, r.joinedAt);
 }
 
 const hasPending = () => events.length > 0 || [...channels.values()].some((e) => e.messages || e.authors.size !== e.written);
@@ -70,6 +86,7 @@ const hasPending = () => events.length > 0 || [...channels.values()].some((e) =>
  * the write itself puts the events back at once.
  */
 async function flush(t = null) {
+  if (Date.now() - sweptAt > 3600000) { sweptAt = Date.now(); sweep(); }
   const evs = events.splice(0, events.length);
   const rows = [];
   for (const [key, e] of channels) {
@@ -244,5 +261,5 @@ async function exportRows(guildId, kind, days = 30, botId = null) {
 
 module.exports = {
   noteMessage, noteJoin, noteLeave, load, flush, hasPending, prune, cohorts, channelVitality, staff, kindOf, weekOf, csv, exportRows,
-  JOIN_KEEP_DAYS, CHANNEL_KEEP_DAYS, _state: { channels, events, awaiting }
+  JOIN_KEEP_DAYS, CHANNEL_KEEP_DAYS, _state: { channels, events, awaiting }, _watch: watch, _sweep: sweep
 };

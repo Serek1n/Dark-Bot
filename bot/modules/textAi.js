@@ -155,7 +155,13 @@ async function scoresOf(text, guildId = null, model = 'base') {
   if (running >= limits().queue) { state.dropped++; return null; } // too much at once: let through rather than fall behind
   running++;
   try {
-    const texts = chunks(clean);
+    // a masked insult («т ы  т у п о й», «тyпoй», «ничт0ж3ств0») is read once more with the mask taken off
+    // (bot/utils/textFold.js unmask); each part keeps the higher score of the two readings
+    const fold = require('../utils/textFold');
+    const unmasked = fold.unmask(clean);
+    const masked = unmasked !== fold.base(clean);
+    const own = chunks(clean);
+    const texts = masked ? [...own, ...chunks(unmasked)] : own;
     let large = null;
     const [parts] = await Promise.all([
       classify(texts),
@@ -170,7 +176,7 @@ async function scoresOf(text, guildId = null, model = 'base') {
     (parts || []).forEach((p, i) => {
       for (const k of Object.keys(CATEGORIES)) {
         const n = Number(p?.[k]) || 0;
-        if (n > out[k]) { out[k] = n; if (texts.length > 1) out.parts[k] = texts[i]; }
+        if (n > out[k]) { out[k] = n; if (own.length > 1) out.parts[k] = texts[i]; }
       }
     });
     state.checked++; state.lastOk = Date.now(); state.lastError = null;

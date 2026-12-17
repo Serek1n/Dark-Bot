@@ -38,7 +38,7 @@ function create(model) {
         if (hash.digest('hex') !== model.sha256 || size !== model.bytes) throw new Error('файл модели не совпал с ожидаемым (контрольная сумма)');
         fs.renameSync(part, file());
         state.download = 'done'; state.lastError = null; state.failedAt = 0;
-        logger.info(`Image moderation: ${model.name} model downloaded`);
+        logger.info(`AI model downloaded: ${model.name}`);
         return file();
       } catch (err) {
         fs.rmSync(part, { force: true });

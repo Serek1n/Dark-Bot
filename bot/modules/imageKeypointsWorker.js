@@ -45,8 +45,18 @@ function quarter(cv, gray) {
   return out;
 }
 
-// the banned pictures this thread has seen: id → { des: Mat, pts, q: Mat }
+// the banned pictures this thread has seen: id → { des: Mat, pts, q: Mat }, the most recently used last. At most MAX_KNOWN
+// (~40 KB each): the oldest are dropped, and one needed again is asked for (the «missing» answer), so removed bans and
+// servers that left do not stay in memory for ever.
 const known = new Map();
+const MAX_KNOWN = 2000;
+function touch(id) { const v = known.get(id); if (v) { known.delete(id); known.set(id, v); } }
+function trim() {
+  while (known.size > MAX_KNOWN) {
+    const [k, v] = known.entries().next().value;
+    v.des.delete(); v.q.delete(); known.delete(k);
+  }
+}
 function remember(cv, id, f) {
   const old = known.get(id); if (old) { old.des.delete(); old.q.delete(); }
   const des = new cv.Mat(f.rows, 32, cv.CV_8UC1); des.data.set(new Uint8Array(f.des));
@@ -114,6 +124,7 @@ function isCopy(cv, A, B, bf) {
   return ok;
 }
 
+if (isMainThread) module.exports = { _known: known, _trim: trim, _touch: touch, MAX_KNOWN };
 if (!isMainThread && parentPort) parentPort.on('message', async ({ id, op, g, w, h, bans }) => {
   try {
     const cv = await cvReady();
@@ -126,6 +137,8 @@ if (!isMainThread && parentPort) parentPort.on('message', async ({ id, op, g, w,
       }
       const missing = [];
       for (const b of bans) { if (b.f) remember(cv, b.id, b.f); else if (!known.has(b.id)) missing.push(b.id); }
+      for (const b of bans) touch(b.id); // the bans of this server are the newest: trimming never drops them
+      trim();
       if (missing.length) { parentPort.postMessage({ id, result: { missing } }); return; }
       const f = features(cv, gray); const q = quarter(cv, gray);
       const desMat = new cv.Mat(f.rows, 32, cv.CV_8UC1); if (f.rows) desMat.data.set(f.des);

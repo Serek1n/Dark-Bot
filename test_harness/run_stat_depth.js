@@ -74,13 +74,25 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     const s = require('../bot/modules/statDepth');
     // load() runs once a process; here the state is read again by hand
     const rows = await db.MemberJoin.findAll({ where: { firstMessageAt: null, leftAt: null }, raw: true });
-    rows.forEach((r) => { if (!s._state.awaiting.has(r.guildId)) s._state.awaiting.set(r.guildId, new Set()); s._state.awaiting.get(r.guildId).add(r.userId); });
+    rows.forEach((r) => s._watch(r.guildId, r.userId, r.joinedAt));
     ss.onMessage(msg(guild, 'n2', CH2));
     await settle();
     const r = await db.MemberJoin.findOne({ where: { guildId: G, userId: 'n2', leftAt: null } });
     assert(r.firstMessageAt, 'the first message after a restart');
   });
 
+  await test('a newcomer silent longer than 30 days is forgotten: memory does not grow, a late first message is not counted', async () => {
+    const s = require('../bot/modules/statDepth');
+    s._state.awaiting.clear();
+    const old = Date.now() - 31 * 86400000;
+    s._watch('g-old', 'quiet', old); s._watch('g-old', 'late', old); s._watch('g-new', 'fresh');
+    const before = s._state.events.length;
+    s.noteMessage({ guild: { id: 'g-old' }, author: { id: 'late' }, channelId: null, channel: {} }, '2026-12-17');
+    assert.strictEqual(s._state.events.length, before, 'a first message after 30 days is not a «first message»');
+    s._sweep();
+    assert(!s._state.awaiting.has('g-old') && s._state.awaiting.get('g-new').has('fresh'), 'only the fresh newcomer stays');
+    s._state.awaiting.clear();
+  });
   await test('cohorts: shares only when every newcomer of the week has been here long enough; leaving within 7 days counts', async () => {
     const now = Date.now();
     await db.MemberJoin.destroy({ where: { guildId: G } });

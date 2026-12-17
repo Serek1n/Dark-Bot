@@ -48,4 +48,28 @@ function compute(text) {
   return [...out];
 }
 
-module.exports = { base, variants, squeeze };
+// ---- for the text AI (bot/modules/textAi.js): a model reads meaning, so here the tricks may be undone more boldly ----
+// Inside a word that is mostly Cyrillic: Latin look-alikes, digits and symbols for letters («тyпoй», «нuчтoжecтвo»,
+// «ничт0ж3ств0»). A word of Latin letters only is left as it is (English stays English).
+const IN_CYR = { ...TO_CYR, u: 'и', n: 'п', r: 'г', 3: 'е', 4: 'ч', 6: 'б', 1: 'і' };
+const CYR = /[а-яё]/; const LAT_OR_SIGN = /[a-z0-9@$]/;
+function fixWord(w) {
+  if (!CYR.test(w) || !LAT_OR_SIGN.test(w)) return w;
+  const cyr = (w.match(/[а-яё]/g) || []).length;
+  const other = (w.match(/[a-z0-9@$]/g) || []).length;
+  if (cyr < other || /^\d+$/.test(w.replace(/[^\da-zа-яё]/g, ''))) return w; // «20:00», «v2», «x3» stay
+  return w.replace(/[a-z0-9@$]/g, (ch) => (IN_CYR[ch] === 'і' ? 'и' : IN_CYR[ch]) || ch);
+}
+/**
+ * The text as a person meant it, for a model: styled and invisible characters out (base), single letters split by
+ * spaces, dots, dashes or stars joined («т ы  т у п о й», «у-б-ь-ю», «т.у.п.о.й»), look-alikes inside Russian words
+ * made Russian. Lower case. Pure.
+ */
+function unmask(text) {
+  let t = base(text);
+  // three or more single letters with one kind of separator between them are one word (two spaces part the words)
+  t = t.replace(/(?<![\p{L}\p{N}])\p{L}(?:([ .\-_*·])\p{L}(?![\p{L}\p{N}]))(?:\1\p{L}(?![\p{L}\p{N}])){1,}/gu, (m, sep) => m.split(sep).join(''));
+  return t.replace(/[\p{L}\p{N}@$]+/gu, fixWord);
+}
+
+module.exports = { base, variants, squeeze, unmask };

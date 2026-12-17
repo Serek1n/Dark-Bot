@@ -89,6 +89,24 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     assert.strictEqual(asked.length, 1, 'второй раз из кэша');
   });
 
+  await test('маскировка снимается: буквы через пробел, точки и дефисы, латиница и цифры в русском слове', async () => {
+    const fold = require('../bot/utils/textFold');
+    assert.strictEqual(fold.unmask('т ы  н и ч т о ж е с т в о'), 'т ы  ничтожество');
+    assert.strictEqual(fold.unmask('я т-е-б-я н-а-й-д-у и у-б-ь-ю'), 'я тебя найду и убью');
+    assert.strictEqual(fold.unmask('тy нuчтoжecтвo'), 'ту ничтожество');
+    assert.strictEqual(fold.unmask('ты ничт0ж3ств0'), 'ты ничтожество');
+    // обычный текст не портится
+    for (const t of ['кто идёт в рейд в 20:00?', 'у меня ник Xyz и 30 лвл', 'I love C++ and v2.1', '5-6 человек', 'т.е. так и есть']) assert.strictEqual(fold.unmask(t), fold.base(t), t);
+    textAi._test.cache.clear(); asked.length = 0;
+    const s = await textAi.scoresOf('ты н.и.ч.т.о.ж.е.с.т.в.о, я у-б-ь-ю', 'gm');
+    assert.strictEqual(s.insult, 0.99); assert.strictEqual(s.threat, 0.98);
+    assert.deepStrictEqual(s.parts, {}, 'короткое сообщение — без «части»');
+    assert.strictEqual(asked[0].length, 2, 'прочитано как есть и без маскировки');
+    asked.length = 0;
+    await textAi.scoresOf('обычное сообщение без масок', 'gm');
+    assert.strictEqual(asked[0].length, 1, 'без маскировки — один проход');
+  });
+
   await test('часовой лимит сервера: сверх лимита сообщение пропускается без проверки', async () => {
     process.env.TEXT_AI_PER_HOUR = '2'; textAi._test.hourly.clear(); textAi._test.cache.clear();
     assert.ok(await textAi.scoresOf('первое сообщение тут', 'gq'));
