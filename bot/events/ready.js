@@ -66,6 +66,7 @@ module.exports = {
     require('../modules/helpQueues').start(client); // live queues: empty rooms of calls, places waiting too long
     require('../modules/bounties').start(client); // the task board: tasks past their date, handed-in work nobody answered
     require('../modules/clusters').start(client); // clusters of servers: the shared quarantine (the bus) and the linked roles
+    require('../modules/outboundHooks').start(); // outgoing webhooks: events of the bus to the servers' own https addresses
     require('../modules/auctions').start(client); // perk auctions: the end of bidding, held bids after a restart
     require('../modules/meetPlanner').start(client); // /meet: reminders before the chosen time, closing old polls
     require('../modules/tournaments').startJobs(client); // tournaments: ended ones are deleted after 30 days

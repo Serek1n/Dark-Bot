@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: guild.name + ' — API-ключи' }) %></head>
+<body>
+  <div class="app-layout with-nav">
+    <%- include('../partials/sidebar') %>
+    <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
+      <div class="page-header">
+        <%- include('../partials/module-head') %>
+        <h1>API-ключи</h1>
+        <p class="page-intro">Ключ даёт вашему сайту или игровому серверу доступ к данным этого сервера: уровни и монеты участников, таблица лидеров, а с отдельным правом — начисление и списание монет. Храните ключ только на своём сервере, не в коде страниц и не в приложениях у игроков.</p>
+      </div>
+      <% const g = '/dashboard/' + guild.id;
+         const api = (base || '') + '/api/v1/ext';
+         const boxes = (idp, sel) => Object.entries(scopes).map(([k, t], i) => '<label class="checkbox-row"><span>' + t + ' <code>' + k + '</code></span><input type="checkbox" name="scopes" value="' + k + '" id="' + idp + '_s' + i + '"' + (sel.includes(k) ? ' checked' : '') + ' /></label>').join(''); %>
+      <% if (error) { %><%- include('../partials/flash', { head: 'Не сохранено:', text: error, error: true, param: 'error' }) %><% } %>
+
+      <% if (fresh) { %>
+      <div class="card set-section" role="status">
+        <h2>Ваш ключ</h2>
+        <p class="hint mt-0">Скопируйте его сейчас: больше он не покажется — бот хранит только его отпечаток. Потеряли — удалите ключ и создайте новый.</p>
+        <div class="fld"><input type="text" readonly value="<%= fresh.key %>" aria-label="Ключ API" /></div>
+        <div class="btn-row"><button type="button" class="btn btn-secondary" data-copy="<%= fresh.key %>">Скопировать</button></div>
+      </div>
+      <% } %>
+
+      <details class="card set-section">
+        <summary>Как обращаться к API</summary>
+        <p class="hint">Заголовок <code>Authorization: Bearer &lt;ключ&gt;</code>, ответы — JSON. Не больше <%= perMinute %> запросов в минуту на ключ.</p>
+        <ul>
+          <li><code>GET <%= api %>/server</code> — название и число участников (<code>server.read</code>)</li>
+          <li><code>GET <%= api %>/members/&lt;ID&gt;</code> — уровень, опыт, монеты и место участника (<code>members.read</code>)</li>
+          <li><code>GET <%= api %>/leaderboard?track=total&amp;limit=10</code> — таблица лидеров: total, chat или voice, до 50 мест (<code>members.read</code>)</li>
+          <li><code>POST <%= api %>/members/&lt;ID&gt;/coins</code> с JSON <code>{ "amount": 100, "reason": "Победа в матче", "idempotencyKey": "match-4815" }</code> — начислить (или списать при отрицательном amount) монеты сервера (<code>economy.write</code>)</li>
+        </ul>
+        <p class="hint">idempotencyKey — ваш номер операции. Повтор с тем же номером вернёт первый ответ и ничего не изменит, так что запрос можно безопасно повторить после обрыва связи. Одна операция — до <%= maxOp.toLocaleString('ru-RU') %> монет. Все операции видны в журнале экономики как «Внешний API».</p>
+      </details>
+
+      <% keys.forEach((k) => { %>
+      <div class="card set-section" id="key-<%= k.id %>">
+        <h2><%= k.name %> <span class="muted">· <code>dk_<%= k.prefix %>_…</code><%= k.expired ? ' · срок истёк' : '' %></span></h2>
+        <p class="hint mt-0">Права: <%= k.list.map((s) => scopes[s]).join(', ') || 'нет' %> · запросов: <%= k.uses %><% if (k.lastUsedAt) { %> · последний <%= fmtDate(k.lastUsedAt, 'short') %><% } %><% if (k.expiresAt) { %> · действует до <%= fmtDate(k.expiresAt, 'date') %><% } %><% if (k.today !== null) { %> · монет сегодня: <%= k.today.toLocaleString('ru-RU') %> из <%= k.dailyLimit.toLocaleString('ru-RU') %><% } %></p>
+        <details>
+          <summary>Настройки</summary>
+          <form method="post" action="<%= g %>/api-keys/<%= k.id %>" class="form-stack" data-no-guard>
+            <div class="fld"><label for="kn<%= k.id %>">Название</label><input id="kn<%= k.id %>" type="text" name="name" maxlength="60" required value="<%= k.name %>" /></div>
+            <fieldset class="fld"><legend>Права ключа</legend><%- boxes('k' + k.id, k.list) %></fieldset>
+            <div class="fld fld-inline"><label for="kl<%= k.id %>">Монет в сутки, не больше</label><input id="kl<%= k.id %>" type="number" name="dailyLimit" min="1" max="<%= dailyMax %>" value="<%= k.dailyLimit %>" /></div>
+            <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+          </form>
+        </details>
+        <div class="btn-row">
+          <form method="post" action="<%= g %>/api-keys/<%= k.id %>/delete" data-no-guard data-confirm="Отозвать ключ «<%= k.name %>»? Запросы с ним сразу перестанут работать." data-confirm-ok="Отозвать"><button class="btn btn-danger" type="submit">Отозвать</button></form>
+        </div>
+      </div>
+      <% }) %>
+
+      <% if (keys.length < max) { %>
+      <form method="post" action="<%= g %>/api-keys" class="form-stack card set-section" data-no-guard>
+        <h2>Новый ключ</h2>
+        <p class="hint mt-0">Можно <%= max %> на сервер<%= ownerSp ? ' (Support Pack владельца)' : ' — с Support Pack владельца больше' %>. Давайте ключу только нужные права.</p>
+        <div class="fld"><label for="nk">Название</label><input id="nk" type="text" name="name" maxlength="60" required placeholder="Игровой сервер" /></div>
+        <fieldset class="fld"><legend>Права ключа</legend><%- boxes('n', ['server.read', 'members.read']) %></fieldset>
+        <div class="fld fld-inline"><label for="nl">Монет в сутки, не больше</label><input id="nl" type="number" name="dailyLimit" min="1" max="<%= dailyMax %>" value="10000" /></div>
+        <div class="fld"><label for="nd">Срок действия</label>
+          <select id="nd" name="days"><% expiry.forEach((d) => { %><option value="<%= d %>"<%= d === 90 ? ' selected' : '' %>><%= d ? d + ' дней' : 'без срока' %></option><% }) %></select>
+        </div>
+        <div class="set-actions"><button class="btn" type="submit">Создать ключ</button></div>
+      </form>
+      <% } else { %>
+        <%- include('../partials/empty-state', { text: 'Достигнут предел API-ключей на сервере.', compact: true }) %>
+      <% } %>
+    </main>
+  </div>
+</body>
+</html>

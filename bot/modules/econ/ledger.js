@@ -149,7 +149,7 @@ const KIND_LABELS = {
   pvp_bet: 'Ставка в дуэли', pvp_win: 'Выигрыш в дуэли', pvp_refund: 'Возврат ставки дуэли',
   auction_bid: 'Ставка на аукционе', auction_refund: 'Ставку перебили — возврат',
   bounty_hold: 'Биржа задач: награда удержана', bounty_in: 'Биржа задач: оплата', bounty_refund: 'Биржа задач: возврат',
-  command: 'Своя команда', quest: 'Награда за квест'
+  command: 'Своя команда', quest: 'Награда за квест', api: 'Внешний API'
 };
 const kindLabel = (k) => KIND_LABELS[k] || k;
 

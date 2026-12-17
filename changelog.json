@@ -1,5 +1,43 @@
 [
  {
+  "bot": "4.22.0",
+  "panel": "4.22.0",
+  "codename": "Basalt",
+  "date": "2026-12-17",
+  "botChanges": [
+   "API для сайтов и игровых серверов: уровни, монеты и таблица лидеров по ключу.",
+   "Через API можно начислять и списывать монеты сервера, с дневным лимитом ключа.",
+   "Повтор запроса с тем же номером операции не начислит монеты дважды.",
+   "Исходящие вебхуки: бот сообщает вашему сайту о событиях сервера с подписью.",
+   "Бот не отправляет запросы во внутренние сети и не идёт по перенаправлениям.",
+   "Вебхук, который 10 раз подряд не принял доставку, выключается сам."
+  ],
+  "panelChanges": [
+   "«Сообщения и вебхуки» → «API-ключи»: ключи с правами, сроком и лимитом монет.",
+   "«Сообщения и вебхуки» → «Исходящие»: адрес, события, проверка и журнал доставок.",
+   "Ключ и секрет подписи показываются один раз — бот хранит только отпечаток.",
+   "Ключи и исходящие вебхуки настраивают только владелец и администраторы.",
+   "Операции через API видны в журнале экономики как «Внешний API»."
+  ],
+  "en": {
+   "botChanges": [
+    "An API for sites and game servers: levels, coins and the leaderboard by key.",
+    "The API can give and take the server's coins, within the key's daily limit.",
+    "A repeated request with the same operation number never gives coins twice.",
+    "Outgoing webhooks: the bot tells your site about server events, signed.",
+    "The bot never sends requests into internal networks or follows redirects.",
+    "A webhook that failed 10 deliveries in a row switches itself off."
+   ],
+   "panelChanges": [
+    "“Messages and webhooks” → “API keys”: keys with rights, a term and a coin limit.",
+    "“Messages and webhooks” → “Outgoing”: address, events, a check and a delivery log.",
+    "A key and a signing secret are shown once — the bot keeps only a fingerprint.",
+    "Keys and outgoing webhooks are set up only by the owner and administrators.",
+    "API operations are seen in the economy journal as “External API”."
+   ]
+  }
+ },
+ {
   "bot": "4.21.0",
   "panel": "4.21.0",
   "codename": "Chasm",

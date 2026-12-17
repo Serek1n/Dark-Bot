@@ -142,7 +142,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     const src = fs.readFileSync('web/index.js', 'utf8');
     const at = src.indexOf("app.post('/hooks/in/:slug/:token'");
     assert(at > 0 && at < src.indexOf('app.use(csrfGuard)'));
-    assert(src.includes("req.path.startsWith('/hooks/in/') ? next() : formBody(req, res, next)"));
+    assert(/req\.path\.startsWith\('\/hooks\/in\/'\)( \|\| [^?]+)? \? next\(\) : formBody\(req, res, next\)/.test(src));
     const express = require('express');
     const app = express();
     app.post('/hooks/in/:slug/:token', express.raw({ type: () => true, limit: '64kb' }), async (req, res) => {

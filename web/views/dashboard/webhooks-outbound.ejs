@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: guild.name + ' — Исходящие вебхуки' }) %></head>
+<body>
+  <div class="app-layout with-nav">
+    <%- include('../partials/sidebar') %>
+    <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
+      <div class="page-header">
+        <%- include('../partials/module-head') %>
+        <h1>Исходящие вебхуки</h1>
+        <p class="page-intro">Бот сообщает вашему сайту или игровому серверу о событиях сервера: обращение закрыто, новое наказание, тревога рейда, турнир окончен и другие. На ваш адрес приходит JSON с подписью — по ней видно, что его отправил бот.</p>
+      </div>
+      <% const g = '/dashboard/' + guild.id;
+         const evTitle = (k) => (events.find((e) => e.key === k) || {}).title || k;
+         const evBoxes = (idp, sel) => events.map((e, i) => '<label class="checkbox-row"><span>' + e.title.replace(/[<>&"]/g, '') + ' <code>' + e.key + '</code></span><input type="checkbox" name="events" value="' + e.key + '" id="' + idp + '_ev' + i + '"' + (sel.includes(e.key) ? ' checked' : '') + ' /></label>').join(''); %>
+      <% if (error) { %><%- include('../partials/flash', { head: 'Не сохранено:', text: error, error: true, param: 'error' }) %><% } %>
+
+      <% if (fresh) { %>
+      <div class="card set-section" role="status">
+        <h2>Секрет подписи</h2>
+        <p class="hint mt-0">Скопируйте его сейчас и сохраните на своём сервере: больше он не покажется. Потеряли — нажмите «Новый секрет».</p>
+        <div class="fld"><input type="text" readonly value="<%= fresh.secret %>" aria-label="Секрет подписи" /></div>
+        <div class="btn-row"><button type="button" class="btn btn-secondary" data-copy="<%= fresh.secret %>">Скопировать</button></div>
+      </div>
+      <% } %>
+
+      <details class="card set-section">
+        <summary>Как проверить подпись</summary>
+        <p class="hint">Каждый запрос — POST с JSON <code>{ "id", "event", "guildId", "at", "data" }</code>. В заголовке <code>x-dark-signature</code> стоит <code>t=&lt;время в секундах&gt;,v1=&lt;подпись&gt;</code>. Подпись — HMAC-SHA256 от строки <code>&lt;t&gt;.&lt;тело запроса&gt;</code> по вашему секрету, в шестнадцатеричном виде. Сравните её со своей и отклоняйте запросы старше 5 минут. Заголовок <code>x-dark-delivery</code> — номер доставки: при повторе он тот же.</p>
+        <p class="hint">Отвечайте кодом 2xx за 5 секунд. Иначе бот повторит ещё два раза: через 10 и через 60 секунд. После <%= disableAfter %> неудачных доставок подряд вебхук выключится сам. Перенаправления не выполняются.</p>
+      </details>
+
+      <% hooks.forEach((h) => { const t = tested && tested.id === h.id ? tested : null; %>
+      <div class="card set-section" id="out-<%= h.id %>">
+        <h2><%= h.name %> <span class="muted">· <%= h.host %><%= h.enabled ? '' : ' · выключен' %></span></h2>
+        <p class="hint mt-0">Доставлено: <%= h.sent %><%= h.failures ? ' · неудач подряд: ' + h.failures : '' %> · события: <%= h.list.map(evTitle).join(', ') %></p>
+        <% if (h.disabledReason) { %><p class="hint"><%= h.disabledReason %></p><% } %>
+        <% if (t) { %><p class="hint" role="status">Проверка: <%= t.ok ? 'адрес ответил ' + t.status + ' за ' + t.ms + ' мс' : 'не доставлено — ' + t.error %>.</p><% } %>
+        <details>
+          <summary>Настройки</summary>
+          <form method="post" action="<%= g %>/webhooks-outbound/<%= h.id %>" class="form-stack" data-no-guard>
+            <div class="fld"><label for="on<%= h.id %>">Название</label><input id="on<%= h.id %>" type="text" name="name" maxlength="60" required value="<%= h.name %>" /></div>
+            <div class="fld"><label for="ou<%= h.id %>">Новый адрес</label><input id="ou<%= h.id %>" type="url" name="url" maxlength="500" placeholder="пусто — оставить https://<%= h.host %>/…" /></div>
+            <fieldset class="fld"><legend>События</legend><%- evBoxes('o' + h.id, h.list) %></fieldset>
+            <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
+          </form>
+        </details>
+        <details>
+          <summary>Последние доставки</summary>
+          <% if (!h.log.length) { %><p class="hint">Доставок пока не было.</p><% } else { %>
+          <ul>
+            <% h.log.forEach((x) => { %><li><span class="muted"><%= fmtDate(x.at, 'short') %></span> · <code><%= x.event %></code> · <%= x.error ? 'ошибка: ' + x.error : 'ответ ' + x.status %><%= x.ms !== undefined ? ' · ' + x.ms + ' мс' : '' %><%= x.attempt > 1 ? ' · попытка ' + x.attempt : '' %></li><% }) %>
+          </ul>
+          <% } %>
+        </details>
+        <div class="btn-row">
+          <form method="post" action="<%= g %>/webhooks-outbound/<%= h.id %>/ping" data-no-guard><button class="btn btn-secondary" type="submit">Проверить</button></form>
+          <form method="post" action="<%= g %>/webhooks-outbound/<%= h.id %>/<%= h.enabled ? 'off' : 'on' %>" data-no-guard><button class="btn btn-secondary" type="submit"><%= h.enabled ? 'Выключить' : 'Включить' %></button></form>
+          <form method="post" action="<%= g %>/webhooks-outbound/<%= h.id %>/rotate" data-no-guard data-confirm="Выдать новый секрет подписи? Старый сразу перестанет подходить — замените его на своём сервере." data-confirm-ok="Новый секрет"><button class="btn btn-secondary" type="submit">Новый секрет</button></form>
+          <form method="post" action="<%= g %>/webhooks-outbound/<%= h.id %>/delete" data-no-guard data-confirm="Удалить исходящий вебхук «<%= h.name %>»? События перестанут приходить на этот адрес." data-confirm-ok="Удалить"><button class="btn btn-danger" type="submit">Удалить</button></form>
+        </div>
+      </div>
+      <% }) %>
+
+      <% if (hooks.length < max) { %>
+      <form method="post" action="<%= g %>/webhooks-outbound" class="form-stack card set-section" data-no-guard>
+        <h2>Новый исходящий вебхук</h2>
+        <p class="hint mt-0">Можно <%= max %> на сервер<%= ownerSp ? ' (Support Pack владельца)' : ' — с Support Pack владельца больше' %>, до <%= perMinute %> доставок в минуту на каждый. Адрес — только https на стандартном порту, во внутреннюю сеть бот не отправляет. В данных событий только ID и названия — текста сообщений участников там нет.</p>
+        <div class="fld"><label for="nn">Название</label><input id="nn" type="text" name="name" maxlength="60" required placeholder="Сайт клана" /></div>
+        <div class="fld"><label for="nu">Адрес</label><input id="nu" type="url" name="url" maxlength="500" required placeholder="https://example.com/dark-webhook" /></div>
+        <fieldset class="fld"><legend>События</legend><%- evBoxes('n', []) %></fieldset>
+        <div class="set-actions"><button class="btn" type="submit">Создать</button></div>
+      </form>
+      <% } else { %>
+        <%- include('../partials/empty-state', { text: 'Достигнут предел исходящих вебхуков на сервере.', compact: true }) %>
+      <% } %>
+    </main>
+  </div>
+</body>
+</html>
