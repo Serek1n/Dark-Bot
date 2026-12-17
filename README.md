@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Node.js-20.17%2B%20%7C%2022-9a93ff?style=flat-square" alt="Node.js 20.17+ or 22" />
+  <img src="https://img.shields.io/badge/Node.js-22%2B%20%7C%2026-9a93ff?style=flat-square" alt="Node.js 22+ or 26" />
   <img src="https://img.shields.io/badge/discord.js-v14-9a93ff?style=flat-square" alt="discord.js v14" />
   <img src="https://img.shields.io/badge/SQLite-Sequelize-9a93ff?style=flat-square" alt="SQLite" />
   <img src="https://img.shields.io/badge/license-AGPL--3.0-9a93ff?style=flat-square" alt="AGPL-3.0" />
@@ -12,11 +12,12 @@
 # Dark
 
 Discord-бот с веб-панелью. Всё, что бот умеет, настраивается в браузере после входа через Discord; команды в чате
-нужны участникам и модераторам, а не для настройки. Текущая версия: бот 4.25.2, панель 4.25.2 (`version.json`). У каждого выпуска с 4.0.0 есть кодовое название из `shared/codenames.js`.
+нужны участникам и модераторам, а не для настройки. Текущая версия: бот 4.26.0, панель 4.26.0 (`version.json`). У каждого выпуска с 4.0.0 есть кодовое название из `shared/codenames.js`.
 
 ## Требования
 
-- **Node.js 20.17+ или 22.** В Node 22 резервная копия базы делается встроенным `node:sqlite`, если нет утилиты `sqlite3`.
+- **Node.js 22.12+, лучше 26** (26 — текущая LTS). Резервная копия базы делается встроенным `node:sqlite`, если нет
+  утилиты `sqlite3`.
 - **SQLite** через Sequelize, миграции в `db/migrations/`.
 - **yt-dlp и ffmpeg** — для музыки. Без них бот работает, но музыки не будет.
 - **nginx с HTTPS** перед панелью (панель слушает только `127.0.0.1:3000`).
@@ -98,10 +99,10 @@ sudo apt update
 sudo apt install -y git ffmpeg python3 build-essential nginx certbot
 ```
 
-Node.js 20 или новее:
+Node.js 26 (подойдёт и 22.12 или новее):
 
 ```bash
-curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+curl -fsSL https://deb.nodesource.com/setup_26.x | sudo -E bash -
 sudo apt install -y nodejs
 ```
 

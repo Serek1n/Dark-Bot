@@ -1,4 +1,4 @@
-FROM node:22-bookworm-slim
+FROM node:26-bookworm-slim
 
 # ffmpeg and yt-dlp (needs python3) are required for music; build tools are for the optional native opus encoder
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg ca-certificates curl python3 \

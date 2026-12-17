@@ -54,7 +54,8 @@ async function until(fn, ms = 3000) { const end = Date.now() + ms; while (Date.n
     read = await keys.create(G, OWNER, { name: 'Сайт', scopes: ['members.read'], dailyLimit: 10, days: 30 });
     assert(/^dk_[0-9a-f]{12}_[A-Za-z0-9_-]{43}$/.test(full.key), full.key);
     const row = await db.ApiKey.findByPk(full.row.id, { raw: true });
-    assert(!JSON.stringify(row).includes(full.key.split('_')[2]), 'the secret part is not stored');
+    // the secret is everything after dk_<12 hex>_ (it may contain '_' itself)
+    assert(!JSON.stringify(row).includes(full.key.slice(16)), 'the secret part is not stored');
     assert.strictEqual(row.keyHash, crypto.createHash('sha256').update(full.key).digest('hex'));
     assert(read.row.expiresAt && new Date(read.row.expiresAt) > new Date());
     for (let i = 0; i < 3; i++) await keys.create(G, OWNER, { name: `Ключ ${i}`, scopes: ['server.read'], dailyLimit: 10, days: 0 });

@@ -1,6 +1,6 @@
 {
   "name": "dark-bot",
-  "version": "4.25.2",
+  "version": "4.26.0",
   "description": "Discord bot: leveling, economy, moderation, tickets, temp voice, custom commands, music, YouTube/Twitch alerts + web dashboard",
   "main": "bot/index.js",
   "scripts": {
@@ -56,10 +56,10 @@
     "globals": "^17.14.0"
   },
   "engines": {
-    "node": ">=20.17.0"
+    "node": ">=22.12.0"
   },
   "optionalDependencies": {
-    "@discordjs/opus": "^0.10.0",
+    "@discordjs/opus": "^0.11.0",
     "onnxruntime-node": "1.22.0"
   },
   "overrides": {

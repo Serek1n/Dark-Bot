@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 
 /**
- * VACUUM INTO `out`: with the native sqlite3 package when it is installed, else with Node's own node:sqlite (Node 22+),
+ * VACUUM INTO `out`: with the native sqlite3 package when it is installed, else with Node's own node:sqlite,
  * so a copy is made even where the native module did not build. Resolves, or rejects with the error.
  */
 function vacuumInto(file, out) {
