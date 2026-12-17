@@ -249,3 +249,16 @@ html[data-theme="light"] .theme-tool .ic-moon { display: block; }
 .set-section fieldset.set-row > legend { padding: 0; margin-bottom: 4px; }
 fieldset.onb-answer { margin: 0 0 10px; padding: 4px 14px 8px; min-width: 0; border: 1px solid var(--hairline); border-radius: var(--r-control); background: var(--panel); }
 fieldset.onb-answer > legend { padding: 0 6px; font-weight: 600; font-size: var(--fs-13); }
+/* «Встречи и задачи»: the columns of the forum board (one per stage), scrolling sideways on narrow screens */
+.board-cols { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); gap: 12px; overflow-x: auto; padding-bottom: 6px; }
+.board-col { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.board-col > h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-13); }
+.board-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: #9a93ff; }
+.board-dot.st-planned { background: #5865f2; }
+.board-dot.st-doing { background: #e3a857; }
+.board-dot.st-check { background: #f0b232; }
+.board-dot.st-done { background: #3ba55d; }
+.board-dot.st-declined { background: #5c5f66; }
+.board-card { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--hairline); border-radius: var(--r-control); background: var(--panel); min-width: 0; overflow-wrap: anywhere; }
+.board-move { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.board-move select { flex: 1 1 120px; min-width: 0; }

@@ -26,7 +26,7 @@ const SCOPES = [
   ['webhooks.manage', 'Вебхуки', 'Создавать и удалять вебхуки, отправлять через них'],
   ['giveaways.manage', 'Розыгрыши', 'Завершать и перевыбирать розыгрыши'],
   ['polls.manage', 'Голосования', 'Голосования и их правила'],
-  ['groups.manage', 'Сбор групп и очереди', 'Сборы групп, живые очереди, турниры и их настройки'],
+  ['groups.manage', 'Сбор групп и очереди', 'Сборы групп, живые очереди, турниры, подбор времени, доска задач и их настройки'],
   ['tempvoice.manage', 'Голосовые комнаты', 'Временные голосовые и голосовые роли'],
   ['logs.view', 'Логи', 'Логи сервера и журнал панели'],
   ['settings.core', 'Настройки сервера', 'Модули, автомодерация, приветствие, оформление, базовые настройки'],
@@ -131,7 +131,7 @@ const RULES = [
   R(ANY, /^\/messages(\/|$)/, 'messages.send'),
   // events of the community
   R(ANY, /^\/giveaways(\/|$)/, 'giveaways.manage'),
-  R(ANY, /^\/groups(-tournaments)?(\/|$)/, 'groups.manage'),
+  R(ANY, /^\/groups(-tournaments|-meet)?(\/|$)/, 'groups.manage'),
   R(ANY, /^\/polls(\/|$)/, 'polls.manage'),
   R(WRITE, /^\/config\/polls$/, 'polls.manage'),
   R(ANY, /^\/(temp-voice|temp-voice-rooms|temp-voice-panel|temp-voice-access|temp-voice-roles|temp-voice-auto|temp-voice-stats|temp-voice-spaces|temp-voice-sessions|temp-voice-settings|voice-roles)(\/|$)/, 'tempvoice.manage'),

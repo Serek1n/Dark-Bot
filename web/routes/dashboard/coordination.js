@@ -93,4 +93,56 @@ router.post('/:guildId/groups/tournament/:id(\\d+)/cancel', ensureGuildAccess, a
   res.redirect(saved(guildId, 'groups-tournaments', 'deleted'));
 });
 
+// ---- Встречи (/meet, bot/modules/meetPlanner.js) и карточки задач в форумах (/board, bot/modules/forumBoard.js) ----
+router.get('/:guildId/groups-meet', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const { MeetPoll, MeetVote } = db();
+  const [guild, settings, channels, roles] = await Promise.all([getGuild(guildId), getSettings(guildId), getGuildChannels(guildId), getGuildRoles(guildId)]);
+  const polls = await MeetPoll.findAll({ where: { guildId }, order: [['createdAt', 'DESC']], limit: 50 });
+  const votes = polls.length ? await MeetVote.findAll({ where: { pollId: { [Op.in]: polls.map((p) => p.id) } }, attributes: ['pollId', 'slots'], raw: true }) : [];
+  const voters = {};
+  for (const v of votes) if (v.slots && v.slots !== '[]') voters[v.pollId] = (voters[v.pollId] || 0) + 1;
+  const columns = await require('../../../bot/modules/forumBoard').boardOf(guildId);
+  const people = [...polls.map((p) => p.ownerId), ...columns.flatMap((c) => c.cards.map((x) => x.assigneeId))].filter(Boolean);
+  res.render('dashboard/groups-meet', {
+    guild, settings, channels, roles, active: 'groups-meet', cfg: mc().read(settings, 'coord'), polls, voters, columns,
+    users: await getUsers([...new Set(people)]), errors: req.query.err ? String(req.query.err).split(',') : []
+  });
+});
+router.post('/:guildId/groups-meet/settings', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const { values, fieldErrors } = mc().fromForm('coord', req.body);
+  const wantsJson = require('../../middleware/fetchProtocol').wantsJson(req);
+  if (Object.keys(fieldErrors).length) return wantsJson ? res.status(400).json({ ok: false, fieldErrors }) : res.redirect(`/dashboard/${guildId}/groups-meet?invalid=1&err=${Object.keys(fieldErrors).join(',')}`);
+  const settings = await getSettings(guildId);
+  mc().write(settings, 'coord', values);
+  await settings.save();
+  if (wantsJson) return res.json({ ok: true });
+  res.redirect(saved(guildId, 'groups-meet'));
+});
+router.post('/:guildId/groups-meet/poll/:id(\\d+)/close', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  await require('../../../bot/modules/meetPlanner').closeFromPanel(client(), guildId, req.params.id);
+  res.redirect(saved(guildId, 'groups-meet', 'deleted'));
+});
+router.post('/:guildId/groups-meet/card/:id(\\d+)/stage', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const stage = String(req.body.stage || '');
+  const board = require('../../../bot/modules/forumBoard');
+  if (board.STAGES.some((s) => s.key === stage)) await board.moveFromPanel(client(), guildId, req.params.id, stage, req.user?.id || 'panel');
+  if (require('../../middleware/fetchProtocol').wantsJson(req)) return res.json({ ok: true });
+  res.redirect(saved(guildId, 'groups-meet'));
+});
+router.post('/:guildId/groups-meet/card/:id(\\d+)/delete', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const c = await db().BoardCard.findOne({ where: { guildId, id: req.params.id } });
+  if (c) {
+    const ch = client()?.channels?.cache?.get(c.channelId);
+    const msg = ch?.messages && c.messageId ? await ch.messages.fetch(c.messageId).catch(() => null) : null;
+    if (msg) await msg.delete().catch(() => {});
+    await c.destroy();
+  }
+  res.redirect(saved(guildId, 'groups-meet', 'deleted'));
+});
+
 module.exports = router;

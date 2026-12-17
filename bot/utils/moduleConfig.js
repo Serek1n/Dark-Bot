@@ -79,7 +79,10 @@ const SPECS = {
       lfgPerUser: { type: 'int', min: 1, max: 5, def: 2 },
       lfgCheckinMinutes: { type: 'int', min: 0, max: 60, def: 15 }, // 0 — no check-in
       queueCategoryId: { type: 'id', def: null }, // where the rooms of calls go; none — next to the queue's channel
-      queueExpireHours: { type: 'int', min: 1, max: 72, def: 24 }
+      queueExpireHours: { type: 'int', min: 1, max: 72, def: 24 },
+      boardForums: { type: 'ids', max: 10, def: [] }, // forums whose new posts get a Kanban card by themselves
+      boardRoles: { type: 'ids', max: 10, def: [] }, // besides moderators: who may move cards between stages
+      meetMaxOpen: { type: 'int', min: 1, max: 50, def: 20 } // time polls open at once on the server
     }
   },
   // the newcomer tour (bot/modules/onboarding.js) and the knowledge base (bot/modules/wiki.js)

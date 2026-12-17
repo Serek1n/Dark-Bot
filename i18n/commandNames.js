@@ -12,7 +12,7 @@ const COMMANDS = {
   calc: 'калькулятор', appeal: 'апелляция', lockdown: 'тревога', mod: 'модерация', report: 'жалоба', temprole: 'временная-роль',
   play: 'играть', repeat: 'повтор', playlist: 'плейлист', diagnostics: 'диагностика', giveaway: 'розыгрыш', help: 'помощь',
   userinfo: 'участник', serverinfo: 'сервер', platform: 'платформа', poll: 'опрос', remind: 'напомнить', setup: 'настройка',
-  stats: 'статистика', space: 'пространство', stage: 'сцена', lfg: 'сбор', queue: 'очередь', tournament: 'турнир', wiki: 'вики', ticket: 'тикет', vote: 'голос-за-сервер', webhook: 'вебхук', voice: 'комната',
+  stats: 'статистика', space: 'пространство', stage: 'сцена', lfg: 'сбор', queue: 'очередь', tournament: 'турнир', wiki: 'вики', meet: 'встреча', board: 'доска', ticket: 'тикет', vote: 'голос-за-сервер', webhook: 'вебхук', voice: 'комната',
   history: 'история', verdict: 'вердикт'
 };
 
@@ -29,11 +29,11 @@ const SUBCOMMANDS = {
   start: 'начать', end: 'завершить', reroll: 'перевыбрать', cancel: 'отменить', panel: 'панель', close: 'закрыть', send: 'отправить',
   info: 'инфо', name: 'название', limit: 'лимит', access: 'доступ', trust: 'доверять', untrust: 'снять-доверие', invite: 'пригласить',
   region: 'регион', bitrate: 'битрейт', transfer: 'передать', claim: 'забрать', view: 'вид',
-  macro: 'ответ', assign: 'назначить'
+  macro: 'ответ', assign: 'назначить', card: 'карточка', setup: 'подготовить'
 };
 
 const OPTIONS = {
-  article: 'статья', public: 'всем',
+  article: 'статья', public: 'всем', step: 'шаг', forum: 'форум',
   slots: 'места', host_role: 'роль-ведущих', team_size: 'игроков-в-команде', max_teams: 'мест', judge_role: 'роль-судей', work_minutes: 'минут-работы', break_minutes: 'минут-перерыва', rounds: 'кругов', silence: 'тишина',
   user: 'участник', amount: 'сумма', what: 'за-что', currency: 'валюта', code: 'код', sides: 'граней', count: 'количество',
   opponent: 'соперник', bet: 'ставка', side: 'сторона', question: 'вопрос', choice: 'выбор', achievement: 'достижение',
@@ -49,7 +49,7 @@ const OPTIONS = {
   order: 'порядок', style: 'вид-записи', period: 'период', summary: 'сводка', kinds: 'какие-записи', reset: 'сбросить'
 };
 // where the general word does not fit: «command.sub.option» or «command.option»
-const OVERRIDES = { 'lfg.title': 'название', 'lfg.minutes': 'через-минут', 'voice.breakout.count': 'групп', 'level.add.amount': 'количество', 'level.remove.amount': 'количество', 'level.set.amount': 'количество', 'voice.limit.count': 'мест', 'history.view.limit': 'сколько-записей' };
+const OVERRIDES = { 'lfg.title': 'название', 'lfg.minutes': 'через-минут', 'voice.breakout.count': 'групп', 'level.add.amount': 'количество', 'level.remove.amount': 'количество', 'level.set.amount': 'количество', 'voice.limit.count': 'мест', 'history.view.limit': 'сколько-записей', 'meet.create.title': 'что', 'meet.create.from': 'с-часа', 'meet.create.to': 'до-часа', 'meet.create.start': 'с-даты', 'board.card.title': 'задача' };
 
 const CONTEXT_MENUS = {
   Profile: 'Профиль', 'Allow picture': 'Разрешить картинку', 'Ban picture': 'Запретить картинку',

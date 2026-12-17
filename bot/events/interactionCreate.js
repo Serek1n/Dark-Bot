@@ -128,6 +128,14 @@ module.exports = {
       try { await require('../modules/wiki').handleComponent(interaction); } catch (err) { logger.error('Wiki action failed:', err); await tellFailed(interaction); }
       return;
     }
+    if (require('../modules/meetPlanner').isMeetComponent(interaction)) { // /meet: marking times, choosing the final one
+      try { await require('../modules/meetPlanner').handleComponent(interaction); } catch (err) { logger.error('Meet action failed:', err); await tellFailed(interaction); }
+      return;
+    }
+    if (require('../modules/forumBoard').isBoardComponent(interaction)) { // Kanban cards: take, to review, follow, stage
+      try { await require('../modules/forumBoard').handleComponent(interaction); } catch (err) { logger.error('Board action failed:', err); await tellFailed(interaction); }
+      return;
+    }
     if (require('../modules/tournaments').isTournamentComponent(interaction)) { // tournaments: sign up, roll, scores, disputes
       try { await require('../modules/tournaments').handleComponent(interaction); } catch (err) { logger.error('Tournament action failed:', err); await tellFailed(interaction); }
       return;

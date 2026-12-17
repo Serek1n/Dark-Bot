@@ -1,5 +1,47 @@
 [
  {
+  "bot": "4.15.0",
+  "panel": "4.15.0",
+  "codename": "Occultation",
+  "date": "2026-12-17",
+  "botChanges": [
+   "/meet — подбор общего времени: автор предлагает до 7 дней и часы с шагом от 15 минут.",
+   "Участники отмечают удобные часы по дням; отметки видит только сам участник.",
+   "Лучшие варианты на карточке показаны в часовом поясе каждого, кто её читает.",
+   "Автор выбирает время: бот сообщает его тем, кто сможет, и напоминает за 15 минут.",
+   "/board card — карточка задачи в посте форума: этап, исполнитель и подписчики.",
+   "Кнопки «Взять в работу», «На проверку», «Следить» и список этапов для модераторов.",
+   "При смене этапа меняется цвет карточки и тег поста, подписчиков упоминают в посте.",
+   "/board setup добавляет в форум теги этапов; в выбранных форумах карточка ставится сама.",
+   "Правила своих команд могут срабатывать на выбор времени и смену этапа карточки."
+  ],
+  "panelChanges": [
+   "Вкладка «Встречи и задачи» в разделе «Сбор групп и очереди».",
+   "Список подборов времени с отметившимися и кнопкой закрытия.",
+   "Доска задач по этапам: карточку можно перенести или удалить прямо из панели.",
+   "Настройки: форумы с карточками в каждом посте и роли, которые меняют этапы."
+  ],
+  "en": {
+   "botChanges": [
+    "/meet — find a common time: the author offers up to 7 days and hours, step from 15 min.",
+    "Members mark the hours that suit them day by day; only they see their marks.",
+    "The best options on the card are shown in the time zone of each reader.",
+    "The author picks the time: the bot tells those who can make it and reminds 15 min before.",
+    "/board card — a task card in a forum post: stage, assignee and followers.",
+    "«Take on», «To review», «Follow» buttons and a stage list for moderators.",
+    "When the stage changes, the card colour and the post tag change; followers are mentioned.",
+    "/board setup adds the stage tags to a forum; in chosen forums the card appears by itself.",
+    "Custom command rules can start when a time is chosen or a card changes stage."
+   ],
+   "panelChanges": [
+    "A «Meetings and tasks» tab in the «Group gatherings and queues» section.",
+    "A list of time polls with who marked and a close button.",
+    "A task board by stage: move or delete a card right from the panel.",
+    "Settings: forums with a card in every post and roles that change stages."
+   ]
+  }
+ },
+ {
   "bot": "4.14.0",
   "panel": "4.14.0",
   "codename": "Alpenglow",

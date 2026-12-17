@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: guild.name + ' — Встречи и задачи' }) %></head>
+<body>
+  <div class="app-layout with-nav">
+    <%- include('../partials/sidebar') %>
+    <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
+      <div class="page-header">
+        <%- include('../partials/module-head') %>
+        <h1>Встречи и задачи</h1>
+        <p class="page-intro">Подбор времени: автор предлагает дни и часы командой <code>/meet create</code>, участники отмечают, когда могут, — отметки видят только они сами. На карточке лучшие варианты показаны в часовом поясе каждого читателя. Автор выбирает время, бот сообщает его тем, кто сможет, и напоминает за 15 минут. Карточки задач (<code>/board card</code>) превращают посты форума в доску: этап, исполнитель, подписчики и теги форума по этапу.</p>
+      </div>
+      <% const g = '/dashboard/' + guild.id;
+         const forums = channels.filter((c) => c.type === 15).map((c) => ({ id: c.id, label: c.name }));
+         const roleItems = roles.filter((r) => r.id !== guild.id && !r.managed).map((r) => ({ id: r.id, label: r.name }));
+         const chName = (id) => { const c = channels.find((x) => x.id === id); return c ? c.name : null; };
+         const parse = (t) => { try { return JSON.parse(t || '[]') || []; } catch { return []; } };
+         const STATE = { open: 'Идёт подбор', chosen: 'Время выбрано', closed: 'Закрыт' };
+         const when = (ms) => new Date(Number(ms)).toLocaleString('ru-RU', { timeZone: settings.timezone || 'UTC', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); %>
+      <% if (errors.length) { %><%- include('../partials/flash', { head: 'Не сохранено', text: 'Проверьте поля: значения вне допустимых границ.', error: true }) %><% } %>
+
+      <form method="post" action="<%= g %>/groups-meet/settings" class="form-stack card set-section">
+        <h2>Настройки</h2>
+        <input type="hidden" name="_fields" value="meetMaxOpen,boardForums,boardRoles" />
+        <div class="set-row">
+          <div class="set-text"><label for="mMax">Подборов времени на сервере одновременно</label><p class="set-help">У одного участника — не больше трёх</p></div>
+          <div class="set-ctl"><input type="number" id="mMax" name="meetMaxOpen" min="1" max="50" step="1" value="<%= cfg.meetMaxOpen %>" /></div>
+        </div>
+        <div class="set-row stacked">
+          <div class="set-text"><span class="set-title">Форумы с карточками в каждом посте</span><p class="set-help">В новый пост этих форумов бот сам поставит карточку задачи. В других местах карточку ставят командой <code>/board card</code></p></div>
+          <div class="set-ctl"><%- include('../partials/pick-list', { name: 'boardForums', items: forums, selected: cfg.boardForums, kind: 'channels', empty: 'На сервере нет форумов' }) %></div>
+        </div>
+        <div class="set-row stacked">
+          <div class="set-text"><span class="set-title">Кто ещё меняет этапы</span><p class="set-help">Всегда могут автор поста и участники с правом «Управлять ветками» или «Управлять сервером»</p></div>
+          <div class="set-ctl"><%- include('../partials/pick-list', { name: 'boardRoles', items: roleItems, selected: cfg.boardRoles, kind: 'roles', empty: 'Ролей не найдено' }) %></div>
+        </div>
+        <p class="hint">Чтобы теги форума менялись вместе с этапом, в форуме нужны теги с названиями этапов. Их добавит команда <code>/board setup</code> (боту нужно право «Управлять каналами»).</p>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
+      </form>
+
+      <div class="card set-section">
+        <h2>Подбор времени</h2>
+        <% if (!polls.length) { %>
+          <div class="empty-block compact"><p>Подборов пока не было. Начните командой <code>/meet create</code> в канале, где должна висеть карточка.</p></div>
+        <% } else { %>
+          <div class="table-scroll"><table>
+            <thead><tr><th>Что</th><th>Автор</th><th>Отметились</th><th>Состояние</th><th></th></tr></thead>
+            <tbody>
+              <% polls.forEach((p) => { const u = users[p.ownerId] || { name: p.ownerId, avatar: '' }; const slots = parse(p.slots); %>
+                <tr>
+                  <td><%= p.title %><br /><span class="hint">#<%= chName(p.channelId) || 'канала нет в списке' %> · вариантов: <%= slots.length %>, шаг <%= p.step %> мин</span></td>
+                  <td class="nowrap"><span class="person"><% if (u.avatar) { %><img src="<%= u.avatar %>" alt="" loading="lazy" /><% } else { %><span class="av-letter" aria-hidden="true"><%= String(u.name || '?').charAt(0).toUpperCase() %></span><% } %><span><%= u.name %></span></span></td>
+                  <td class="nowrap"><%= voters[p.id] || 0 %></td>
+                  <td><%= STATE[p.status] || p.status %><% if (p.status === 'chosen' && p.chosen) { %>: <%= when(p.chosen) %><% } %></td>
+                  <td><% if (p.status === 'open') { %><form class="form-stack" method="post" action="<%= g %>/groups-meet/poll/<%= p.id %>/close" data-no-guard data-confirm="Закрыть подбор «<%= p.title %>» без выбранного времени?" data-confirm-ok="Закрыть"><button class="btn btn-danger btn-sm" type="submit">Закрыть</button></form><% } %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table></div>
+          <p class="hint">Время в таблице — по поясу сервера. Оконченные подборы хранятся 30 дней.</p>
+        <% } %>
+      </div>
+
+      <div class="card set-section">
+        <h2>Доска задач</h2>
+        <% const total = columns.reduce((n, c) => n + c.cards.length, 0); %>
+        <% if (!total) { %>
+          <div class="empty-block compact"><p>Карточек пока нет. Поставьте первую командой <code>/board card</code> в посте форума или выберите форумы в настройках выше.</p></div>
+        <% } else { %>
+          <div class="board-cols">
+            <% columns.forEach((col) => { %>
+              <section class="board-col" aria-label="<%= col.name %>">
+                <h3><span class="board-dot st-<%= col.key %>" aria-hidden="true"></span><%= col.name %> <span class="hint"><%= col.cards.length %></span></h3>
+                <% col.cards.slice(0, 50).forEach((c) => { const a = c.assigneeId ? (users[c.assigneeId] || { name: c.assigneeId }) : null; %>
+                  <div class="board-card">
+                    <b><%= c.title %></b>
+                    <span class="hint">#<%= chName(c.channelId) || chName(c.parentId) || 'пост' %><% if (a) { %> · <%= a.name %><% } %> · следят <%= parse(c.watchers).length %></span>
+                    <form method="post" action="<%= g %>/groups-meet/card/<%= c.id %>/stage" class="board-move" data-no-guard>
+                      <select name="stage" aria-label="Этап карточки «<%= c.title %>»"><% columns.forEach((s) => { %><option value="<%= s.key %>" <%= s.key === c.stage ? 'selected' : '' %>><%= s.name %></option><% }) %></select>
+                      <button class="btn btn-sm" type="submit">Перенести</button>
+                      <button class="btn btn-danger btn-sm" type="submit" form="bd<%= c.id %>">Удалить</button>
+                    </form>
+                    <form id="bd<%= c.id %>" method="post" action="<%= g %>/groups-meet/card/<%= c.id %>/delete" data-no-guard data-confirm="Удалить карточку «<%= c.title %>»? Сообщение с ней в посте тоже удалится, сам пост останется." data-confirm-ok="Удалить"></form>
+                  </div>
+                <% }) %>
+                <% if (col.cards.length > 50) { %><p class="hint">И ещё <%= col.cards.length - 50 %>.</p><% } %>
+              </section>
+            <% }) %>
+          </div>
+          <p class="hint">При переносе бот меняет карточку и тег поста и упоминает подписчиков в посте. Закрытые карточки удаляются через 180 дней после того, как исчезнет их пост.</p>
+        <% } %>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

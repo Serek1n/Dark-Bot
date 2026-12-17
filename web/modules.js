@@ -72,8 +72,8 @@ const LAYOUT = [
     stats: async (g) => { const { Poll } = db(); return [{ value: await Poll.count(where(g, { ended: false })), label: 'идёт сейчас' }]; } },
   { key: 'fun', group: 'activity', pages: ['fun'], keywords: 'игры кубик монетка' },
   // gathering groups (/lfg) and live queues (/queue): no switch of its own, the gathering is turned off in its settings
-  { key: 'groups', group: 'activity', title: 'Сбор групп и очереди', desc: 'Карточки сбора с местами по ролям, резервом и перекличкой; живые очереди к ведущим; турниры с сеткой: /lfg, /queue, /tournament',
-    pages: ['groups', 'groups-tournaments'], keywords: 'lfg сбор пати группа рейд очередь ментор турнир сетка',
+  { key: 'groups', group: 'activity', title: 'Сбор групп и очереди', desc: 'Карточки сбора с местами по ролям, резервом и перекличкой; живые очереди к ведущим; турниры с сеткой; подбор общего времени и доска задач в форумах: /lfg, /queue, /tournament, /meet, /board',
+    pages: ['groups', 'groups-tournaments', 'groups-meet'], keywords: 'lfg сбор пати группа рейд очередь ментор турнир сетка встреча время канбан доска задачи форум',
     stats: async (g) => {
       const { LfgGroup, QueueEntry } = db();
       const [open, waiting] = await Promise.all([LfgGroup.count(where(g, { status: { [Op.in]: ['open', 'checkin'] } })), QueueEntry.count(where(g, { status: 'waiting' }))]);
@@ -187,7 +187,7 @@ const BY_KEY = new Map(MODULES.map((m) => [m.key, m]));
 // Pages that are not a module's: what to show in their header instead.
 const PAGE_TITLES = { overview: 'Главная', features: 'Модули', changelog: 'Обновления' };
 // The tabs of a module with several pages (its header shows them; the search finds each).
-const PAGE_LABELS = { onboarding: 'Тур новичка', 'onboarding-wiki': 'База знаний', groups: 'Сбор и очереди', 'groups-tournaments': 'Турниры', 'custom-commands': 'Правила', 'custom-code': 'Код', leveling: 'Начисление', 'leveling-rewards': 'Награды и роли', 'channel-boosts': 'Множители', 'leveling-notify': 'Уведомления и топ', leaderboard: 'Лидерборд', 'leveling-data': 'Данные и участники', welcome: 'Сообщения', 'welcome-rejoin': 'Автороль и возврат',
+const PAGE_LABELS = { onboarding: 'Тур новичка', 'onboarding-wiki': 'База знаний', groups: 'Сбор и очереди', 'groups-tournaments': 'Турниры', 'groups-meet': 'Встречи и задачи', 'custom-commands': 'Правила', 'custom-code': 'Код', leveling: 'Начисление', 'leveling-rewards': 'Награды и роли', 'channel-boosts': 'Множители', 'leveling-notify': 'Уведомления и топ', leaderboard: 'Лидерборд', 'leveling-data': 'Данные и участники', welcome: 'Сообщения', 'welcome-rejoin': 'Автороль и возврат',
   moderation: 'Обзор', 'moderation-punishments': 'Наказания', 'moderation-warnings': 'Предупреждения', 'moderation-auto': 'Автонаказания', 'moderation-verdicts': 'Вердикты',
   'moderation-reports': 'Жалобы', tickets: 'Тикеты', 'tickets-list': 'Обращения', 'moderation-log': 'Журнал', 'moderation-settings': 'Настройки',
   'temp-voice': 'Обзор', 'temp-voice-rooms': 'Создание комнат', 'temp-voice-panel': 'Панель управления', 'temp-voice-access': 'Права доступа',

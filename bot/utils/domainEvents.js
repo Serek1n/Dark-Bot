@@ -30,6 +30,8 @@ const EVENTS = {
   'queue.called': { title: 'Участника вызвали из очереди', fields: ['userId', 'queueId', 'name', 'hostId', 'waitSeconds'] },
   'tournament.finished': { title: 'Турнир окончен', fields: ['userId', 'tournamentId', 'name', 'winner'] },
   'onboarding.passed': { title: 'Участник прошёл тур новичка', fields: ['userId', 'roles'] },
+  'meet.chosen': { title: 'Выбрано время встречи', fields: ['userId', 'pollId', 'title', 'at', 'count'] },
+  'board.moved': { title: 'Карточка задачи сменила этап', fields: ['userId', 'cardId', 'title', 'from', 'to', 'assigneeId'] },
   'voice.ended': { title: 'Участник вышел из голосового канала', fields: ['userId', 'seconds'] }
 };
 
