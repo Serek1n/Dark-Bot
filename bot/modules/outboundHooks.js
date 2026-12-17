@@ -211,6 +211,9 @@ function pump() {
 const done = (job) => (job.rowId ? db().OutboundDelivery.destroy({ where: { id: job.rowId } }).catch(() => {}) : null);
 function later(job, ms) { setTimeout(() => { queue.push(job); pump(); }, Math.max(0, ms)).unref?.(); }
 async function run(job) {
+  // switched off meanwhile (by an admin or by failures): what waits for it is dropped, not sent
+  const hook = await db().OutboundHook.findByPk(job.hookId, { attributes: ['id', 'enabled'] });
+  if (!hook || !hook.enabled) { await done(job); return; }
   job.tries++;
   const r = await attempt(job.hookId, job.body, job);
   if (r.gone) { await done(job); return; }

@@ -247,6 +247,14 @@ async function until(fn, ms = 3000) { const end = Date.now() + ms; while (Date.n
     assert(await until(() => calls.length === 2));
     assert.strictEqual(calls[1].headers['x-dark-delivery'], calls[0].headers['x-dark-delivery'], 'the same delivery id after the restart');
     assert(await until(async () => (await db.OutboundDelivery.count()) === 0));
+    // switched off while a delivery waits: it is dropped, not sent
+    calls.length = 0;
+    await db.OutboundDelivery.create({ hookId: hook.id, event: 'ticket.closed', delivery: 'while-off', body: '{}', tries: 1, dueAt: new Date() });
+    await out.setEnabled(G, hook.id, false);
+    assert.strictEqual(await out.resume(), 1);
+    assert(await until(async () => (await db.OutboundDelivery.count()) === 0));
+    assert.strictEqual(calls.length, 0, 'a switched-off hook gets nothing, even what waited');
+    await out.setEnabled(G, hook.id, true);
     out._tune({ retry: [5, 5] });
     await db.OutboundDelivery.create({ hookId: hook.id, event: 'x', delivery: 'gone', body: '{}', dueAt: new Date() });
     const tmp = await out.create(G, OWNER, { name: 'Временный', url: 'https://t.example/h', events: ['ticket.opened'] });

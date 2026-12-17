@@ -145,8 +145,13 @@ async function link(userId, provider, { externalId, login }, client = null) {
   if (other && other.userId !== String(userId)) throw new LinkError(`Этот аккаунт ${PROVIDERS[provider].title} уже привязан к другому аккаунту Discord. Сначала отвяжите его там.`);
   const mine = await db.LinkedAccount.findOne({ where: { userId: String(userId), provider } });
   let row;
-  if (mine) row = await mine.update({ externalId: String(externalId), login: login || null });
-  else row = await db.LinkedAccount.create({ userId: String(userId), provider, externalId: String(externalId), login: login || null });
+  try {
+    if (mine) row = await mine.update({ externalId: String(externalId), login: login || null });
+    else row = await db.LinkedAccount.create({ userId: String(userId), provider, externalId: String(externalId), login: login || null });
+  } catch (err) { // two links at the same moment: the unique index answers, not a crash
+    if (err?.name === 'SequelizeUniqueConstraintError') throw new LinkError(`Этот аккаунт ${PROVIDERS[provider].title} уже привязан. Обновите страницу.`);
+    throw err;
+  }
   if (client) await syncUser(client, userId, provider, true).catch((err) => logger.warn(`[links] role sync: ${err.message}`));
   return row;
 }

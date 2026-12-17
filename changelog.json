@@ -1,5 +1,23 @@
 [
  {
+  "bot": "4.24.1",
+  "panel": "4.24.1",
+  "codename": "Monolith",
+  "date": "2026-12-17",
+  "botChanges": [
+   "Выключенный исходящий вебхук больше не получает доставки, ждавшие повтора.",
+   "Две одновременные привязки одного аккаунта: второй человек видит понятную причину."
+  ],
+  "panelChanges": [],
+  "en": {
+   "botChanges": [
+    "A switched-off outgoing webhook no longer gets deliveries that waited for a retry.",
+    "Two links of one account at the same moment: the second person sees a clear reason."
+   ],
+   "panelChanges": []
+  }
+ },
+ {
   "bot": "4.24.0",
   "panel": "4.24.0",
   "codename": "Monolith",

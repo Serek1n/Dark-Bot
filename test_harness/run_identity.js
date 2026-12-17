@@ -99,6 +99,10 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
 
   await test('one outside account per Discord user; linking another account of the same kind replaces the old one', async () => {
     await assert.rejects(id.link(U2, 'github', { externalId: '583231', login: 'octocat' }), /уже привязан к другому аккаунту Discord/);
+    const race = await Promise.allSettled([id.link(STRANGER, 'twitch', { externalId: '5550001' }), id.link(U2, 'twitch', { externalId: '5550001' })]);
+    assert.strictEqual(race.filter((r) => r.status === 'fulfilled').length, 1, 'only one of two links at the same moment');
+    assert(race.filter((r) => r.status === 'rejected').every((r) => r.reason instanceof id.LinkError), 'the other gets a clear answer');
+    await db.LinkedAccount.destroy({ where: { externalId: '5550001' } });
     await id.link(U, 'github', { externalId: '999', login: 'other' });
     assert.strictEqual(await db.LinkedAccount.count({ where: { userId: U, provider: 'github' } }), 1);
     await id.link(U, 'github', { externalId: '583231', login: 'octocat' });
