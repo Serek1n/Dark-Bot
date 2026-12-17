@@ -40,7 +40,7 @@
           <button class="btn btn-secondary cm-share" type="button" title="Поделиться" data-share="<%= pageUrl %>" data-share-title="<%= c.name %>"><%- C.icon('share', 16) %><span>Поделиться</span></button>
         </div>
       </div>
-      <% if (!locals.user) { %><p class="hint cm-signin">Войдите через Discord (<a href="/auth/login?next=<%= encodeURIComponent('/communities/' + c.id) %>">вход</a>) перед «Присоединиться» — тогда сообщество получит награду DARK Coins за нового участника.</p><% } %>
+      <% if (!locals.user) { %><p class="hint cm-signin">Войдите через Discord (<a rel="nofollow" href="/auth/login?next=<%= encodeURIComponent('/communities/' + c.id) %>">вход</a>) перед «Присоединиться» — тогда сообщество получит награду DARK Coins за нового участника.</p><% } %>
       <div class="cm-stats six">
         <div><b><%= fmt(c.memberCount) %></b><small><%- C.icon('members', 13) %>участников</small></div>
         <div><b><%= extra.online === null ? '—' : fmt(extra.online) %></b><small class="cm-on"><%- C.icon('online', 13) %>в сети</small></div>
@@ -141,7 +141,7 @@
           <p class="hint">Отзыв могут оставить участники сервера через сутки после входа. Один отзыв от человека — его можно изменить.</p>
         </form>
       <% } else { %>
-        <p class="hint"><a href="/auth/login?next=<%= encodeURIComponent('/communities/' + c.id + '#reviews') %>">Войдите через Discord</a>, чтобы оценить сообщество.</p>
+        <p class="hint"><a rel="nofollow" href="/auth/login?next=<%= encodeURIComponent('/communities/' + c.id + '#reviews') %>">Войдите через Discord</a>, чтобы оценить сообщество.</p>
       <% } %>
       </div>
       <div class="cm-rev-main">

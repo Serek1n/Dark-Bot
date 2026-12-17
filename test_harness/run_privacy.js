@@ -122,7 +122,7 @@ fs.rmSync(process.env.MEDIA_DIR, { recursive: true, force: true });
   const app = express();
   app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views'));
   let who = ME;
-  app.use((req, res, next) => { req.user = who ? { id: who, username: 'u' } : null; res.locals.user = req.user; req.isAuthenticated = () => Boolean(who); next(); });
+  app.use((req, res, next) => { req.user = who ? { id: who, username: 'u' } : null; res.locals.user = req.user; res.locals.baseUrl = process.env.WEB_BASE_URL; req.isAuthenticated = () => Boolean(who); next(); });
   app.use('/me', require('../web/routes/me'));
   app.use('/', require('../web/routes/legal'));
   app.use((err, req, res, next) => res.status(500).send(String(err.stack)));
@@ -152,6 +152,14 @@ fs.rmSync(process.env.MEDIA_DIR, { recursive: true, force: true });
     ['хеш IP-адреса', 'копия текста этого сообщения', 'через 14 дней', 'Platega', 'href="/me"', '18+', 'не связан с Discord'].forEach((s) => assert(p.includes(s), 'privacy: ' + s));
     const t = await (await fetch(base + '/terms/bot')).text();
     ['DARK Coins', 'не имеют денежной стоимости', 'Каталог сообществ', 'Platega', 'азартные игры', 'не связан с Discord'].forEach((s) => assert(t.includes(s), 'terms: ' + s));
+  });
+
+  await test('legal pages and support give search engines a description and their canonical address', async () => {
+    for (const path of ['/terms', '/privacy', '/terms/bot', '/privacy/bot', '/support']) {
+      const h = await (await fetch(base + path)).text();
+      assert(/<meta name="description" content="[^"]{40,}"/.test(h), 'description: ' + path);
+      assert(h.includes(`<link rel="canonical" href="${process.env.WEB_BASE_URL}${path}"`), 'canonical: ' + path);
+    }
   });
 
   await test('the payment provider\'s documents: its templates word for word, with the service, the date, 2.1 and the contacts filled in', async () => {

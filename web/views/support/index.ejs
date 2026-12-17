@@ -79,7 +79,7 @@
         <li><b>Продвижение до <%= 100 - pct(A.FLOOR_PLUS) %>%</b><span>Ваш сервер показывается в обмене рекламой в полную силу, если план и сервер хорошие.</span></li>
         <li><b>До <%= A.MAX_CATS_PLUS %> категорий</b><span>Подборки в вашем канале — из большего числа категорий, у каждой свой рынок.</span></li>
         <li><b>Наценка на показы до <%= A.MAX_MARKUP %>%</b><span>Вход по платной рекламе в вашем канале стоит дороже — и ваша доля растёт вместе с ценой. Рекламодатели видят цену и сами решают, платить ли её.</span></li>
-        <li><b>SP-теги выше и голос за новые</b><span>До <%= SPT.MAX_TAGS.plus %> тегов, уровень до <%= SPT.MAX_LEVEL.plus %>. Вы <a href="/support-pack/tags">голосуете</a>, принять ли новый тег в каталог.</span></li>
+        <li><b>SP-теги выше и голос за новые</b><span>До <%= SPT.MAX_TAGS.plus %> тегов, уровень до <%= SPT.MAX_LEVEL.plus %>. Вы <a rel="nofollow" href="/support-pack/tags">голосуете</a>, принять ли новый тег в каталог.</span></li>
         <li><b>Ещё две рамки профиля</b><span>«Призма» и «Золото» — только для Support Pack+.</span></li>
         <li><b>Больше приоритета и свой значок</b><span>Ваш сервер ещё чаще попадает в подборки; на карточке — значок Support Pack+.</span></li>
         <li><b>Все дизайны бесплатно</b><span>Любой дизайн из <a href="/designs">галереи</a> — оформление бота или тема панели — берётся без оплаты; автору платит платформа.</span></li>
@@ -88,7 +88,7 @@
     <div class="card wl-rub" id="buy">
       <div class="wl-rub-head"><h2>Оформить или продлить</h2><span class="muted">Карта или СБП</span></div>
       <% if (!me) { %>
-        <p>Чтобы оплатить, <a href="/auth/login?next=%2Fsupport-pack">войдите через Discord</a>: подписка привязывается к аккаунту.</p>
+        <p>Чтобы оплатить, <a rel="nofollow" href="/auth/login?next=%2Fsupport-pack">войдите через Discord</a>: подписка привязывается к аккаунту.</p>
       <% } else { %>
         <div class="wl-email<%= needEmail ? ' need' : '' %>" id="email">
           <% if (buyerEmail && !needEmail) { %>
@@ -117,7 +117,7 @@
               <span class="wl-tariff-name"><%= isTrial ? 'Первый месяц' : (p.months === 12 ? 'Год' : 'Месяц') %></span>
               <b class="wl-tariff-coins"><%= fmt(price) %> ₽<% if (isTrial) { %> <s class="muted"><%= fmt(s.rubMonth) %> ₽</s><% } %></b>
               <span class="wl-tariff-price muted"><% if (p.months === 12) { %>≈ <%= fmt(per) %> ₽ в месяц<% } else if (isTrial) { %>30 дней, один раз<% } else { %>30 дней<% } %></span>
-              <% if (me) { %><button class="btn" type="submit">Оплатить <%= fmt(price) %> ₽</button><% } else { %><a class="btn" href="/auth/login?next=<%= encodeURIComponent('/support-pack?pick=' + k) %>">Оплатить <%= fmt(price) %> ₽</a><% } %>
+              <% if (me) { %><button class="btn" type="submit">Оплатить <%= fmt(price) %> ₽</button><% } else { %><a class="btn" rel="nofollow" href="/auth/login?next=<%= encodeURIComponent('/support-pack?pick=' + k) %>">Оплатить <%= fmt(price) %> ₽</a><% } %>
             </form>
           <% }) %>
           <% if (me && s.coinRatio) { const cost = plus ? s.coinPlusMonth : s.coinMonth; const can = status && status.coinsLeft >= 1 && balance >= cost; %>

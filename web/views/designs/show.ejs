@@ -84,7 +84,7 @@
             <% if (d.status !== 'published') { %>
               <p class="muted">Взять можно после проверки.</p>
             <% } else if (!userId) { %>
-              <a class="btn" href="/auth/login?returnTo=<%= encodeURIComponent('/designs/' + d.id) %>">Войти, чтобы взять</a>
+              <a class="btn" rel="nofollow" href="/auth/login?returnTo=<%= encodeURIComponent('/designs/' + d.id) %>">Войти, чтобы взять</a>
             <% } else { %>
               <form method="post" action="/designs/<%= d.id %>/take" class="form-stack dz-take">
                 <% if (offer.via === 'free') { %><button class="btn" type="submit">Взять бесплатно</button>

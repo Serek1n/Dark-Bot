@@ -10,7 +10,7 @@
         <p class="page-intro">Готовое оформление бота для сервера — цвета, карточки, заголовки — и темы самой панели. Делают Dark и участники платформы; каждый дизайн проходит проверку. С Support Pack+ все дизайны бесплатны.</p>
       </div>
       <span class="cm-hero-act">
-        <% if (userId) { %><a class="btn" href="/designs/new">Предложить дизайн</a><a class="btn btn-secondary" href="/designs/mine">Мои дизайны</a><% } else { %><a class="btn" href="/auth/login?returnTo=%2Fdesigns">Войти, чтобы брать и делиться</a><% } %>
+        <% if (userId) { %><a class="btn" href="/designs/new">Предложить дизайн</a><a class="btn btn-secondary" href="/designs/mine">Мои дизайны</a><% } else { %><a class="btn" rel="nofollow" href="/auth/login?returnTo=%2Fdesigns">Войти, чтобы брать и делиться</a><% } %>
       </span>
     </header>
     <% const link = (patch) => { const o = Object.assign({ kind, price, sort, q: search }, patch); const p = Object.keys(o).filter((k) => o[k] && o[k] !== 'all' && !(k === 'sort' && o[k] === 'popular')).map((k) => k + '=' + encodeURIComponent(o[k])).join('&'); return '/designs' + (p ? '?' + p : ''); }; %>

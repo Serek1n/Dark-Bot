@@ -10589,5 +10589,10 @@
  "Этот аккаунт {0} уже привязан. Обновите страницу.": "This {0} account is already linked. Refresh the page.",
  "Сбор групп, живые очереди, турниры, подбор времени и доска задач: /lfg, /queue, /tournament, /meet, /board": "Group gathering, live queues, tournaments, time planner and task board: /lfg, /queue, /tournament, /meet, /board",
  "Тур для новичков с ролями за ответы и статьи /wiki": "Newcomer tour with roles for answers and /wiki articles",
- "Уровни и достижения, экономика, голосования и розыгрыши, приветствие с карточкой": "Levels and achievements, economy, polls and giveaways, a welcome with a card"
+ "Уровни и достижения, экономика, голосования и розыгрыши, приветствие с карточкой": "Levels and achievements, economy, polls and giveaways, a welcome with a card",
+ "Пользовательское соглашение сервиса Dark Bot: условия использования сайта, панели управления и платных услуг.": "The Dark Bot user agreement: terms of use of the website, the control panel and paid services.",
+ "Политика конфиденциальности Dark Bot: какие данные собирает сайт, как они используются, хранятся и защищаются.": "The Dark Bot privacy policy: what data the website collects and how it is used, stored and protected.",
+ "Условия использования Discord-бота Dark: что запрещено, модерация, каталог сообществ, DARK Coins, музыка.": "Terms of use of the Dark Discord bot: what is forbidden, moderation, the community catalog, DARK Coins, music.",
+ "Какие данные Discord хранит бот Dark, сколько и зачем, как получить их копию или удалить.": "What Discord data the Dark bot keeps, for how long and why, and how to get a copy or delete it.",
+ "Поддержка Dark Bot: как связаться с командой по вопросам оплаты, работы бота и панели.": "Dark Bot support: how to reach the team about payments, the bot and the panel."
 }

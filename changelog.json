@@ -1,5 +1,23 @@
 [
  {
+  "bot": "4.26.1",
+  "panel": "4.26.1",
+  "codename": "Obsidian",
+  "date": "2026-12-17",
+  "botChanges": [],
+  "panelChanges": [
+   "Соглашение, политика, правила бота и поддержка получили описание для поисковиков.",
+   "Поисковики больше не ходят по ссылкам входа и переключения языка."
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "The agreement, privacy, bot rules and support pages got a description for search engines.",
+    "Search engines no longer follow sign-in and language switch links."
+   ]
+  }
+ },
+ {
   "bot": "4.26.0",
   "panel": "4.26.0",
   "codename": "Obsidian",
