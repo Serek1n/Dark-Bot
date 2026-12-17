@@ -96,6 +96,14 @@ fs.mkdirSync('./data', { recursive: true });
     assert(/владелец/.test(JSON.stringify(r.steps)), 'the owner is refused');
   });
 
+  await test('the cluster of servers: a ban, an unban, the quarantine and a linked role go round once; a moderator role is refused', async () => {
+    const r = await L.run(OWNER, 'cluster_sync', {});
+    const t = JSON.stringify(r.steps);
+    assert(r.ok, r.error);
+    assert(r.steps.every((s) => s.ok), t.slice(0, 1500));
+    assert(/без петли|не вернулось/.test(t) && /права модерации|управления/.test(t) && /Закрытые каналы/.test(t), t.slice(0, 1500));
+  });
+
   await test('after all the runs the real database is exactly as before, and no copy is left', async () => {
     eq(await snapshot(), before, 'unchanged');
     const dir = path.join(path.dirname(path.resolve(process.env.DATABASE_PATH)), 'lab');

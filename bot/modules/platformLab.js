@@ -22,7 +22,8 @@ const SCENARIOS = {
   sp_coins: { title: 'Support Pack за DARK Coins', desc: 'Можно ли продлить за монеты, сколько спишется, до какого числа продлится.', params: ['userId', 'topUp'] },
   sp_end: { title: 'Окончание Support Pack', desc: 'Что остаётся у серверов человека сразу после окончания, через 89 и через 91 день (урезание).', params: ['userId'] },
   ads_round: { title: 'Подборка обмена рекламой', desc: 'Кого площадка может показать на каждом рынке, с каким шансом, и какое сообщение бот отправил бы в канал.', params: ['hostGuildId'] },
-  ads_join: { title: 'Переход по рекламе и расчёт', desc: 'Нажатие «Присоединиться» → вход → проверка через время ожидания: оплата площадке или возврат рекламодателю.', params: ['hostGuildId', 'targetGuildId', 'market', 'stays', 'userId'] }
+  ads_join: { title: 'Переход по рекламе и расчёт', desc: 'Нажатие «Присоединиться» → вход → проверка через время ожидания: оплата площадке или возврат рекламодателю.', params: ['hostGuildId', 'targetGuildId', 'market', 'stays', 'userId'] },
+  cluster_sync: { title: 'Кластер серверов', desc: 'Три тестовых сервера: бан, разбан, общий карантин и связанная роль проходят по кластеру один раз, без петли; роль с правами модерации не связывается.', params: [] }
 };
 
 const reports = new Map(); // id → { id, at, actorId, scenario, params, ok, steps, sent, error, ms }
@@ -82,13 +83,14 @@ const recent = () => [...reports.values()].reverse();
 async function features() {
   const sp = require('./supportPack'); const rub = require('./rubShop');
   const shop = require('./telegramShop'); const cm = require('./communities');
-  const { SupportPack, PromoPlan, PromoJoin, SpTag, SpTagLink } = db();
+  const { SupportPack, PromoPlan, PromoJoin, SpTag, SpTagLink, ServerCluster, ClusterNode } = db();
   const { Op } = require('sequelize');
   const now = new Date();
-  const [spActive, spAll, s, plans, waiting, plat, spPlus, tagsOk, tagsWait, tagLinks] = await Promise.all([
+  const [spActive, spAll, s, plans, waiting, plat, spPlus, tagsOk, tagsWait, tagLinks, clusters, clusterNodes] = await Promise.all([
     SupportPack.count({ where: { until: { [Op.gt]: now } } }), SupportPack.count(), sp.settings(),
     PromoPlan.findAll({ attributes: ['tariff', 'modes', 'markup', 'bid'], raw: true }), PromoJoin.count({ where: { status: 'joined' } }), cm.platform(),
-    SupportPack.count({ where: { until: { [Op.gt]: now }, plusUntil: { [Op.gt]: now } } }), SpTag.count({ where: { status: 'approved' } }), SpTag.count({ where: { status: 'pending' } }), SpTagLink.count()
+    SupportPack.count({ where: { until: { [Op.gt]: now }, plusUntil: { [Op.gt]: now } } }), SpTag.count({ where: { status: 'approved' } }), SpTag.count({ where: { status: 'pending' } }), SpTagLink.count(),
+    ServerCluster.count(), ClusterNode.count()
   ]);
   const by = (k) => plans.filter((x) => x.tariff === k).length;
   const off = (name) => String(process.env[name] || '').trim().toLowerCase() === 'off';
@@ -101,6 +103,7 @@ async function features() {
     { key: 'sptariffs', name: 'Тарифы «Партнёр» и «Витрина», тонкая настройка рынков', who: 'Только серверы владельцев с Support Pack', on: true, state: `«Партнёр» — ${by('partner')}, «Витрина» — ${by('showcase')}, с тонкой настройкой — ${plans.filter((x) => x.modes).length}`, view: ['none', 'active', 'plus', 'alumni'], lab: ['ads_round', 'sp_end'] },
     { key: 'ads', name: 'Обмен рекламой', who: 'Серверы, опубликованные в каталоге', on: true, state: `планов ${plans.length}: «Обмен» ${by('exchange')}, «Стандарт» ${by('standard')}, выключено ${by('off')}; ждут проверки ${waiting}`, lab: ['ads_round', 'ads_join'] },
     { key: 'platega', name: 'Оплата в рублях (Platega)', who: 'Все вошедшие: кошелёк и Support Pack', on: rub.enabled() && site.startsWith('https://'), state: rub.enabled() ? (site.startsWith('https://') ? 'ключи заданы, оплата работает' : 'ключи заданы, но у сайта нет https — показывается заглушка') : 'ключей нет — кнопка «Оплатить» показывает заглушку', lab: ['pay'], link: '/platform?tab=payments' },
+    { key: 'cluster', name: 'Кластеры серверов', who: 'Владельцы нескольких серверов: до 3 бесплатно, до 10 с Support Pack', on: true, state: `кластеров ${clusters}, серверов в них ${clusterNodes}`, lab: ['cluster_sync'] },
     { key: 'stars', name: 'Telegram Stars', who: 'Все вошедшие, в кошельке', on: shop.enabled(), state: shop.enabled() ? 'включено' : 'выключено (TELEGRAM_STARS_ENABLED / TELEGRAM_BOT_TOKEN)' },
     { key: 'demo', name: 'Тестовый вход для модераторов Platega', who: 'Тот, у кого есть ссылка /auth/demo/<ключ>', on: demo.length >= 24, state: demo.length >= 24 ? 'включён (DEMO_LOGIN_KEY задан)' : 'выключен: DEMO_LOGIN_KEY не задан или короче 24 символов' },
     { key: 'premod', name: 'Предмодерация каталога', who: 'Новые карточки ждут решения владельцев платформы', on: Boolean(plat.premoderation), state: plat.premoderation ? 'включена' : 'выключена — карточки публикуются сразу', link: '/platform?tab=settings' },

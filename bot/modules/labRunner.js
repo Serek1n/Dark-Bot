@@ -198,6 +198,83 @@ const SCENARIOS = {
     step(`3. Проверка через ${earn.holdHours} ч: ${stays ? 'остался' : 'ушёл'}`, { 'Статус': after.status, 'Площадке': after.status === 'settled' ? `${fmt(after.payout)} ${market === 'paid' ? 'DARK Coins' : 'кредита'}` : '0', 'Рекламодателю': after.status === 'refunded' ? 'вернули всё' : 'не возвращается', 'Заодно рассчитано других ожидающих': out.settled + out.refunded - 1 });
     const now2 = await money();
     step('Стало бы', Object.fromEntries(Object.keys(before).map((k) => [k, `${before[k]} → ${now2[k]}`])));
+  },
+
+  /** The cluster of servers: a ban, an unban, the shared quarantine and a linked role go round three servers once. */
+  async cluster_sync(p, actorId) {
+    const cl = require('./clusters');
+    const ownerId = String(actorId);
+    const S = [['990000000000000701', 'Главный'], ['990000000000000702', 'Второй'], ['990000000000000703', 'Третий']];
+    const VIP = '990000000000000711'; const OPEN = '990000000000000712'; const MOD = '990000000000000713';
+    const U = '990000000000000721'; // a test member who is on all three servers
+    const cguilds = new Map();
+    const client = { guilds: { cache: cguilds }, user: { id: '990000000000000700' } };
+    const said = []; // what Discord would have been asked to do
+    const make = (id, name) => {
+      const bans = new Map(); const people = new Map();
+      const g = { id, name, ownerId, client,
+        roles: { cache: new Map() },
+        members: { me: { permissions: { has: () => true } },
+          fetch: async (q) => { if (q && typeof q === 'object') return new Map(people); const m = people.get(String(q)); if (!m) throw new Error('Unknown Member'); return m; } },
+        bans: { cache: bans,
+          fetch: async ({ user }) => { const b = bans.get(user); if (!b) throw new Error('Unknown Ban'); return b; },
+          create: async (user, { reason }) => { bans.set(user, { user: { id: user }, reason }); said.push(`бан ${user} на «${name}»`); await cl.onBanChange('ban', { guild: g, user: { id: user } }); },
+          remove: async (user) => { bans.delete(user); said.push(`разбан ${user} на «${name}»`); await cl.onBanChange('unban', { guild: g, user: { id: user } }); } },
+        people };
+      cguilds.set(id, g); return g;
+    };
+    for (const [id, name] of S) make(id, name);
+    const [A, B, C] = S.map(([id]) => cguilds.get(id));
+    const person = (g, id, roles = []) => {
+      const set = new Set(roles);
+      const m = { id, user: { id, bot: false }, guild: g, client, partial: false,
+        roles: { cache: { has: (r) => set.has(r) }, add: async (r) => { set.add(r); said.push(`роль ${g.roles.cache.get(r)?.name} → ${id} на «${g.name}»`); }, remove: async (r) => { set.delete(r); said.push(`роль ${g.roles.cache.get(r)?.name} снята у ${id} на «${g.name}»`); } },
+        _set: set };
+      g.people.set(id, m); return m;
+    };
+    A.roles.cache.set(VIP, { id: VIP, name: 'VIP', permissions: { bitfield: 0n }, managed: false, editable: true });
+    B.roles.cache.set(OPEN, { id: OPEN, name: 'Закрытые каналы', permissions: { bitfield: 0n }, managed: false, editable: true });
+    B.roles.cache.set(MOD, { id: MOD, name: 'Модератор', permissions: { bitfield: 1n << 2n }, managed: false, editable: true });
+    person(A, U); person(B, U);
+
+    const c = await cl.create({ client, guildId: A.id, userId: ownerId, name: 'Песочница' });
+    for (const g of [B, C]) await cl.addNode({ client, clusterId: c.id, guildId: g.id, userId: ownerId });
+    await db().ServerCluster.update({ syncBans: true, syncUnbans: true, syncQuarantine: true }, { where: { id: c.id } });
+    step('Кластер из трёх серверов', { 'Владелец': ownerId, 'Серверы': S.map(([, n]) => n).join(', '), 'Синхронизация': 'баны, разбаны, карантин' });
+
+    // a ban by a moderator on the main server
+    const before = said.length;
+    A.bans.cache.set(U, { user: { id: U }, reason: 'спам' });
+    const ban = await cl.onBanChange('ban', { guild: A, user: { id: U }, reason: 'спам' });
+    const banOk = ban?.ok === 2 && B.bans.cache.has(U) && C.bans.cache.has(U) && said.length - before === 2;
+    step('1. Бан на «Главном»', { 'Разослано': ban?.ok, 'Действия Discord': said.slice(before).join('; ') || '—', 'Петля': said.length - before === 2 ? 'нет — эхо со «Второго» и «Третьего» не вернулось' : 'ЕСТЬ' }, banOk);
+    const b2 = said.length;
+    A.bans.cache.delete(U);
+    const unban = await cl.onBanChange('unban', { guild: A, user: { id: U } });
+    step('2. Разбан на «Главном»', { 'Разослано': unban?.ok, 'Действия Discord': said.slice(b2).join('; ') || '—' }, unban?.ok === 2 && !B.bans.cache.has(U) && !C.bans.cache.has(U));
+
+    // the shared quarantine: the real sync code, the punishment itself only written down (no role is given in the sandbox)
+    const pun = require('./punishments');
+    pun.apply = async (g, m, kind, o) => { said.push(`карантин ${m.id} на «${g.name}»`); const row = await db().RolePunishment.create({ guildId: g.id, userId: m.id, kind, roleId: '0', reason: o.reason, active: true }); await cl.onModCase({ guildId: g.id, action: 'quarantine', userId: m.id, duration: o.ms }, client); return { row }; };
+    pun.lift = async (g, row) => { said.push(`карантин снят с ${row.userId} на «${g.name}»`); await row.update({ active: false }); await cl.onModCase({ guildId: g.id, action: 'unquarantine', userId: row.userId }, client); return { ok: true }; };
+    const q0 = said.length;
+    const q = await cl.onModCase({ guildId: A.id, action: 'quarantine', userId: U, duration: 3600000 }, client);
+    step('3. Карантин на «Главном» на час', { 'Передан': q?.ok, 'Пропущено (участника нет на сервере)': q?.skipped, 'Действия': said.slice(q0).join('; ') || '—' }, q?.ok === 1 && q?.skipped === 1 && said.length - q0 === 1);
+    const q1 = said.length;
+    const lift = await cl.onModCase({ guildId: A.id, action: 'unquarantine', userId: U }, client);
+    step('4. Карантин снят на «Главном»', { 'Передано': lift?.ok, 'Действия': said.slice(q1).join('; ') || '—' }, lift?.ok === 1);
+
+    // linked roles
+    try { await cl.setLinks({ client, clusterId: c.id, userId: ownerId, links: [{ fromGuild: A.id, fromRole: VIP, toGuild: B.id, toRole: MOD }] }); step('5. Связь VIP → «Модератор»', { 'Итог': 'ПРИНЯТА — так быть не должно' }, false); } catch (e) { step('5. Связь VIP → «Модератор»', { 'Отказ': e.message }); }
+    await cl.setLinks({ client, clusterId: c.id, userId: ownerId, links: [{ fromGuild: A.id, fromRole: VIP, toGuild: B.id, toRole: OPEN }] });
+    const r0 = said.length;
+    const oldM = A.people.get(U); const newM = person(A, U, [VIP]);
+    await cl.onMemberUpdate(oldM, newM);
+    const got = B.people.get(U)._set.has(OPEN);
+    await cl.onMemberUpdate(newM, person(A, U, []));
+    step('6. VIP выдан и снят на «Главном»', { 'Действия': said.slice(r0).join('; ') || '—' }, got && !B.people.get(U)._set.has(OPEN));
+    const log = cl.logOf(await db().ServerCluster.findByPk(c.id));
+    step('Журнал кластера', Object.fromEntries(log.map((x, i) => [`${i + 1}. ${x.kind}`, `успешно ${x.ok}, ошибок ${x.failed}, пропущено ${x.skipped}`])), log.length === 4);
   }
 };
 

@@ -1,5 +1,39 @@
 [
  {
+  "bot": "4.21.0",
+  "panel": "4.21.0",
+  "codename": "Chasm",
+  "date": "2026-12-17",
+  "botChanges": [
+   "/poll: квадратичное голосование — у каждого кредиты, k голосов стоят k².",
+   "Голоса распределяются кнопкой «Распределить голоса», видны только вам.",
+   "Кластер: карантин на одном сервере повторяется на остальных, снятие тоже.",
+   "Кластер: роль на одном сервере может открывать роль на другом (например, VIP).",
+   "Связанная роль выдаётся при входе на сервер и снимается при уходе с источника.",
+   "Роли с правами управления или модерации связать нельзя."
+  ],
+  "panelChanges": [
+   "«Модерация» → «Кластер»: переключатель «Общий карантин».",
+   "«Модерация» → «Кластер»: связанные роли и кнопка «Проверить всех».",
+   "Журнал кластера показывает карантин, его снятие и сверку ролей."
+  ],
+  "en": {
+   "botChanges": [
+    "/poll: quadratic voting — everyone has credits, k votes cost k².",
+    "Votes are given with the «Distribute votes» button, seen only by you.",
+    "Cluster: a quarantine on one server is repeated on the others, its lift too.",
+    "Cluster: a role on one server can open a role on another (for example, VIP).",
+    "A linked role is given on joining and taken on leaving the source server.",
+    "Roles with management or moderation rights cannot be linked."
+   ],
+   "panelChanges": [
+    "“Moderation” → “Cluster”: the «Shared quarantine» switch.",
+    "“Moderation” → “Cluster”: linked roles and the «Check everyone» button.",
+    "The cluster log shows quarantines, their lifts and role checks."
+   ]
+  }
+ },
+ {
   "bot": "4.20.0",
   "panel": "4.20.0",
   "codename": "Rift",

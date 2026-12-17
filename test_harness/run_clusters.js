@@ -27,7 +27,10 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     const bans = new Map(); const chId = `85${id.slice(2)}`;
     const ch = { id: chId, parentId: null, send: async (p) => { sent.push({ guild: id, ...p }); } };
     const g = { id, name, ownerId, client, canBan: true,
-      members: { me: { permissions: { has: () => g.canBan } } },
+      members: { me: { permissions: { has: () => g.canBan } },
+        fetch: async (q) => { if (q && typeof q === 'object') return new Map(g.people); const m = g.people.get(String(q)); if (!m) throw new Error('Unknown Member'); return m; } },
+      people: new Map(),
+      roles: { cache: new Map() },
       channels: { cache: new Map([[chId, ch]]), fetch: async (x) => (x === chId ? ch : null) },
       bans: {
         cache: bans,
@@ -206,6 +209,98 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
   });
 
   server.close();
+
+  // ---- the shared quarantine and linked roles ----
+  const bus = require('../bot/utils/domainEvents');
+  const role = (g, id, name, perms = 0n) => { guilds.get(g).roles.cache.set(id, { id, name, permissions: { bitfield: perms }, managed: false, editable: true, position: 1 }); return id; };
+  const person = (g, id, roles = []) => {
+    const set = new Set(roles);
+    const m = { id, user: { id, bot: false }, guild: guilds.get(g), client, partial: false,
+      roles: { cache: { has: (r) => set.has(r) }, add: async (r) => { set.add(r); }, remove: async (r) => { set.delete(r); } }, _set: set };
+    guilds.get(g).people.set(id, m); return m;
+  };
+  guilds.get(D).ownerId = OWNER;
+  const c2 = await cl.create({ client, guildId: A, userId: OWNER, name: 'Сеть' });
+  await cl.addNode({ client, clusterId: c2.id, guildId: B, userId: OWNER });
+  await cl.addNode({ client, clusterId: c2.id, guildId: C, userId: OWNER });
+  cl.start(client);
+
+  await test('quarantine: goes to servers where the member is; not back (echo); its lift too; switched off — nothing', async () => {
+    const pun = require('../bot/modules/punishments');
+    const calls = [];
+    const origApply = pun.apply; const origLift = pun.lift;
+    pun.apply = async (g, m, kind, o) => { calls.push(['apply', g.id, m.id, o.ms, o.reason]); const row = await db.RolePunishment.create({ guildId: g.id, userId: m.id, kind, roleId: '1', reason: o.reason, active: true }); bus.emit('modcase.created', { guildId: g.id, action: 'quarantine', userId: m.id, caseNumber: 1, duration: o.ms }); return { row }; };
+    pun.lift = async (g, row) => { calls.push(['lift', g.id, row.userId]); await row.update({ active: false }); bus.emit('modcase.created', { guildId: g.id, action: 'unquarantine', userId: row.userId, caseNumber: 2 }); return { ok: true }; };
+    const Q = '400000000000000050';
+    person(A, Q); person(B, Q); // not on C
+    bus.emit('modcase.created', { guildId: A, action: 'quarantine', userId: Q, caseNumber: 9, duration: 3600000 });
+    await bus.drain(); await flush(); await bus.drain();
+    assert.strictEqual(calls.length, 0, 'switched off: nothing');
+    await db.ServerCluster.update({ syncQuarantine: true }, { where: { id: c2.id } });
+    bus.emit('modcase.created', { guildId: A, action: 'quarantine', userId: Q, caseNumber: 10, duration: 3600000 });
+    await bus.drain(); await flush(); await bus.drain(); await flush();
+    assert.deepStrictEqual(calls.map((x) => x.slice(0, 4)), [['apply', B, Q, 3600000]], JSON.stringify(calls));
+    assert(calls[0][4].includes('Кластер «Сеть»: карантин на сервере «Главный»'));
+    let log = cl.logOf(await db.ServerCluster.findByPk(c2.id));
+    assert.strictEqual(log.length, 1, 'the echo from B did not start a new round');
+    assert(log[0].kind === 'quarantine' && log[0].ok === 1 && log[0].skipped === 1, JSON.stringify(log[0]));
+    bus.emit('modcase.created', { guildId: A, action: 'unquarantine', userId: Q, caseNumber: 11 });
+    await bus.drain(); await flush(); await bus.drain(); await flush();
+    assert.deepStrictEqual(calls[1], ['lift', B, Q]);
+    log = cl.logOf(await db.ServerCluster.findByPk(c2.id));
+    assert.strictEqual(log.length, 2);
+    pun.apply = origApply; pun.lift = origLift;
+  });
+
+  await test('linked roles: only safe roles; given on getting the source role and on joining; taken on losing it and on leaving', async () => {
+    const VIP = role(A, '610000000000000071', 'VIP'); const CLOSED = role(B, '610000000000000072', 'Закрытые каналы');
+    const MODR = role(B, '610000000000000073', 'Модер', 1n << 2n); // ban members
+    await assert.rejects(cl.setLinks({ client, clusterId: c2.id, userId: OWNER, links: [{ fromGuild: A, fromRole: VIP, toGuild: B, toRole: MODR }] }), /права модерации|управления/);
+    await assert.rejects(cl.setLinks({ client, clusterId: c2.id, userId: OWNER, links: [{ fromGuild: A, fromRole: VIP, toGuild: E, toRole: CLOSED }] }), /в кластере/);
+    await assert.rejects(cl.setLinks({ client, clusterId: c2.id, userId: OTHER, links: [] }), /только владелец/);
+    await cl.setLinks({ client, clusterId: c2.id, userId: OWNER, links: [{ fromGuild: A, fromRole: VIP, toGuild: B, toRole: CLOSED }] });
+    const V = '400000000000000060';
+    const oldA = person(A, V); const onB = person(B, V);
+    const newA = person(A, V, [VIP]);
+    assert.strictEqual(await cl.onMemberUpdate(oldA, newA), 1);
+    assert(onB._set.has(CLOSED), 'given on B');
+    const lost = person(A, V, []);
+    await cl.onMemberUpdate(newA, lost);
+    assert(!onB._set.has(CLOSED), 'taken when VIP is lost');
+    // joins B later while holding VIP on A
+    const W = '400000000000000061';
+    person(A, W, [VIP]);
+    const joined = person(B, W);
+    assert.strictEqual(await cl.onMemberAdd(joined), 1);
+    assert(joined._set.has(CLOSED));
+    // leaves A: loses the role on B
+    await cl.onMemberRemove({ id: W, guild: guilds.get(A), client });
+    guilds.get(A).people.delete(W);
+    assert(!joined._set.has(CLOSED));
+    // «Проверить всех»: someone given the role by hand without VIP loses it; a VIP holder gets it
+    const X = '400000000000000062'; const Y = '400000000000000063';
+    const handX = person(B, X, [CLOSED]); person(A, Y, [VIP]); const y = person(B, Y);
+    const r = await cl.reconcile({ client, clusterId: c2.id, userId: OWNER });
+    assert.deepStrictEqual(r, { added: 1, removed: 1 }, JSON.stringify(r));
+    assert(!handX._set.has(CLOSED) && y._set.has(CLOSED));
+    // the owner of the target changed: no sync
+    guilds.get(B).ownerId = BAD;
+    const Z = '400000000000000064'; const zB = person(B, Z);
+    await cl.onMemberUpdate(person(A, Z, []), person(A, Z, [VIP]));
+    assert(!zB._set.has(CLOSED));
+    guilds.get(B).ownerId = OWNER;
+  });
+
+  await test('the panel: the quarantine switch, the link rows, the check button', async () => {
+    const server2 = app.listen(0); const b2 = `http://127.0.0.1:${server2.address().port}/dashboard/${A}`;
+    const html = await (await fetch(b2 + '/moderation-cluster')).text();
+    for (const m of ['Общий карантин', 'Связанные роли', 'name="link_0_from"', 'Проверить всех', 'Главный — @VIP']) assert(html.includes(m), m);
+    assert(!/value="[0-9]+:610000000000000073"[^>]*>[^<]*Модер/.test(html.split('link_0_to')[1].split('</select>')[0]), 'a moderation role is not offered as the role given');
+    const r = await fetch(b2 + '/moderation-cluster/roles', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ link_0_from: `${A}:610000000000000071` }).toString() });
+    assert(decodeURIComponent(r.headers.get('location')).includes('обе роли'));
+    server2.close();
+  });
+
   console.log(results.join('\n')); console.log(`\nИтого: ${results.length - failed}/${results.length} прошли успешно`);
   process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

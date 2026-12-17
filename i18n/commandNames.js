@@ -33,7 +33,7 @@ const SUBCOMMANDS = {
 };
 
 const OPTIONS = {
-  article: 'статья', voters: 'кто-голосует', min_days: 'дней-на-сервере', weighted: 'с-весом', delegation: 'передача-голоса', public: 'всем', step: 'шаг', forum: 'форум',
+  article: 'статья', voters: 'кто-голосует', min_days: 'дней-на-сервере', weighted: 'с-весом', delegation: 'передача-голоса', credits: 'кредиты', public: 'всем', step: 'шаг', forum: 'форум',
   slots: 'места', host_role: 'роль-ведущих', team_size: 'игроков-в-команде', max_teams: 'мест', judge_role: 'роль-судей', work_minutes: 'минут-работы', break_minutes: 'минут-перерыва', rounds: 'кругов', silence: 'тишина',
   user: 'участник', amount: 'сумма', what: 'за-что', currency: 'валюта', code: 'код', sides: 'граней', count: 'количество',
   opponent: 'соперник', bet: 'ставка', side: 'сторона', question: 'вопрос', choice: 'выбор', achievement: 'достижение',

@@ -8,9 +8,10 @@
       <div class="page-header">
         <%- include('../partials/module-head') %>
         <h1>Кластер серверов</h1>
-        <p class="page-intro">Несколько серверов одного проекта под одним владельцем: бан на одном ставится на остальных, объявление с основного сервера уходит во все. Связать можно только серверы, которыми вы владеете сами. Бесплатно — до <%= LIMIT_FREE %> серверов, с Support Pack — до <%= LIMIT_SP %>.</p>
+        <p class="page-intro">Несколько серверов одного проекта под одним владельцем: бан и карантин на одном повторяются на остальных, VIP-роль одного сервера открывает роль на другом, объявление с основного сервера уходит во все. Связать можно только серверы, которыми вы владеете сами. Бесплатно — до <%= LIMIT_FREE %> серверов, с Support Pack — до <%= LIMIT_SP %>.</p>
       </div>
       <% if (error) { %><%- include('../partials/flash', { head: 'Не получилось:', text: error, error: true, param: 'error' }) %><% } %>
+      <% if (rolesResult) { %><%- include('../partials/flash', { text: 'Связанные роли сверены: выдано ' + rolesResult.added + ', снято ' + rolesResult.removed, param: 'added,removed' }) %><% } %>
       <% if (result) { %><%- include('../partials/flash', { text: 'Объявление отправлено: ' + result.sent + (result.failed ? ', не дошло — ' + result.failed : '') + (result.noChannel ? ', без канала — ' + result.noChannel : ''), error: result.failed > 0, param: 'sent,failed,nochannel' }) %><% } %>
       <% const g = '/dashboard/' + guild.id; const chOpts = (sel) => '<option value="">— не присылать —</option>' + channels.map((c) => '<option value="' + c.id + '"' + (c.id === sel ? ' selected' : '') + '>#' + String(c.name).replace(/[<>&"]/g, '') + '</option>').join(''); %>
       <% if (!online) { %><p class="hint">Бот сейчас не в сети: состояние серверов может быть неточным, изменения подождут его.</p><% } %>
@@ -80,8 +81,32 @@
                 <div class="set-text"><label for="clUnbans">Общие разбаны</label><p class="set-help">Разбан на одном сервере снимает бан и на остальных.</p></div>
                 <div class="set-ctl"><input type="checkbox" class="switch" id="clUnbans" name="syncUnbans" <%= cluster.syncUnbans ? 'checked' : '' %> /></div>
               </div>
+              <div class="set-row">
+                <div class="set-text"><label for="clQuar">Общий карантин</label><p class="set-help">Карантин на одном сервере повторяется на остальных, где участник есть и задана роль карантина; снятие — тоже. Срок тот же.</p></div>
+                <div class="set-ctl"><input type="checkbox" class="switch" id="clQuar" name="syncQuarantine" <%= cluster.syncQuarantine ? 'checked' : '' %> /></div>
+              </div>
               <div class="set-actions"><button class="btn" type="submit">Сохранить</button></div>
             </form>
+          </section>
+          <section class="card set-section">
+            <h2>Связанные роли</h2>
+            <p class="set-lead">Роль справа на одном сервере будет только у тех, у кого есть роль слева на другом: например, VIP основного сервера открывает закрытые каналы остальных. Роль выдаётся сразу и при входе на сервер, снимается при её потере или уходе с сервера-источника. Роли с правами управления или модерации связать нельзя. До <%= MAX_LINKS %> связей.</p>
+            <% const optsFor = (sel, onlyOk) => '<option value="">—</option>' + roleChoices.filter((r) => !onlyOk || r.ok || r.value === sel).map((r) => '<option value="' + r.value + '"' + (r.value === sel ? ' selected' : '') + '>' + String(r.label).replace(/[<>&"]/g, '') + '</option>').join(''); %>
+            <form method="post" action="<%= g %>/moderation-cluster/roles" class="form-stack" data-no-guard>
+              <% const rows = links.concat([{}, {}]).slice(0, MAX_LINKS); rows.forEach((l, i) => { %>
+                <div class="form-row">
+                  <div class="fld"><label for="lnF<%= i %>">Есть роль</label><select id="lnF<%= i %>" name="link_<%= i %>_from"><%- optsFor(l.fromGuild ? l.fromGuild + ':' + l.fromRole : '', false) %></select></div>
+                  <div class="fld"><label for="lnT<%= i %>">Даёт роль</label><select id="lnT<%= i %>" name="link_<%= i %>_to"><%- optsFor(l.toGuild ? l.toGuild + ':' + l.toRole : '', true) %></select></div>
+                </div>
+              <% }) %>
+              <p class="hint">Чтобы убрать связь, выберите «—» в обеих ролях. Пустые строки не сохраняются.</p>
+              <div class="set-actions"><button class="btn" type="submit">Сохранить связи</button></div>
+            </form>
+            <% if (links.length) { %>
+              <form method="post" action="<%= g %>/moderation-cluster/reconcile" data-no-guard data-confirm="Сверить связанные роли у всех участников? Бот выдаст и снимет роли, чтобы они совпадали с ролями-источниками." data-confirm-ok="Проверить">
+                <button class="btn btn-secondary" type="submit">Проверить всех</button>
+              </form>
+            <% } %>
           </section>
           <% if (cluster.hubGuildId === guild.id) { %>
             <section class="card set-section">
@@ -108,9 +133,9 @@
                 <% log.forEach((e) => { %>
                   <tr>
                     <td data-label="Когда"><%= fmtDate(new Date(e.at), 'numYear') %></td>
-                    <td data-label="Что"><%= e.kind === 'ban' ? 'Бан' : e.kind === 'unban' ? 'Разбан' : 'Объявление' %><% if (e.kind !== 'announce') { %> <code><%= e.userId %></code><% } %></td>
+                    <td data-label="Что"><%= ({ ban: 'Бан', unban: 'Разбан', quarantine: 'Карантин', unquarantine: 'Снятие карантина', roles: 'Сверка ролей', announce: 'Объявление' })[e.kind] || e.kind %><% if (!['announce', 'roles'].includes(e.kind)) { %> <code><%= e.userId %></code><% } %></td>
                     <td data-label="Откуда"><%= nm(e.from) %></td>
-                    <td data-label="Итог">готово: <%= e.ok %><%= e.failed ? ', не вышло: ' + e.failed : '' %><%= e.skipped ? ', пропущено: ' + e.skipped : '' %></td>
+                    <td data-label="Итог"><%= e.kind === 'roles' ? 'изменено ролей: ' : 'готово: ' %><%= e.ok %><%= e.failed ? ', не вышло: ' + e.failed : '' %><%= e.skipped ? ', пропущено: ' + e.skipped : '' %></td>
                   </tr>
                 <% }) %>
               </tbody>

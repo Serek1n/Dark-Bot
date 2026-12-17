@@ -30,7 +30,8 @@ router.get(`/:guildId/${PAGE}`, ensureGuildAccess, async (req, res) => {
   const isOwner = Boolean(guild && me && String(guild.owner_id) === String(me));
   const view = { guild, active: PAGE, channels: all.filter((c) => TYPES.includes(c.type)), cluster: null, nodes: [], log: [], candidates: [], limit: cl().LIMIT_FREE,
     LIMIT_FREE: cl().LIMIT_FREE, LIMIT_SP: cl().LIMIT_SP, isOwner, online: Boolean(client), node: null, manages: false,
-    error: req.query.error ? String(req.query.error).slice(0, 200) : null, result: null };
+    error: req.query.error ? String(req.query.error).slice(0, 200) : null, result: null, rolesResult: null, links: [], roleChoices: [], MAX_LINKS: cl().MAX_LINKS };
+  if (req.query.added !== undefined) view.rolesResult = { added: Number(req.query.added) || 0, removed: Number(req.query.removed) || 0 };
   if (req.query.sent !== undefined) view.result = { sent: Number(req.query.sent) || 0, failed: Number(req.query.failed) || 0, noChannel: Number(req.query.nochannel) || 0 };
   if (found) {
     view.cluster = found.cluster; view.node = found.node;
@@ -38,6 +39,14 @@ router.get(`/:guildId/${PAGE}`, ensureGuildAccess, async (req, res) => {
     view.log = cl().logOf(found.cluster);
     view.manages = Boolean(me && String(found.cluster.ownerId) === String(me) && cl().ownsGuild(client, found.cluster.hubGuildId, me));
     view.limit = await cl().limitFor(found.cluster.ownerId, { fresh: true });
+    view.links = cl().linksOf(found.cluster);
+    // the roles of every server of the cluster for the link rows: «Server — @role»; roles the bot may hand are marked
+    view.roleChoices = view.nodes.flatMap((n) => {
+      const g = client?.guilds?.cache?.get(n.guildId);
+      if (!g?.roles?.cache) return [];
+      return [...g.roles.cache.values()].filter((r) => r.id !== g.id && !r.managed).sort((a, b) => b.position - a.position)
+        .map((r) => ({ value: `${g.id}:${r.id}`, label: `${g.name} — @${r.name}`, ok: !cl().linkRoleRefusal(r, g) }));
+    });
   } else if (isOwner) {
     view.limit = await cl().limitFor(me, { fresh: true });
   }
@@ -96,8 +105,39 @@ router.post(`/:guildId/${PAGE}/options`, limit, ensureGuildAccess, async (req, r
     if (String(cluster.ownerId) !== String(req.user?.id) || !cl().ownsGuild(getClient(), cluster.hubGuildId, req.user?.id)) throw new (cl().ClusterError)('Менять кластер может только владелец всех его серверов.');
     const name = String(req.body.name || '').trim().slice(0, 60);
     if (name.length < 2) throw new (cl().ClusterError)('Название кластера — от 2 символов.');
-    await cluster.update({ name, syncBans: req.body.syncBans === 'on', syncUnbans: req.body.syncUnbans === 'on' });
+    await cluster.update({ name, syncBans: req.body.syncBans === 'on', syncUnbans: req.body.syncUnbans === 'on', syncQuarantine: req.body.syncQuarantine === 'on' });
     res.redirect(saved(guildId, PAGE));
+  } catch (e) { fail(res, guildId, e); }
+});
+
+// linked roles: rows «server:role» → «server:role»; an empty row is skipped
+router.post(`/:guildId/${PAGE}/roles`, limit, ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  try {
+    const found = await cl().clusterOf(guildId);
+    if (!found) throw new (cl().ClusterError)('Этот сервер не в кластере.');
+    const pair = (v) => { const m = /^(\d{15,25}):(\d{15,25})$/.exec(String(v || '')); return m ? [m[1], m[2]] : null; };
+    const links = [];
+    for (let i = 0; i < 40; i++) {
+      const from = pair(req.body[`link_${i}_from`]); const to = pair(req.body[`link_${i}_to`]);
+      if (!from && !to) continue;
+      if (!from || !to) throw new (cl().ClusterError)('В строке связи выберите обе роли.');
+      links.push({ fromGuild: from[0], fromRole: from[1], toGuild: to[0], toRole: to[1] });
+    }
+    await cl().setLinks({ client: getClient(), clusterId: found.cluster.id, userId: req.user?.id, links });
+    res.redirect(saved(guildId, PAGE));
+  } catch (e) { fail(res, guildId, e); }
+});
+
+router.post(`/:guildId/${PAGE}/reconcile`, limit, ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  try {
+    const found = await cl().clusterOf(guildId);
+    if (!found) throw new (cl().ClusterError)('Этот сервер не в кластере.');
+    const client = getClient();
+    if (!client) throw new (cl().ClusterError)('Бот сейчас не в сети — попробуйте через минуту.');
+    const r = await cl().reconcile({ client, clusterId: found.cluster.id, userId: req.user?.id });
+    res.redirect(back(guildId, `added=${r.added}&removed=${r.removed}`));
   } catch (e) { fail(res, guildId, e); }
 });
 

@@ -5,6 +5,11 @@
 //   · Общие баны и разбаны (каждое — свой переключатель): бан на одном сервере ставится на остальных. Бан, поставленный
 //     самим кластером, помечается и не рассылается обратно (защита от петли), уже забаненный не трогается.
 //   · Объявления с основного сервера: в выбранный канал каждого сервера, русский или английский текст по языку канала.
+//   · Общий карантин (переключатель): карантин и его снятие на одном сервере повторяются на остальных, где участник есть
+//     и настроена роль карантина. Карантин, выданный самим кластером, тоже помечается и обратно не рассылается.
+//   · Связанные роли (VIP): роль «куда» на одном сервере держится только у тех, у кого есть роль «откуда» на другом.
+//     Выдаётся при получении роли-источника и при входе на сервер-цель, снимается при потере роли или уходе с
+//     сервера-источника; «Проверить всех» сверяет всех сразу. Роль с правами управления или модерации связать нельзя.
 const { PermissionFlagsBits } = require('discord.js');
 const logger = require('../utils/logger');
 const { withLock } = require('../utils/lock');
@@ -12,6 +17,8 @@ const { withLock } = require('../utils/lock');
 const LIMIT_FREE = 3;
 const LIMIT_SP = 10;
 const LOG_KEEP = 30;
+const MAX_LINKS = 20;
+const RECONCILE_MAX = 5000; // members looked at by one «Проверить всех»
 const ECHO_MS = 120_000; // how long a ban the cluster made itself is remembered as «ours»
 const ANNOUNCE_GAP_MS = 60_000; // one announcement a minute per cluster
 
@@ -228,4 +235,200 @@ async function announce({ client, clusterId, userId, ru, en, now = Date.now() })
   return res;
 }
 
-module.exports = { LIMIT_FREE, LIMIT_SP, ClusterError, limitFor, clusterOf, status, candidates, create, addNode, removeNode, dissolve, onBanChange, announce, logOf, ownsGuild, markEcho, takeEcho, echoes, lastAnnounce };
+// ---------------------------------------------------------------- the shared quarantine
+/**
+ * A case of a server of a cluster (the bus, modcase.created): a quarantine or its lift goes to the other servers.
+ * Returns { ok, failed, skipped } or null when nothing is shared.
+ */
+async function onModCase(e, client) {
+  const kind = e?.action === 'quarantine' ? 'quarantine' : e?.action === 'unquarantine' ? 'unquarantine' : null;
+  if (!kind || !e.guildId || !e.userId) return null;
+  if (takeEcho(e.guildId, e.userId, kind)) return null; // made by the cluster itself
+  const guild = guildOf(client, e.guildId);
+  if (!guild) return null;
+  const found = await clusterOf(guild.id).catch(() => null);
+  if (!found || !found.cluster.syncQuarantine) return null;
+  const { cluster, nodes } = found;
+  if (String(guild.ownerId) !== String(cluster.ownerId)) return null;
+  const pun = require('./punishments');
+  const { RolePunishment } = db();
+  return withLock(`cluster:sync:${cluster.id}`, async () => {
+    const res = { ok: 0, failed: 0, skipped: 0 };
+    const reason = `Кластер «${cluster.name}»: ${kind === 'quarantine' ? 'карантин' : 'карантин снят'} на сервере «${guild.name}»`.slice(0, 450);
+    for (const n of nodes) {
+      if (n.guildId === guild.id) continue;
+      const g = guildOf(client, n.guildId);
+      if (!g || String(g.ownerId) !== String(cluster.ownerId)) { res.failed++; continue; }
+      const member = await g.members.fetch(e.userId).catch(() => null);
+      if (!member) { res.skipped++; continue; } // not on that server
+      const active = await RolePunishment.findOne({ where: { guildId: g.id, userId: e.userId, kind: 'quarantine', active: true } });
+      try {
+        if (kind === 'quarantine') {
+          if (active) { res.skipped++; continue; }
+          markEcho(g.id, e.userId, 'quarantine');
+          await pun.apply(g, member, 'quarantine', { ms: e.duration ? Number(e.duration) : null, moderatorId: client.user?.id || null, reason });
+        } else {
+          if (!active) { res.skipped++; continue; }
+          markEcho(g.id, e.userId, 'unquarantine');
+          await pun.lift(g, active, { by: client.user?.id || null, reason });
+        }
+        res.ok++;
+        require('../utils/domainEvents').emit('cluster.synced', { guildId: g.id, userId: e.userId, clusterId: cluster.id, fromGuildId: guild.id, kind });
+      } catch (err) {
+        takeEcho(g.id, e.userId, kind);
+        res.failed++;
+        logger.warn(`[cluster] ${kind} ${e.userId} on ${g.id}: ${err.message}`);
+      }
+    }
+    await pushLog(cluster, { kind, from: guild.id, userId: e.userId, ok: res.ok, failed: res.failed, skipped: res.skipped });
+    return res;
+  });
+}
+
+// ---------------------------------------------------------------- linked roles
+const linksOf = (cluster) => { try { const l = JSON.parse(cluster.roleLinks || '[]'); return Array.isArray(l) ? l : []; } catch { return []; } };
+const bySource = new Map(); // guildId → [{ clusterId, link }]
+const byTarget = new Map();
+/** Reads every cluster's links into memory (at the start and after a change). */
+async function loadLinks() {
+  const rows = await db().ServerCluster.findAll({ attributes: ['id', 'roleLinks'], raw: true });
+  bySource.clear(); byTarget.clear();
+  for (const r of rows) {
+    for (const link of linksOf(r)) {
+      const add = (m, k) => { if (!m.has(k)) m.set(k, []); m.get(k).push({ clusterId: r.id, link }); };
+      add(bySource, link.fromGuild); add(byTarget, link.toGuild);
+    }
+  }
+  return rows.length;
+}
+
+/** Why the bot may not hand this role by a link (text), or null. */
+function linkRoleRefusal(role, guild) {
+  const { selfGiveRefusal, DANGEROUS } = require('../utils/safeRole');
+  const why = selfGiveRefusal(role, guild);
+  if (why) return `роль «${role?.name || '?'}» не подходит: ${why}`;
+  let bits = 0n;
+  try { bits = BigInt(role.permissions?.bitfield ?? role.permissions ?? 0); } catch { bits = 0n; }
+  if ((bits & DANGEROUS) !== 0n) return `роль «${role.name}» даёт права модерации — такие роли не связывают`;
+  return null;
+}
+
+/** Saves the links of a cluster: both servers in it, both roles exist, the role given is safe. Only the owner. */
+async function setLinks({ client, clusterId, userId, links }) {
+  return withLock(`cluster:${clusterId}`, async () => {
+    const { ServerCluster, ClusterNode } = db();
+    const c = await ServerCluster.findByPk(clusterId);
+    if (!c) throw new ClusterError('Кластер не найден.');
+    if (String(c.ownerId) !== String(userId) || !ownsGuild(client, c.hubGuildId, userId)) throw new ClusterError('Менять кластер может только владелец всех его серверов.');
+    const ids = new Set((await ClusterNode.findAll({ where: { clusterId: c.id }, attributes: ['guildId'], raw: true })).map((r) => r.guildId));
+    const out = []; const seen = new Set();
+    for (const l of (links || []).slice(0, MAX_LINKS + 1)) {
+      const x = { fromGuild: String(l.fromGuild || ''), fromRole: String(l.fromRole || ''), toGuild: String(l.toGuild || ''), toRole: String(l.toRole || '') };
+      if (!x.fromRole && !x.toRole) continue;
+      if (!ids.has(x.fromGuild) || !ids.has(x.toGuild)) throw new ClusterError('Оба сервера связи должны быть в кластере.');
+      if (x.fromGuild === x.toGuild) throw new ClusterError('Связь — между двумя разными серверами.');
+      const gf = guildOf(client, x.fromGuild); const gt = guildOf(client, x.toGuild);
+      if (!gf?.roles?.cache?.get(x.fromRole)) throw new ClusterError('Роль-источник не найдена на своём сервере.');
+      const why = linkRoleRefusal(gt?.roles?.cache?.get(x.toRole), gt);
+      if (why) throw new ClusterError(`Нельзя: ${why}.`);
+      const key = `${x.toGuild}:${x.toRole}`;
+      if (seen.has(key)) throw new ClusterError('Одна и та же роль-цель указана дважды.');
+      seen.add(key); out.push(x);
+    }
+    if (out.length > MAX_LINKS) throw new ClusterError(`Связей — не больше ${MAX_LINKS}.`);
+    c.roleLinks = JSON.stringify(out);
+    await c.save();
+    await loadLinks();
+    return out;
+  });
+}
+
+/** Gives or takes the linked role on the target server. Returns 'added' | 'removed' | null. */
+async function setLinkedRole(client, link, userId, has, clusterId) {
+  const g = guildOf(client, link.toGuild);
+  if (!g) return null;
+  const c = await db().ServerCluster.findByPk(clusterId).catch(() => null);
+  if (!c || String(g.ownerId) !== String(c.ownerId) || String(guildOf(client, link.fromGuild)?.ownerId) !== String(c.ownerId)) return null; // owner changed: no sync
+  const member = await g.members.fetch(userId).catch(() => null);
+  if (!member) return null;
+  const role = g.roles.cache.get(link.toRole);
+  if (!role) return null;
+  const now = member.roles.cache.has(role.id);
+  if (has && !now) {
+    if (linkRoleRefusal(role, g)) return null; // the role got rights later: not given
+    await member.roles.add(role.id, 'Кластер: связанная роль с другого сервера').catch((e) => logger.warn(`[cluster] link add: ${e.message}`));
+    return 'added';
+  }
+  if (!has && now) { await member.roles.remove(role.id, 'Кластер: нет роли-источника на другом сервере').catch((e) => logger.warn(`[cluster] link remove: ${e.message}`)); return 'removed'; }
+  return null;
+}
+
+/** A member's roles changed on a server: the links from it follow. */
+async function onMemberUpdate(oldMember, newMember) {
+  const list = bySource.get(newMember?.guild?.id);
+  if (!list?.length || newMember.user?.bot) return 0;
+  let n = 0;
+  for (const { link, clusterId } of list) {
+    const had = oldMember?.partial ? null : Boolean(oldMember?.roles?.cache?.has(link.fromRole));
+    const has = newMember.roles.cache.has(link.fromRole);
+    if (had === has) continue;
+    if (await setLinkedRole(newMember.client, link, newMember.id, has, clusterId)) n++;
+  }
+  return n;
+}
+/** A member joined: as a target, they get the linked roles their roles on the source servers open. */
+async function onMemberAdd(member) {
+  const list = byTarget.get(member?.guild?.id);
+  if (!list?.length || member.user?.bot) return 0;
+  let n = 0;
+  for (const { link, clusterId } of list) {
+    const src = guildOf(member.client, link.fromGuild);
+    const there = src ? await src.members.fetch(member.id).catch(() => null) : null;
+    if (there?.roles?.cache?.has(link.fromRole) && await setLinkedRole(member.client, link, member.id, true, clusterId)) n++;
+  }
+  return n;
+}
+/** A member left a source server: the roles it opened are taken. */
+async function onMemberRemove(member) {
+  const list = bySource.get(member?.guild?.id);
+  if (!list?.length) return 0;
+  let n = 0;
+  for (const { link, clusterId } of list) if (await setLinkedRole(member.client, link, member.id, false, clusterId)) n++;
+  return n;
+}
+
+/** «Проверить всех»: every link of the cluster — the target role exactly for those with the source role. */
+async function reconcile({ client, clusterId, userId }) {
+  const c = await db().ServerCluster.findByPk(clusterId);
+  if (!c) throw new ClusterError('Кластер не найден.');
+  if (String(c.ownerId) !== String(userId) || !ownsGuild(client, c.hubGuildId, userId)) throw new ClusterError('Проверять связи может только владелец кластера.');
+  return withLock(`cluster:sync:${c.id}`, async () => {
+    const res = { added: 0, removed: 0 };
+    for (const link of linksOf(c)) {
+      const src = guildOf(client, link.fromGuild); const dst = guildOf(client, link.toGuild);
+      if (!src || !dst) continue;
+      const srcAll = await src.members.fetch({ limit: RECONCILE_MAX }).catch(() => null);
+      const dstAll = await dst.members.fetch({ limit: RECONCILE_MAX }).catch(() => null);
+      if (!srcAll || !dstAll) continue;
+      const holders = new Set([...srcAll.values()].filter((m) => m.roles.cache.has(link.fromRole)).map((m) => m.id));
+      for (const m of dstAll.values()) {
+        if (m.user?.bot) continue;
+        const want = holders.has(m.id); const now = m.roles.cache.has(link.toRole);
+        if (want !== now) { const r = await setLinkedRole(client, link, m.id, want, c.id); if (r === 'added') res.added++; if (r === 'removed') res.removed++; }
+      }
+    }
+    await pushLog(c, { kind: 'roles', from: c.hubGuildId, userId: String(userId), ok: res.added + res.removed, failed: 0, skipped: 0 });
+    return res;
+  });
+}
+
+let unsubscribe = null;
+/** Starts the shared quarantine (the bus) and reads the role links. */
+function start(client) {
+  if (unsubscribe) unsubscribe();
+  unsubscribe = require('../utils/domainEvents').on('modcase.created', (e) => onModCase(e, client).catch((err) => logger.warn(`[cluster] quarantine: ${err.message}`)));
+  loadLinks().catch((e) => logger.warn(`[cluster] links: ${e.message}`));
+}
+
+module.exports = { MAX_LINKS, linksOf, loadLinks, linkRoleRefusal, setLinks, setLinkedRole, onMemberUpdate, onMemberAdd, onMemberRemove, reconcile, onModCase, start, bySource, byTarget,
+  LIMIT_FREE, LIMIT_SP, ClusterError, limitFor, clusterOf, status, candidates, create, addNode, removeNode, dissolve, onBanChange, announce, logOf, ownsGuild, markEcho, takeEcho, echoes, lastAnnounce };

@@ -141,6 +141,27 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     assert(ic.includes("require('../modules/polls').isPollExtra(interaction)"));
   });
 
+  await test('quadratic: k votes cost k²; the budget holds; votes add up per option; the menus and the result note', async () => {
+    assert.strictEqual(polls.qvCost([0, 0, 0, 1]), 10);
+    const r = polls.tally(3, { a: [0, 0, 0], b: [1, 2], c: [1] }, { quadratic: true, weights: { c: 2 } });
+    assert.deepStrictEqual(r.counts, [3, 3, 1]); assert.strictEqual(r.voters, 3);
+    const p = await mk({ mode: 'quadratic', credits: 9 });
+    let v = await extra(`${polls.EXTRA}qv:${p.id}`, U(7));
+    assert(/из 9 кредитов/.test(text(v)), text(v));
+    for (let i = 0; i < 4; i++) v = await extra(`${polls.EXTRA}qadd:${p.id}`, U(7), { values: ['0'] }); // 1+3+5 = 9, the 4th is refused
+    await p.reload();
+    assert.deepStrictEqual(polls.parseVotes(p)[U(7)], [0, 0, 0]);
+    assert(!JSON.stringify(v.components.map((c) => c.toJSON())).includes('qadd'), 'nothing left to add');
+    v = await extra(`${polls.EXTRA}qdel:${p.id}`, U(7), { values: ['0'] });
+    v = await extra(`${polls.EXTRA}qadd:${p.id}`, U(7), { values: ['1'] });
+    await p.reload();
+    assert.deepStrictEqual(polls.parseVotes(p)[U(7)], [0, 0, 1], 'cost 4 + 1 = 5');
+    assert(/Квадратичное/.test(JSON.stringify(polls.resultEmbed(p, [2, 1, 0], undefined, { counts: [2, 1, 0], voters: 1 }).toJSON())));
+    assert(/кнопкой под ним/.test(await press(p, U(8), 0)), 'no plain vote buttons on a quadratic poll');
+    assert(/не квадратичное/.test(text(await extra(`${polls.EXTRA}qv:${(await mk({ mode: 'ranked' })).id}`, U(7)))));
+    assert(JSON.stringify(polls.voteButtons(p).map((x) => x.toJSON())).includes(`${polls.EXTRA}qv:`));
+  });
+
   console.log(results.join('\n'));
   console.log(`\nИтого: ${results.length - failed}/${results.length} прошли успешно`);
   await db.sequelize.close();
