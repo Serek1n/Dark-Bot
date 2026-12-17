@@ -12,7 +12,7 @@ const COMMANDS = {
   calc: 'калькулятор', appeal: 'апелляция', lockdown: 'тревога', mod: 'модерация', report: 'жалоба', temprole: 'временная-роль',
   play: 'играть', repeat: 'повтор', playlist: 'плейлист', diagnostics: 'диагностика', giveaway: 'розыгрыш', help: 'помощь',
   userinfo: 'участник', serverinfo: 'сервер', platform: 'платформа', poll: 'опрос', remind: 'напомнить', setup: 'настройка',
-  stats: 'статистика', space: 'пространство', stage: 'сцена', lfg: 'сбор', queue: 'очередь', tournament: 'турнир', wiki: 'вики', meet: 'встреча', board: 'доска', passport: 'паспорт', ticket: 'тикет', vote: 'голос-за-сервер', webhook: 'вебхук', voice: 'комната',
+  stats: 'статистика', space: 'пространство', stage: 'сцена', lfg: 'сбор', queue: 'очередь', tournament: 'турнир', wiki: 'вики', meet: 'встреча', board: 'доска', passport: 'паспорт', kudos: 'польза', ticket: 'тикет', vote: 'голос-за-сервер', webhook: 'вебхук', voice: 'комната',
   history: 'история', verdict: 'вердикт'
 };
 
@@ -29,7 +29,7 @@ const SUBCOMMANDS = {
   start: 'начать', end: 'завершить', reroll: 'перевыбрать', cancel: 'отменить', panel: 'панель', close: 'закрыть', send: 'отправить',
   info: 'инфо', name: 'название', limit: 'лимит', access: 'доступ', trust: 'доверять', untrust: 'снять-доверие', invite: 'пригласить',
   region: 'регион', bitrate: 'битрейт', transfer: 'передать', claim: 'забрать', view: 'вид',
-  macro: 'ответ', assign: 'назначить', card: 'карточка', setup: 'подготовить'
+  macro: 'ответ', assign: 'назначить', card: 'карточка', setup: 'подготовить', top: 'топ', user: 'участник'
 };
 
 const OPTIONS = {
@@ -54,7 +54,7 @@ const OVERRIDES = { 'lfg.title': 'название', 'lfg.minutes': 'через-
 const CONTEXT_MENUS = {
   Profile: 'Профиль', 'Allow picture': 'Разрешить картинку', 'Ban picture': 'Запретить картинку',
   'Report message': 'Пожаловаться на сообщение', 'Report member': 'Пожаловаться на участника',
-  'Shared verdict': 'Общий вердикт'
+  'Shared verdict': 'Общий вердикт', 'Mark helpful': 'Отметить пользу'
 };
 
 const NAME = /^[-_\p{L}\p{N}]{1,32}$/u;

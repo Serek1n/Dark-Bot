@@ -8,12 +8,14 @@ const mc = require('../utils/moduleConfig');
 const logger = require('../utils/logger');
 const features = require('../utils/features');
 
-const TYPES = ['messages', 'voice', 'pvp', 'gifts'];
-const FLAG = { messages: 'tMessages', voice: 'tVoice', pvp: 'tPvp', gifts: 'tGifts' };
+// kudos — thanks received (bot/modules/kudos.js), tasks — board cards closed as the assignee (bot/modules/forumBoard.js),
+// helps — people called from a live queue as the host (bot/modules/helpQueues.js); off by default, the server turns them on
+const TYPES = ['messages', 'voice', 'pvp', 'gifts', 'kudos', 'tasks', 'helps'];
+const FLAG = { messages: 'tMessages', voice: 'tVoice', pvp: 'tPvp', gifts: 'tGifts', kudos: 'tKudos', tasks: 'tTasks', helps: 'tHelps' };
 // targets by difficulty (easy, middle, hard); a week asks for more
 const TARGETS = {
-  daily: { messages: [30, 50, 80], voice: [20, 40, 60], pvp: [1, 2, 3], gifts: [1, 1, 2] },
-  weekly: { messages: [200, 350, 500], voice: [120, 240, 360], pvp: [5, 8, 12], gifts: [3, 4, 5] }
+  daily: { messages: [30, 50, 80], voice: [20, 40, 60], pvp: [1, 2, 3], gifts: [1, 1, 2], kudos: [1, 1, 2], tasks: [1, 1, 1], helps: [1, 1, 2] },
+  weekly: { messages: [200, 350, 500], voice: [120, 240, 360], pvp: [5, 8, 12], gifts: [3, 4, 5], kudos: [3, 5, 7], tasks: [1, 2, 3], helps: [2, 3, 5] }
 };
 const FACTOR = [1, 1.5, 2]; // the reward grows with the difficulty
 const MESSAGE_GAP_MS = 10_000; // a message counts at most once in 10 seconds: a flood does not finish a quest
@@ -141,7 +143,10 @@ const TITLE = {
   messages: (n) => `Написать ${n} ${plural(n, 'сообщение', 'сообщения', 'сообщений')}`,
   voice: (n) => `Провести ${n} мин в голосовых каналах`,
   pvp: (n) => `Сыграть ${n} ${plural(n, 'дуэль', 'дуэли', 'дуэлей')}`,
-  gifts: (n) => `Подарить ${n} ${plural(n, 'подарочный код', 'подарочных кода', 'подарочных кодов')}`
+  gifts: (n) => `Подарить ${n} ${plural(n, 'подарочный код', 'подарочных кода', 'подарочных кодов')}`,
+  kudos: (n) => `Получить ${n} ${plural(n, 'благодарность', 'благодарности', 'благодарностей')} за полезные сообщения`,
+  tasks: (n) => `Закрыть ${n} ${plural(n, 'задачу', 'задачи', 'задач')} на доске форума`,
+  helps: (n) => `Помочь ${n} ${plural(n, 'участнику', 'участникам', 'участникам')} из живой очереди`
 };
 const titleOf = (q) => TITLE[q.type] ? TITLE[q.type](q.target) : q.type;
 

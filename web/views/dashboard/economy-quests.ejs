@@ -22,7 +22,7 @@
 
       <form method="post" action="<%= g %>/config/quests" class="form-stack card set-section">
         <h2>Задания</h2>
-        <input type="hidden" name="_fields" value="enabled,daily,weekly,tMessages,tVoice,tPvp,tGifts" />
+        <input type="hidden" name="_fields" value="enabled,daily,weekly,tMessages,tVoice,tPvp,tGifts,tKudos,tTasks,tHelps" />
         <div class="set-row">
           <div class="set-text"><label for="qEnabled">Квесты включены</label></div>
           <div class="set-ctl"><input type="checkbox" class="switch" id="qEnabled" name="enabled" <%= cfg.enabled ? 'checked' : '' %> /></div>
@@ -35,7 +35,7 @@
           <div class="set-text"><label for="qWeekly">Заданий на неделю</label><p class="set-help">0 — без недельных. Новые — в понедельник</p></div>
           <div class="set-ctl"><input type="number" id="qWeekly" name="weekly" min="0" max="5" value="<%= cfg.weekly %>" /></div>
         </div>
-        <% [['tMessages', 'Сообщения', 'Сообщение засчитывается не чаще раза в 10 секунд'], ['tVoice', 'Минуты в голосовых', 'Считаются те же минуты, за которые идёт опыт за голос'], ['tPvp', 'Дуэли', 'Сыгранные дуэли в мини-играх'], ['tGifts', 'Подарки', 'Подарочный код, который забрал другой участник']].forEach(([k, t, h]) => { %>
+        <% [['tMessages', 'Сообщения', 'Сообщение засчитывается не чаще раза в 10 секунд'], ['tVoice', 'Минуты в голосовых', 'Считаются те же минуты, за которые идёт опыт за голос'], ['tPvp', 'Дуэли', 'Сыгранные дуэли в мини-играх'], ['tGifts', 'Подарки', 'Подарочный код, который забрал другой участник'], ['tKudos', 'Благодарности', 'Сколько раз участника отметили «Отметить пользу»'], ['tTasks', 'Задачи на доске', 'Карточка, где участник исполнитель, дошла до «Готово» — один раз за карточку'], ['tHelps', 'Помощь в очередях', 'Ведущий вызвал участника из живой очереди']].forEach(([k, t, h]) => { %>
           <div class="set-row" data-depends="enabled">
             <div class="set-text"><label for="q-<%= k %>"><%= t %></label><p class="set-help"><%= h %></p></div>
             <div class="set-ctl"><input type="checkbox" class="switch" id="q-<%= k %>" name="<%= k %>" <%= cfg[k] ? 'checked' : '' %> /></div>

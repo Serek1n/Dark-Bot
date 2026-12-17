@@ -163,6 +163,7 @@ module.exports = (sequelize) => {
       voicePlusConfig: { type: DataTypes.TEXT, defaultValue: '{}' },
       coordConfig: { type: DataTypes.TEXT, defaultValue: '{}' },
       onboardConfig: { type: DataTypes.TEXT, defaultValue: '{}' },
+      kudosConfig: { type: DataTypes.TEXT, defaultValue: '{}' }, // thanks for useful messages (bot/modules/kudos.js)
       pollConfig: { type: DataTypes.TEXT, defaultValue: '{}' },
       funConfig: { type: DataTypes.TEXT, defaultValue: '{}' },
       reminderConfig: { type: DataTypes.TEXT, defaultValue: '{}' },

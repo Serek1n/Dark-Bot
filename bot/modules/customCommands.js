@@ -29,6 +29,7 @@ const EVENT_TRIGGERS = {
   'tournament.finished': { title: 'Турнир окончен (участник — капитан победителей)', member: true, vars: (e) => ({ title: e.name || '', winner: e.winner || '' }) },
   'onboarding.passed': { title: 'Участник прошёл тур новичка без ошибок', member: true, vars: () => ({}) },
   'meet.chosen': { title: 'Выбрано время встречи (участник — кто выбрал)', member: true, vars: (e) => ({ title: e.title || '', count: e.count || 0 }) },
+  'kudos.given': { title: 'Участнику сказали спасибо за полезное сообщение (участник — кого благодарят)', member: true, vars: (e) => ({ kind: e.category || '' }) },
   'board.moved': { title: 'Карточка задачи сменила этап (участник — кто сменил)', member: true, vars: (e) => ({ title: e.title || '', stage: e.to || '' }) },
   'raid.triggered': { title: 'Сработал анти-рейд', member: false, vars: (e) => ({ reason: e.reason || '' }) },
   'lockdown.started': { title: 'Включён тревожный режим', member: false, vars: (e) => ({ changed: e.changed || 0 }) },

@@ -19,7 +19,7 @@ const SCOPES = [
   ['appeals.decide', 'Апелляции: решения', 'Одобрять, отклонять и комментировать апелляции, их настройки'],
   ['reports.decide', 'Жалобы', 'Разбирать жалобы участников'],
   ['tickets.manage', 'Тикеты', 'Обращения, их закрытие, настройки тикетов и база знаний'],
-  ['leveling.manage', 'Уровни и достижения', 'Опыт, роли за уровни, множители, достижения'],
+  ['leveling.manage', 'Уровни и достижения', 'Опыт, роли за уровни, множители, достижения, благодарности'],
   ['economy.manage', 'Экономика', 'Валюты, начисления, казна, сделки, журнал'],
   ['shop.manage', 'Магазин', 'Товары, покупки и настройки магазина'],
   ['messages.send', 'Сообщения', 'Конструктор сообщений, отправка от бота, расписание'],
@@ -119,7 +119,7 @@ const RULES = [
   // tickets
   R(ANY, /^\/tickets(-list)?(\/|$)/, 'tickets.manage'),
   // levels, achievements
-  R(ANY, /^\/(leveling|leveling-rewards|leveling-notify|leaderboard|leveling-data|channel-boosts|level-roles)(\/|$)/, 'leveling.manage'),
+  R(ANY, /^\/(leveling|leveling-rewards|leveling-notify|leaderboard|leveling-data|leveling-kudos|channel-boosts|level-roles)(\/|$)/, 'leveling.manage'),
   R(ANY, /^\/achievements(-catalog|-edit|-members|-settings)?(\/|$)/, 'leveling.manage'),
   // economy and the shop
   R(ANY, /^\/shop(\/|$)/, 'shop.manage'),

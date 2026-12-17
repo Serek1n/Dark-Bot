@@ -100,6 +100,18 @@ const SPECS = {
       wikiToTickets: { type: 'bool', def: true } // show the staff what the author read before opening a ticket
     }
   },
+  // thanks for useful messages (bot/modules/kudos.js): the limits against farming and the fading of the rating
+  kudos: {
+    column: 'kudosConfig',
+    fields: {
+      enabled: { type: 'bool', def: true },
+      minDays: { type: 'int', min: 0, max: 90, def: 3 }, // the giver is on the server at least this long
+      pairHours: { type: 'int', min: 1, max: 720, def: 24 }, // one thanks from the same person to the same person
+      perDay: { type: 'int', min: 1, max: 50, def: 10 }, // thanks one member gives in 24 hours
+      halfLifeDays: { type: 'int', min: 7, max: 365, def: 60 }, // a thanks weighs half after this long
+      announce: { type: 'bool', def: true } // a short note under the message (no pings)
+    }
+  },
   // the cleanup of idle threads (archived, maybe locked) and of idle text channels of one category (moved to an archive one)
   cleanup: {
     column: 'cleanupConfig',
@@ -189,6 +201,9 @@ const SPECS = {
       tVoice: { type: 'bool', def: true },
       tPvp: { type: 'bool', def: true },
       tGifts: { type: 'bool', def: true },
+      tKudos: { type: 'bool', def: false },
+      tTasks: { type: 'bool', def: false },
+      tHelps: { type: 'bool', def: false },
       coins: { type: 'int', min: 0, max: 1000000, def: 100 },
       crystals: { type: 'int', min: 0, max: 100000, def: 0 },
       xp: { type: 'int', min: 0, max: 100000, def: 50 },

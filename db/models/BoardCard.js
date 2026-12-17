@@ -15,7 +15,8 @@ module.exports = (sequelize) => {
       createdBy: { type: DataTypes.STRING, allowNull: true },
       assigneeId: { type: DataTypes.STRING, allowNull: true },
       watchers: { type: DataTypes.TEXT, allowNull: false, defaultValue: '[]' },
-      finishedAt: { type: DataTypes.DATE, allowNull: true }
+      finishedAt: { type: DataTypes.DATE, allowNull: true },
+      rewarded: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false } // already counted for the «close tasks» quest
     },
     { sequelize, modelName: 'BoardCard', tableName: 'board_cards', indexes: [{ unique: true, fields: ['channelId'] }, { fields: ['guildId', 'stage'] }] }
   );

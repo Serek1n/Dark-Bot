@@ -1,5 +1,37 @@
 [
  {
+  "bot": "4.17.0",
+  "panel": "4.17.0",
+  "codename": "Alpenglow",
+  "date": "2026-12-17",
+  "botChanges": [
+   "«Отметить пользу» в меню сообщения: спасибо за объяснение, помощь или ресурс.",
+   "Из благодарностей — рейтинг пользы: свежие весят больше старых.",
+   "/kudos top — самые полезные участники, /kudos user — рейтинг и навыки.",
+   "Защита от накрутки: стаж на сервере, пауза между двумя людьми, лимит в сутки.",
+   "В паспорте — благодарности, рейтинг пользы и навыки участника.",
+   "Новые квесты: благодарности, задачи на доске форума и помощь в живых очередях."
+  ],
+  "panelChanges": [
+   "Страница «Уровни → Благодарности»: правила, самые полезные, удаление отметок.",
+   "В «Экономика → Квесты» — переключатели трёх новых видов квестов."
+  ],
+  "en": {
+   "botChanges": [
+    "“Mark helpful” in the message menu: thanks for an explanation, help or a resource.",
+    "Thanks build a helpfulness rating: recent ones weigh more than old ones.",
+    "/kudos top — the most helpful members, /kudos user — rating and skills.",
+    "Anti-abuse: time on the server, a pause between two people, a daily limit.",
+    "The passport shows thanks, the helpfulness rating and the member's skills.",
+    "New quests: thanks, forum board tasks and help in live queues."
+   ],
+   "panelChanges": [
+    "“Levels → Thanks” page: rules, the most helpful members, deleting marks.",
+    "“Economy → Quests” has toggles for three new quest kinds."
+   ]
+  }
+ },
+ {
   "bot": "4.16.0",
   "panel": "4.16.0",
   "codename": "Nadir",

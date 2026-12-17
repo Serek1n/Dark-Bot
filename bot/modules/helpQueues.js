@@ -165,6 +165,7 @@ async function next(client, guild, queue, host, now = Date.now()) {
     await user?.send?.({ content: `Вас вызвали из очереди «${queue.name}» на сервере ${guild.name}${room ? ` — комната <#${room.id}>` : ''}.`, allowedMentions: { parse: [] } }).catch(() => {});
   }
   require('../utils/domainEvents').emit('queue.called', { guildId: guild.id, userId: entry.userId, queueId: queue.id, name: queue.name, hostId: host.id, waitSeconds: entry.waitSeconds });
+  await require('./quests').progress(guild.id, host.id, 'helps', 1).catch((err) => logger.warn(`Queue quest: ${err.message}`)); // the «help from the queue» quest
   refresh(client, queue);
   return `Вызван(а) <@${entry.userId}>, ждал(а) ${mins(entry.waitSeconds * 1000)} мин.${room ? ` Комната: <#${room.id}>.` : ''}${thread ? ` Ветка: <#${thread.id}>.` : ''}`;
 }

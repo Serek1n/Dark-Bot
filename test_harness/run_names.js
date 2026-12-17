@@ -15,7 +15,7 @@ const { makeInteraction, makeUser } = require('./mock');
 
   await test('exactly the expected commands are registered, old names are gone', async () => {
     const names = [...cmds.keys()].sort();
-    assert(names.join() === ['8ball', 'Allow picture', 'Ban picture', 'Profile', 'Report member', 'Report message', 'Shared verdict', 'achievements', 'appeal', 'balance', 'board', 'blackjack', 'calc', 'coinflip', 'daily', 'deal', 'diagnostics', 'dice', 'gamestats', 'gift', 'giveaway', 'help', 'history', 'level', 'lfg', 'lockdown', 'meet', 'mod', 'pay', 'platform', 'play', 'playlist', 'poll', 'profile', 'queue', 'remind', 'repeat', 'report', 'rps', 'quests', 'serverinfo', 'setup', 'shop', 'space', 'stage', 'stats', 'temprole', 'passport', 'ticket', 'tictactoe', 'top', 'tournament', 'userinfo', 'verdict', 'voice', 'vote', 'webhook', 'wiki', 'work'].sort().join(), names.join());
+    assert(names.join() === ['8ball', 'Allow picture', 'Ban picture', 'Mark helpful', 'Profile', 'Report member', 'Report message', 'Shared verdict', 'achievements', 'appeal', 'balance', 'board', 'blackjack', 'calc', 'coinflip', 'daily', 'deal', 'diagnostics', 'dice', 'gamestats', 'gift', 'giveaway', 'help', 'history', 'kudos', 'level', 'lfg', 'lockdown', 'meet', 'mod', 'pay', 'platform', 'play', 'playlist', 'poll', 'profile', 'queue', 'remind', 'repeat', 'report', 'rps', 'quests', 'serverinfo', 'setup', 'shop', 'space', 'stage', 'stats', 'temprole', 'passport', 'ticket', 'tictactoe', 'top', 'tournament', 'userinfo', 'verdict', 'voice', 'vote', 'webhook', 'wiki', 'work'].sort().join(), names.join());
   });
   await test('all names/options are valid for Discord (lowercase, 1-32 chars) and descriptions <= 100', async () => {
     const re = /^[-_\p{L}\p{N}]{1,32}$/u;

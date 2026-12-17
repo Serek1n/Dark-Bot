@@ -43,7 +43,7 @@ async function activity(guildId, userId, now = Date.now()) {
 
 /** Everything the passport shows, from the tables. member — the guild member (for the join date), may be null. */
 async function gather(guildId, userId, { member = null, now = Date.now() } = {}) {
-  const [profile, achievements, tour, wins, played, helped, done, working, groups, act] = await Promise.all([
+  const [profile, achievements, tour, wins, played, helped, done, working, groups, act, kudos] = await Promise.all([
     db.MemberProfile.findOne({ where: { guildId, userId }, attributes: ['level', 'xp', 'messageCount', 'voiceSeconds'], raw: true }),
     db.MemberAchievement.count({ where: { guildId, userId } }),
     db.OnboardRun.findOne({ where: { guildId, userId }, attributes: ['status', 'finishedAt'], raw: true }),
@@ -56,7 +56,8 @@ async function gather(guildId, userId, { member = null, now = Date.now() } = {})
     db.BoardCard.count({ where: { guildId, assigneeId: userId, stage: { [Op.in]: ['doing', 'check'] } } }),
     db.sequelize.query('SELECT COUNT(*) AS n FROM lfg_members m JOIN lfg_groups g ON g.id = m.groupId WHERE g.guildId = ? AND m.userId = ? AND m.state = \'main\' AND g.status = \'started\'',
       { replacements: [guildId, userId], type: QueryTypes.SELECT }).then((r) => Number(r[0]?.n) || 0).catch(() => 0),
-    activity(guildId, userId, now)
+    activity(guildId, userId, now),
+    require('./kudos').summary(guildId, userId, { now }).catch(() => ({ total: 0, rating: 0, skills: [] }))
   ]);
   const joinedMs = member?.joinedTimestamp || (member?.joinedAt ? new Date(member.joinedAt).getTime() : null);
   return {
@@ -64,7 +65,7 @@ async function gather(guildId, userId, { member = null, now = Date.now() } = {})
     level: Number(profile?.level) || 0, xp: Number(profile?.xp) || 0,
     messages: Number(profile?.messageCount) || 0, voiceHours: Math.floor((Number(profile?.voiceSeconds) || 0) / 3600),
     achievements, tour: tour ? tour.status : null,
-    tournaments: { won: wins, played }, helped, tasks: { done, working }, groups, activity: act
+    tournaments: { won: wins, played }, helped, tasks: { done, working }, groups, activity: act, kudos
   };
 }
 
@@ -88,13 +89,18 @@ async function render(d) {
   ctx.fillStyle = C.fog; ctx.font = '22px CardSans, CardFallback';
   const sub = [d.tenure ? `на сервере ${d.tenure}` : 'дата входа неизвестна', `${d.level} уровень`, d.tour === 'passed' ? 'тур новичка пройден' : null].filter(Boolean).join(' · ');
   ctx.fillText(truncateToWidth(ctx, sub, tw), tx, 140);
+  // the confirmed skills: the kinds of thanks the member got (bot/modules/kudos.js)
+  if (d.kudos?.skills?.length) {
+    ctx.fillStyle = C.ember; ctx.font = '19px CardSansBold, CardFallbackBold';
+    ctx.fillText(truncateToWidth(ctx, `НАВЫКИ: ${d.kudos.skills.map((k) => `${k.skill} · ${k.count}`).join('   ')}`.toUpperCase(), right - tx), tx, 172);
+  }
 
   // the tiles: 4 × 2
   const tiles = [
     ['Сообщений', fmt(d.messages)], ['Часов в голосе', fmt(d.voiceHours)], ['Достижений', fmt(d.achievements)], ['Побед в турнирах', d.tournaments.played ? `${d.tournaments.won} из ${d.tournaments.played}` : '0'],
-    ['Помог в очередях', fmt(d.helped)], ['Задач закрыто', fmt(d.tasks.done)], ['Задач в работе', fmt(d.tasks.working)], ['Сборов с группой', fmt(d.groups)]
+    ['Благодарностей', fmt(d.kudos.total)], ['Рейтинг пользы', String(d.kudos.rating).replace('.', ',')], ['Задач закрыто', fmt(d.tasks.done)], ['Помог в очередях', fmt(d.helped)]
   ];
-  const gap = 14; const cols = 4; const tileW = (right - left - gap * (cols - 1)) / cols; const tileH = 86; const top = 172;
+  const gap = 14; const cols = 4; const tileW = (right - left - gap * (cols - 1)) / cols; const tileH = 86; const top = 190;
   tiles.forEach(([label, value], i) => {
     const x = left + (i % cols) * (tileW + gap); const y = top + Math.floor(i / cols) * (tileH + gap);
     paintTile(ctx, x, y, tileW, tileH, null, null, C);
@@ -138,6 +144,7 @@ function text(d) {
     `**Уровень:** ${d.level} · **сообщений:** ${fmt(d.messages)} · **часов в голосе:** ${fmt(d.voiceHours)} · **достижений:** ${fmt(d.achievements)}`,
     `**Турниры:** побед ${d.tournaments.won} из ${d.tournaments.played} · **помог в очередях:** ${fmt(d.helped)}`,
     `**Задачи:** закрыто ${fmt(d.tasks.done)}, в работе ${fmt(d.tasks.working)} · **сборов с группой:** ${fmt(d.groups)}`,
+    `**Благодарностей:** ${fmt(d.kudos.total)} · **рейтинг пользы:** ${String(d.kudos.rating).replace('.', ',')}${d.kudos.skills.length ? ` · **навыки:** ${d.kudos.skills.map((k) => `${k.skill} (${k.count})`).join(', ')}` : ''}`,
     d.activity.any ? `**Активных дней за 30:** ${d.activity.activeDays}` : '**Активность за 30 дней:** нет данных'
   ].join('\n');
 }

@@ -31,6 +31,7 @@ const EVENTS = {
   'tournament.finished': { title: 'Турнир окончен', fields: ['userId', 'tournamentId', 'name', 'winner'] },
   'onboarding.passed': { title: 'Участник прошёл тур новичка', fields: ['userId', 'roles'] },
   'meet.chosen': { title: 'Выбрано время встречи', fields: ['userId', 'pollId', 'title', 'at', 'count'] },
+  'kudos.given': { title: 'Участнику сказали спасибо за полезное сообщение', fields: ['userId', 'fromId', 'category', 'messageId'] },
   'board.moved': { title: 'Карточка задачи сменила этап', fields: ['userId', 'cardId', 'title', 'from', 'to', 'assigneeId'] },
   'voice.ended': { title: 'Участник вышел из голосового канала', fields: ['userId', 'seconds'] }
 };

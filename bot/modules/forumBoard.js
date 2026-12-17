@@ -109,7 +109,11 @@ async function moveTo(client, c, stage, by, extra = {}) {
   const from = BY_KEY.get(c.stage);
   Object.assign(c, extra, { stage });
   if (['done', 'declined'].includes(stage)) c.finishedAt = new Date(); else c.finishedAt = null;
+  // the «close tasks» quest: a card counts once, for its assignee, the first time it reaches «Готово»
+  const counts = stage === 'done' && c.assigneeId && !c.rewarded;
+  if (counts) c.rewarded = true;
   await c.save();
+  if (counts) await require('./quests').progress(c.guildId, c.assigneeId, 'tasks', 1).catch((err) => logger.warn(`Board quest: ${err.message}`));
   const ch = await channelOf(client, c.channelId);
   const msg = ch?.messages && c.messageId ? await ch.messages.fetch(c.messageId).catch(() => null) : null;
   if (msg) await msg.edit(payload(c)).catch(() => {});

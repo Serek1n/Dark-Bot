@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: guild.name + ' — Благодарности' }) %></head>
+<body>
+  <div class="app-layout with-nav">
+    <%- include('../partials/sidebar') %>
+    <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
+      <div class="page-header">
+        <%- include('../partials/module-head') %>
+        <h1>Благодарности</h1>
+        <p class="page-intro">Участник открывает меню сообщения → «Приложения» → «Отметить пользу» и выбирает, чем оно полезно: чёткое объяснение, помощь с проблемой или полезный ресурс. Из благодарностей складывается рейтинг пользы (свежие весят больше) и навыки в паспорте участника (<code>/passport</code>). Самые полезные — <code>/kudos top</code>.</p>
+      </div>
+      <% const g = '/dashboard/' + guild.id;
+         const who = (id) => (users[id] && users[id].name) || id;
+         const catName = (k) => { const c = categories.find((x) => x.key === k); return c ? c.name : k; };
+         const num = (n) => String(n).replace('.', ','); %>
+      <% if (errors.length) { %><%- include('../partials/flash', { head: 'Не сохранено', text: 'Проверьте поля: значения вне допустимых границ.', error: true }) %><% } %>
+
+      <form method="post" action="<%= g %>/leveling-kudos/settings" class="form-stack card set-section">
+        <h2>Настройки</h2>
+        <input type="hidden" name="_fields" value="enabled,minDays,pairHours,perDay,halfLifeDays,announce" />
+        <div class="set-row">
+          <div class="set-text"><label for="kEnabled">Благодарности включены</label></div>
+          <div class="set-ctl"><input type="checkbox" class="switch" id="kEnabled" name="enabled" <%= cfg.enabled ? 'checked' : '' %> /></div>
+        </div>
+        <div class="set-row" data-depends="enabled">
+          <div class="set-text"><label for="kDays">Сколько дней нужно пробыть на сервере</label><p class="set-help">Раньше благодарить нельзя — так новые аккаунты не накручивают рейтинг. 0 — сразу</p></div>
+          <div class="set-ctl"><input type="number" id="kDays" name="minDays" min="0" max="90" step="1" value="<%= cfg.minDays %>" /> <span class="set-unit">дн.</span></div>
+        </div>
+        <div class="set-row" data-depends="enabled">
+          <div class="set-text"><label for="kPair">Пауза между благодарностями одному и тому же</label><p class="set-help">Один участник не может благодарить другого чаще, чем раз в это время</p></div>
+          <div class="set-ctl"><input type="number" id="kPair" name="pairHours" min="1" max="720" step="1" value="<%= cfg.pairHours %>" /> <span class="set-unit">ч</span></div>
+        </div>
+        <div class="set-row" data-depends="enabled">
+          <div class="set-text"><label for="kPerDay">Благодарностей от одного участника за сутки</label></div>
+          <div class="set-ctl"><input type="number" id="kPerDay" name="perDay" min="1" max="50" step="1" value="<%= cfg.perDay %>" /></div>
+        </div>
+        <div class="set-row" data-depends="enabled">
+          <div class="set-text"><label for="kHalf">Через сколько дней благодарность весит вдвое меньше</label><p class="set-help">Рейтинг пользы отражает недавнюю помощь, а не давние заслуги. Благодарности хранятся год</p></div>
+          <div class="set-ctl"><input type="number" id="kHalf" name="halfLifeDays" min="7" max="365" step="1" value="<%= cfg.halfLifeDays %>" /> <span class="set-unit">дн.</span></div>
+        </div>
+        <div class="set-row" data-depends="enabled">
+          <div class="set-text"><label for="kAnn">Писать под сообщением, что его отметили</label><p class="set-help">Короткий ответ без упоминаний. Выключено — отметку видит только тот, кто благодарил, а рейтинг всё равно растёт</p></div>
+          <div class="set-ctl"><input type="checkbox" class="switch" id="kAnn" name="announce" <%= cfg.announce ? 'checked' : '' %> /></div>
+        </div>
+        <p class="hint">Квест «Получить благодарности» включается на странице «Экономика → Квесты».</p>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
+      </form>
+
+      <div class="card set-section">
+        <h2>Самые полезные</h2>
+        <% if (!top.length) { %>
+          <div class="empty-block compact"><p>Пока никого не благодарили.</p></div>
+        <% } else { %>
+          <div class="table-scroll"><table>
+            <thead><tr><th>#</th><th>Участник</th><th>Рейтинг пользы</th><th>Благодарностей</th></tr></thead>
+            <tbody>
+              <% top.forEach((x, i) => { %><tr><td><%= i + 1 %></td><td><%= who(x.userId) %></td><td class="nowrap"><%= num(x.rating) %></td><td class="nowrap"><%= x.total %></td></tr><% }) %>
+            </tbody>
+          </table></div>
+        <% } %>
+      </div>
+
+      <div class="card set-section">
+        <h2>Последние благодарности</h2>
+        <% if (!recent.length) { %>
+          <div class="empty-block compact"><p>Здесь появятся последние 50 благодарностей. Если кто-то благодарит ради рейтинга, удалите его благодарности.</p></div>
+        <% } else { %>
+          <div class="table-scroll"><table>
+            <thead><tr><th>Кто</th><th>Кому</th><th>За что</th><th>Когда</th><th></th></tr></thead>
+            <tbody>
+              <% recent.forEach((k) => { %>
+                <tr>
+                  <td><%= who(k.fromId) %></td>
+                  <td><%= who(k.toId) %></td>
+                  <td><%= catName(k.category) %><% if (k.channelId) { %><br /><a class="hint" href="https://discord.com/channels/<%= guild.id %>/<%= k.channelId %>/<%= k.messageId %>" target="_blank" rel="noopener">сообщение</a><% } %></td>
+                  <td class="nowrap"><%= fmtDate(k.createdAt, 'num', settings) %></td>
+                  <td><form class="form-stack" method="post" action="<%= g %>/leveling-kudos/<%= k.id %>/delete" data-no-guard data-confirm="Удалить благодарность от <%= who(k.fromId) %>? Рейтинг пользы <%= who(k.toId) %> пересчитается." data-confirm-ok="Удалить"><button class="btn btn-danger btn-sm" type="submit">Удалить</button></form></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table></div>
+        <% } %>
+      </div>
+    </main>
+  </div>
+</body>
+</html>
