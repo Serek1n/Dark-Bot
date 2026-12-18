@@ -67,7 +67,7 @@
 
       <form method="post" action="<%= g %>/chat-ai/settings" class="form-stack card set-section" id="behaviour">
         <h2>Характер и ограничения</h2>
-        <input type="hidden" name="_fields" value="mentions,swear,length,cooldown,perHour,extra" />
+        <input type="hidden" name="_fields" value="mentions,swear,looks,adult,length,cooldown,perHour,extra" />
         <div class="set-row">
           <div class="set-text"><label for="mentions">Вне выбранных каналов</label><p class="set-help">Если бота упомянули или ответили на его сообщение в другом канале</p></div>
           <div class="set-ctl"><select id="mentions" name="mentions">
@@ -77,9 +77,18 @@
           </select></div>
         </div>
         <div class="set-row">
-          <div class="set-text"><label for="swear">Нейрохаму можно материться</label><p class="set-help">Обычный собеседник не матерится никогда. Шутки про национальность, религию, здоровье, внешность, угрозы и интимные темы бот не пропустит в любом случае</p></div>
+          <div class="set-text"><label for="swear">Нейрохаму можно материться</label><p class="set-help">Обычный собеседник не матерится никогда</p></div>
           <div class="set-ctl"><input type="checkbox" class="switch" id="swear" name="swear" <%= cfg.swear ? 'checked' : '' %> /></div>
         </div>
+        <div class="set-row">
+          <div class="set-text"><label for="looks">Нейрохаму можно подкалывать внешность</label><p class="set-help">Без жестокости. Выключено — про внешность он не шутит</p></div>
+          <div class="set-ctl"><input type="checkbox" class="switch" id="looks" name="looks" <%= cfg.looks ? 'checked' : '' %> /></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><label for="adult">Темы 18+</label><p class="set-help">Только в каналах с пометкой 18+ в настройках Discord. В остальных каналах бот такие темы не трогает</p></div>
+          <div class="set-ctl"><input type="checkbox" class="switch" id="adult" name="adult" <%= cfg.adult ? 'checked' : '' %> /></div>
+        </div>
+        <p class="set-help">Всегда запрещено, при любых настройках: политика, войны и религия (бот отшучивается), шутки про национальность, ориентацию и здоровье, угрозы, самоубийство, насилие и всё сексуальное о детях.</p>
         <div class="set-row">
           <div class="set-text"><label for="length">Длина ответов</label></div>
           <div class="set-ctl"><select id="length" name="length">

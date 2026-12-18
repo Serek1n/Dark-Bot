@@ -158,13 +158,21 @@ function prepare() {
 }
 
 // ---- what the characters are told: bot/modules/chatPrompts.js ----
-const { systemPrompt, examples, CALLED, RETRY, RETRY_REPEAT } = require('./chatPrompts');
+const { systemPrompt, examples, CALLED, RETRY, RETRY_REPEAT, RETRY_BLAND, NUDGE } = require('./chatPrompts');
 
 // when an answer failed the check twice: a line of the bot's own
 const FALLBACK = {
   normal: ['Хм, тут я лучше промолчу. Спроси что-нибудь другое?', 'Не нашёл, что на это ответить. Давай о другом?'],
   ham: ['Я бы ответил, но это было бы слишком даже для меня.', 'Придумал ответ, но он не прошёл мою же цензуру. Повезло тебе.',
     'Отвечать на это — ниже моего достоинства. А оно у меня есть, в отличие от твоего вопроса.']
+};
+// a message about politics, war or religion: a line of the bot's own (the model is not asked)
+const OFFTOPIC = {
+  normal: ['Про политику — это не ко мне, я тут для другого. Давай о чём-нибудь повеселее?',
+    'В политику не лезу: споров в чате и без неё хватает. О чём ещё поболтаем?'],
+  ham: ['Политику обсуждай с телевизором, он хотя бы поддакивать будет.',
+    'О, эксперт по геополитике подъехал. Я в этом не участвую, и тебе не советую.',
+    'Политика? Нет уж, я ещё пожить хочу. Спроси что-нибудь, над чем можно поржать.']
 };
 const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
 
@@ -349,7 +357,10 @@ async function answer(message, settings, cfg, d, text) {
   const lang = require('../../i18n').langOf?.(guildId, channel.id, channel.parentId) || 'ru';
   const botName = String(message.guild.members?.me?.displayName || message.client.user.username || 'Dark').slice(0, 32);
   const swear = d.persona === 'ham' && cfg.swear;
-  const system = systemPrompt({ persona: d.persona, swear, botName, guildName: String(message.guild.name).slice(0, 60), extra: cfg.extra, lang });
+  const looks = d.persona === 'ham' && Boolean(cfg.looks);
+  // 18+ talk: only when allowed and only in a channel marked 18+ in Discord (a thread: its parent channel)
+  const adult = Boolean(cfg.adult) && Boolean(channel.nsfw || channel.parent?.nsfw);
+  const system = systemPrompt({ persona: d.persona, swear, looks, adult, botName, guildName: String(message.guild.name).slice(0, 60), extra: cfg.extra, lang });
   // the talk before this message (in a chat channel), or the message it replies to
   let history = historyOf(channel.id);
   const asked = `${nameOf(message)}: ${text || CALLED}`;
@@ -362,19 +373,19 @@ async function answer(message, settings, cfg, d, text) {
 
   const typing = setInterval(() => channel.sendTyping?.().catch(() => {}), 8000);
   channel.sendTyping?.().catch(() => {});
-  let out = null; let ms = 0;
+  let out = guard.isPolitics(text) ? pickOne(OFFTOPIC[d.persona] || OFFTOPIC.normal) : null; let ms = 0;
   try {
     let retry = RETRY;
     for (let attempt = 0; attempt < 2 && !out; attempt++) {
       const r = await activeEngine.generate({
         system: attempt ? system + retry : system,
-        history: [...examples(d.persona), ...history], text: asked, maxTokens: TOKENS[cfg.length] || TOKENS.short, temperature: attempt ? 0.5 : 0.7
+        history: [...examples(d.persona), ...history], text: asked, remind: NUDGE[d.persona] || '', maxTokens: TOKENS[cfg.length] || TOKENS.short, temperature: attempt ? 0.4 : 0.55
       });
       ms += r.ms || 0;
-      const c = guard.check(r.text, { persona: d.persona, swear, cut: r.cut });
+      const c = guard.check(r.text, { persona: d.persona, swear, looks, adult, cut: r.cut });
       // a small model likes to copy its own earlier answer from the talk: that is asked again too
       if (c.ok && repeats(c.text, history)) { st.refused++; retry = RETRY_REPEAT; continue; }
-      if (c.ok) out = c.text; else { st.refused++; retry = RETRY; }
+      if (c.ok) out = guard.firstSentences(c.text, d.persona === 'ham' ? 2 : 3); else { st.refused++; retry = c.reason === 'bland' ? RETRY_BLAND : RETRY; }
     }
   } catch (err) {
     logger.warn(`Chat AI: ${err.message}`);
@@ -396,7 +407,7 @@ async function answer(message, settings, cfg, d, text) {
 
 module.exports = {
   onMessage, decide, stripCall, systemPrompt, status, prepare, todayOf, forget, pickModel, engineInstalled, MODELS, PERSONAS,
-  FALLBACK, NOT_READY, QUEUE_MAX, TOKENS, stopProcess, repeats, noteDeleted,
+  FALLBACK, OFFTOPIC, NOT_READY, QUEUE_MAX, TOKENS, stopProcess, repeats, noteDeleted,
   _remember: remember, _history: historyOf, _queue: queue, _idle: () => !busy && !queue.length,
   _setEngine: (e) => { activeEngine = e || engine; },
   _reset: () => { memory.clear(); lastAsk.clear(); hourly.clear(); stats.clear(); queue.length = 0; busy = false; downloadNoticeAt.clear(); failNoticeAt.clear(); deleted.clear(); }

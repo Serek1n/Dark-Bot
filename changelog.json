@@ -1,5 +1,35 @@
 [
  {
+  "bot": "4.28.0",
+  "panel": "4.28.0",
+  "codename": "Rift",
+  "date": "2026-12-18",
+  "botChanges": [
+   "Нейрохам стал похож на нейрохама: на «ты», коротко, дерзко, без «извините» и списков.",
+   "Ответ-«справочник» вместо шутки нейрохам переписывает заново.",
+   "О политике, войнах и религии бот не спорит, а отшучивается своей фразой.",
+   "Внешность и темы 18+ включаются отдельно; 18+ — только в каналах с пометкой 18+.",
+   "Ответы больше не начинаются с пустого «О,» и «Ну что ж,»."
+  ],
+  "panelChanges": [
+   "ИИ-собеседник: переключатели тем — подколы про внешность и темы 18+.",
+   "Под переключателями написано, что бот не делает при любых настройках."
+  ],
+  "en": {
+   "botChanges": [
+    "The neuro-roaster now acts like one: informal, short, cheeky, no apologies or lists.",
+    "A reference-book answer instead of a joke is rewritten by the neuro-roaster.",
+    "The bot jokes its way out of politics, war and religion with a line of its own.",
+    "Looks and 18+ topics are switched on separately; 18+ only in channels marked 18+.",
+    "Answers no longer start with an empty «Oh,» or «Well,»."
+   ],
+   "panelChanges": [
+    "AI chat companion: topic switches — teasing about looks and 18+ topics.",
+    "Below the switches: what the bot never does, whatever the settings."
+   ]
+  }
+ },
+ {
   "bot": "4.27.3",
   "panel": "4.27.3",
   "codename": "Rift",

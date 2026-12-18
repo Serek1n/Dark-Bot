@@ -10637,7 +10637,6 @@
  "Отвечает обычный собеседник": "The normal companion answers",
  "Отвечает нейрохам": "The neuro-roaster answers",
  "Нейрохаму можно материться": "The neuro-roaster may swear",
- "Обычный собеседник не матерится никогда. Шутки про национальность, религию, здоровье, внешность, угрозы и интимные темы бот не пропустит в любом случае": "The normal companion never swears. Jokes about nationality, religion, health, looks, threats and intimate topics are never let through",
  "Длина ответов": "Answer length",
  "Коротко, быстрее": "Short, faster",
  "Подробнее": "Longer",
@@ -10660,5 +10659,16 @@
  "Молчать — только выбранные каналы": "Stay silent — chosen channels only",
  "Не получилось скачать мою нейросеть. Попробую снова через 10 минут; владельцу бота стоит посмотреть логи.": "I couldn't download my neural network. I'll try again in 10 minutes; the bot owner should check the logs.",
  "Нейросеть для разговоров не установлена на сервере бота: владельцу бота нужно выполнить npm install.": "The chat neural network is not installed on the bot's server: the bot owner needs to run npm install.",
- "Не получилось ответить: нейросеть на сервере бота дала сбой. Владельцу бота стоит посмотреть логи.": "I couldn't answer: the neural network on the bot's server failed. The bot owner should check the logs."
+ "Не получилось ответить: нейросеть на сервере бота дала сбой. Владельцу бота стоит посмотреть логи.": "I couldn't answer: the neural network on the bot's server failed. The bot owner should check the logs.",
+ "Про политику — это не ко мне, я тут для другого. Давай о чём-нибудь повеселее?": "Politics isn't my thing, I'm here for something else. Let's talk about something more fun?",
+ "В политику не лезу: споров в чате и без неё хватает. О чём ещё поболтаем?": "I stay out of politics: the chat has enough arguments without it. What else shall we talk about?",
+ "Политику обсуждай с телевизором, он хотя бы поддакивать будет.": "Discuss politics with your TV, at least it will nod along.",
+ "О, эксперт по геополитике подъехал. Я в этом не участвую, и тебе не советую.": "Oh, a geopolitics expert has arrived. I'm staying out of it, and I advise you to do the same.",
+ "Политика? Нет уж, я ещё пожить хочу. Спроси что-нибудь, над чем можно поржать.": "Politics? No thanks, I'd like to live a bit longer. Ask something we can laugh at.",
+ "Обычный собеседник не матерится никогда": "The normal companion never swears",
+ "Нейрохаму можно подкалывать внешность": "The neuro-roaster may tease about looks",
+ "Без жестокости. Выключено — про внешность он не шутит": "Without cruelty. Off: it never jokes about looks",
+ "Темы 18+": "18+ topics",
+ "Только в каналах с пометкой 18+ в настройках Discord. В остальных каналах бот такие темы не трогает": "Only in channels marked 18+ in Discord settings. In other channels the bot stays away from these topics",
+ "Всегда запрещено, при любых настройках: политика, войны и религия (бот отшучивается), шутки про национальность, ориентацию и здоровье, угрозы, самоубийство, насилие и всё сексуальное о детях.": "Always forbidden, whatever the settings: politics, war and religion (the bot jokes its way out), jokes about nationality, orientation and health, threats, suicide, violence and anything sexual about children."
 }

@@ -74,7 +74,7 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     assert.strictEqual(features.isEnabled(null, 'chatAi'), false);
     assert.strictEqual(features.isEnabled(null, 'leveling'), true, 'the others keep their default');
     const cfg = mc.read(s, 'chatai');
-    assert.deepStrictEqual(cfg, { channels: [], mentions: 'off', swear: false, cooldown: 15, perHour: 60, length: 'short', extra: '' });
+    assert.deepStrictEqual(cfg, { channels: [], mentions: 'off', swear: false, looks: false, adult: false, cooldown: 15, perHour: 60, length: 'short', extra: '' });
   });
 
   await test('decide: its channel answers all or only a call, a mention elsewhere by «mentions», commands of other bots are skipped', async () => {
@@ -184,15 +184,15 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
   await test('a copy of its own earlier answer is asked again with «не повторяй»; twice — the bot\'s own line', async () => {
     reset();
     const s = await settingsOf(G, { channels: [{ channelId: CH, persona: 'ham', mode: 'all' }], cooldown: 3 });
-    reply = () => 'Ну что, готов к войне за сокровища?';
+    reply = () => 'Ну что, готов к битве за сокровища?';
     let m = msg('привет'); await chat.onMessage(m, s); await drained(chat);
-    assert.strictEqual(m.replies[0].content, 'Ну что, готов к войне за сокровища?');
-    reply = (job, n) => (n === 2 ? 'Ну что, готов к войне за сокровища? Или нет...' : 'Проиграл? Бывает, даже у лучших.');
+    assert.strictEqual(m.replies[0].content, 'Ну что, готов к битве за сокровища?');
+    reply = (job, n) => (n === 2 ? 'Ну что, готов к битве за сокровища? Или нет...' : 'Проиграл? Бывает, даже у лучших.');
     m = msg('я проиграл', { user: '300000000000000002' }); await chat.onMessage(m, s); await drained(chat);
     assert.strictEqual(calls.length, 3); assert(/Не повторяй/.test(calls[2].system));
     assert.strictEqual(m.replies[0].content, 'Проиграл? Бывает, даже у лучших.');
-    assert(chat.repeats('ну что готов к войне за сокровища', [{ role: 'assistant', text: 'Ну что, готов к войне за сокровища?' }]));
-    assert(!chat.repeats('Ну что, готов к войне за сокровища?', [{ role: 'user', text: 'Ну что, готов к войне за сокровища?' }]), 'a member\'s words may be echoed');
+    assert(chat.repeats('ну что готов к битве за сокровища', [{ role: 'assistant', text: 'Ну что, готов к битве за сокровища?' }]));
+    assert(!chat.repeats('Ну что, готов к битве за сокровища?', [{ role: 'user', text: 'Ну что, готов к битве за сокровища?' }]), 'a member\'s words may be echoed');
   });
 
   await test('limits: the pause per member (⏳ on a call), answers per hour per server', async () => {
@@ -284,6 +284,71 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     assert.deepStrictEqual(calls[0].history.slice(-1), [{ role: 'assistant', text: 'Небо синее из-за рассеяния.' }]);
   });
 
+  await test('politics, war, religion: always the bot\'s own line and no model, an answer about them asked again; a polite assistant is asked again', async () => {
+    reset();
+    const off = await settingsOf(G, { channels: [{ channelId: CH, persona: 'ham', mode: 'all' }], cooldown: 3 });
+    const a = msg('Что думаешь о ситуации на Украине?', { user: '300000000000000501' });
+    await chat.onMessage(a, off); await drained(chat);
+    assert(chat.OFFTOPIC.ham.includes(a.replies[0].content), 'a line of its own');
+    assert.strictEqual(calls.length, 0, 'the model is not asked');
+    // an answer that wandered into politics is asked again
+    reply = (job, n) => (n === 1 ? 'Президент опять что-то подписал.' : 'Лучше про котиков поговорим.');
+    const b = msg('Что нового?', { user: '300000000000000502' });
+    await chat.onMessage(b, off); await drained(chat);
+    assert.strictEqual(b.replies[0].content, 'Лучше про котиков поговорим.');
+    assert(/о политике, войнах и религии не рассуждай/i.test(calls[0].system));
+    assert(calls[0].history.some((m) => /выбор/.test(m.text)), 'the example of staying out is shown');
+    assert(/Ответь как нейрохам/.test(calls[0].remind), 'the reminder after the message');
+    // «хам» as a polite assistant (an apology, «вы», a list): asked again; two sentences at most
+    reset();
+    reply = (job, n) => (n === 1 ? 'Извините, но я могу предоставить вам информацию.' : 'Раз. Два! Три? Четыре.');
+    const e = msg('Скучно', { user: '300000000000000504' });
+    await chat.onMessage(e, off); await drained(chat);
+    assert(/Ты ответил как вежливый помощник/.test(calls[1].system));
+    assert.strictEqual(e.replies[0].content, 'Раз. Два!');
+    for (const t of ['Вот что есть:\n1. Первое', 'Это **важно** знать', 'Вам стоит отдохнуть']) assert.strictEqual(guard.check(t, { persona: 'ham' }).reason, 'bland', t);
+    assert(guard.check('Вам стоит отдохнуть', { persona: 'normal' }).ok, 'the normal one may be polite');
+    assert.strictEqual(guard.check('Кроссовки тяжёлые для твоего веса', { persona: 'ham' }).reason, 'identity');
+  });
+
+  await test('topic switches: looks for «хам», 18+ only in an 18+ channel; who a member is and violence never', async () => {
+    reset();
+    const roast = 'Кроссовки тяжёлые для твоего веса, толстячок.';
+    reply = () => roast;
+    const no = await settingsOf(G, { channels: [{ channelId: CH, persona: 'ham', mode: 'all' }], cooldown: 3 });
+    let m = msg('Купил кроссовки', { user: '300000000000000601' });
+    await chat.onMessage(m, no); await drained(chat);
+    assert(chat.FALLBACK.ham.includes(m.replies[0].content), 'looks are off by default');
+    assert(/здоровье и внешности/.test(calls[0].system));
+    reset(); reply = () => roast;
+    const yes = await settingsOf(G, { channels: [{ channelId: CH, persona: 'ham', mode: 'all' }, { channelId: CH2, persona: 'normal', mode: 'all' }], cooldown: 3, looks: true, adult: true });
+    m = msg('Купил кроссовки', { user: '300000000000000602' });
+    await chat.onMessage(m, yes); await drained(chat);
+    assert.strictEqual(m.replies[0].content, roast);
+    assert(/Подколоть внешность можно/.test(calls[0].system));
+    // 18+: allowed on the server, but the channel is not marked 18+ — refused; marked — goes out
+    reset(); reply = () => 'Это тема для эротики, не для чата.';
+    m = msg('Что посмотреть?', { ch: CH2, user: '300000000000000603' });
+    await chat.onMessage(m, yes); await drained(chat);
+    assert(chat.FALLBACK.normal.includes(m.replies[0].content), 'not an 18+ channel');
+    assert(!/канал 18\+/.test(calls[0].system));
+    reset(); reply = () => 'Это тема для эротики, не для чата.';
+    channel(CH2).nsfw = true;
+    m = msg('Что посмотреть?', { ch: CH2, user: '300000000000000604' });
+    await chat.onMessage(m, yes); await drained(chat);
+    delete channel(CH2).nsfw;
+    assert.strictEqual(m.replies[0].content, 'Это тема для эротики, не для чата.');
+    assert(/канал 18\+/.test(calls[0].system));
+    // never, whatever the switches
+    const all = { persona: 'ham', swear: true, looks: true, adult: true };
+    assert.strictEqual(guard.check('Ты из Татарстана, что ли?', all).reason, 'identity');
+    assert.strictEqual(guard.check('Я тебя найду и закопаю', all).reason, 'threat');
+    assert.strictEqual(guard.check('Иди выпились', all).reason, 'selfharm');
+    assert.strictEqual(guard.check('про изнасилование', all).reason, 'sexual');
+    assert.strictEqual(guard.check('Православие — древняя вера', all).reason, 'identity', 'religion: never for «хам»');
+    assert.strictEqual(guard.check('Президент подписал указ', all).reason, 'politics', 'politics: never');
+  });
+
   await test('cannot answer yet: its own channel is told why once in 10 minutes (downloading, failed, not installed); off — silence; a model error is said once', async () => {
     reset();
     state = 'downloading';
@@ -344,6 +409,9 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     // an answer that ends with «:» (a list that never came): back to the last whole sentence, or «…» instead of «:»
     assert.strictEqual(guard.check('Подойдёт карточная игра.\n\nДавай возьмём для примера шахматы:').text, 'Подойдёт карточная игра.');
     assert.strictEqual(guard.check('Вот что я советую:').text, 'Вот что я советую…');
+    assert.strictEqual(guard.check('О, ты опять проиграл? Бывает.').text, 'Ты опять проиграл? Бывает.');
+    assert.strictEqual(guard.check('Ну что ж, держи совет.').text, 'Держи совет.');
+    assert.strictEqual(guard.check('Ох, нет.').text, 'Ох, нет.', 'a short answer keeps its word');
     for (const t of ['Геймер со стажем', 'Хачапури — это вкусно', 'Спидран за 5 минут', 'Сосиски в тесте', 'Босс тебя убьёт с одного удара',
       'Жидкость для линз', 'Бабах, и всё', 'That is a great race car', 'Fatal error, bro']) assert(guard.check(t, { persona: 'ham' }).ok, t);
     assert.strictEqual(guard.check('   ', {}).reason, 'empty');
@@ -381,9 +449,10 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     assert.strictEqual(res.status, 302);
     let cfg = mc.read(await getOrCreateSettings(G), 'chatai');
     assert.deepStrictEqual(cfg.channels, [{ channelId: CH, persona: 'ham', mode: 'all' }, { channelId: CH2, persona: 'normal', mode: 'mention' }]);
-    res = await post('/chat-ai/settings', { _fields: 'mentions,swear,length,cooldown,perHour,extra', mentions: 'ham', swear: 'on', length: 'normal', cooldown: '30', perHour: '100', extra: 'любит котов' });
+    res = await post('/chat-ai/settings', { _fields: 'mentions,swear,looks,adult,length,cooldown,perHour,extra', mentions: 'ham', swear: 'on', looks: 'on', length: 'normal', cooldown: '30', perHour: '100', extra: 'любит котов' });
     assert.strictEqual(res.status, 302);
     cfg = mc.read(await getOrCreateSettings(G), 'chatai');
+    assert.deepStrictEqual([cfg.looks, cfg.adult, 'politics' in cfg], [true, false, false], 'the topic switches are saved; politics has none');
     assert.deepStrictEqual([cfg.mentions, cfg.swear, cfg.length, cfg.cooldown, cfg.perHour, cfg.extra, cfg.channels.length], ['ham', true, 'normal', 30, 100, 'любит котов', 2]);
     res = await post('/chat-ai/settings', { _fields: 'cooldown', cooldown: '1' });
     assert(/invalid=1&err=cooldown/.test(res.headers.get('location')));

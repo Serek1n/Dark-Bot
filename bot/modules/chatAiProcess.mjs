@@ -1,8 +1,8 @@
 // The talking model of «ИИ-собеседник» (bot/modules/chatAi.js) in a process of its own: llama.cpp (node-llama-cpp, MIT)
 // on the CPU only. A separate process, not a thread: the model takes 1.5–5 GB outside the JS heap, a crash in native code
 // must not take the bot down, and when nobody talks for a while the whole process goes and its memory with it.
-// In (process.send): { id, modelPath, threads, system, history: [{ role: 'user'|'assistant', text }], text, maxTokens,
-//   temperature }. Out: { id, text, ms, cut } (cut: stopped by maxTokens, mid-sentence) or { id, error }.
+// In (process.send): { id, modelPath, threads, system, history: [{ role: 'user'|'assistant', text }], text, remind (a
+//   reminder of the character after the message), maxTokens, temperature }. Out: { id, text, ms, cut } (cut: stopped by maxTokens, mid-sentence) or { id, error }.
 import { getLlama, LlamaChatSession } from 'node-llama-cpp';
 
 let llama = null; let model = null; let modelPath = null; let context = null;
@@ -33,7 +33,7 @@ process.on('message', async (job) => {
           ...job.history.map((m) => (m.role === 'assistant' ? { type: 'model', response: [m.text] } : { type: 'user', text: m.text }))
         ]);
       }
-      const { responseText: text, stopReason } = await session.promptWithMeta(job.text, {
+      const { responseText: text, stopReason } = await session.promptWithMeta(job.text + (job.remind || ''), {
         maxTokens: job.maxTokens,
         temperature: job.temperature,
         topP: 0.9,
