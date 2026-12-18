@@ -5,27 +5,25 @@
   "codename": "Rift",
   "date": "2026-12-18",
   "botChanges": [
-   "Нейрохам стал похож на нейрохама: на «ты», коротко, дерзко, без «извините» и списков.",
-   "Ответ-«справочник» вместо шутки нейрохам переписывает заново.",
-   "О политике, войнах и религии бот не спорит, а отшучивается своей фразой.",
-   "Внешность и темы 18+ включаются отдельно; 18+ — только в каналах с пометкой 18+.",
+   "Шутливый характер ИИ-собеседника стал живее: коротко, на «ты», без канцелярита.",
+   "Ответ в стиле справочника вместо шутки нейросеть переписывает заново.",
+   "На острые темы бот не спорит, а вежливо переводит разговор.",
    "Ответы больше не начинаются с пустого «О,» и «Ну что ж,»."
   ],
   "panelChanges": [
-   "ИИ-собеседник: переключатели тем — подколы про внешность и темы 18+.",
-   "Под переключателями написано, что бот не делает при любых настройках."
+   "ИИ-собеседник: новые настройки тем разговора для администраторов сервера.",
+   "Под настройками перечислено, о чём бот не говорит ни при каких настройках."
   ],
   "en": {
    "botChanges": [
-    "The neuro-roaster now acts like one: informal, short, cheeky, no apologies or lists.",
-    "A reference-book answer instead of a joke is rewritten by the neuro-roaster.",
-    "The bot jokes its way out of politics, war and religion with a line of its own.",
-    "Looks and 18+ topics are switched on separately; 18+ only in channels marked 18+.",
+    "The playful character of the AI chat companion is livelier: short, informal, no jargon.",
+    "A reference-book answer instead of a joke is rewritten by the neural network.",
+    "The bot does not argue about sensitive topics and politely changes the subject.",
     "Answers no longer start with an empty «Oh,» or «Well,»."
    ],
    "panelChanges": [
-    "AI chat companion: topic switches — teasing about looks and 18+ topics.",
-    "Below the switches: what the bot never does, whatever the settings."
+    "AI chat companion: new conversation topic settings for server administrators.",
+    "Below the settings: what the bot never talks about, whatever the settings."
    ]
   }
  },
@@ -100,10 +98,12 @@
   "date": "2026-12-18",
   "botChanges": [
    "Новый модуль «ИИ-собеседник»: бот болтает в чате как участник сервера.",
-   "Два характера: обычный собеседник и нейрохам, который дерзко подкалывает.",
+   "Два характера: дружелюбный собеседник и шутник, который по-доброму подтрунивает.",
    "Бот отвечает всем в выбранных каналах или только когда его позовут.",
    "Нейросеть работает на сервере бота: бесплатно, сообщения никуда не уходят.",
-   "Каждый ответ проверяется: без угроз, ссылок, упоминаний и шуток о личном."
+   "Каждый ответ проверяется фильтром: без ссылок, упоминаний и шуток о личном.",
+   "Страница «ИИ-собеседник»: каналы, характер, пауза, лимит в час и память.",
+   "Администратор сервера сам выбирает, насколько свободно бот выражается."
   ],
   "panelChanges": [
    "Страница «ИИ-собеседник»: каналы, характер, пауза, лимит в час и память.",
@@ -112,10 +112,12 @@
   "en": {
    "botChanges": [
     "New «AI chat companion» module: the bot chats like a member of the server.",
-    "Two characters: a normal companion and a neuro-roaster that teases boldly.",
+    "Two characters: a friendly companion and a joker that teases good-naturedly.",
     "The bot answers everyone in chosen channels or only when it is called.",
     "The neural network runs on the bot's server: free, messages go nowhere.",
-    "Every answer is checked: no threats, links, mentions or personal jokes."
+    "Every answer passes a filter: no links, mentions or personal jokes.",
+    "The «AI chat companion» page: channels, character, pause, hourly limit, memory.",
+    "The server administrator chooses how freely the bot may express itself."
    ],
    "panelChanges": [
     "The «AI chat companion» page: channels, character, pause, hourly limit, memory.",
