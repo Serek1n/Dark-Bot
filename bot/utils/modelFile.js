@@ -44,6 +44,7 @@ function create(model) {
         fs.rmSync(part, { force: true });
         state.download = null; state.failedAt = Date.now();
         state.lastError = `не удалось скачать модель ${model.name}: ${err?.response?.status ? `ответ ${err.response.status}` : err.message}`;
+        logger.warn(`AI model download failed (${model.file}): ${err?.response?.status ? 'HTTP ' + err.response.status : err.message}`);
         throw Object.assign(new Error(state.lastError), { code: 'ELOCAL' });
       } finally { downloading = null; }
     })();

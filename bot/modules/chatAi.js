@@ -93,9 +93,10 @@ function getProcess() {
     pending.delete(id); clearTimeout(j.timer);
     if (error) j.reject(new Error(error)); else j.resolve({ text, ms, cut: Boolean(cut) });
   });
-  p.on('exit', (code) => {
+  p.on('exit', (code, signal) => {
     if (proc === p) proc = null;
-    if (code) logger.warn(`Chat AI process exited (code ${code})${errTail ? ': ' + errTail.trim().split('\n').pop() : ''}`);
+    // SIGKILL here is usually the system out of memory: the model needs more than the server has free
+    if (code || (signal && signal !== 'SIGTERM')) logger.warn(`Chat AI process exited (${code ? 'code ' + code : signal})${errTail ? ': ' + errTail.trim().split('\n').pop() : ''}`);
     for (const j of pending.values()) { clearTimeout(j.timer); j.reject(new Error('the model process stopped')); }
     pending.clear();
   });
@@ -103,13 +104,19 @@ function getProcess() {
   return p;
 }
 const engine = {
-  /** Can it answer now (llama.cpp installed, the model file in place)? Starts the download when the file is missing. */
+  /**
+   * Can it answer now? 'ready'; 'downloading' (the download is started when the file is missing); 'failed' (the last
+   * download failed, the next try waits); 'missing' (llama.cpp is not installed); 'off' (turned off for the whole bot).
+   */
   ready() {
     const model = pickModel();
-    if (!model || !engineInstalled()) return 'off';
-    if (fileOf(model).ready()) return 'ready';
-    fileOf(model).ensure().catch(() => {});
-    return 'downloading';
+    if (!model) return 'off';
+    if (!engineInstalled()) return 'missing';
+    const f = fileOf(model);
+    if (f.ready()) return 'ready';
+    f.ensure().catch(() => {});
+    const s = f.status();
+    return !s.downloading && s.lastError ? 'failed' : 'downloading';
   },
   /** { system, history, text, maxTokens, temperature } → { text, ms, cut } */
   async generate(job) {
@@ -263,7 +270,13 @@ const queuedFor = (channelId) => queue.some((q) => q.channelId === channelId);
 
 // ---- the message handler (bot/events/messageCreate.js) ----
 const ownerHasSp = (ownerId) => require('./supportPack').ownerHasSp(ownerId).catch(() => false);
-const downloadNoticeAt = new Map(); // guildId -> when the «still downloading» line was last said
+const downloadNoticeAt = new Map(); // guildId -> when the «cannot answer yet» line was last said
+const NOT_READY = {
+  downloading: 'Я ещё загружаю свою нейросеть — это несколько минут при первом запуске. Спросите чуть позже.',
+  failed: 'Не получилось скачать мою нейросеть. Попробую снова через 10 минут; владельцу бота стоит посмотреть логи.',
+  missing: 'Нейросеть для разговоров не установлена на сервере бота: владельцу бота нужно выполнить npm install.'
+};
+const failNoticeAt = new Map(); // guildId -> when «не получилось ответить» was last said
 
 /**
  * Reads a message on a server with the module on: remembers it in the module's channels, answers when it should.
@@ -284,14 +297,14 @@ async function onMessage(message, settings) {
   if (!d) return;
 
   const state = activeEngine.ready();
-  if (state === 'off') return;
+  if (state === 'off') return; // the bot's owner turned it off on purpose
   const guildId = message.guild.id;
   const st = statOf(guildId);
-  // the model is still downloading: say so once in 10 minutes to someone who called the bot; silence in the chat channels
+  // it cannot answer yet: say why, once in 10 minutes per server (in its channels too — silence there looks broken)
   if (state !== 'ready') {
-    if (d.why === 'mention' && Date.now() - (downloadNoticeAt.get(guildId) || 0) > 10 * 60_000) {
+    if (Date.now() - (downloadNoticeAt.get(guildId) || 0) > 10 * 60_000) {
       downloadNoticeAt.set(guildId, Date.now());
-      await message.reply({ content: 'Я ещё загружаю свою нейросеть — это несколько минут при первом запуске. Спросите чуть позже.', allowedMentions: { parse: [], repliedUser: false } }).catch(() => {});
+      await message.reply({ content: NOT_READY[state] || NOT_READY.downloading, allowedMentions: { parse: [], repliedUser: false } }).catch(() => {});
     }
     return;
   }
@@ -348,6 +361,11 @@ async function answer(message, settings, cfg, d, text) {
     }
   } catch (err) {
     logger.warn(`Chat AI: ${err.message}`);
+    // the model failed (it crashed, ran out of memory, took too long): a word once in 10 minutes, not silence
+    if (Date.now() - (failNoticeAt.get(guildId) || 0) > 10 * 60_000) {
+      failNoticeAt.set(guildId, Date.now());
+      await message.reply({ content: 'Не получилось ответить: нейросеть на сервере бота дала сбой. Владельцу бота стоит посмотреть логи.', allowedMentions: { parse: [], repliedUser: false } }).catch(() => {});
+    }
     return;
   } finally { clearInterval(typing); }
   if (!out) out = pickOne(FALLBACK[d.persona] || FALLBACK.normal);
@@ -361,8 +379,8 @@ async function answer(message, settings, cfg, d, text) {
 
 module.exports = {
   onMessage, decide, stripCall, systemPrompt, status, prepare, todayOf, forget, pickModel, engineInstalled, MODELS, PERSONAS,
-  FALLBACK, QUEUE_MAX, TOKENS, stopProcess, repeats,
+  FALLBACK, NOT_READY, QUEUE_MAX, TOKENS, stopProcess, repeats,
   _remember: remember, _history: historyOf, _queue: queue, _idle: () => !busy && !queue.length,
   _setEngine: (e) => { activeEngine = e || engine; },
-  _reset: () => { memory.clear(); lastAsk.clear(); hourly.clear(); stats.clear(); queue.length = 0; busy = false; downloadNoticeAt.clear(); }
+  _reset: () => { memory.clear(); lastAsk.clear(); hourly.clear(); stats.clear(); queue.length = 0; busy = false; downloadNoticeAt.clear(); failNoticeAt.clear(); }
 };

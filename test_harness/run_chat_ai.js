@@ -236,7 +236,7 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     assert.deepStrictEqual(calls.map((j) => j.text.split(': ')[1]), ['обычный 1', 'с поддержкой', 'обычный 2', 'обычный 3']);
   });
 
-  await test('a message removed before its turn gets no answer; an engine error is no answer and no crash', async () => {
+  await test('a message removed before its turn gets no answer; an engine error is said once and the queue goes on', async () => {
     reset();
     delay = 20;
     const s = await settingsOf(G, { channels: [], mentions: 'normal', cooldown: 3 });
@@ -250,26 +250,36 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     reply = () => new Error('the model gave no answer in 90 seconds');
     const c = msg(`<@${BOT}> третий`, { ch: CH3, mention: true, user: '300000000000000303' });
     await chat.onMessage(c, s); await drained(chat);
-    assert.strictEqual(c.replies.length, 0);
+    assert(/дала сбой/.test(c.replies[0]?.content || ''), 'a model error is said, not silence');
     const d = msg(`<@${BOT}> четвёртый`, { ch: CH3, mention: true, user: '300000000000000304' });
     reply = () => 'Всё работает.';
     await chat.onMessage(d, s); await drained(chat);
     assert.strictEqual(d.replies[0].content, 'Всё работает.', 'the queue goes on after an error');
   });
 
-  await test('the model still downloading: a call is told once in 10 minutes, a chat channel stays silent; off — silence', async () => {
+  await test('cannot answer yet: its own channel is told why once in 10 minutes (downloading, failed, not installed); off — silence; a model error is said once', async () => {
     reset();
     state = 'downloading';
     const s = await settingsOf(G, { channels: [{ channelId: CH, persona: 'normal', mode: 'all' }], mentions: 'normal', cooldown: 3 });
     const a = msg('привет'); await chat.onMessage(a, s);
-    assert.strictEqual(a.replies.length, 0);
+    assert(/загружаю свою нейросеть/.test(a.replies[0].content), 'its channel is not silent');
     const b = msg(`<@${BOT}> ты тут?`, { ch: CH3, mention: true }); await chat.onMessage(b, s);
-    assert(/загружаю свою нейросеть/.test(b.replies[0].content));
-    const c = msg(`<@${BOT}> а сейчас?`, { ch: CH3, mention: true, user: '300000000000000002' }); await chat.onMessage(c, s);
-    assert.strictEqual(c.replies.length, 0, 'once in 10 minutes');
-    state = 'off';
+    assert.strictEqual(b.replies.length, 0, 'once in 10 minutes per server');
+    for (const [st, re] of [['failed', /Не получилось скачать/], ['missing', /не установлена/]]) {
+      chat._reset(); state = st;
+      const m = msg('ну?', { user: '300000000000000005' }); await chat.onMessage(m, s);
+      assert(re.test(m.replies[0].content), st);
+    }
+    chat._reset(); state = 'off';
     const d = msg(`<@${BOT}> эй`, { ch: CH3, mention: true, user: '300000000000000003' }); await chat.onMessage(d, s);
-    assert.strictEqual(d.replies.length + calls.length, 0);
+    const e = msg('эй', { user: '300000000000000004' }); await chat.onMessage(e, s);
+    assert.strictEqual(d.replies.length + e.replies.length + calls.length, 0, 'turned off by the bot\'s owner: silence');
+    chat._reset(); state = 'ready';
+    reply = () => new Error('the model process stopped');
+    const f = msg('раз', { user: '300000000000000006' }); await chat.onMessage(f, s); await drained(chat);
+    assert(/нейросеть на сервере бота дала сбой/.test(f.replies[0].content));
+    const g = msg('два', { user: '300000000000000007' }); await chat.onMessage(g, s); await drained(chat);
+    assert.strictEqual(g.replies.length, 0, 'the failure is said once in 10 minutes');
   });
 
   await test('the memory: CONTEXT_MAX messages, 15 minutes, 400 characters, forget', async () => {

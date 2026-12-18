@@ -1,5 +1,25 @@
 [
  {
+  "bot": "4.27.2",
+  "panel": "4.27.2",
+  "codename": "Rift",
+  "date": "2026-12-18",
+  "botChanges": [
+   "ИИ-собеседник больше не молчит, если не может ответить, а говорит почему.",
+   "Пока нейросеть скачивается, бот пишет об этом и в своём канале.",
+   "Ошибки скачивания и сбои нейросети теперь видны в логах бота."
+  ],
+  "panelChanges": [],
+  "en": {
+   "botChanges": [
+    "The AI chat companion no longer stays silent when it cannot answer: it says why.",
+    "While the neural network downloads, the bot says so in its own channel too.",
+    "Download errors and neural network failures now show in the bot's logs."
+   ],
+   "panelChanges": []
+  }
+ },
+ {
   "bot": "4.27.1",
   "panel": "4.27.1",
   "codename": "Rift",

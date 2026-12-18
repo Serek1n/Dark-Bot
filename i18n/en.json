@@ -10657,5 +10657,8 @@
  "Бот разговаривает только в этих каналах (если ниже не разрешено иначе). До 10 каналов. В режиме «Отвечать всем» бот отвечает на каждое сообщение канала и помнит последние реплики разговора 15 минут. В режиме «Когда позовут» — только если его упомянули или ответили на его сообщение. Сообщения, похожие на команды других ботов (⟦0⟧!play⟦1⟧, ⟦2⟧.help⟦3⟧), бот пропускает.": "The bot talks only in these channels (unless allowed otherwise below). Up to 10 channels. In the «Answer everyone» mode the bot answers every message of the channel and remembers the last lines of the talk for 15 minutes. In the «When called» mode — only when it is mentioned or someone replies to its message. Messages that look like commands of other bots (⟦0⟧!play⟦1⟧, ⟦2⟧.help⟦3⟧) are skipped.",
  "Вне выбранных каналов": "Outside the chosen channels",
  "Если бота упомянули или ответили на его сообщение в другом канале": "When the bot is mentioned or someone replies to its message in another channel",
- "Молчать — только выбранные каналы": "Stay silent — chosen channels only"
+ "Молчать — только выбранные каналы": "Stay silent — chosen channels only",
+ "Не получилось скачать мою нейросеть. Попробую снова через 10 минут; владельцу бота стоит посмотреть логи.": "I couldn't download my neural network. I'll try again in 10 minutes; the bot owner should check the logs.",
+ "Нейросеть для разговоров не установлена на сервере бота: владельцу бота нужно выполнить npm install.": "The chat neural network is not installed on the bot's server: the bot owner needs to run npm install.",
+ "Не получилось ответить: нейросеть на сервере бота дала сбой. Владельцу бота стоит посмотреть логи.": "I couldn't answer: the neural network on the bot's server failed. The bot owner should check the logs."
 }
