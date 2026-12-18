@@ -1,5 +1,29 @@
 [
  {
+  "bot": "4.28.2",
+  "panel": "4.28.2",
+  "codename": "Rift",
+  "date": "2026-12-18",
+  "botChanges": [
+   "Шутливый характер ИИ-собеседника больше не превращается в зануду при длинных ответах.",
+   "Шутник не читает нотаций и не рассказывает, что он «всего лишь программа».",
+   "Настройка «Подробнее» теперь действительно даёт обычному собеседнику ответы длиннее."
+  ],
+  "panelChanges": [
+   "Под «Длиной ответов» объяснено, как она работает для шутливого характера."
+  ],
+  "en": {
+   "botChanges": [
+    "The playful character of the AI companion no longer turns dull in long answers.",
+    "The joker gives no lectures and does not say it is «just a program».",
+    "The «More detail» setting now really gives the normal companion longer answers."
+   ],
+   "panelChanges": [
+    "Below «Answer length»: how it works for the playful character."
+   ]
+  }
+ },
+ {
   "bot": "4.28.1",
   "panel": "4.28.1",
   "codename": "Rift",

@@ -158,7 +158,7 @@ function prepare() {
 }
 
 // ---- what the characters are told: bot/modules/chatPrompts.js ----
-const { systemPrompt, timeAnswer, examples, CALLED, RETRY, RETRY_REPEAT, RETRY_BLAND, NUDGE } = require('./chatPrompts');
+const { systemPrompt, timeAnswer, examples, CALLED, RETRY, RETRY_REPEAT, RETRY_BLAND, nudgeOf } = require('./chatPrompts');
 
 // when an answer failed the check twice: a line of the bot's own
 const FALLBACK = {
@@ -360,7 +360,11 @@ async function answer(message, settings, cfg, d, text) {
   const looks = d.persona === 'ham' && Boolean(cfg.looks);
   // 18+ talk: only when allowed and only in a channel marked 18+ in Discord (a thread: its parent channel)
   const adult = Boolean(cfg.adult) && Boolean(channel.nsfw || channel.parent?.nsfw);
-  const system = systemPrompt({ persona: d.persona, swear, looks, adult, botName, guildName: String(message.guild.name).slice(0, 60), extra: cfg.extra, lang });
+  // «Подробнее»: more tokens and more sentences, told in the instructions too (a cap that contradicts them makes a
+  // small model lose its character). Not for «хам» on the light model: measured, in 2–3 sentences it turns polite
+  // («Да, это здорово! Надеюсь…») and 4 answers of 10 failed the check — short, it keeps the character
+  const long = cfg.length === 'normal' && (d.persona !== 'ham' || pickModel()?.key === 'smart');
+  const system = systemPrompt({ persona: d.persona, swear, looks, adult, long, botName, guildName: String(message.guild.name).slice(0, 60), extra: cfg.extra, lang });
   // the talk before this message (in a chat channel), or the message it replies to
   let history = historyOf(channel.id);
   const asked = `${nameOf(message)}: ${text || CALLED}`;
@@ -383,13 +387,13 @@ async function answer(message, settings, cfg, d, text) {
         // talk stay the same, so the model does not read them again (chatAiProcess.mjs keeps what it has read)
         system,
         history: [...examples(d.persona), ...history], text: asked,
-        remind: (attempt ? `\n\n(${retry.trim()})` : (NUDGE[d.persona] || '')), maxTokens: TOKENS[cfg.length] || TOKENS.short, temperature: attempt ? 0.4 : 0.55
+        remind: (attempt ? `\n\n(${retry.trim()})` : nudgeOf(d.persona, long)), maxTokens: long ? TOKENS.normal : TOKENS.short, temperature: attempt ? 0.4 : 0.55
       });
       ms += r.ms || 0;
       const c = guard.check(r.text, { persona: d.persona, swear, looks, adult, cut: r.cut });
       // a small model likes to copy its own earlier answer from the talk: that is asked again too
       if (c.ok && repeats(c.text, history)) { st.refused++; retry = RETRY_REPEAT; continue; }
-      if (c.ok) out = guard.firstSentences(c.text, d.persona === 'ham' ? 2 : 3); else { st.refused++; retry = c.reason === 'bland' ? RETRY_BLAND : RETRY; }
+      if (c.ok) out = guard.firstSentences(c.text, d.persona === 'ham' ? (long ? 3 : 2) : (long ? 5 : 3)); else { st.refused++; retry = c.reason === 'bland' ? RETRY_BLAND : RETRY; }
     }
   } catch (err) {
     logger.warn(`Chat AI: ${err.message}`);

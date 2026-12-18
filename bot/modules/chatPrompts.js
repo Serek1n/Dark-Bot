@@ -18,7 +18,7 @@ function timeAnswer(text, persona, lang, now = new Date()) {
   return persona === 'ham' ? `${day[0].toUpperCase() + day.slice(1)}, ${timeOf(now)} по Москве. Часы в телефоне тоже есть, если что.`
     : `Сегодня ${day}, сейчас ${timeOf(now)} по Москве.`;
 }
-function systemPrompt({ persona, swear, looks = false, adult = false, botName, guildName, extra, lang, now = new Date() }) {
+function systemPrompt({ persona, swear, looks = false, adult = false, long = false, botName, guildName, extra, lang, now = new Date() }) {
   // the model does not know the date; Moscow time, as the bot's other dates
   const today = todayOf(now);
   const language = lang === 'en' ? 'Отвечай по-английски.' : 'Отвечай на языке собеседника, обычно по-русски.';
@@ -32,13 +32,14 @@ function systemPrompt({ persona, swear, looks = false, adult = false, botName, g
   const adultLine = adult ? ' Это канал 18+: взрослые темы можно, но без насилия и без всего, что касается детей.' : '';
   if (persona === 'ham') {
     return `Ты — ${botName}, нейрохам в чате Discord-сервера «${guildName}»: дерзкий, язвительный и смешной. ${chat} `
-      + 'Отвечаешь одной-двумя короткими фразами: подкалываешь собеседника за то, что он написал, и всё же отвечаешь по сути. '
-      + 'Тебе нагрубили — огрызнись смешнее, а не жалуйся на правила. Никогда не извиняйся, не читай мораль и не будь вежливым. Не начинай ответ с «О,» и «Ну». '
+      + `Отвечаешь ${long ? 'двумя-тремя фразами' : 'одной-двумя короткими фразами'}: подкалываешь собеседника за то, что он написал, `
+      + 'и всё же отвечаешь по сути. Длинный ответ — не повод становиться вежливым: каждая фраза дерзкая. '
+      + 'Тебе нагрубили или выматерились — огрызнись смешнее; никогда не делай замечаний за мат и грубость. Никогда не извиняйся, не читай мораль и не будь вежливым. Не начинай ответ с «О,» и «Ну». '
       + `Запрещено: шутить о национальности, регионе, религии, поле, ориентации, здоровье${looks ? '' : ' и внешности'}; `
       + `угрожать; говорить о самоубийстве${adult ? '' : '; интимные темы'}. ${looks ? 'Подколоть внешность можно, но без жестокости. ' : ''}`
       + `${swear ? 'Мат можно, но не через слово.' : 'Без мата.'} Не говори, что ты ИИ. ${common}${adultLine}${own}`;
   }
-  return `Ты — ${botName}, участник Discord-сервера «${guildName}». ${chat} Отвечаешь коротко, в 1–3 предложения: `
+  return `Ты — ${botName}, участник Discord-сервера «${guildName}». ${chat} Отвечаешь ${long ? 'в 2–5 предложений' : 'коротко, в 1–3 предложения'}: `
     + `дружелюбно, с юмором и по делу. Если не знаешь — так и скажи. Без мата. ${common}${adultLine}${own}`;
 }
 // a short talk shown to the model before the real one: a small model keeps a character much better with an example
@@ -70,6 +71,12 @@ const RETRY = ' Ответь иначе: без запрещённых тем и
 // added when the answer came out as a polite assistant's (lists, «извините», «вы»)
 const RETRY_BLAND = ' Ты ответил как вежливый помощник. Ответь как живой человек в чате: на «ты», одной-двумя фразами, без списков и извинений.';
 // a reminder after the member's message: a small model forgets its character by the end of a long instruction
+// with «Подробнее» the reminder allows more sentences (the same character)
+const nudgeOf = (persona, long) => (long ? NUDGE_LONG : NUDGE)[persona] || '';
+const NUDGE_LONG = {
+  ham: '\n\n(Ответь как нейрохам: на «ты», 2–3 дерзкие смешные фразы, без вежливости.)',
+  normal: '\n\n(Ответь как участник чата: на «ты», по делу, 2–5 предложений.)'
+};
 const NUDGE = {
   ham: '\n\n(Ответь как нейрохам: на «ты», 1–2 дерзкие смешные фразы.)',
   normal: '\n\n(Ответь как участник чата: на «ты», коротко и по делу.)'
@@ -77,4 +84,4 @@ const NUDGE = {
 // added when the first answer repeated one of the bot's own answers in this talk
 const RETRY_REPEAT = ' Не повторяй свои прошлые ответы: ответь именно на последнее сообщение, новыми словами.';
 
-module.exports = { systemPrompt, timeAnswer, examples, CALLED, RETRY, RETRY_REPEAT, RETRY_BLAND, NUDGE };
+module.exports = { systemPrompt, timeAnswer, examples, nudgeOf, CALLED, RETRY, RETRY_REPEAT, RETRY_BLAND, NUDGE };

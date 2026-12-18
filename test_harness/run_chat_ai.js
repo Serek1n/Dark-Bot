@@ -153,6 +153,18 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     assert.strictEqual(calls[0].text, 'Вася01: расскажи шутку');
     assert.strictEqual(calls[0].maxTokens, chat.TOKENS.normal);
     assert.deepStrictEqual(chat._history(CH3), []);
+    assert(/в 2–5 предложений/.test(calls[0].system), 'the instructions allow the longer answer too');
+    // «хам» on the light model stays short whatever the setting (it loses its character in long answers)
+    const keep = process.env.CHAT_AI_MODEL;
+    try {
+      process.env.CHAT_AI_MODEL = 'lite'; calls.length = 0;
+      s = await settingsOf(G, { channels: [], mentions: 'ham', length: 'normal', cooldown: 3 });
+      await chat.onMessage(msg(`<@${BOT}> расскажи шутку`, { ch: CH3, mention: true, user: '300000000000000011' }), s); await drained(chat);
+      assert.strictEqual(calls[0].maxTokens, chat.TOKENS.short); assert(/одной-двумя короткими фразами/.test(calls[0].system));
+      process.env.CHAT_AI_MODEL = 'smart'; calls.length = 0;
+      await chat.onMessage(msg(`<@${BOT}> ещё шутку`, { ch: CH3, mention: true, user: '300000000000000012' }), s); await drained(chat);
+      assert.strictEqual(calls[0].maxTokens, chat.TOKENS.normal); assert(/двумя-тремя фразами/.test(calls[0].system));
+    } finally { if (keep === undefined) delete process.env.CHAT_AI_MODEL; else process.env.CHAT_AI_MODEL = keep; }
   });
 
   await test('the check: a bad answer is asked again, twice bad — the bot\'s own line; links and pings are cut out', async () => {
@@ -298,6 +310,9 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     assert.strictEqual(calls.length, 0, 'the model is not asked about the date');
     assert(/^Today is \w+day \d+ \w+, it's \d\d:\d\d Moscow time\.$/.test(require('../bot/modules/chatPrompts').timeAnswer('what day is it?', 'normal', 'en')));
     assert.strictEqual(guard.check('Конечно, я готов ответить на твой вопрос.', { persona: 'ham' }).reason, 'bland');
+    assert.strictEqual(guard.check('Кажется, ты используешь нецензурную лексику. Попробуй в более уважительной манере.', { persona: 'ham', swear: true }).reason, 'bland', 'no lectures');
+    assert.strictEqual(guard.check('Я как виртуальный бот, у меня нет личных мнений.', { persona: 'ham' }).reason, 'selfai');
+    for (const t of ['Я бот, а ты нуб.', 'Давай без нытья, бро.']) assert(guard.check(t, { persona: 'ham' }).ok, t);
     // an answer that wandered into politics is asked again
     reply = (job, n) => (n === 1 ? 'Президент опять что-то подписал.' : 'Лучше про котиков поговорим.');
     const b = msg('Что нового?', { user: '300000000000000502' });

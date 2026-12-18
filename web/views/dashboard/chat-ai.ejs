@@ -90,7 +90,7 @@
         </div>
         <p class="set-help">Всегда запрещено, при любых настройках: политика, войны и религия (бот отшучивается), шутки про национальность, ориентацию и здоровье, угрозы, самоубийство, насилие и всё сексуальное о детях.</p>
         <div class="set-row">
-          <div class="set-text"><label for="length">Длина ответов</label></div>
+          <div class="set-text"><label for="length">Длина ответов</label><p class="set-help">Нейрохам на лёгкой нейросети всегда отвечает коротко: в длинных ответах она теряет характер</p></div>
           <div class="set-ctl"><select id="length" name="length">
             <option value="short" <%= cfg.length !== 'normal' ? 'selected' : '' %>>Коротко, быстрее</option>
             <option value="normal" <%= cfg.length === 'normal' ? 'selected' : '' %>>Подробнее</option>
