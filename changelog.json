@@ -1,5 +1,35 @@
 [
  {
+  "bot": "4.29.0",
+  "panel": "4.29.0",
+  "codename": "Rift",
+  "date": "2026-12-18",
+  "botChanges": [
+   "ИИ-собеседник показывает ответ по частям: первая фраза появляется сразу.",
+   "Нейросеть загружается при запуске бота и заранее читает разговор в канале.",
+   "ИИ-собеседник отвечает на вопросы по статьям /wiki сервера и подсказывает команду.",
+   "Новый режим канала «Иногда сам»: бот время от времени сам вступает в разговор.",
+   "ИИ-собеседник может ставить реакцию вместо ответа.",
+   "Больше примеров разговора по темам: ответы разнообразнее."
+  ],
+  "panelChanges": [
+   "В настройках ИИ-собеседника: режим «Иногда сам», реакции и ответы по базе знаний."
+  ],
+  "en": {
+   "botChanges": [
+    "The AI companion shows its answer in parts: the first sentence appears at once.",
+    "The model loads when the bot starts and reads the channel's talk in advance.",
+    "The AI companion answers questions from the server's /wiki and suggests the command.",
+    "New channel mode «Now and then»: the bot joins the talk on its own now and then.",
+    "The AI companion can react with an emoji instead of answering.",
+    "More example talks by topic: the answers are more varied."
+   ],
+   "panelChanges": [
+    "AI companion settings: the «Now and then» mode, reactions and knowledge base answers."
+   ]
+  }
+ },
+ {
   "bot": "4.28.3",
   "panel": "4.28.3",
   "codename": "Rift",

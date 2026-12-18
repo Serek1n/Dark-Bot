@@ -35,6 +35,7 @@ function clean(input) {
 /** Saves a new article or changes one (by id). Returns the row. */
 async function save(guildId, input, by, id = null) {
   const v = clean(input);
+  forgetCached(guildId);
   const same = await db.WikiArticle.findOne({ where: { guildId, slug: v.slug } });
   if (same && same.id !== Number(id)) fail(`Ключ «${v.slug}» уже занят другой статьёй.`);
   if (id) {
@@ -49,6 +50,7 @@ async function save(guildId, input, by, id = null) {
 async function remove(guildId, id) {
   const a = await db.WikiArticle.findOne({ where: { guildId, id: Number(id) } });
   if (!a) return false;
+  forgetCached(guildId);
   await db.WikiRead.destroy({ where: { articleId: a.id } });
   await a.destroy();
   return true;
@@ -157,4 +159,38 @@ async function prune(now = Date.now()) {
   return db.WikiRead.destroy({ where: { readAt: { [Op.lt]: new Date(now - KEEP_DAYS * 86400000) } } });
 }
 
-module.exports = { PREFIX, WikiError, MAX_ARTICLES, KEEP_DAYS, clean, save, remove, search, view, noteRead, show, vote, isWikiComponent, handleComponent, readsForTicket, prune };
+// ---- the article for a question in the chat («ИИ-собеседник», bot/modules/chatAi.js answers by it) ----
+const BODY_FOR_AI = 700; // characters of an article the model reads
+const CACHE_MS = 5 * 60_000;
+const cache = new Map(); // guildId -> { at, list: [{ slug, title, body, head: Set, words: Set }] }
+const forgetCached = (guildId) => cache.delete(guildId);
+const { stems, ASKS } = require('../utils/ruStems');
+async function listFor(guildId, now = Date.now()) {
+  const c = cache.get(guildId);
+  if (c && now - c.at < CACHE_MS) return c.list;
+  const rows = await db.WikiArticle.findAll({ where: { guildId }, attributes: ['slug', 'title', 'tags', 'body'], limit: MAX_ARTICLES });
+  const list = rows.map((a) => ({ slug: a.slug, title: a.title, body: String(a.body).slice(0, BODY_FOR_AI), head: stems(`${a.title} ${a.tags} ${a.slug.replace(/[-_]/g, ' ')}`), words: stems(a.body) }));
+  cache.set(guildId, { at: now, list });
+  if (cache.size > 2000) cache.delete(cache.keys().next().value);
+  return list;
+}
+/**
+ * The article that answers a question asked in the chat, or null: a question (a «?» or a question word), and an article
+ * whose title, key or search words share a word with it and 3 points or more in all (title words 2, text words 1).
+ */
+async function findFor(guildId, text, now = Date.now()) {
+  const q = String(text || '').trim();
+  if (q.length < 6 || !ASKS.test(q)) return null;
+  const want = stems(q);
+  if (!want.size) return null;
+  let best = null; let bestScore = 0;
+  for (const a of await listFor(guildId, now)) {
+    let head = 0; let body = 0;
+    for (const w of want) { if (a.head.has(w)) head++; else if (a.words.has(w)) body++; }
+    const score = head * 2 + body;
+    if (head && score >= 3 && score > bestScore) { best = a; bestScore = score; }
+  }
+  return best && { slug: best.slug, title: best.title, body: best.body };
+}
+
+module.exports = { findFor, PREFIX, WikiError, MAX_ARTICLES, KEEP_DAYS, clean, save, remove, search, view, noteRead, show, vote, isWikiComponent, handleComponent, readsForTicket, prune };

@@ -2,8 +2,11 @@
 // on the CPU only. A separate process, not a thread: the model takes 1.5–5 GB outside the JS heap, a crash in native code
 // must not take the bot down, and when nobody talks for a while the whole process goes and its memory with it.
 // In (process.send): { id, modelPath, threads, system, history: [{ role: 'user'|'assistant', text }], text, remind (a
-//   reminder of the character after the message), maxTokens, temperature }. Out: { id, loaded } once the model is loaded for a job, then { id, text, ms, cut } (cut: stopped by maxTokens,
-// mid-sentence) or { id, error }.
+//   reminder of the character after the message), maxTokens, temperature, sentences (stop after so many whole
+//   sentences: the bot sends no more anyway), warm (only load the model and read the instructions and talk, no answer) }.
+// Out: { id, loaded } once the model is loaded for a job; { id, partial } — the text so far, each time a sentence is
+// complete (the bot shows the answer while it is written); then { id, text, ms, cut } (cut: stopped by maxTokens,
+// mid-sentence) or { id, error }. Jobs are done one after another, in the order they came.
 import { getLlama, LlamaChatSession } from 'node-llama-cpp';
 
 let llama = null; let model = null; let modelPath = null; let context = null; let sequence = null;
@@ -23,7 +26,20 @@ async function load(path, threads) {
   sequence = context.getSequence();
 }
 
-process.on('message', async (job) => {
+// whole sentences in a text being written: an end mark followed by a space and the start of the next one
+const SENTENCE_END = /[.!?…]+["»)]*\s+(?=\S)/gu;
+const sentencesIn = (text) => (text.match(SENTENCE_END) || []).length;
+function wholeSentences(text) {
+  let end = 0;
+  for (const m of text.matchAll(SENTENCE_END)) end = m.index + m[0].length;
+  return (end ? text.slice(0, end) : text).trim();
+}
+
+// one job at a time on the one sequence, whatever comes over the channel (an answer, a warm-up)
+let chain = Promise.resolve();
+process.on('message', (job) => { chain = chain.then(() => run(job)); });
+
+async function run(job) {
   const { id } = job || {};
   try {
     const t0 = Date.now();
@@ -32,6 +48,7 @@ process.on('message', async (job) => {
     // the model was loaded for this answer (a minute and more for the smart one from a cold disk): the bot starts the
     // answer's own time limit now
     if (fresh) process.send({ id, loaded: true });
+    if (!job.system) { process.send({ id, text: '', ms: Date.now() - t0 }); return; } // a warm-up of the model alone
     const session = new LlamaChatSession({ contextSequence: sequence, systemPrompt: job.system, autoDisposeSequence: false });
     try {
       if (job.history?.length) {
@@ -40,7 +57,26 @@ process.on('message', async (job) => {
           ...job.history.map((m) => (m.role === 'assistant' ? { type: 'model', response: [m.text] } : { type: 'user', text: m.text }))
         ]);
       }
-      const { responseText: text, stopReason } = await session.promptWithMeta(job.text + (job.remind || ''), {
+      if (job.warm) {
+        // read the instructions, examples and talk now: the next answer in this channel reads only the new message
+        await session.preloadPrompt('');
+        process.send({ id, text: '', ms: Date.now() - t0 });
+        return;
+      }
+      // the text as it is written: each whole sentence goes to the bot; after `sentences` of them the model is stopped
+      const stop = new AbortController();
+      let sofar = ''; let shown = 0;
+      const { responseText, stopReason } = await session.promptWithMeta(job.text + (job.remind || ''), {
+        signal: stop.signal,
+        stopOnAbortSignal: true,
+        onTextChunk(chunk) {
+          sofar += chunk;
+          const n = sentencesIn(sofar);
+          if (n <= shown) return;
+          shown = n;
+          if (job.sentences && n >= job.sentences) { stop.abort(); return; }
+          process.send({ id, partial: wholeSentences(sofar) });
+        },
         maxTokens: job.maxTokens,
         temperature: job.temperature,
         topP: 0.9,
@@ -50,10 +86,12 @@ process.on('message', async (job) => {
         dryRepeatPenalty: { strength: 0.8, allowedLength: 3 },
         budgets: { thoughtTokens: 0 } // Qwen3-based models: answer at once, no hidden reasoning
       });
+      // stopped after enough sentences: without the first letters of the next one
+      const text = stopReason === 'abort' ? wholeSentences(responseText) : responseText;
       process.send({ id, text, ms: Date.now() - t0, cut: stopReason === 'maxTokens' });
     } finally { session.dispose({ disposeSequence: false }); }
   } catch (err) {
     process.send({ id, error: String(err?.message || err).slice(0, 300) });
   }
-});
+}
 process.on('disconnect', () => process.exit(0)); // the bot went away: so does the model

@@ -35,6 +35,9 @@ module.exports = {
     startGiveawayScheduler(client); // ends giveaways when their time is up
     startReminderScheduler(client); // sends due reminders
     startPollScheduler(client); // posts the results of timed polls
+    // «ИИ-собеседник»: the model is loaded half a minute after the start (when some server has it on), not with the
+    // first question — the smart one takes a minute and more from a cold disk
+    setTimeout(() => require('../modules/chatAi').warmAtStart().catch((err) => logger.warn(`Chat AI warm-up: ${err.message}`)), 30_000).unref?.();
     // bets of duels held when the bot stopped: their matches are gone, the coins go back to the players
     require('../modules/lockdown').resume(client).catch((err) => logger.warn(`Lockdown resume failed: ${err.message}`)); // an automatic lockdown gets its timer back
     require('../modules/funPvp').recoverEscrows().then((n) => { if (n) logger.info(`Returned ${n} held duel bet(s)`); }).catch((err) => logger.warn(`Duel bets return failed: ${err.message}`));

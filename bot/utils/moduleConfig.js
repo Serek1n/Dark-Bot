@@ -246,13 +246,14 @@ const SPECS = {
   chatai: {
     column: 'chatAiConfig',
     fields: {
-      // its channels: every message is answered («all») or only a call to the bot («mention»), each with its character
+      // its channels: every message is answered («all»), only a call to the bot («mention») or a call and now and then a
+      // message on its own («some», about 1 in `chance`), each with its character
       channels: {
         type: 'list', max: 10, def: [],
         item: {
           channelId: { type: 'id', required: true },
           persona: { type: 'enum', values: ['normal', 'ham'], def: 'normal' },
-          mode: { type: 'enum', values: ['all', 'mention'], def: 'all' }
+          mode: { type: 'enum', values: ['all', 'mention', 'some'], def: 'all' }
         }
       },
       // a call to the bot outside its channels; off by default — the bot talks only in the channels chosen for it
@@ -263,7 +264,10 @@ const SPECS = {
       cooldown: { type: 'int', min: 3, max: 300, def: 15 }, // seconds between answers to one member
       perHour: { type: 'int', min: 10, max: 300, def: 60 }, // answers per hour on the server
       length: { type: 'enum', values: ['short', 'normal'], def: 'short' },
-      extra: { type: 'str', max: 300, def: '' } // a few words about the bot's character from the server
+      extra: { type: 'str', max: 300, def: '' }, // a few words about the bot's character from the server
+      chance: { type: 'int', min: 2, max: 50, def: 6 }, // «some»: it joins about 1 message in so many
+      reactions: { type: 'bool', def: false }, // now and then an emoji on a message instead of an answer
+      wiki: { type: 'bool', def: true } // a question the server's /wiki answers: the article is told to the model
     }
   },
   // «Автомодерация» → «Оскорбления и угрозы (ИИ)»: a small text model reads messages (bot/modules/textAi.js)

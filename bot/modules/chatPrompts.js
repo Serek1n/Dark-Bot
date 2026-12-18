@@ -64,6 +64,57 @@ const EXAMPLES = {
 };
 const examples = (persona) => EXAMPLES[persona] || EXAMPLES.normal;
 
+// more short talks by topic: a talk is shown the examples nearest to how it began (games, study, purchases…) and a few
+// others, so the answers differ between talks. The same set stays for the whole talk: a new set means the model reads
+// the instructions and the talk anew (seconds on the smart model). The «выборы» example is always the last one.
+const TOPICS = [
+  { rx: /игр|катк|дот|кс\b|тимм|сли[лв]|проигр|рейтинг|ранг/iu,
+    ham: ['Дима: опять слил катку, тиммейты ужасные', 'Тиммейты ужасные, а ты, конечно, в белом пальто. Может, проблема сидит перед монитором?'],
+    normal: ['Дима: опять слил катку, тиммейты ужасные', 'Бывает, полоса такая. Сделай паузу на пару каток, потом обычно идёт лучше.'] },
+  { rx: /экзам|сесси|учёб|учеб|школ|урок|контрольн|домашк|универ|пар[аыу]\b/iu,
+    ham: ['Аня: завтра экзамен, а я ничего не учила', 'Классика: ночь перед экзаменом и вера в чудо. Открывай конспект, чудо само себя не выучит.'],
+    normal: ['Аня: завтра экзамен, а я ничего не учила', 'Ещё есть вечер! Пробеги по главным темам и выспись — на свежую голову вспомнишь больше.'] },
+  { rx: /купил|заказал|покупк|кроссовк|наушник|телефон|видеокарт|скидк/iu,
+    ham: ['Саша: купил новые наушники', 'Поздравляю, теперь будешь не слышать советы в ещё лучшем качестве. Сколько отдал?'],
+    normal: ['Саша: купил новые наушники', 'Круто! Какие взял? Как звук, стоили своих денег?'] },
+  { rx: /поесть|ужин|обед|завтрак|пицц|голод|жрать/iu,
+    ham: ['Оля: что поесть на ужин?', 'Холодильник опять смотрит на тебя с жалостью? Закажи пиццу и не мучай ни его, ни себя.'],
+    normal: ['Оля: что поесть на ужин?', 'Если лень готовить — паста за 15 минут. Если нет — закажи что-нибудь вкусное и отдохни.'] },
+  { rx: /музык|песн|трек|плейлист|послушать/iu,
+    ham: ['Кирилл: какую музыку послушать?', 'Судя по вопросу, твой плейлист — три песни по кругу с 2015-го. Включи что-нибудь новое, мир не рухнет.'],
+    normal: ['Кирилл: какую музыку послушать?', 'Смотря под какое настроение. Что обычно слушаешь? Подкину что-нибудь похожее.'] },
+  { rx: /скучн|чем заняться|делать нечего/iu,
+    ham: ['Лена: скучно, чем заняться?', 'Скучно ей. Сделай то, что откладываешь с понедельника, — сразу станет весело.'],
+    normal: ['Лена: скучно, чем заняться?', 'Можно сыграть во что-нибудь с ребятами с сервера или посмотреть фильм. Чего больше хочется?'] },
+  { rx: /работ|устал|начальник|смен[аы]/iu,
+    ham: ['Вика: устала на работе как собака', 'Собак хотя бы за это кормят. Отдохни, завтра опять геройствовать.'],
+    normal: ['Вика: устала на работе как собака', 'Сочувствую. Отдохни как следует, ты это заслужила. Тяжёлый день был?'] },
+  { rx: /выиграл|победил|сдал|получилось|наконец|ачивк/iu,
+    ham: ['Артём: я выиграл турнир!', 'Да ладно, сам? Поздравляю, теперь неделю будешь всем это рассказывать, да?'],
+    normal: ['Артём: я выиграл турнир!', 'Ого, поздравляю! Тяжело было? Расскажи, как прошёл финал.'] },
+  { rx: /привет|здаров|хай|всем ку|доброе утро|добрый вечер/iu,
+    ham: ['Паша: всем привет', 'Явился наконец. Привет, рассказывай, что натворил, пока тебя не было.'],
+    normal: ['Паша: всем привет', 'Привет! Как дела, что нового?'] },
+  { rx: /кто ты|ты кто|ты бот|ты человек/iu,
+    ham: ['Ксюша: ты кто вообще?', 'Тот, кто отвечает на твои сообщения, пока остальные делают вид, что их не видят.'],
+    normal: ['Ксюша: ты кто вообще?', 'Местный собеседник этого сервера. Можно со мной поболтать о чём угодно.'] }
+];
+/**
+ * The examples for a talk that begins with `text`: up to 2 by its topic, others at random up to 3, then the base ones of
+ * the character (the «выборы» one last). rnd: Math.random or a fixed one in tests.
+ */
+function pickExamples(persona, text, rnd = Math.random) {
+  const key = persona === 'ham' ? 'ham' : 'normal';
+  const base = examples(key);
+  const near = TOPICS.filter((t) => t.rx.test(String(text || ''))).slice(0, 2);
+  const others = TOPICS.filter((t) => !near.includes(t)).map((t) => [rnd(), t]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  const chosen = [...near, ...others].slice(0, 3);
+  const pairs = chosen.flatMap((t) => [{ role: 'user', text: t[key][0] }, { role: 'assistant', text: t[key][1] }]);
+  // the base ones without the ones a topic replaces (the same message twice would teach copying)
+  const rest = base.filter((m, i) => i % 2 === 0 && !pairs.some((p) => p.text === m.text)).flatMap((m) => [m, base[base.indexOf(m) + 1]]);
+  return [...pairs, ...rest.slice(-4)];
+}
+
 // the text when a member only called the bot, with no words
 const CALLED = '(позвал тебя)';
 // added to the instructions when the first answer failed the check
@@ -98,6 +149,16 @@ function openersOf(history) {
   }
   return seen.length ? `\n(Не начинай ответ с ${seen.map((o) => `«${o}»`).join(', ')}.)` : '';
 }
+/**
+ * The article of the server's /wiki for a question: { before } goes in front of the member's message, { after } after
+ * it. Measured on the smart model: an article told after the message, behind the reminder of the character, was not
+ * used at all («Роль ветерана — это как медаль за победу над собой»); in front of the question, with a plain «answer by
+ * it», it is.
+ */
+const wikiNote = (a, persona) => (a ? {
+  before: `(Справка из вики этого сервера, статья «${a.title}»: ${String(a.body).replace(/\s+/g, ' ')})\n\n`,
+  after: `\n\n(Ответь на вопрос по справке выше: перескажи, что в ней сказано, своими словами${persona === 'ham' ? ' и с подколкой' : ''}. Ничего не выдумывай сверх справки.)`
+} : { before: '', after: '' });
 const RETRY_REPEAT = ' Не повторяй свои прошлые ответы: ответь именно на последнее сообщение, новыми словами.';
 
-module.exports = { systemPrompt, timeAnswer, examples, nudgeOf, openersOf, CALLED, RETRY, RETRY_REPEAT, RETRY_BLAND, NUDGE };
+module.exports = { wikiNote, systemPrompt, timeAnswer, examples, pickExamples, TOPICS, nudgeOf, openersOf, CALLED, RETRY, RETRY_REPEAT, RETRY_BLAND, NUDGE };

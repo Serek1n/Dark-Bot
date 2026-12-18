@@ -32,8 +32,9 @@ function msg(content, { ch = CH, guildId = G, user = '300000000000000001', menti
     id: String(900000000000000000n + BigInt(++seq)), content, guild: guilds[guildId], channel: c, channelId: ch,
     author: { id: user, username: 'user' + user.slice(-2), bot: false }, member: { displayName: 'Вася' + user.slice(-2) },
     mentions: { users, repliedUser: replyTo ? { id: replyTo } : null }, reference: replyTo ? { messageId: 'ref' } : null,
-    client: { user: { id: BOT, username: 'Dark' } }, replies: [], reactions: [],
-    reply: async (p) => { m.replies.push(p); return { id: 'r' + seq }; }, react: async (e) => { m.reactions.push(e); }
+    client: { user: { id: BOT, username: 'Dark' } }, replies: [], reactions: [], edits: [],
+    reply: async (p) => { m.replies.push(p); return { id: 'r' + seq, content: p.content, edit: async (e) => { m.edits.push(e); } }; },
+    react: async (e) => { m.reactions.push(e); }
   };
   // no c.messages.cache.set: the bot keeps no message cache (bot/index.js, MessageManager: 0) — the module must answer
   // without one (4.27.2 checked the cache and so never answered on a real server)
@@ -65,6 +66,7 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     await s.save();
     return s;
   };
+  chat._setRandom(() => 0.5); // no «some» joins, no emoji unless a test asks for them
   const reset = () => { chat._reset(); calls.length = 0; reply = plain; state = 'ready'; delay = 0; };
 
   await test('the switch: off for a new server and for a missing row; the settings have their defaults', async () => {
@@ -74,7 +76,7 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     assert.strictEqual(features.isEnabled(null, 'chatAi'), false);
     assert.strictEqual(features.isEnabled(null, 'leveling'), true, 'the others keep their default');
     const cfg = mc.read(s, 'chatai');
-    assert.deepStrictEqual(cfg, { channels: [], mentions: 'off', swear: false, looks: false, adult: false, cooldown: 15, perHour: 60, length: 'short', extra: '' });
+    assert.deepStrictEqual(cfg, { channels: [], mentions: 'off', swear: false, looks: false, adult: false, cooldown: 15, perHour: 60, length: 'short', extra: '', chance: 6, reactions: false, wiki: true });
   });
 
   await test('decide: its channel answers all or only a call, a mention elsewhere by «mentions», commands of other bots are skipped', async () => {
@@ -128,8 +130,9 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     assert.strictEqual(m1.replies[0].content, 'Привет! Чем помочь?');
     assert.deepStrictEqual(m1.replies[0].allowedMentions, { parse: [], repliedUser: false });
     assert.strictEqual(calls[0].text, 'Вася01: привет, как дела?');
-    const ex = require('../bot/modules/chatPrompts').examples('normal');
+    const ex = require('../bot/modules/chatPrompts').pickExamples('normal', 'привет, как дела?', () => 0.5);
     assert.deepStrictEqual(calls[0].history.slice(0, ex.length), ex, 'the example talk goes first');
+    assert.strictEqual(ex[0].text, 'Паша: всем привет', 'the example nearest to how the talk began comes first');
     assert.deepStrictEqual(calls[0].history.slice(ex.length), [], 'the message itself is not in its own history');
     assert.strictEqual(calls[0].maxTokens, chat.TOKENS.short);
     assert(/Dark/.test(calls[0].system) && /«Тест»/.test(calls[0].system));
@@ -408,6 +411,112 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     assert.strictEqual(g.replies.length, 0, 'the failure is said once in 10 minutes');
   });
 
+  await test('shown while written: the first whole sentence goes out, the rest by an edit; a bad part or a list is not shown', async () => {
+    reset();
+    const s = await settingsOf(G, { channels: [{ channelId: CH, persona: 'ham', mode: 'all' }], cooldown: 3 });
+    fake.generate = async (job) => {
+      calls.push(job);
+      job.onPartial?.('Будильник подал на тебя в суд.');
+      await sleep(20);
+      return { text: 'Будильник подал на тебя в суд. Поставь три и не ври себе.', ms: 900 };
+    };
+    const m = msg('опять проспал', { user: '300000000000000601' });
+    await chat.onMessage(m, s); await drained(chat); await sleep(20);
+    assert.strictEqual(calls[0].sentences, 2, 'the model stops after the sentences the bot sends');
+    assert.strictEqual(m.replies.length, 1);
+    assert.strictEqual(m.replies[0].content, 'Будильник подал на тебя в суд.', 'the first sentence at once');
+    assert.strictEqual(m.edits.at(-1).content, 'Будильник подал на тебя в суд. Поставь три и не ври себе.', 'the whole answer by an edit');
+    assert.deepStrictEqual(chat._history(CH).at(-1), { role: 'assistant', text: 'Будильник подал на тебя в суд. Поставь три и не ври себе.' });
+    // a polite first sentence is not shown; the second try's answer goes out as one message
+    reset();
+    let n = 0;
+    fake.generate = async (job) => {
+      calls.push(job); n++;
+      if (n === 1) { job.onPartial?.('Вот что есть:\n\n1.'); job.onPartial?.('Извините, я могу помочь вам.'); return { text: 'Извините, я могу помочь вам. Что вас интересует?', ms: 500 }; }
+      return { text: 'Сам разберёшься, не маленький.', ms: 500 };
+    };
+    const b = msg('помоги', { user: '300000000000000602' });
+    await chat.onMessage(b, s); await drained(chat); await sleep(20);
+    assert.deepStrictEqual(b.replies.map((r) => r.content), ['Сам разберёшься, не маленький.']);
+    assert.strictEqual(b.edits.length, 0);
+    fake.generate = async function (job) { calls.push(job); if (delay) await sleep(delay); const t = reply(job, calls.length); if (t instanceof Error) throw t; return { text: t, ms: 1200 }; };
+  });
+
+  await test('«some»: a call always, now and then a message on its own; emoji now and then instead of an answer', async () => {
+    reset();
+    const cfg = { ...mc.defaults('chatai'), channels: [{ channelId: CH3, persona: 'ham', mode: 'some' }], chance: 5 };
+    const long = msg('кто сегодня играет вечером?', { ch: CH3 });
+    assert.strictEqual(chat.decide(long, cfg, BOT, null, () => 0.1)?.why, 'channel', '1 in 5: 0.1 joins');
+    assert.strictEqual(chat.decide(long, cfg, BOT, null, () => 0.5), null, 'else silent');
+    assert.strictEqual(chat.decide(msg('ок', { ch: CH3 }), cfg, BOT, null, () => 0), null, 'not to a word or two');
+    assert.strictEqual(chat.decide(msg('эй', { ch: CH3, mention: true }), cfg, BOT, null, () => 0.9)?.why, 'mention', 'a call is answered');
+    // emoji: on, an «all» channel, the dice say so — an emoji and no answer; a call never gets one
+    const s = await settingsOf(G, { channels: [{ channelId: CH, persona: 'ham', mode: 'all' }], cooldown: 3, reactions: true });
+    chat._setRandom(() => 0.1);
+    const a = msg('ахахах ну ты дал', { user: '300000000000000611' });
+    await chat.onMessage(a, s); await drained(chat);
+    assert.strictEqual(a.replies.length, 0, JSON.stringify([a.replies, a.reactions])); assert.strictEqual(calls.length, 0, "no model for an emoji");
+    assert(['💀', '😂', '🤡'].includes(a.reactions[0]), a.reactions[0]);
+    const b = msg('и снова я', { user: '300000000000000612' });
+    await chat.onMessage(b, s); await drained(chat);
+    assert.strictEqual(b.reactions.length, 0, 'one emoji per channel in 30 seconds'); assert.strictEqual(b.replies.length, 1);
+    chat._reset();
+    const c = msg('эй ты', { user: '300000000000000613', mention: true });
+    await chat.onMessage(c, s); await drained(chat);
+    assert.strictEqual(c.reactions.length, 0); assert.strictEqual(c.replies.length, 1, 'a call gets words');
+    chat._setRandom(() => 0.5);
+    assert(['🔥', '🎉', '👏'].includes(chat.reactionFor('купил новый ноут', 'normal', () => 0)));
+    // off (the default): never an emoji
+    const off = await settingsOf(G, { channels: [{ channelId: CH, persona: 'ham', mode: 'all' }], cooldown: 3 });
+    chat._reset(); chat._setRandom(() => 0);
+    const d = msg('ахахах', { user: '300000000000000614' });
+    await chat.onMessage(d, off); await drained(chat);
+    assert.strictEqual(d.reactions.length, 0); chat._setRandom(() => 0.5);
+  });
+
+  await test('the server\'s /wiki: a question it answers gets the article after the message; not a question — none', async () => {
+    reset();
+    const wiki = require('../bot/modules/wiki');
+    await wiki.save(G, { slug: 'roles', title: 'Как получить роли', body: 'Роли выдаются за уровни: на 5 уровне — «Активный», на 10 — «Ветеран».', tags: 'роль уровень' }, OWNER);
+    const s = await settingsOf(G, { channels: [{ channelId: CH, persona: 'normal', mode: 'all' }], cooldown: 3 });
+    const a = msg('а как получить роль ветерана?', { user: '300000000000000621' });
+    await chat.onMessage(a, s); await drained(chat);
+    assert(/^\(Справка из вики этого сервера, статья «Как получить роли»: Роли выдаются за уровни.+\)\n\nВася21: а как получить роль ветерана\?$/.test(calls[0].text), calls[0].text);
+    assert(/Ответь на вопрос по справке выше/.test(calls[0].remind), calls[0].remind);
+    assert.strictEqual(a.replies[0].content, 'Привет! Чем помочь?\n-# 📖 Подробнее: /wiki roles', 'the command under the answer');
+    assert.strictEqual(chat._history(CH).at(-1).text, 'Привет! Чем помочь?', 'remembered without it');
+    assert.strictEqual(calls[0].maxTokens, chat.TOKENS.normal, 'room for the answer');
+    const b = msg('роли у вас красивые', { user: '300000000000000622' });
+    await chat.onMessage(b, s); await drained(chat);
+    assert(!/Справка из вики/.test(calls[1].text), 'not a question'); assert(!/wiki/.test(b.replies[0].content));
+    assert.strictEqual(await wiki.findFor(G, 'как дела у тебя?'), null, 'no article shares its words');
+    const off = await settingsOf(G, { channels: [{ channelId: CH, persona: 'normal', mode: 'all' }], cooldown: 3, wiki: false });
+    const c = msg('как получить роль?', { user: '300000000000000623' });
+    await chat.onMessage(c, off); await drained(chat);
+    assert(!/Справка из вики/.test(calls[2].text), 'switched off');
+  });
+
+  await test('warm-up: the model reads a «mention» channel\'s talk before the call; at the start it is loaded; the examples stay for the talk', async () => {
+    reset();
+    const warms = [];
+    fake.warm = async (job) => { warms.push(job); return { text: '' }; };
+    const s = await settingsOf(G, { channels: [{ channelId: CH, persona: 'ham', mode: 'mention' }], cooldown: 3 });
+    await chat.onMessage(msg('кто играет вечером', { user: '300000000000000631' }), s); await drained(chat);
+    assert.strictEqual(calls.length, 0); assert.strictEqual(warms.length, 1);
+    assert(/нейрохам/.test(warms[0].system)); assert.strictEqual(warms[0].history.at(-1).text, 'Вася31: кто играет вечером');
+    await chat.onMessage(msg('я', { user: '300000000000000632' }), s);
+    assert.strictEqual(warms.length, 1, 'once a minute per channel');
+    // the call: the same instructions and examples as the warm-up read
+    const c = msg('ну что скажешь', { user: '300000000000000633', mention: true });
+    await chat.onMessage(c, s); await drained(chat);
+    assert.strictEqual(calls[0].system, warms[0].system);
+    assert.deepStrictEqual(calls[0].history.slice(0, 10), warms[0].history.slice(0, 10), 'the same examples: what was read is used');
+    // at the start: some server has the module on — the model alone is loaded, once
+    assert.strictEqual(await chat.warmAtStart(), true); assert.deepStrictEqual(warms.at(-1), {});
+    assert.strictEqual(await chat.warmAtStart(), false, 'once');
+    delete fake.warm;
+  });
+
   await test('the memory: CONTEXT_MAX messages, 15 minutes, 400 characters, forget', async () => {
     reset();
     const now = Date.now();
@@ -488,6 +597,11 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     cfg = mc.read(await getOrCreateSettings(G), 'chatai');
     assert.deepStrictEqual([cfg.looks, cfg.adult, 'politics' in cfg], [true, false, false], 'the topic switches are saved; politics has none');
     assert.deepStrictEqual([cfg.mentions, cfg.swear, cfg.length, cfg.cooldown, cfg.perHour, cfg.extra, cfg.channels.length], ['ham', true, 'normal', 30, 100, 'любит котов', 2]);
+    res = await post('/chat-ai/settings', { _fields: 'chance,reactions,wiki', chance: '10', reactions: 'on' });
+    cfg = mc.read(await getOrCreateSettings(G), 'chatai');
+    assert.deepStrictEqual([cfg.chance, cfg.reactions, cfg.wiki], [10, true, false], 'the new switches are saved');
+    res = await post('/chat-ai/settings', { _fields: 'channels', channels_0_channelId: CH, channels_0_persona: 'ham', channels_0_mode: 'some' });
+    assert.strictEqual(mc.read(await getOrCreateSettings(G), 'chatai').channels[0].mode, 'some');
     res = await post('/chat-ai/settings', { _fields: 'cooldown', cooldown: '1' });
     assert(/invalid=1&err=cooldown/.test(res.headers.get('location')));
     assert.strictEqual(mc.read(await getOrCreateSettings(G), 'chatai').cooldown, 30);

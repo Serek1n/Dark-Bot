@@ -15,6 +15,12 @@
 // answers per hour per server. Every answer passes bot/utils/chatGuard.js; one that fails is asked again once, then a
 // safe line of the bot's own goes out instead. The last messages of its channels are kept in memory only (CONTEXT_MAX
 // for CONTEXT_MIN minutes) — never written to disk, never used to train anything.
+//
+// The answer is shown while it is written (the first whole sentence at once, the rest by editing the message) and the
+// model stops after the sentences the bot sends. A question the server's /wiki answers gets the article (wiki.findFor).
+// «some» channels: a call, and now and then a message on its own; «reactions»: now and then an emoji instead of an
+// answer. The model is loaded at the bot's start and reads a channel's talk before the call (warm-up);
+// CHAT_AI_IDLE_MIN: minutes without a question before it leaves memory (15; 0 — never).
 const os = require('os');
 const path = require('path');
 const mc = require('../utils/moduleConfig');
@@ -44,9 +50,17 @@ const CONTEXT_MIN = 15; // older ones are forgotten
 const CONTEXT_CHANNELS = 500; // channels kept in memory at most
 const TEXT_MAX = 400; // characters of one message the model reads
 const IDLE_MS = 15 * 60_000;
+// minutes without a question before the model leaves memory: CHAT_AI_IDLE_MIN (0 — it stays while the bot runs)
+const idleMs = () => {
+  const raw = String(process.env.CHAT_AI_IDLE_MIN ?? '').trim();
+  const n = Number(raw);
+  return raw !== '' && Number.isInteger(n) && n >= 0 && n <= 1440 ? n * 60_000 : IDLE_MS;
+};
 const JOB_MS = 90_000; // an answer, once the model is in memory
 const LOAD_MS = 240_000; // loading the model from disk (the smart one: ~1.5 min from a cold disk, measured)
 const TOKENS = { short: 90, normal: 180 };
+const EDIT_GAP_MS = 1200; // a message shown in parts is edited at most this often
+let rnd = Math.random; // the dice of «some», the emoji and the examples (fixed in tests)
 const PERSONAS = ['normal', 'ham'];
 
 // ---- the model and its process ----
@@ -76,11 +90,11 @@ function engineInstalled() {
   try { require.resolve('node-llama-cpp'); return true; } catch { return false; }
 }
 
-let proc = null; let seq = 0; let idleTimer = null;
+let proc = null; let seq = 0; let idleTimer = null; let procLoaded = false; // procLoaded: the model is in its memory
 const pending = new Map();
 function stopProcess() {
   if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
-  const p = proc; proc = null;
+  const p = proc; proc = null; procLoaded = false;
   if (p) { try { p.disconnect(); } catch { /* gone */ } setTimeout(() => { try { p.kill(); } catch { /* gone */ } }, 5000).unref?.(); }
 }
 function getProcess() {
@@ -91,15 +105,22 @@ function getProcess() {
   p.stderr?.on('data', (c) => { errTail = (errTail + c).slice(-400); });
   // a send to a process that has just died ends here, not as an unhandled error that would stop the whole bot
   p.on('error', (err) => logger.warn(`Chat AI process: ${err.message}`));
-  p.on('message', ({ id, text, ms, cut, error, loaded }) => {
+  p.on('message', ({ id, text, ms, cut, error, loaded, partial }) => {
+    if (loaded && proc === p) {
+      // loaded: the answer's own time starts — for every job waiting for it (a warm-up may have started the load)
+      procLoaded = true;
+      for (const w of pending.values()) { clearTimeout(w.timer); w.timer = w.arm(JOB_MS); }
+      return;
+    }
     const j = pending.get(id);
     if (!j) return;
-    if (loaded) { clearTimeout(j.timer); j.timer = j.arm(JOB_MS); return; } // loaded: the answer's own time starts
+    if (partial != null) { try { j.onPartial?.(String(partial)); } catch { /* the bot's own handler */ } return; }
     pending.delete(id); clearTimeout(j.timer);
+    if (proc === p) procLoaded = true;
     if (error) j.reject(new Error(error)); else j.resolve({ text, ms, cut: Boolean(cut) });
   });
   p.on('exit', (code, signal) => {
-    if (proc === p) proc = null;
+    if (proc === p) { proc = null; procLoaded = false; }
     // SIGKILL here is usually the system out of memory: the model needs more than the server has free
     if (code || (signal && signal !== 'SIGTERM')) logger.warn(`Chat AI process exited (${code ? 'code ' + code : signal})${errTail ? ': ' + errTail.trim().split('\n').pop() : ''}`);
     for (const j of pending.values()) { clearTimeout(j.timer); j.reject(new Error('the model process stopped')); }
@@ -123,8 +144,11 @@ const engine = {
     const s = f.status();
     return !s.downloading && s.lastError ? 'failed' : 'downloading';
   },
-  /** { system, history, text, maxTokens, temperature } → { text, ms, cut } */
-  async generate(job) {
+  /**
+   * { system, history, text, remind, maxTokens, temperature, sentences, onPartial(textSoFar) } → { text, ms, cut }.
+   * onPartial: called each time a sentence is complete, while the answer is written.
+   */
+  async generate({ onPartial, ...job }) {
     const model = pickModel();
     if (!model) throw new Error('the chat AI is off on this bot');
     const modelPath = await fileOf(model).ensure();
@@ -135,16 +159,19 @@ const engine = {
         t.unref?.(); return t;
       };
       // a process that has to load the model first gets the load time on top (its «loaded» message starts the answer's own)
-      const timer = arm(proc ? JOB_MS : LOAD_MS + JOB_MS);
-      pending.set(id, { resolve, reject, timer, arm });
+      const timer = arm(proc && procLoaded ? JOB_MS : LOAD_MS + JOB_MS);
+      pending.set(id, { resolve, reject, timer, arm, onPartial });
       try {
         getProcess().send({ id, modelPath, threads: threads(), ...job });
       } catch (err) { clearTimeout(timer); pending.delete(id); reject(err); return; }
       if (idleTimer) clearTimeout(idleTimer);
-      idleTimer = setTimeout(stopProcess, IDLE_MS); idleTimer.unref?.();
+      const idle = idleMs();
+      if (idle) { idleTimer = setTimeout(stopProcess, idle); idleTimer.unref?.(); }
     });
   }
 };
+/** Loads the model and reads { system, history } without an answer ({} — the model only). */
+engine.warm = (job) => engine.generate({ ...job, warm: true });
 let activeEngine = engine;
 
 /** For the panel: { on, engine, model, file: { ready, downloading, lastError }, threads, queue, running }. */
@@ -164,7 +191,7 @@ function prepare() {
 }
 
 // ---- what the characters are told: bot/modules/chatPrompts.js ----
-const { systemPrompt, timeAnswer, examples, CALLED, RETRY, RETRY_REPEAT, RETRY_BLAND, nudgeOf, openersOf } = require('./chatPrompts');
+const { systemPrompt, timeAnswer, pickExamples, wikiNote, CALLED, RETRY, RETRY_REPEAT, RETRY_BLAND, nudgeOf, openersOf } = require('./chatPrompts');
 
 // when an answer failed the check twice: a line of the bot's own
 const FALLBACK = {
@@ -236,7 +263,7 @@ const COMMAND_LIKE = /^[!?.$%&;:+\-=/\\]\p{L}/u; // «!правила», «.play
  * Should the bot answer this message, and in which character? → { persona, why: 'channel'|'mention', channelCfg } or null.
  * botId: the bot's user id; refAuthorId: the author of the message this one replies to (if known).
  */
-function decide(message, cfg, botId, refAuthorId = null) {
+function decide(message, cfg, botId, refAuthorId = null, roll = () => rnd()) {
   const channelId = message.channel?.id || message.channelId;
   const parentId = message.channel?.parentId || null;
   const ch = (cfg.channels || []).find((c) => c.channelId === channelId || (parentId && c.channelId === parentId)) || null;
@@ -245,6 +272,8 @@ function decide(message, cfg, botId, refAuthorId = null) {
   if (!text && !called) return null;
   if (COMMAND_LIKE.test(text)) return null;
   if (ch && ch.mode === 'all') return { persona: ch.persona, why: 'channel', channelCfg: ch };
+  // «some»: a message of a few words or more, about 1 in `chance` — the bot joins the talk now and then on its own
+  if (ch && ch.mode === 'some' && !called) return text.length >= 10 && roll() < 1 / (cfg.chance || 6) ? { persona: ch.persona, why: 'channel', channelCfg: ch } : null;
   if (!called) return null;
   if (ch) return { persona: ch.persona, why: 'mention', channelCfg: ch };
   if (!PERSONAS.includes(cfg.mentions)) return null; // 'off'
@@ -352,7 +381,11 @@ async function onMessage(message, settings) {
   const own = (cfg.channels || []).some((c) => c.channelId === channelId || c.channelId === message.channel.parentId);
   const text = stripCall(message.content || '', botId, message);
   if (own && text) remember(channelId, 'user', `${nameOf(message)}: ${text}`);
-  if (!d) return;
+  const chCfg = own ? (cfg.channels || []).find((c) => c.channelId === channelId || c.channelId === message.channel.parentId) : null;
+  // now and then an emoji instead of an answer (no model, no wait), never to a call
+  const called = Boolean(message.mentions?.users?.has?.(botId)) || (ref?.author?.id || message.mentions?.repliedUser?.id) === botId;
+  if (cfg.reactions && chCfg && chCfg.mode !== 'mention' && text && !called && reactTo(message, text, chCfg, cfg, Boolean(d))) return;
+  if (!d) { if (chCfg && text) warmFor(message, cfg, chCfg); return; }
 
   const state = activeEngine.ready();
   if (state === 'off') return; // the bot's owner turned it off on purpose
@@ -382,23 +415,101 @@ async function onMessage(message, settings) {
   if (!ok) { st.busy++; if (d.why === 'mention') message.react('⏳').catch(() => {}); }
 }
 
+// ---- emoji instead of an answer ----
+const REACT_SHARE = 0.25; // of the messages it would answer on its own, a quarter get an emoji instead
+const REACT_GAP_MS = 30_000; // one emoji per channel in 30 seconds at most
+const lastReact = new Map(); // channelId -> when
+const MOODS = [
+  { rx: /(?:ха){2,}|(?:ах){2,}|лол|ору|ржу|угар|😂|🤣|xd\b/iu, ham: ['💀', '😂', '🤡'], normal: ['😂', '😄'] },
+  { rx: /проиграл|слил|устал|грустн|плохо|бесит|заболел|не получ|сломал/iu, ham: ['💀', '🫡', '🤡'], normal: ['🫂', '💪', '😢'] },
+  { rx: /купил|сдал|выиграл|победил|получил|наконец|сделал|апнул/iu, ham: ['🗿', '👏', '🤨'], normal: ['🔥', '🎉', '👏'] },
+  { rx: /\?\s*$/u, ham: ['🤨', '🗿'], normal: ['🤔'] }
+];
+const PLAIN = { ham: ['🗿', '💀', '👀'], normal: ['👀', '👍', '😄'] };
+/** An emoji for a message by its mood, in the character's manner. */
+function reactionFor(text, persona, roll = rnd) {
+  const key = persona === 'ham' ? 'ham' : 'normal';
+  const list = MOODS.find((m) => m.rx.test(String(text || '')))?.[key] || PLAIN[key];
+  return list[Math.floor(roll() * list.length) % list.length];
+}
+/** Puts an emoji on the message instead of answering, now and then; true when it did. */
+function reactTo(message, text, chCfg, cfg, wouldAnswer, now = Date.now()) {
+  const id = message.channel.id;
+  if (now - (lastReact.get(id) || 0) < REACT_GAP_MS) return false;
+  const share = wouldAnswer ? REACT_SHARE : chCfg.mode === 'some' ? 1 / (cfg.chance || 6) : 0;
+  if (!(rnd() < share)) return false;
+  lastReact.set(id, now);
+  if (lastReact.size > CONTEXT_CHANNELS) lastReact.delete(lastReact.keys().next().value);
+  message.react(reactionFor(text, chCfg.persona)).catch(() => {});
+  return true;
+}
+
+// ---- what the model is told for a channel ----
+const talkExamples = new Map(); // channelId -> { persona, list }: the examples of the current talk
+/** The examples of a channel's talk: a new set when the talk starts (by its first words), else the same set. */
+function examplesOf(channelId, persona, history, text) {
+  const cur = talkExamples.get(channelId);
+  if (cur && cur.persona === persona && history.length) return cur.list;
+  const first = history.find((h) => h.role === 'user')?.text || text;
+  const list = pickExamples(persona, String(first).replace(/^[^:]{1,40}:\s*/, ''), rnd);
+  talkExamples.delete(channelId); talkExamples.set(channelId, { persona, list });
+  if (talkExamples.size > CONTEXT_CHANNELS) talkExamples.delete(talkExamples.keys().next().value);
+  return list;
+}
+/** The instructions for a message's channel and character: { system, long, swear, looks, adult, lang }. */
+function promptOf(message, cfg, persona) {
+  const channel = message.channel;
+  const guildId = message.guild.id;
+  const lang = require('../../i18n').langOf?.(guildId, channel.id, channel.parentId) || 'ru';
+  const botName = String(message.guild.members?.me?.displayName || message.client.user.username || 'Dark').slice(0, 32);
+  const swear = persona === 'ham' && cfg.swear;
+  const looks = persona === 'ham' && Boolean(cfg.looks);
+  // 18+ talk: only when allowed and only in a channel marked 18+ in Discord (a thread: its parent channel)
+  const adult = Boolean(cfg.adult) && Boolean(channel.nsfw || channel.parent?.nsfw);
+  // «Подробнее»: more tokens and more sentences, told in the instructions too (a cap that contradicts them makes a
+  // small model lose its character). Not for «хам» on the light model: measured, in 2–3 sentences it turns polite
+  // («Да, это здорово! Надеюсь…») and 4 answers of 10 failed the check — short, it keeps the character
+  const long = cfg.length === 'normal' && (persona !== 'ham' || pickModel()?.key === 'smart');
+  const system = systemPrompt({ persona, swear, looks, adult, long, botName, guildName: String(message.guild.name).slice(0, 60), extra: cfg.extra, lang });
+  return { system, long, swear, looks, adult, lang };
+}
+
+// ---- warm-up: the model is loaded and has read a channel's talk before anyone calls the bot ----
+const WARM_GAP_MS = 60_000; // per channel
+const lastWarm = new Map(); // channelId -> when
+let warmedAtStart = false;
+/** A message in a channel where the bot answers only a call: the model reads the talk now, so the call is answered sooner. */
+function warmFor(message, cfg, chCfg, now = Date.now()) {
+  if (!activeEngine.warm || busy || queue.length || activeEngine.ready() !== 'ready') return;
+  const id = message.channel.id;
+  if (now - (lastWarm.get(id) || 0) < WARM_GAP_MS) return;
+  lastWarm.set(id, now);
+  if (lastWarm.size > CONTEXT_CHANNELS) lastWarm.delete(lastWarm.keys().next().value);
+  const history = historyOf(id);
+  const { system } = promptOf(message, cfg, chCfg.persona);
+  activeEngine.warm({ system, history: [...examplesOf(id, chCfg.persona, history, ''), ...history] }).catch(() => {});
+}
+/**
+ * At the bot's start: when some server has the module on, the model is loaded now (a minute and more for the smart
+ * one) — not with the first question. bot/events/ready.js.
+ */
+async function warmAtStart() {
+  if (warmedAtStart || !activeEngine.warm || activeEngine.ready() !== 'ready') return false;
+  const db = require('../../db');
+  const on = await db.GuildSettings.count({ where: { chatAiEnabled: true } }).catch(() => 0);
+  if (!on) return false;
+  warmedAtStart = true;
+  activeEngine.warm({}).catch((err) => logger.warn(`Chat AI warm-up: ${err.message}`));
+  return true;
+}
+
 async function answer(message, settings, cfg, d, text) {
   const channel = message.channel;
   // removed meanwhile (automod, the author): no answer to a message that is gone
   if (isDeleted(message.id)) return;
   const guildId = message.guild.id;
   const st = statOf(guildId);
-  const lang = require('../../i18n').langOf?.(guildId, channel.id, channel.parentId) || 'ru';
-  const botName = String(message.guild.members?.me?.displayName || message.client.user.username || 'Dark').slice(0, 32);
-  const swear = d.persona === 'ham' && cfg.swear;
-  const looks = d.persona === 'ham' && Boolean(cfg.looks);
-  // 18+ talk: only when allowed and only in a channel marked 18+ in Discord (a thread: its parent channel)
-  const adult = Boolean(cfg.adult) && Boolean(channel.nsfw || channel.parent?.nsfw);
-  // «Подробнее»: more tokens and more sentences, told in the instructions too (a cap that contradicts them makes a
-  // small model lose its character). Not for «хам» on the light model: measured, in 2–3 sentences it turns polite
-  // («Да, это здорово! Надеюсь…») and 4 answers of 10 failed the check — short, it keeps the character
-  const long = cfg.length === 'normal' && (d.persona !== 'ham' || pickModel()?.key === 'smart');
-  const system = systemPrompt({ persona: d.persona, swear, looks, adult, long, botName, guildName: String(message.guild.name).slice(0, 60), extra: cfg.extra, lang });
+  const { system, long, swear, looks, adult, lang } = promptOf(message, cfg, d.persona);
   // the talk before this message (in a chat channel), or the message it replies to
   let history = historyOf(channel.id);
   const asked = `${nameOf(message)}: ${text || CALLED}`;
@@ -408,9 +519,45 @@ async function answer(message, settings, cfg, d, text) {
     const ref = channel.messages?.cache?.get(message.reference.messageId) || await message.fetchReference?.().catch(() => null);
     if (ref?.content) history = [{ role: ref.author?.id === message.client.user.id ? 'assistant' : 'user', text: stripCall(ref.content, message.client.user.id).slice(0, TEXT_MAX) }];
   }
+  const shown = examplesOf(channel.id, d.persona, history, asked);
+  // a question the server's /wiki answers: the article goes after the message (the model answers by it, in character)
+  let article = null;
+  if (cfg.wiki && text && require('../utils/features').isEnabled(settings, 'onboarding')) {
+    article = await require('./wiki').findFor(guildId, text).catch(() => null);
+  }
+  const note = wikiNote(article, d.persona);
+  const cap = d.persona === 'ham' ? (long || article ? 3 : 2) : (long || article ? 5 : 3);
 
   const typing = setInterval(() => channel.sendTyping?.().catch(() => {}), 8000);
   channel.sendTyping?.().catch(() => {});
+  // the answer shown while it is written: the first whole sentence that passes the check goes out at once, the next ones
+  // are added by editing the message (at most once in EDIT_GAP_MS); the final text replaces it at the end
+  let sent = null; let sending = null; let showing = ''; let lastEdit = 0; let editTimer = null; let wanted = '';
+  const send = (content) => message.reply({ content, allowedMentions: { parse: [], repliedUser: false } }).catch(() => null);
+  const flush = () => {
+    editTimer = null;
+    if (!wanted || wanted === showing || isDeleted(message.id)) return;
+    if (!sent) {
+      if (sending) return;
+      const t = wanted; showing = t; clearInterval(typing);
+      sending = send(t).then((m) => { sent = m; sending = null; if (m && wanted !== showing) flush(); return m; });
+      return;
+    }
+    const wait = EDIT_GAP_MS - (Date.now() - lastEdit);
+    if (wait > 0) { editTimer = setTimeout(flush, wait); return; }
+    const t = wanted; showing = t; lastEdit = Date.now();
+    sent.edit?.({ content: t, allowedMentions: { parse: [], repliedUser: false } }).catch(() => {});
+  };
+  const onPartial = (sofar) => {
+    // a list or a heading being written («Игры для вечеринки:\n\n1.» on the light model) is not shown: the whole check
+    // turns it down at the end, and a message that changes into another one looks broken
+    if (/\n|\*\*|:\s*$|^\s*\d+[.)]/mu.test(sofar)) return;
+    const whole = guard.firstSentences(sofar, cap);
+    const c = guard.check(whole, { persona: d.persona, swear, looks, adult, cut: false });
+    if (!c.ok || dropCopied(c.text, history) !== c.text || repeats(c.text, history) || c.text.length <= wanted.length) return;
+    wanted = c.text;
+    if (!editTimer) flush();
+  };
   // politics: a line of the bot's own; the date or time: the bot answers itself (the model gets the day wrong)
   let out = guard.isPolitics(text) ? pickOne(OFFTOPIC[d.persona] || OFFTOPIC.normal) : timeAnswer(text, d.persona, lang); let ms = 0;
   // lines of the bot's own (not the model's) stay out of the talk with their question: the model copied them into later
@@ -425,10 +572,13 @@ async function answer(message, settings, cfg, d, text) {
         system,
         // a copy is asked again without the bot's own earlier answers: the model wrote one out again word for word, even
         // when told not to (measured on the smart one); the members' messages stay, so it still knows what was said
-        history: [...examples(d.persona), ...(attempt && retry === RETRY_REPEAT ? history.filter((h) => h.role !== 'assistant') : history)], text: asked,
+        history: [...shown, ...(attempt && retry === RETRY_REPEAT ? history.filter((h) => h.role !== 'assistant') : history)], text: note.before + asked,
         // not the opening of its last answers; a copy is asked again warmer (a cooler try copied once more)
-        remind: (attempt ? `\n\n(${retry.trim()})` : nudgeOf(d.persona, long)) + openersOf(history), maxTokens: long ? TOKENS.normal : TOKENS.short,
-        temperature: !attempt ? 0.55 : retry === RETRY_REPEAT ? 0.75 : 0.4
+        // with an article: the request to answer by it instead of the reminder of the character
+        remind: (attempt ? `\n\n(${retry.trim()})` : article ? note.after : nudgeOf(d.persona, long)) + openersOf(history),
+        maxTokens: long || article ? TOKENS.normal : TOKENS.short,
+        temperature: !attempt ? 0.55 : retry === RETRY_REPEAT ? 0.75 : 0.4,
+        sentences: cap, onPartial
       });
       ms += r.ms || 0;
       const c = guard.check(r.text, { persona: d.persona, swear, looks, adult, cut: r.cut });
@@ -439,10 +589,13 @@ async function answer(message, settings, cfg, d, text) {
         if (own.length >= 12 && /\p{L}/u.test(own) && !repeats(own, history)) c.text = own;
         else { st.refused++; retry = RETRY_REPEAT; continue; }
       }
-      if (c.ok) out = guard.firstSentences(c.text, d.persona === 'ham' ? (long ? 3 : 2) : (long ? 5 : 3)); else { st.refused++; retry = c.reason === 'bland' ? RETRY_BLAND : RETRY; }
+      if (c.ok) out = guard.firstSentences(c.text, cap); else { st.refused++; retry = c.reason === 'bland' ? RETRY_BLAND : RETRY; }
     }
   } catch (err) {
     logger.warn(`Chat AI: ${err.message}`);
+    if (editTimer) clearTimeout(editTimer);
+    if (sending) await sending;
+    if (sent) return; // a part of the answer is out: it stays
     // the model failed (it crashed, ran out of memory, took too long): a word once in 10 minutes, not silence
     if (Date.now() - (failNoticeAt.get(guildId) || 0) > 10 * 60_000) {
       failNoticeAt.set(guildId, Date.now());
@@ -451,9 +604,19 @@ async function answer(message, settings, cfg, d, text) {
     return;
   } finally { clearInterval(typing); }
   if (!out) { out = pickOne(FALLBACK[d.persona] || FALLBACK.normal); ownLine = true; }
-  if (isDeleted(message.id)) return;
-  const sent = await message.reply({ content: out, allowedMentions: { parse: [], repliedUser: false } }).catch(() => null);
-  if (!sent) return;
+  if (editTimer) { clearTimeout(editTimer); editTimer = null; }
+  if (sending) await sending;
+  // an answer by a /wiki article: the command under it, from the bot itself (the model forgets it)
+  const full = article && !ownLine ? `${out}\n-# 📖 Подробнее: /wiki ${article.slug}` : out;
+  wanted = full;
+  if (sent) {
+    // the message is out already: the final text replaces what was shown (removed meanwhile: left alone)
+    if (full !== showing && !isDeleted(message.id)) await sent.edit?.({ content: full, allowedMentions: { parse: [], repliedUser: false } }).catch(() => {});
+  } else {
+    if (isDeleted(message.id)) return;
+    sent = await send(full);
+    if (!sent) return;
+  }
   st.answers++; st.msTotal += ms;
   const own = (cfg.channels || []).some((c) => c.channelId === channel.id || c.channelId === channel.parentId);
   if (!own) return;
@@ -462,8 +625,9 @@ async function answer(message, settings, cfg, d, text) {
 
 module.exports = {
   onMessage, decide, stripCall, systemPrompt, status, prepare, todayOf, forget, pickModel, engineInstalled, MODELS, PERSONAS,
-  FALLBACK, OFFTOPIC, NOT_READY, QUEUE_MAX, TOKENS, stopProcess, repeats, dropCopied, noteDeleted,
+  FALLBACK, OFFTOPIC, NOT_READY, QUEUE_MAX, TOKENS, stopProcess, repeats, dropCopied, noteDeleted, warmAtStart, reactionFor,
   _remember: remember, _history: historyOf, _queue: queue, _idle: () => !busy && !queue.length,
   _setEngine: (e) => { activeEngine = e || engine; },
-  _reset: () => { memory.clear(); lastAsk.clear(); hourly.clear(); stats.clear(); queue.length = 0; busy = false; downloadNoticeAt.clear(); failNoticeAt.clear(); deleted.clear(); }
+  _setRandom: (f) => { rnd = f || Math.random; },
+  _reset: () => { memory.clear(); lastAsk.clear(); hourly.clear(); stats.clear(); queue.length = 0; busy = false; downloadNoticeAt.clear(); failNoticeAt.clear(); deleted.clear(); lastReact.clear(); talkExamples.clear(); lastWarm.clear(); warmedAtStart = false; }
 };
