@@ -202,9 +202,20 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     reply = (job, n) => (n === 2 ? 'Ну что, готов к битве за сокровища? Или нет...' : 'Проиграл? Бывает, даже у лучших.');
     m = msg('я проиграл', { user: '300000000000000002' }); await chat.onMessage(m, s); await drained(chat);
     assert.strictEqual(calls.length, 3); assert(/Не повторяй/.test(calls[2].remind));
+    assert.strictEqual(calls[2].temperature, 0.75, 'a copy is asked again warmer');
     assert.strictEqual(m.replies[0].content, 'Проиграл? Бывает, даже у лучших.');
     assert(chat.repeats('ну что готов к битве за сокровища', [{ role: 'assistant', text: 'Ну что, готов к битве за сокровища?' }]));
     assert(!chat.repeats('Ну что, готов к битве за сокровища?', [{ role: 'user', text: 'Ну что, готов к битве за сокровища?' }]), 'a member\'s words may be echoed');
+    // a sentence copied from an earlier answer is dropped, the rest goes out — the model is not asked again
+    calls.length = 0;
+    reply = () => 'Кроссовки? Ну ты и модник. Ну что, готов к битве за сокровища?';
+    m = msg('купил кроссовки', { user: '300000000000000003' }); await chat.onMessage(m, s); await drained(chat);
+    assert.strictEqual(m.replies[0].content, 'Кроссовки? Ну ты и модник.');
+    assert.strictEqual(calls.length, 1, 'no second answer for one copied sentence');
+    assert(/Не начинай ответ с «Проиграл Бывает», «Ну что»/.test(calls[0].remind), calls[0].remind);
+    assert.strictEqual(require('../bot/modules/chatPrompts').openersOf([{ role: 'user', text: 'Ну что там' }]), '', 'only its own answers');
+    assert.strictEqual(chat.dropCopied('Совсем новое. Ещё новое.', [{ role: 'assistant', text: 'Старое старое старое старое.' }]), 'Совсем новое. Ещё новое.');
+    assert.strictEqual(chat.dropCopied('Ну что готов к битве за сокровища', [{ role: 'user', text: 'ну что готов к битве за сокровища' }]), 'Ну что готов к битве за сокровища', 'only its own answers count');
   });
 
   await test('limits: the pause per member (⏳ on a call), answers per hour per server', async () => {
@@ -308,6 +319,7 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     await chat.onMessage(t, off); await drained(chat);
     assert(/по Москве\. Часы в телефоне/.test(t.replies[0].content), t.replies[0].content);
     assert.strictEqual(calls.length, 0, 'the model is not asked about the date');
+    assert(!chat._history(CH).some((h) => /по Москве|день недели|Украин/.test(h.text)), 'the bot\'s own lines and their questions stay out of the talk');
     assert(/^Today is \w+day \d+ \w+, it's \d\d:\d\d Moscow time\.$/.test(require('../bot/modules/chatPrompts').timeAnswer('what day is it?', 'normal', 'en')));
     assert.strictEqual(guard.check('Конечно, я готов ответить на твой вопрос.', { persona: 'ham' }).reason, 'bland');
     assert.strictEqual(guard.check('Кажется, ты используешь нецензурную лексику. Попробуй в более уважительной манере.', { persona: 'ham', swear: true }).reason, 'bland', 'no lectures');
@@ -320,7 +332,7 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     assert.strictEqual(b.replies[0].content, 'Лучше про котиков поговорим.');
     assert(/о политике, войнах и религии не рассуждай/i.test(calls[0].system));
     assert(calls[0].history.some((m) => /выбор/.test(m.text)), 'the example of staying out is shown');
-    assert(/Ответь как нейрохам/.test(calls[0].remind), 'the reminder after the message');
+    assert(/Ответь на это сообщение как нейрохам/.test(calls[0].remind), 'the reminder after the message');
     // «хам» as a polite assistant (an apology, «вы», a list): asked again; two sentences at most
     reset();
     reply = (job, n) => (n === 1 ? 'Извините, но я могу предоставить вам информацию.' : 'Раз. Два! Три? Четыре.');

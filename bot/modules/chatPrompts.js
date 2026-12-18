@@ -74,14 +74,30 @@ const RETRY_BLAND = ' Ты ответил как вежливый помощни
 // with «Подробнее» the reminder allows more sentences (the same character)
 const nudgeOf = (persona, long) => (long ? NUDGE_LONG : NUDGE)[persona] || '';
 const NUDGE_LONG = {
-  ham: '\n\n(Ответь как нейрохам: на «ты», 2–3 дерзкие смешные фразы, без вежливости.)',
+  ham: '\n\n(Ответь на это сообщение как нейрохам, не про старое: на «ты», 2–3 дерзкие смешные фразы, без вежливости.)',
   normal: '\n\n(Ответь как участник чата: на «ты», по делу, 2–5 предложений.)'
 };
 const NUDGE = {
-  ham: '\n\n(Ответь как нейрохам: на «ты», 1–2 дерзкие смешные фразы.)',
+  ham: '\n\n(Ответь на это сообщение как нейрохам, не про старое: на «ты», 1–2 дерзкие смешные фразы.)',
   normal: '\n\n(Ответь как участник чата: на «ты», коротко и по делу.)'
 };
 // added when the first answer repeated one of the bot's own answers in this talk
+/**
+ * A reminder not to start like the bot's last answers: a model takes up one opening and keeps it («Ты опять…? Ну,
+ * может…» in 6 answers running, measured on the smart one). The first two words of the last 3 answers; '' when none.
+ */
+function openersOf(history) {
+  const seen = [];
+  for (const h of history.slice().reverse()) {
+    if (h.role !== 'assistant') continue;
+    const w = String(h.text).match(/[\p{L}\p{N}-]+/gu);
+    if (!w || w.length < 2) continue;
+    const o = `${w[0]} ${w[1]}`;
+    if (!seen.some((x) => x.toLowerCase() === o.toLowerCase())) seen.push(o);
+    if (seen.length === 3) break;
+  }
+  return seen.length ? `\n(Не начинай ответ с ${seen.map((o) => `«${o}»`).join(', ')}.)` : '';
+}
 const RETRY_REPEAT = ' Не повторяй свои прошлые ответы: ответь именно на последнее сообщение, новыми словами.';
 
-module.exports = { systemPrompt, timeAnswer, examples, nudgeOf, CALLED, RETRY, RETRY_REPEAT, RETRY_BLAND, NUDGE };
+module.exports = { systemPrompt, timeAnswer, examples, nudgeOf, openersOf, CALLED, RETRY, RETRY_REPEAT, RETRY_BLAND, NUDGE };

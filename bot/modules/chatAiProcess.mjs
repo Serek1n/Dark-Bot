@@ -2,7 +2,8 @@
 // on the CPU only. A separate process, not a thread: the model takes 1.5–5 GB outside the JS heap, a crash in native code
 // must not take the bot down, and when nobody talks for a while the whole process goes and its memory with it.
 // In (process.send): { id, modelPath, threads, system, history: [{ role: 'user'|'assistant', text }], text, remind (a
-//   reminder of the character after the message), maxTokens, temperature }. Out: { id, text, ms, cut } (cut: stopped by maxTokens, mid-sentence) or { id, error }.
+//   reminder of the character after the message), maxTokens, temperature }. Out: { id, loaded } once the model is loaded for a job, then { id, text, ms, cut } (cut: stopped by maxTokens,
+// mid-sentence) or { id, error }.
 import { getLlama, LlamaChatSession } from 'node-llama-cpp';
 
 let llama = null; let model = null; let modelPath = null; let context = null; let sequence = null;
@@ -26,7 +27,11 @@ process.on('message', async (job) => {
   const { id } = job || {};
   try {
     const t0 = Date.now();
+    const fresh = !model || modelPath !== job.modelPath;
     await load(job.modelPath, job.threads);
+    // the model was loaded for this answer (a minute and more for the smart one from a cold disk): the bot starts the
+    // answer's own time limit now
+    if (fresh) process.send({ id, loaded: true });
     const session = new LlamaChatSession({ contextSequence: sequence, systemPrompt: job.system, autoDisposeSequence: false });
     try {
       if (job.history?.length) {

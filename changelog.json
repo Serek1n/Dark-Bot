@@ -1,5 +1,25 @@
 [
  {
+  "bot": "4.28.3",
+  "panel": "4.28.3",
+  "codename": "Rift",
+  "date": "2026-12-18",
+  "botChanges": [
+   "ИИ-собеседник на умной нейросети реже повторяет свои прошлые фразы и отвечает по теме.",
+   "Ответ про дату больше не попадает в следующие ответы собеседника.",
+   "Первый ответ после долгой паузы не срывается, пока нейросеть загружается."
+  ],
+  "panelChanges": [],
+  "en": {
+   "botChanges": [
+    "The AI companion on the smart model repeats its past phrases less and stays on topic.",
+    "The answer about the date no longer leaks into the companion's next answers.",
+    "The first answer after a long pause no longer fails while the model loads."
+   ],
+   "panelChanges": []
+  }
+ },
+ {
   "bot": "4.28.2",
   "panel": "4.28.2",
   "codename": "Rift",

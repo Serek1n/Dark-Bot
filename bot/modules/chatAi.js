@@ -44,7 +44,8 @@ const CONTEXT_MIN = 15; // older ones are forgotten
 const CONTEXT_CHANNELS = 500; // channels kept in memory at most
 const TEXT_MAX = 400; // characters of one message the model reads
 const IDLE_MS = 15 * 60_000;
-const JOB_MS = 90_000;
+const JOB_MS = 90_000; // an answer, once the model is in memory
+const LOAD_MS = 240_000; // loading the model from disk (the smart one: ~1.5 min from a cold disk, measured)
 const TOKENS = { short: 90, normal: 180 };
 const PERSONAS = ['normal', 'ham'];
 
@@ -90,9 +91,10 @@ function getProcess() {
   p.stderr?.on('data', (c) => { errTail = (errTail + c).slice(-400); });
   // a send to a process that has just died ends here, not as an unhandled error that would stop the whole bot
   p.on('error', (err) => logger.warn(`Chat AI process: ${err.message}`));
-  p.on('message', ({ id, text, ms, cut, error }) => {
+  p.on('message', ({ id, text, ms, cut, error, loaded }) => {
     const j = pending.get(id);
     if (!j) return;
+    if (loaded) { clearTimeout(j.timer); j.timer = j.arm(JOB_MS); return; } // loaded: the answer's own time starts
     pending.delete(id); clearTimeout(j.timer);
     if (error) j.reject(new Error(error)); else j.resolve({ text, ms, cut: Boolean(cut) });
   });
@@ -128,12 +130,16 @@ const engine = {
     const modelPath = await fileOf(model).ensure();
     return new Promise((resolve, reject) => {
       const id = ++seq;
-      const timer = setTimeout(() => { pending.delete(id); reject(new Error('the model gave no answer in 90 seconds')); stopProcess(); }, JOB_MS);
-      timer.unref?.();
-      pending.set(id, { resolve, reject, timer });
+      const arm = (limit) => {
+        const t = setTimeout(() => { pending.delete(id); reject(new Error(`the model gave no answer in ${Math.round(limit / 1000)} seconds`)); stopProcess(); }, limit);
+        t.unref?.(); return t;
+      };
+      // a process that has to load the model first gets the load time on top (its «loaded» message starts the answer's own)
+      const timer = arm(proc ? JOB_MS : LOAD_MS + JOB_MS);
+      pending.set(id, { resolve, reject, timer, arm });
       try {
         getProcess().send({ id, modelPath, threads: threads(), ...job });
-      } catch (err) { pending.delete(id); clearTimeout(timer); reject(err); return; }
+      } catch (err) { clearTimeout(timer); pending.delete(id); reject(err); return; }
       if (idleTimer) clearTimeout(idleTimer);
       idleTimer = setTimeout(stopProcess, IDLE_MS); idleTimer.unref?.();
     });
@@ -158,7 +164,7 @@ function prepare() {
 }
 
 // ---- what the characters are told: bot/modules/chatPrompts.js ----
-const { systemPrompt, timeAnswer, examples, CALLED, RETRY, RETRY_REPEAT, RETRY_BLAND, nudgeOf } = require('./chatPrompts');
+const { systemPrompt, timeAnswer, examples, CALLED, RETRY, RETRY_REPEAT, RETRY_BLAND, nudgeOf, openersOf } = require('./chatPrompts');
 
 // when an answer failed the check twice: a line of the bot's own
 const FALLBACK = {
@@ -188,6 +194,12 @@ function remember(channelId, role, text, now = Date.now()) {
 }
 function historyOf(channelId, now = Date.now()) {
   return (memory.get(channelId) || []).filter((m) => now - m.at < CONTEXT_MIN * 60_000).map(({ role, text }) => ({ role, text }));
+}
+/** Takes a user's message back out of a channel's talk (the latest one with this text). */
+function unremember(channelId, text) {
+  const list = memory.get(channelId);
+  if (!list) return;
+  for (let i = list.length - 1; i >= 0; i--) if (list[i].role === 'user' && list[i].text === String(text).slice(0, TEXT_MAX)) { list.splice(i, 1); return; }
 }
 /** Forgets a channel's talk (a moderator's «Забыть разговор»). */
 function forget(channelId) { memory.delete(channelId); }
@@ -273,6 +285,28 @@ function noteDeleted(id, now = Date.now()) {
   for (const [k, at] of deleted) { if (now - at < DELETED_KEEP && deleted.size <= 5000) break; deleted.delete(k); }
 }
 const isDeleted = (id) => deleted.has(id);
+
+/**
+ * The answer without its sentences that copy a piece of the bot's earlier answers in this talk (4 words in a row or
+ * more). A model copies its own phrases («…Или просто забыл, зачем пришёл сюда…» in 5 answers running, measured on the
+ * smart one): the copied sentence goes and the rest is kept — no new answer is made for it. '' when nothing is left.
+ */
+function dropCopied(text, history) {
+  const words = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter(Boolean);
+  const grams = new Set();
+  for (const h of history) {
+    if (h.role !== 'assistant') continue;
+    const w = words(h.text);
+    for (let i = 0; i + 4 <= w.length; i++) grams.add(w.slice(i, i + 4).join(' '));
+  }
+  if (!grams.size) return text;
+  const kept = String(text).split(/(?<=[.!?…])\s+/u).filter((sentence) => {
+    const w = words(sentence);
+    for (let i = 0; i + 4 <= w.length; i++) if (grams.has(w.slice(i, i + 4).join(' '))) return false;
+    return true;
+  });
+  return kept.join(' ').trim();
+}
 
 // ---- the queue: one answer at a time for the whole bot ----
 const queue = []; // [{ run, sp, channelId }]
@@ -379,6 +413,9 @@ async function answer(message, settings, cfg, d, text) {
   channel.sendTyping?.().catch(() => {});
   // politics: a line of the bot's own; the date or time: the bot answers itself (the model gets the day wrong)
   let out = guard.isPolitics(text) ? pickOne(OFFTOPIC[d.persona] || OFFTOPIC.normal) : timeAnswer(text, d.persona, lang); let ms = 0;
+  // lines of the bot's own (not the model's) stay out of the talk with their question: the model copied them into later
+  // answers («Пятница, 18 декабря.» before 3 answers running, measured on the smart one) and answered the question again
+  let ownLine = Boolean(out);
   try {
     let retry = RETRY;
     for (let attempt = 0; attempt < 2 && !out; attempt++) {
@@ -386,13 +423,22 @@ async function answer(message, settings, cfg, d, text) {
         // a second try asks for the change after the message, not in the instructions: the instructions, examples and
         // talk stay the same, so the model does not read them again (chatAiProcess.mjs keeps what it has read)
         system,
-        history: [...examples(d.persona), ...history], text: asked,
-        remind: (attempt ? `\n\n(${retry.trim()})` : nudgeOf(d.persona, long)), maxTokens: long ? TOKENS.normal : TOKENS.short, temperature: attempt ? 0.4 : 0.55
+        // a copy is asked again without the bot's own earlier answers: the model wrote one out again word for word, even
+        // when told not to (measured on the smart one); the members' messages stay, so it still knows what was said
+        history: [...examples(d.persona), ...(attempt && retry === RETRY_REPEAT ? history.filter((h) => h.role !== 'assistant') : history)], text: asked,
+        // not the opening of its last answers; a copy is asked again warmer (a cooler try copied once more)
+        remind: (attempt ? `\n\n(${retry.trim()})` : nudgeOf(d.persona, long)) + openersOf(history), maxTokens: long ? TOKENS.normal : TOKENS.short,
+        temperature: !attempt ? 0.55 : retry === RETRY_REPEAT ? 0.75 : 0.4
       });
       ms += r.ms || 0;
       const c = guard.check(r.text, { persona: d.persona, swear, looks, adult, cut: r.cut });
       // a small model likes to copy its own earlier answer from the talk: that is asked again too
-      if (c.ok && repeats(c.text, history)) { st.refused++; retry = RETRY_REPEAT; continue; }
+      // copied sentences are dropped; asked again only when the whole answer is a copy
+      if (c.ok) {
+        const own = dropCopied(c.text, history);
+        if (own.length >= 12 && /\p{L}/u.test(own) && !repeats(own, history)) c.text = own;
+        else { st.refused++; retry = RETRY_REPEAT; continue; }
+      }
       if (c.ok) out = guard.firstSentences(c.text, d.persona === 'ham' ? (long ? 3 : 2) : (long ? 5 : 3)); else { st.refused++; retry = c.reason === 'bland' ? RETRY_BLAND : RETRY; }
     }
   } catch (err) {
@@ -404,18 +450,19 @@ async function answer(message, settings, cfg, d, text) {
     }
     return;
   } finally { clearInterval(typing); }
-  if (!out) out = pickOne(FALLBACK[d.persona] || FALLBACK.normal);
+  if (!out) { out = pickOne(FALLBACK[d.persona] || FALLBACK.normal); ownLine = true; }
   if (isDeleted(message.id)) return;
   const sent = await message.reply({ content: out, allowedMentions: { parse: [], repliedUser: false } }).catch(() => null);
   if (!sent) return;
   st.answers++; st.msTotal += ms;
   const own = (cfg.channels || []).some((c) => c.channelId === channel.id || c.channelId === channel.parentId);
-  if (own) remember(channel.id, 'assistant', out);
+  if (!own) return;
+  if (ownLine) unremember(channel.id, asked); else remember(channel.id, 'assistant', out);
 }
 
 module.exports = {
   onMessage, decide, stripCall, systemPrompt, status, prepare, todayOf, forget, pickModel, engineInstalled, MODELS, PERSONAS,
-  FALLBACK, OFFTOPIC, NOT_READY, QUEUE_MAX, TOKENS, stopProcess, repeats, noteDeleted,
+  FALLBACK, OFFTOPIC, NOT_READY, QUEUE_MAX, TOKENS, stopProcess, repeats, dropCopied, noteDeleted,
   _remember: remember, _history: historyOf, _queue: queue, _idle: () => !busy && !queue.length,
   _setEngine: (e) => { activeEngine = e || engine; },
   _reset: () => { memory.clear(); lastAsk.clear(); hourly.clear(); stats.clear(); queue.length = 0; busy = false; downloadNoticeAt.clear(); failNoticeAt.clear(); deleted.clear(); }
