@@ -10623,7 +10623,6 @@
  "Ответов отброшено проверкой": "Answers dropped by the check",
  "Пропущено из-за очереди": "Skipped because of the queue",
  "Каналы для общения": "Chat channels",
- "До 10 каналов. В режиме «Отвечать всем» бот отвечает на каждое сообщение канала и помнит последние реплики разговора 15 минут. В режиме «Когда позовут» — только если его упомянули или ответили на его сообщение. Сообщения, похожие на команды других ботов (⟦0⟧!play⟦1⟧, ⟦2⟧.help⟦3⟧), бот пропускает.": "Up to 10 channels. In the «Answer everyone» mode the bot answers every message of the channel and remembers the last lines of the talk for 15 minutes. In the «When called» mode — only when it is mentioned or someone replies to its message. Messages that look like commands of other bots (⟦0⟧!play⟦1⟧, ⟦2⟧.help⟦3⟧) are skipped.",
  "Канал удалён": "Channel deleted",
  "нейрохам": "neuro-roaster",
  "Канал удалён или бот его не видит.": "The channel was deleted or the bot cannot see it.",
@@ -10635,11 +10634,8 @@
  "Когда позовут": "When called",
  "[{\"f\":\"channelId\",\"t\":\"Канал\"},{\"f\":\"persona\",\"t\":\"Характер\"}]": "[{\"f\":\"channelId\",\"t\":\"Channel\"},{\"f\":\"persona\",\"t\":\"Character\"}]",
  "Характер и ограничения": "Character and limits",
- "В остальных каналах": "In other channels",
- "Когда бота упомянули или ответили на его сообщение": "When the bot is mentioned or someone replies to its message",
  "Отвечает обычный собеседник": "The normal companion answers",
  "Отвечает нейрохам": "The neuro-roaster answers",
- "Не отвечать": "Do not answer",
  "Нейрохаму можно материться": "The neuro-roaster may swear",
  "Обычный собеседник не матерится никогда. Шутки про национальность, религию, здоровье, внешность, угрозы и интимные темы бот не пропустит в любом случае": "The normal companion never swears. Jokes about nationality, religion, health, looks, threats and intimate topics are never let through",
  "Длина ответов": "Answer length",
@@ -10656,5 +10652,10 @@
  "Бот помнит последние сообщения своих каналов не дольше 15 минут и только в оперативной памяти: на диск они не пишутся и для обучения не используются. Можно стереть их сразу.": "The bot remembers the last messages of its channels for no more than 15 minutes and only in memory: they are not written to disk and not used for training. You can erase them now.",
  "Забыть разговор": "Forget the talk",
  "Разговоры с ИИ-собеседником. Если администратор сервера включил его, бот читает сообщения выбранных каналов и сообщения, где его позвали, а ответ пишет нейросеть на сервере бота: текст никуда не отправляется. Последние 8 сообщений канала бот помнит не дольше 15 минут и только в оперативной памяти — на диск они не записываются и после перезапуска бота пропадают; администратор может стереть их кнопкой в панели. Бот считает только число ответов за день без их текста.": "Talks with the AI chat companion. If a server admin turned it on, the bot reads messages of the chosen channels and messages where it is called, and the answer is written by a neural network on the bot's server: the text is not sent anywhere. The bot remembers the last 8 messages of a channel for no more than 15 minutes and only in memory — they are not written to disk and are gone after the bot restarts; an admin can erase them with a button in the panel. The bot only counts the number of answers per day, without their text.",
- "Бот забыл разговоры своих каналов": "The bot forgot the talks of its channels"
+ "Бот забыл разговоры своих каналов": "The bot forgot the talks of its channels",
+ "Каналы не выбраны — бот пока нигде не разговаривает. Добавьте канал ниже.": "No channels chosen — the bot does not talk anywhere yet. Add a channel below.",
+ "Бот разговаривает только в этих каналах (если ниже не разрешено иначе). До 10 каналов. В режиме «Отвечать всем» бот отвечает на каждое сообщение канала и помнит последние реплики разговора 15 минут. В режиме «Когда позовут» — только если его упомянули или ответили на его сообщение. Сообщения, похожие на команды других ботов (⟦0⟧!play⟦1⟧, ⟦2⟧.help⟦3⟧), бот пропускает.": "The bot talks only in these channels (unless allowed otherwise below). Up to 10 channels. In the «Answer everyone» mode the bot answers every message of the channel and remembers the last lines of the talk for 15 minutes. In the «When called» mode — only when it is mentioned or someone replies to its message. Messages that look like commands of other bots (⟦0⟧!play⟦1⟧, ⟦2⟧.help⟦3⟧) are skipped.",
+ "Вне выбранных каналов": "Outside the chosen channels",
+ "Если бота упомянули или ответили на его сообщение в другом канале": "When the bot is mentioned or someone replies to its message in another channel",
+ "Молчать — только выбранные каналы": "Stay silent — chosen channels only"
 }

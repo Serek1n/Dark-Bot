@@ -73,7 +73,7 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     assert.strictEqual(features.isEnabled(null, 'chatAi'), false);
     assert.strictEqual(features.isEnabled(null, 'leveling'), true, 'the others keep their default');
     const cfg = mc.read(s, 'chatai');
-    assert.deepStrictEqual(cfg, { channels: [], mentions: 'normal', swear: false, cooldown: 15, perHour: 60, length: 'short', extra: '' });
+    assert.deepStrictEqual(cfg, { channels: [], mentions: 'off', swear: false, cooldown: 15, perHour: 60, length: 'short', extra: '' });
   });
 
   await test('decide: its channel answers all or only a call, a mention elsewhere by «mentions», commands of other bots are skipped', async () => {
@@ -140,9 +140,13 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     assert.strictEqual(chat.todayOf(G).avgMs, 1200);
   });
 
-  await test('a mention elsewhere is answered but not remembered; «длина» gives more tokens', async () => {
+  await test('outside its channels silent by default; when allowed, a mention elsewhere is answered but not remembered; «длина» gives more tokens', async () => {
     reset();
-    const s = await settingsOf(G, { channels: [{ channelId: CH, persona: 'normal', mode: 'all' }], length: 'normal' });
+    // by default the bot stays silent outside its channels
+    let s = await settingsOf(G, { channels: [{ channelId: CH, persona: 'normal', mode: 'all' }] });
+    const quiet = msg(`<@${BOT}> ты тут?`, { ch: CH3, mention: true }); await chat.onMessage(quiet, s); await drained(chat);
+    assert.strictEqual(quiet.replies.length + calls.length, 0, 'only its channels by default');
+    s = await settingsOf(G, { channels: [{ channelId: CH, persona: 'normal', mode: 'all' }], mentions: 'normal', length: 'normal' });
     const m = msg(`<@${BOT}> расскажи шутку`, { ch: CH3, mention: true }); await chat.onMessage(m, s); await drained(chat);
     assert.strictEqual(m.replies.length, 1);
     assert.strictEqual(calls[0].text, 'Вася01: расскажи шутку');
@@ -192,7 +196,7 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
 
   await test('limits: the pause per member (⏳ on a call), answers per hour per server', async () => {
     reset();
-    const s = await settingsOf(G, { channels: [{ channelId: CH, persona: 'normal', mode: 'all' }], cooldown: 60, perHour: 10 });
+    const s = await settingsOf(G, { channels: [{ channelId: CH, persona: 'normal', mode: 'all' }], mentions: 'normal', cooldown: 60, perHour: 10 });
     let m = msg('раз'); await chat.onMessage(m, s); await drained(chat);
     m = msg('два'); await chat.onMessage(m, s); await drained(chat);
     assert.strictEqual(m.replies.length, 0); assert.deepStrictEqual(m.reactions, [], 'no ⏳ in a chat channel');
@@ -208,7 +212,7 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
   await test('the queue: one answer at a time, full → ⏳ and «busy», Support Pack servers first, one place per chat channel', async () => {
     reset();
     delay = 30;
-    const s = await settingsOf(G, { channels: [{ channelId: CH, persona: 'normal', mode: 'all' }], cooldown: 3, perHour: 300 });
+    const s = await settingsOf(G, { channels: [{ channelId: CH, persona: 'normal', mode: 'all' }], mentions: 'normal', cooldown: 3, perHour: 300 });
     const s2 = await settingsOf(G2, { channels: [], mentions: 'normal', cooldown: 3, perHour: 300 });
     // the chat channel: while one answer waits in the queue, more messages there do not add answers
     const a = msg('первое'); await chat.onMessage(a, s);
@@ -256,7 +260,7 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
   await test('the model still downloading: a call is told once in 10 minutes, a chat channel stays silent; off — silence', async () => {
     reset();
     state = 'downloading';
-    const s = await settingsOf(G, { channels: [{ channelId: CH, persona: 'normal', mode: 'all' }], cooldown: 3 });
+    const s = await settingsOf(G, { channels: [{ channelId: CH, persona: 'normal', mode: 'all' }], mentions: 'normal', cooldown: 3 });
     const a = msg('привет'); await chat.onMessage(a, s);
     assert.strictEqual(a.replies.length, 0);
     const b = msg(`<@${BOT}> ты тут?`, { ch: CH3, mention: true }); await chat.onMessage(b, s);
@@ -331,6 +335,7 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     await settingsOf(G, {}, true);
     let res = await fetch(base + '/chat-ai'); let html = await res.text();
     assert.strictEqual(res.status, 200, html.slice(0, 600));
+    assert(/бот пока нигде не разговаривает/.test(html), 'no channels: said plainly');
     assert(/ИИ-собеседник/.test(html) && /Каналы для общения/.test(html) && /Забыть разговор/.test(html) && /data-confirm=/.test(html));
     res = await post('/chat-ai/settings', { _fields: 'channels', channels_0_channelId: CH, channels_0_persona: 'ham', channels_0_mode: 'all', channels_1_channelId: CH, channels_1_persona: 'normal', channels_1_mode: 'mention', channels_2_channelId: CH2, channels_2_persona: 'normal', channels_2_mode: 'mention' });
     assert.strictEqual(res.status, 302);

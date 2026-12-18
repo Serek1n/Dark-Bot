@@ -255,7 +255,8 @@ const SPECS = {
           mode: { type: 'enum', values: ['all', 'mention'], def: 'all' }
         }
       },
-      mentions: { type: 'enum', values: ['off', 'normal', 'ham'], def: 'normal' }, // a call to the bot in other channels
+      // a call to the bot outside its channels; off by default — the bot talks only in the channels chosen for it
+      mentions: { type: 'enum', values: ['off', 'normal', 'ham'], def: 'off' },
       swear: { type: 'bool', def: false }, // the «хам» may swear (never the normal one)
       cooldown: { type: 'int', min: 3, max: 300, def: 15 }, // seconds between answers to one member
       perHour: { type: 'int', min: 10, max: 300, def: 60 }, // answers per hour on the server

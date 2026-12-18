@@ -1,5 +1,27 @@
 [
  {
+  "bot": "4.27.1",
+  "panel": "4.27.1",
+  "codename": "Rift",
+  "date": "2026-12-18",
+  "botChanges": [
+   "ИИ-собеседник по умолчанию разговаривает только в выбранных каналах.",
+   "Ответы на упоминание в других каналах теперь включаются отдельно."
+  ],
+  "panelChanges": [
+   "Если каналы для ИИ-собеседника не выбраны, страница прямо об этом говорит."
+  ],
+  "en": {
+   "botChanges": [
+    "The AI chat companion now talks only in the chosen channels by default.",
+    "Answers to a mention in other channels are now turned on separately."
+   ],
+   "panelChanges": [
+    "When no channels are chosen for the AI chat companion, the page says so."
+   ]
+  }
+ },
+ {
   "bot": "4.27.0",
   "panel": "4.27.0",
   "codename": "Rift",

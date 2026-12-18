@@ -39,7 +39,8 @@
 
       <form method="post" action="<%= g %>/chat-ai/settings" class="form-stack card set-section" id="channels">
         <h2>Каналы для общения</h2>
-        <p class="set-lead">До 10 каналов. В режиме «Отвечать всем» бот отвечает на каждое сообщение канала и помнит последние реплики разговора 15 минут. В режиме «Когда позовут» — только если его упомянули или ответили на его сообщение. Сообщения, похожие на команды других ботов (<code>!play</code>, <code>.help</code>), бот пропускает.</p>
+        <% if (!cfg.channels.length && cfg.mentions === 'off') { %><p class="alert" role="status">Каналы не выбраны — бот пока нигде не разговаривает. Добавьте канал ниже.</p><% } %>
+        <p class="set-lead">Бот разговаривает только в этих каналах (если ниже не разрешено иначе). До 10 каналов. В режиме «Отвечать всем» бот отвечает на каждое сообщение канала и помнит последние реплики разговора 15 минут. В режиме «Когда позовут» — только если его упомянули или ответили на его сообщение. Сообщения, похожие на команды других ботов (<code>!play</code>, <code>.help</code>), бот пропускает.</p>
         <input type="hidden" name="_fields" value="channels" />
         <% const row = (c, i) => { const p = 'channels_' + i + '_'; %>
           <details class="cv-card" data-cv-item<%= c.isNew ? ' open' : '' %>>
@@ -68,11 +69,11 @@
         <h2>Характер и ограничения</h2>
         <input type="hidden" name="_fields" value="mentions,swear,length,cooldown,perHour,extra" />
         <div class="set-row">
-          <div class="set-text"><label for="mentions">В остальных каналах</label><p class="set-help">Когда бота упомянули или ответили на его сообщение</p></div>
+          <div class="set-text"><label for="mentions">Вне выбранных каналов</label><p class="set-help">Если бота упомянули или ответили на его сообщение в другом канале</p></div>
           <div class="set-ctl"><select id="mentions" name="mentions">
+            <option value="off" <%= cfg.mentions === 'off' ? 'selected' : '' %>>Молчать — только выбранные каналы</option>
             <option value="normal" <%= cfg.mentions === 'normal' ? 'selected' : '' %>>Отвечает обычный собеседник</option>
             <option value="ham" <%= cfg.mentions === 'ham' ? 'selected' : '' %>>Отвечает нейрохам</option>
-            <option value="off" <%= cfg.mentions === 'off' ? 'selected' : '' %>>Не отвечать</option>
           </select></div>
         </div>
         <div class="set-row">
