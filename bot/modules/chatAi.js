@@ -158,7 +158,7 @@ function prepare() {
 }
 
 // ---- what the characters are told: bot/modules/chatPrompts.js ----
-const { systemPrompt, examples, CALLED, RETRY, RETRY_REPEAT, RETRY_BLAND, NUDGE } = require('./chatPrompts');
+const { systemPrompt, timeAnswer, examples, CALLED, RETRY, RETRY_REPEAT, RETRY_BLAND, NUDGE } = require('./chatPrompts');
 
 // when an answer failed the check twice: a line of the bot's own
 const FALLBACK = {
@@ -373,13 +373,17 @@ async function answer(message, settings, cfg, d, text) {
 
   const typing = setInterval(() => channel.sendTyping?.().catch(() => {}), 8000);
   channel.sendTyping?.().catch(() => {});
-  let out = guard.isPolitics(text) ? pickOne(OFFTOPIC[d.persona] || OFFTOPIC.normal) : null; let ms = 0;
+  // politics: a line of the bot's own; the date or time: the bot answers itself (the model gets the day wrong)
+  let out = guard.isPolitics(text) ? pickOne(OFFTOPIC[d.persona] || OFFTOPIC.normal) : timeAnswer(text, d.persona, lang); let ms = 0;
   try {
     let retry = RETRY;
     for (let attempt = 0; attempt < 2 && !out; attempt++) {
       const r = await activeEngine.generate({
-        system: attempt ? system + retry : system,
-        history: [...examples(d.persona), ...history], text: asked, remind: NUDGE[d.persona] || '', maxTokens: TOKENS[cfg.length] || TOKENS.short, temperature: attempt ? 0.4 : 0.55
+        // a second try asks for the change after the message, not in the instructions: the instructions, examples and
+        // talk stay the same, so the model does not read them again (chatAiProcess.mjs keeps what it has read)
+        system,
+        history: [...examples(d.persona), ...history], text: asked,
+        remind: (attempt ? `\n\n(${retry.trim()})` : (NUDGE[d.persona] || '')), maxTokens: TOKENS[cfg.length] || TOKENS.short, temperature: attempt ? 0.4 : 0.55
       });
       ms += r.ms || 0;
       const c = guard.check(r.text, { persona: d.persona, swear, looks, adult, cut: r.cut });

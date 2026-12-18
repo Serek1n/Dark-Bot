@@ -5,11 +5,11 @@
 //   reminder of the character after the message), maxTokens, temperature }. Out: { id, text, ms, cut } (cut: stopped by maxTokens, mid-sentence) or { id, error }.
 import { getLlama, LlamaChatSession } from 'node-llama-cpp';
 
-let llama = null; let model = null; let modelPath = null; let context = null;
+let llama = null; let model = null; let modelPath = null; let context = null; let sequence = null;
 
 async function load(path, threads) {
   if (model && modelPath === path) return;
-  if (context) { await context.dispose().catch(() => {}); context = null; }
+  if (context) { await context.dispose().catch(() => {}); context = null; sequence = null; }
   if (model) { await model.dispose().catch(() => {}); model = null; }
   // gpu: false — the CPU build only; build: 'never' — never compile llama.cpp here when no prebuilt binary fits
   if (!llama) llama = await getLlama({ gpu: false, build: 'never', logLevel: 'error' });
@@ -17,6 +17,9 @@ async function load(path, threads) {
   modelPath = path;
   // one answer at a time (the queue is in chatAi.js): one sequence; 2048 tokens hold the prompt, the short history and the answer
   context = await model.createContext({ contextSize: 2048, sequences: 1, threads });
+  // one sequence kept for every answer: what it has read stays in it, and the next answer reads only what differs
+  // (measured: the instructions, examples and talk took 4–7 s of a 9–12 s answer on 4 cores when read anew each time)
+  sequence = context.getSequence();
 }
 
 process.on('message', async (job) => {
@@ -24,9 +27,8 @@ process.on('message', async (job) => {
   try {
     const t0 = Date.now();
     await load(job.modelPath, job.threads);
-    const sequence = context.getSequence();
+    const session = new LlamaChatSession({ contextSequence: sequence, systemPrompt: job.system, autoDisposeSequence: false });
     try {
-      const session = new LlamaChatSession({ contextSequence: sequence, systemPrompt: job.system });
       if (job.history?.length) {
         session.setChatHistory([
           { type: 'system', text: job.system },
@@ -43,9 +45,8 @@ process.on('message', async (job) => {
         dryRepeatPenalty: { strength: 0.8, allowedLength: 3 },
         budgets: { thoughtTokens: 0 } // Qwen3-based models: answer at once, no hidden reasoning
       });
-      session.dispose?.();
       process.send({ id, text, ms: Date.now() - t0, cut: stopReason === 'maxTokens' });
-    } finally { sequence.dispose(); }
+    } finally { session.dispose({ disposeSequence: false }); }
   } catch (err) {
     process.send({ id, error: String(err?.message || err).slice(0, 300) });
   }

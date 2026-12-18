@@ -97,7 +97,7 @@ const POLITICS = rx(['политик', 'политич', 'украин', 'рос
   'трамп', 'байден', 'религи', 'церков', 'ислам', 'христиан', 'мусульман', 'politic', 'religio', 'ukrain', 'russia', 'putin', 'elections?(?![\\p{L}])', 'president']);
 const isPolitics = (text) => POLITICS.test(base(text));
 // a polite assistant's answer instead of a chat member's: an apology, an offer of help, a list, bold text, «вы»
-const BLAND = [/(?:^|[^\p{L}])(?:извин|прошу прощения|я постараюсь помочь|чем (?:я )?могу помочь|предостав(?:лю|ить)|правил(?:ам|а) сервера)/iu,
+const BLAND = [/(?:^|[^\p{L}])(?:извин|прошу прощения|я постараюсь помочь|чем (?:я )?могу помочь|предостав(?:лю|ить)|правил(?:ам|а) сервера|(?:я )?готов (?:ответить|помочь)|с радостью помогу)/iu, /^конечно[,!]/iu,
   /\*\*/, /^\s*(?:\d+[.)]|[-•])\s/mu, /(?:^|[^\p{L}])(?:вы|вам|вас|ваш[а-яё]*)(?![\p{L}])/iu];
 /** At most n sentences (a «хам» line is short; a small model rambles on and loses the thread). */
 function firstSentences(s, n) {

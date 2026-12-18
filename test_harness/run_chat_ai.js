@@ -160,7 +160,7 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     const s = await settingsOf(G, { channels: [{ channelId: CH, persona: 'ham', mode: 'all' }] });
     reply = (job, n) => (n === 1 ? 'Ты играешь как будто из Татарстана' : 'Играй лучше, нуб.');
     let m = msg('я проиграл'); await chat.onMessage(m, s); await drained(chat);
-    assert.strictEqual(calls.length, 2); assert(/Ответь иначе/.test(calls[1].system));
+    assert.strictEqual(calls.length, 2); assert(/Ответь иначе/.test(calls[1].remind)); assert.strictEqual(calls[1].system, calls[0].system, 'the instructions stay the same: nothing is read again');
     assert.strictEqual(m.replies[0].content, 'Играй лучше, нуб.');
     reply = () => 'Ну ты и даун';
     m = msg('опять проиграл', { user: '300000000000000003' }); await chat.onMessage(m, s); await drained(chat);
@@ -189,7 +189,7 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     assert.strictEqual(m.replies[0].content, 'Ну что, готов к битве за сокровища?');
     reply = (job, n) => (n === 2 ? 'Ну что, готов к битве за сокровища? Или нет...' : 'Проиграл? Бывает, даже у лучших.');
     m = msg('я проиграл', { user: '300000000000000002' }); await chat.onMessage(m, s); await drained(chat);
-    assert.strictEqual(calls.length, 3); assert(/Не повторяй/.test(calls[2].system));
+    assert.strictEqual(calls.length, 3); assert(/Не повторяй/.test(calls[2].remind));
     assert.strictEqual(m.replies[0].content, 'Проиграл? Бывает, даже у лучших.');
     assert(chat.repeats('ну что готов к битве за сокровища', [{ role: 'assistant', text: 'Ну что, готов к битве за сокровища?' }]));
     assert(!chat.repeats('Ну что, готов к битве за сокровища?', [{ role: 'user', text: 'Ну что, готов к битве за сокровища?' }]), 'a member\'s words may be echoed');
@@ -291,6 +291,13 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     await chat.onMessage(a, off); await drained(chat);
     assert(chat.OFFTOPIC.ham.includes(a.replies[0].content), 'a line of its own');
     assert.strictEqual(calls.length, 0, 'the model is not asked');
+    // the date or time: the bot answers itself, the model is not asked
+    const t = msg('Какой сегодня день недели?', { user: '300000000000000505' });
+    await chat.onMessage(t, off); await drained(chat);
+    assert(/по Москве\. Часы в телефоне/.test(t.replies[0].content), t.replies[0].content);
+    assert.strictEqual(calls.length, 0, 'the model is not asked about the date');
+    assert(/^Today is \w+day \d+ \w+, it's \d\d:\d\d Moscow time\.$/.test(require('../bot/modules/chatPrompts').timeAnswer('what day is it?', 'normal', 'en')));
+    assert.strictEqual(guard.check('Конечно, я готов ответить на твой вопрос.', { persona: 'ham' }).reason, 'bland');
     // an answer that wandered into politics is asked again
     reply = (job, n) => (n === 1 ? 'Президент опять что-то подписал.' : 'Лучше про котиков поговорим.');
     const b = msg('Что нового?', { user: '300000000000000502' });
@@ -304,7 +311,7 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     reply = (job, n) => (n === 1 ? 'Извините, но я могу предоставить вам информацию.' : 'Раз. Два! Три? Четыре.');
     const e = msg('Скучно', { user: '300000000000000504' });
     await chat.onMessage(e, off); await drained(chat);
-    assert(/Ты ответил как вежливый помощник/.test(calls[1].system));
+    assert(/Ты ответил как вежливый помощник/.test(calls[1].remind));
     assert.strictEqual(e.replies[0].content, 'Раз. Два!');
     for (const t of ['Вот что есть:\n1. Первое', 'Это **важно** знать', 'Вам стоит отдохнуть']) assert.strictEqual(guard.check(t, { persona: 'ham' }).reason, 'bland', t);
     assert(guard.check('Вам стоит отдохнуть', { persona: 'normal' }).ok, 'the normal one may be polite');

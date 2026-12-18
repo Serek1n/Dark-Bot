@@ -1,5 +1,27 @@
 [
  {
+  "bot": "4.28.1",
+  "panel": "4.28.1",
+  "codename": "Rift",
+  "date": "2026-12-18",
+  "botChanges": [
+   "ИИ-собеседник отвечает примерно в полтора раза быстрее.",
+   "Нейросеть не перечитывает весь разговор заново, а дочитывает только новые сообщения.",
+   "На вопрос о дате и времени бот отвечает сам — точно и сразу.",
+   "Фильтр ответов лучше отличает живую реплику от сухого справочного ответа."
+  ],
+  "panelChanges": [],
+  "en": {
+   "botChanges": [
+    "The AI chat companion answers about one and a half times faster.",
+    "The neural network no longer rereads the whole talk, only the new messages.",
+    "The bot answers questions about the date and time itself, exactly and at once.",
+    "The answer filter tells a lively reply from a dry reference answer better."
+   ],
+   "panelChanges": []
+  }
+ },
+ {
   "bot": "4.28.0",
   "panel": "4.28.0",
   "codename": "Rift",

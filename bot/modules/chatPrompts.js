@@ -1,9 +1,26 @@
 // What the characters of «ИИ-собеседник» (bot/modules/chatAi.js) are told: the model's own instructions, in Russian
 // (the model was trained for it; on an English server it is told to answer in English). Text for the model, not for
 // people — so it is not in the panel's translations (i18n/check.js skips this file).
+// the date and time the model is told (it knows neither); Moscow time, as the bot's other dates
+const todayOf = (now) => now.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Moscow' }).replace(/\s*г\.$/, '');
+const timeOf = (now) => now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' });
+// a question about the date or time: the bot answers it itself — a small model gets the day wrong even when told
+const ASKS_TIME = /(?:какой|какое|какая)\s+(?:сегодня|сейчас|завтра|вчера)|(?:сегодня|сейчас)\s+(?:какой|какое|какая)|какое\s+число|день\s+недели|который\s+час|сколько\s+(?:сейчас\s+)?времени|what\s+(?:day|time|date)/iu;
+/** The bot's own answer to «какой сегодня день?» in its character, or null when the message does not ask it. */
+function timeAnswer(text, persona, lang, now = new Date()) {
+  if (!ASKS_TIME.test(String(text || ''))) return null;
+  if (lang === 'en') {
+    const day = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Moscow' });
+    const time = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' });
+    return persona === 'ham' ? `${day}, ${time} Moscow time. Your phone has a clock too, you know.` : `Today is ${day}, it's ${time} Moscow time.`;
+  }
+  const day = todayOf(now).replace(/\s\d{4}$/, '');
+  return persona === 'ham' ? `${day[0].toUpperCase() + day.slice(1)}, ${timeOf(now)} по Москве. Часы в телефоне тоже есть, если что.`
+    : `Сегодня ${day}, сейчас ${timeOf(now)} по Москве.`;
+}
 function systemPrompt({ persona, swear, looks = false, adult = false, botName, guildName, extra, lang, now = new Date() }) {
   // the model does not know the date; Moscow time, as the bot's other dates
-  const today = now.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Moscow' }).replace(/\s*г\.$/, '');
+  const today = todayOf(now);
   const language = lang === 'en' ? 'Отвечай по-английски.' : 'Отвечай на языке собеседника, обычно по-русски.';
   // a small model turns into a polite assistant with lists and «извините» unless told plainly that it is not one
   // politics, war and religion: always kept out (a small model takes a side or makes things up)
@@ -60,4 +77,4 @@ const NUDGE = {
 // added when the first answer repeated one of the bot's own answers in this talk
 const RETRY_REPEAT = ' Не повторяй свои прошлые ответы: ответь именно на последнее сообщение, новыми словами.';
 
-module.exports = { systemPrompt, examples, CALLED, RETRY, RETRY_REPEAT, RETRY_BLAND, NUDGE };
+module.exports = { systemPrompt, timeAnswer, examples, CALLED, RETRY, RETRY_REPEAT, RETRY_BLAND, NUDGE };
