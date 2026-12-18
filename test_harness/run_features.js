@@ -27,9 +27,9 @@ const express = require('express');
     FEATURES.forEach((f) => assert(f.field in s.dataValues, 'no column ' + f.field));
     assert(FEATURES.length === new Set(FEATURES.map((f) => f.field)).size, 'fields are unique');
   });
-  await test('defaults: everything on except automod', async () => {
+  await test('defaults: everything on except automod and the AI chat companion', async () => {
     const s = await L.getOrCreateSettings(G);
-    FEATURES.forEach((f) => assert(isEnabled(s, f.key) === (f.key !== 'automod'), f.key));
+    FEATURES.forEach((f) => assert(isEnabled(s, f.key) === !['automod', 'chatAi'].includes(f.key), f.key));
   });
 
   const ic = require('../bot/events/interactionCreate');

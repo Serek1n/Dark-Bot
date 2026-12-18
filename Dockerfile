@@ -10,7 +10,8 @@ WORKDIR /app
 COPY package*.json ./
 # the lock file pins the exact versions; the native opus package is optional (opusscript is the fallback)
 # onnxruntime-node: only its CPU part is used — no CUDA download during the install
-ENV ONNXRUNTIME_NODE_INSTALL=skip
+# node-llama-cpp («ИИ-собеседник»): its prebuilt CPU binary is used, nothing is built or downloaded during the install
+ENV ONNXRUNTIME_NODE_INSTALL=skip NODE_LLAMA_CPP_SKIP_DOWNLOAD=true
 RUN npm ci --omit=dev
 COPY . .
 

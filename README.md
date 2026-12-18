@@ -12,7 +12,7 @@
 # Dark
 
 Discord-бот с веб-панелью. Всё, что бот умеет, настраивается в браузере после входа через Discord; команды в чате
-нужны участникам и модераторам, а не для настройки. Текущая версия: бот 4.26.1, панель 4.26.1 (`version.json`). У каждого выпуска с 4.0.0 есть кодовое название из `shared/codenames.js`.
+нужны участникам и модераторам, а не для настройки. Текущая версия: бот 4.27.0, панель 4.27.0 (`version.json`). У каждого выпуска с 4.0.0 есть кодовое название из `shared/codenames.js`.
 
 ## Требования
 
@@ -21,6 +21,8 @@ Discord-бот с веб-панелью. Всё, что бот умеет, на�
 - **SQLite** через Sequelize, миграции в `db/migrations/`.
 - **yt-dlp и ffmpeg** — для музыки. Без них бот работает, но музыки не будет.
 - **nginx с HTTPS** перед панелью (панель слушает только `127.0.0.1:3000`).
+- **Память для «ИИ-собеседника»** (если серверы его включат): ~2 ГБ для лёгкой модели, ~6 ГБ для умной; см.
+  `CHAT_AI_MODEL` в `.env.example`. Без этого модуля боту хватает обычного объёма.
 
 ## Модули
 
@@ -35,6 +37,7 @@ Discord-бот с веб-панелью. Всё, что бот умеет, на�
 **Модерация и безопасность**
 - **Наказания** — `/mod` с номерами дел, предупреждения с баллами и лестницей автонаказаний, мут таймаутом или ролью, карантин, роли-ограничения, временные роли, журнал и жалобы на сообщения и участников.
 - **Автомодерация** — слова, ссылки, приглашения, упоминания, капс, эмодзи, спам, Zalgo, проверка ников. Картинки проверяют нейросети на сервере бота, бесплатно и без ключей: NSFWJS с проверкой ViT (18+), CLIP (нацистская символика, кровь, самоповреждение), Tesseract (текст на картинках по правилам текста). Данные Discord не используются для обучения нейросетей.
+- **ИИ-собеседник** — бот болтает в выбранных каналах или когда его позовут: обычный собеседник или нейрохам. Языковая модель на сервере бота, бесплатно; каждый ответ проверяется фильтром.
 - **Апелляции** — в личных сообщениях и на публичной странице `/appeals`, очередь модераторов.
 - **Защита от рейдов** — детектор массовых входов и `/lockdown`.
 - **Логи сервера** — форум с темами по видам событий, записи через вебхук, автор изменения из журнала аудита.
@@ -119,7 +122,7 @@ sudo chmod a+rx /usr/local/bin/yt-dlp
 cd /opt
 git clone git@github.com:ВАШ_АККАУНТ/ВАШ_РЕПОЗИТОРИЙ.git dark-bot
 cd dark-bot
-ONNXRUNTIME_NODE_INSTALL=skip npm install
+ONNXRUNTIME_NODE_INSTALL=skip NODE_LLAMA_CPP_SKIP_DOWNLOAD=true npm install
 cp .env.example .env
 nano .env
 npm run deploy-commands
@@ -213,7 +216,7 @@ sudo nginx -t && sudo systemctl reload nginx
 ```bash
 cd /opt/dark-bot
 git pull
-ONNXRUNTIME_NODE_INSTALL=skip npm install
+ONNXRUNTIME_NODE_INSTALL=skip NODE_LLAMA_CPP_SKIP_DOWNLOAD=true npm install
 pm2 restart dark-bot
 ```
 
@@ -255,7 +258,7 @@ git pull
 | Команд нет в списке | `npm run deploy-commands`, перезапустить Discord (Ctrl+R), проверить scope `applications.commands` у приглашения |
 | Команды задвоились или остались старые | `npm run deploy-commands`: он регистрирует команды на каждом сервере на выбранном языке, а глобально оставляет только команды для ЛС. Затем Ctrl+R в Discord |
 | Изменений нет на сервере | Закоммичено → Push origin → видно на github.com → `git pull` → `pm2 restart` |
-| `Cannot find module …` или `X.init is not a function` | `pm2 stop all && rm -rf node_modules && ONNXRUNTIME_NODE_INSTALL=skip npm ci && pm2 restart all` (`package-lock.json` теперь лежит в git и фиксирует версии) |
+| `Cannot find module …` или `X.init is not a function` | `pm2 stop all && rm -rf node_modules && ONNXRUNTIME_NODE_INSTALL=skip NODE_LLAMA_CPP_SKIP_DOWNLOAD=true npm ci && pm2 restart all` (`package-lock.json` теперь лежит в git и фиксирует версии) |
 | Музыка: «Не удалось воспроизвести … возрастное ограничение / 403 / не бот» | Бот пишет причину в чат. Для YouTube: `sudo yt-dlp -U` (JS-рантайм Node бот передаёт yt-dlp сам, начиная с yt-dlp 2025.11.12); для возрастных видео и проверки «не бот» — файл cookies и `YTDLP_COOKIES=/путь/cookies.txt` (см. `.env.example`), затем `pm2 restart dark-bot --update-env` |
 | Музыка: «Не удалось воспроизвести» | Проверить `yt-dlp --version`, `ffmpeg -version`; в `package.json` должен быть `@discordjs/opus`; обновить `sudo yt-dlp -U`; смотреть `pm2 logs dark-bot --lines 60` |
 | Панель не открывается | `sudo nginx -t`; `WEB_PORT` должен быть 3000; порты: `sudo ss -tlnp \| grep -E ':443\|:80 \|3000'` |
@@ -370,6 +373,8 @@ Copyright © 2026 Dark Bot contributors.
   onnx-community, скачивается при включении; словарь — `bot/assets/models/rubert-tiny-toxicity-vocab.txt.gz`);
   расширенная модель для серверов с Support Pack — twitter-xlmr-toxicity-classifier (textdetox, OpenRAIL++; сборка ONNX
   от OperKH, скачивается, когда сервер её выберет), её словарь читает @huggingface/tokenizers (Apache-2.0).
+- языковые модели «ИИ-собеседника»: Vikhr-Qwen-2.5-1.5B-Instruct и QVikhr-3-4B-Instruction (Vikhrmodels, Apache-2.0;
+  файлы GGUF скачиваются при включении модуля), их запускает llama.cpp через node-llama-cpp (MIT).
 
 ## Множители опыта (каналы и роли)
 Раздел «Множители» в панели: бонусы для каналов или категорий и для ролей. Как складываются несколько ролей и роль с каналом, выбирается там же. ×0 у роли или канала значит «ничего не начислять» и всегда побеждает.

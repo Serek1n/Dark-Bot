@@ -107,6 +107,9 @@ const LAYOUT = [
       const [passed, articles] = await Promise.all([OnboardRun.count(where(g, { status: 'passed' })), WikiArticle.count(where(g))]);
       return [{ value: passed, label: 'прошли тур' }, { value: articles, label: 'статей' }];
     } },
+  // «ИИ-собеседник»: the bot talks in the chat (bot/modules/chatAi.js); today's numbers are in memory only
+  { key: 'chatAi', group: 'server', pages: ['chat-ai'], keywords: 'ии ai нейросеть собеседник болталка чат-бот нейрохам хам общение',
+    stats: async (g) => { const t = require('../bot/modules/chatAi').todayOf(g); return [{ value: t.answers, label: 'ответов сегодня' }]; } },
   { key: 'welcome', group: 'server', pages: ['welcome', 'welcome-rejoin', 'welcome-links'], keywords: 'приветствие прощание автороль вход github twitch steam привязка' },
   { key: 'tempVoice', group: 'server', pages: VOICE_PAGES, parts: [{ key: 'voiceRoles', tab: 'temp-voice-roles' }], keywords: 'голос войс комнаты приватные',
     stats: async (g) => { const { TempVoiceChannel } = db(); return [{ value: await TempVoiceChannel.count(where(g)), label: 'комнат сейчас' }]; } },

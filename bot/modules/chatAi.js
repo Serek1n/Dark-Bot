@@ -1,0 +1,368 @@
+// «ИИ-собеседник»: the bot talks in the chat — a friendly companion or a «нейрохам» (a rude joker who roasts what was
+// written). A language model on the bot's own server, free, no keys, the text never leaves the server.
+//
+// The engine: llama.cpp (node-llama-cpp, MIT) on the CPU, in a process of its own (chatAiProcess.mjs), started with the
+// first question and stopped after 15 minutes without one. The model (GGUF, Apache-2.0, trained for Russian by Vikhr):
+//   lite  — Vikhr-Qwen-2.5 1.5B, ~1 GB file, ~2 GB of memory, ~18 tokens/s on 4 cores: an answer in 6–10 s;
+//   smart — QVikhr-3 4B, ~2.5 GB file, ~5.5 GB of memory, ~7 tokens/s: ~20 s, keeps the «хам» character much better.
+// Measured on this bot's test questions (DEC-35). CHAT_AI_MODEL picks it for the whole bot: auto (default — smart with
+// 12 GB of memory or more, else lite), lite, smart, off. CHAT_AI_THREADS: CPU threads for it (default: cores − 1, ≤ 6).
+// The file is downloaded on first use into data/models and checked by SHA-256 (CHAT_AI_URL for a mirror).
+//
+// Where it answers (the server's settings, moduleConfig «chatai»): in its channels — to every message («all») or only
+// when called («mention»), each channel with its character; elsewhere when mentioned or replied to (cfg.mentions).
+// Limits: one answer at a time for the whole bot (a queue of QUEUE_MAX, Support Pack servers first), a pause per member,
+// answers per hour per server. Every answer passes bot/utils/chatGuard.js; one that fails is asked again once, then a
+// safe line of the bot's own goes out instead. The last messages of its channels are kept in memory only (CONTEXT_MAX
+// for CONTEXT_MIN minutes) — never written to disk, never used to train anything.
+const os = require('os');
+const path = require('path');
+const mc = require('../utils/moduleConfig');
+const logger = require('../utils/logger');
+const guard = require('../utils/chatGuard');
+
+const MODELS = {
+  lite: {
+    key: 'lite', name: 'Vikhr-Qwen-2.5 1.5B', title: 'Лёгкая', ramGb: 2,
+    file: 'vikhr-qwen2.5-1.5b-instruct-q4km.gguf',
+    sha256: 'd82b16244a33dbbde4742e38e42b2b3d74dd883f4b8ff4ae53eca29aabf60662',
+    bytes: 985700992,
+    url: 'https://huggingface.co/Vikhrmodels/Vikhr-Qwen-2.5-1.5B-Instruct-GGUF/resolve/f3d0a36f09a910b9f50ae1bf388d147aca0b75d4/Vikhr-Qwen-2.5-1.5b-Instruct-Q4_K_M.gguf'
+  },
+  smart: {
+    key: 'smart', name: 'QVikhr-3 4B', title: 'Умная', ramGb: 6,
+    file: 'qvikhr3-4b-instruction-q4km.gguf',
+    sha256: '9d131e93d5c4841346a6965610daebb698218a1cec83c36f6b1d4829c25d6425',
+    bytes: 2497281088,
+    url: 'https://huggingface.co/Vikhrmodels/QVikhr-3-4B-Instruction-GGUF/resolve/ab5a2e9090cd1643ea48f3eb86d7b8fde8df8db6/QVikhr-3-4B-Instruction-Q4_K_M.gguf'
+  }
+};
+const SMART_FROM_GB = 12;
+const QUEUE_MAX = 8;
+const CONTEXT_MAX = 8; // messages of a channel the model sees
+const CONTEXT_MIN = 15; // older ones are forgotten
+const CONTEXT_CHANNELS = 500; // channels kept in memory at most
+const TEXT_MAX = 400; // characters of one message the model reads
+const IDLE_MS = 15 * 60_000;
+const JOB_MS = 90_000;
+const TOKENS = { short: 90, normal: 180 };
+const PERSONAS = ['normal', 'ham'];
+
+// ---- the model and its process ----
+const files = {};
+function fileOf(m) {
+  if (!files[m.key]) files[m.key] = require('../utils/modelFile').create({ ...m, name: `чат: ${m.name}`, mirror: () => (process.env.CHAT_AI_URL || '').trim() || undefined });
+  return files[m.key];
+}
+const gb = (bytes) => bytes / 1024 ** 3;
+/** The model the bot uses, or null when the chat is off for the whole bot (CHAT_AI_MODEL=off, CHAT_AI=off). */
+function pickModel() {
+  if (String(process.env.CHAT_AI || '').trim().toLowerCase() === 'off') return null;
+  const want = String(process.env.CHAT_AI_MODEL || 'auto').trim().toLowerCase();
+  if (want === 'off') return null;
+  if (MODELS[want]) return MODELS[want];
+  return gb(os.totalmem()) >= SMART_FROM_GB ? MODELS.smart : MODELS.lite;
+}
+const threads = () => {
+  const n = Number(process.env.CHAT_AI_THREADS);
+  if (Number.isInteger(n) && n >= 1 && n <= 32) return n;
+  const cores = os.cpus()?.length || 1;
+  return Math.max(1, Math.min(6, cores - 1));
+};
+/** Is llama.cpp installed (an optional dependency)? Checked without loading it. */
+function engineInstalled() {
+  try { require.resolve('node-llama-cpp'); return true; } catch { return false; }
+}
+
+let proc = null; let seq = 0; let idleTimer = null;
+const pending = new Map();
+function stopProcess() {
+  if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
+  const p = proc; proc = null;
+  if (p) { try { p.disconnect(); } catch { /* gone */ } setTimeout(() => { try { p.kill(); } catch { /* gone */ } }, 5000).unref?.(); }
+}
+function getProcess() {
+  if (proc) return proc;
+  const { fork } = require('child_process');
+  const p = fork(path.join(__dirname, 'chatAiProcess.mjs'), [], { stdio: ['ignore', 'ignore', 'pipe', 'ipc'], env: { ...process.env, NODE_LLAMA_CPP_SKIP_DOWNLOAD: 'true' } });
+  let errTail = '';
+  p.stderr?.on('data', (c) => { errTail = (errTail + c).slice(-400); });
+  p.on('message', ({ id, text, ms, cut, error }) => {
+    const j = pending.get(id);
+    if (!j) return;
+    pending.delete(id); clearTimeout(j.timer);
+    if (error) j.reject(new Error(error)); else j.resolve({ text, ms, cut: Boolean(cut) });
+  });
+  p.on('exit', (code) => {
+    if (proc === p) proc = null;
+    if (code) logger.warn(`Chat AI process exited (code ${code})${errTail ? ': ' + errTail.trim().split('\n').pop() : ''}`);
+    for (const j of pending.values()) { clearTimeout(j.timer); j.reject(new Error('the model process stopped')); }
+    pending.clear();
+  });
+  proc = p;
+  return p;
+}
+const engine = {
+  /** Can it answer now (llama.cpp installed, the model file in place)? Starts the download when the file is missing. */
+  ready() {
+    const model = pickModel();
+    if (!model || !engineInstalled()) return 'off';
+    if (fileOf(model).ready()) return 'ready';
+    fileOf(model).ensure().catch(() => {});
+    return 'downloading';
+  },
+  /** { system, history, text, maxTokens, temperature } → { text, ms, cut } */
+  async generate(job) {
+    const model = pickModel();
+    if (!model) throw new Error('the chat AI is off on this bot');
+    const modelPath = await fileOf(model).ensure();
+    return new Promise((resolve, reject) => {
+      const id = ++seq;
+      const timer = setTimeout(() => { pending.delete(id); reject(new Error('the model gave no answer in 90 seconds')); stopProcess(); }, JOB_MS);
+      timer.unref?.();
+      pending.set(id, { resolve, reject, timer });
+      getProcess().send({ id, modelPath, threads: threads(), ...job });
+      if (idleTimer) clearTimeout(idleTimer);
+      idleTimer = setTimeout(stopProcess, IDLE_MS); idleTimer.unref?.();
+    });
+  }
+};
+let activeEngine = engine;
+
+/** For the panel: { on, engine, model, file: { ready, downloading, lastError }, threads, queue, running }. */
+function status() {
+  const model = pickModel();
+  return {
+    on: Boolean(model), engine: engineInstalled(), model, threads: threads(), queue: queue.length, running: Boolean(proc),
+    file: model ? fileOf(model).status() : { ready: false, downloading: false, lastError: null },
+    memoryGb: Math.round(gb(os.totalmem()))
+  };
+}
+/** Starts the download of the model (the panel calls it when the module is on). */
+function prepare() {
+  const model = pickModel();
+  if (!model || !engineInstalled()) return;
+  fileOf(model).ensure().catch(() => {});
+}
+
+// ---- what the characters are told: bot/modules/chatPrompts.js ----
+const { systemPrompt, examples, CALLED, RETRY, RETRY_REPEAT } = require('./chatPrompts');
+
+// when an answer failed the check twice: a line of the bot's own
+const FALLBACK = {
+  normal: ['Хм, тут я лучше промолчу. Спроси что-нибудь другое?', 'Не нашёл, что на это ответить. Давай о другом?'],
+  ham: ['Я бы ответил, но это было бы слишком даже для меня.', 'Придумал ответ, но он не прошёл мою же цензуру. Повезло тебе.',
+    'Отвечать на это — ниже моего достоинства. А оно у меня есть, в отличие от твоего вопроса.']
+};
+const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
+
+// ---- memory of the channels (in memory only) ----
+const memory = new Map(); // channelId -> [{ role, text, at }]
+function remember(channelId, role, text, now = Date.now()) {
+  if (!text) return;
+  const list = (memory.get(channelId) || []).filter((m) => now - m.at < CONTEXT_MIN * 60_000);
+  list.push({ role, text: String(text).slice(0, TEXT_MAX), at: now });
+  while (list.length > CONTEXT_MAX) list.shift();
+  memory.delete(channelId); memory.set(channelId, list); // the latest channel goes to the end
+  while (memory.size > CONTEXT_CHANNELS) memory.delete(memory.keys().next().value);
+}
+function historyOf(channelId, now = Date.now()) {
+  return (memory.get(channelId) || []).filter((m) => now - m.at < CONTEXT_MIN * 60_000).map(({ role, text }) => ({ role, text }));
+}
+/** Forgets a channel's talk (a moderator's «Забыть разговор»). */
+function forget(channelId) { memory.delete(channelId); }
+
+// ---- limits and statistics (in memory) ----
+const lastAsk = new Map(); // `${guildId}:${userId}` -> time of the last answer
+const hourly = new Map(); // guildId -> { hour, n }
+const stats = new Map(); // guildId -> { day, answers, refused, busy, msTotal }
+const dayKey = (now = Date.now()) => new Date(now).toISOString().slice(0, 10);
+function statOf(guildId, now = Date.now()) {
+  let s = stats.get(guildId);
+  if (!s || s.day !== dayKey(now)) { s = { day: dayKey(now), answers: 0, refused: 0, busy: 0, msTotal: 0 }; stats.set(guildId, s); }
+  return s;
+}
+/** Today's numbers of a server: { answers, refused, busy, avgMs }. */
+function todayOf(guildId) {
+  const s = statOf(guildId);
+  return { answers: s.answers, refused: s.refused, busy: s.busy, avgMs: s.answers ? Math.round(s.msTotal / s.answers) : 0 };
+}
+function overHour(guildId, perHour, now = Date.now()) {
+  const h = Math.floor(now / 3_600_000);
+  const cur = hourly.get(guildId);
+  return Boolean(cur && cur.hour === h && cur.n >= perHour);
+}
+function countHour(guildId, now = Date.now()) {
+  const h = Math.floor(now / 3_600_000);
+  const cur = hourly.get(guildId);
+  hourly.set(guildId, cur && cur.hour === h ? { hour: h, n: cur.n + 1 } : { hour: h, n: 1 });
+}
+
+// ---- when to answer ----
+const COMMAND_LIKE = /^[!?.$%&;:+\-=/\\]\p{L}/u; // «!правила», «.play» — a command for someone else
+/**
+ * Should the bot answer this message, and in which character? → { persona, why: 'channel'|'mention', channelCfg } or null.
+ * botId: the bot's user id; refAuthorId: the author of the message this one replies to (if known).
+ */
+function decide(message, cfg, botId, refAuthorId = null) {
+  const channelId = message.channel?.id || message.channelId;
+  const parentId = message.channel?.parentId || null;
+  const ch = (cfg.channels || []).find((c) => c.channelId === channelId || (parentId && c.channelId === parentId)) || null;
+  const called = Boolean(message.mentions?.users?.has?.(botId)) || refAuthorId === botId;
+  const text = stripCall(message.content || '', botId);
+  if (!text && !called) return null;
+  if (COMMAND_LIKE.test(text)) return null;
+  if (ch && ch.mode === 'all') return { persona: ch.persona, why: 'channel', channelCfg: ch };
+  if (!called) return null;
+  if (ch) return { persona: ch.persona, why: 'mention', channelCfg: ch };
+  if (!PERSONAS.includes(cfg.mentions)) return null; // 'off'
+  return { persona: cfg.mentions, why: 'mention', channelCfg: null };
+}
+/** The text without the call to the bot and with mentions of others as plain names. */
+function stripCall(content, botId, message = null) {
+  let s = String(content || '').replace(new RegExp(`<@!?${botId}>`, 'g'), ' ');
+  if (message?.mentions?.users) s = s.replace(/<@!?(\d{15,25})>/g, (m, id) => { const u = message.mentions.users.get(id); return u ? '@' + (u.globalName || u.username) : ''; });
+  s = s.replace(/<@&\d+>|<#\d+>|@everyone|@here/g, ' ').replace(/<a?:(\w{2,32}):\d{15,25}>/g, ':$1:');
+  return s.replace(/\s+/g, ' ').trim();
+}
+const nameOf = (message) => String(message.member?.displayName || message.author?.globalName || message.author?.username || 'участник').replace(/[\n:]/g, ' ').slice(0, 32);
+
+/**
+ * Is the answer (nearly) one the bot already gave in this talk: the same text, one inside the other (25 letters or
+ * more), or the same first 40 letters?
+ */
+function repeats(text, history) {
+  const norm = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const t = norm(text);
+  return history.some((h) => {
+    if (h.role !== 'assistant') return false;
+    const o = norm(h.text);
+    if (o === t) return true;
+    const [short, long] = o.length < t.length ? [o, t] : [t, o];
+    return (short.length >= 25 && long.includes(short)) || (t.length >= 40 && o.slice(0, 40) === t.slice(0, 40));
+  });
+}
+
+// ---- the queue: one answer at a time for the whole bot ----
+const queue = []; // [{ run, sp, channelId }]
+let busy = false;
+function enqueue(job) {
+  if (queue.length >= QUEUE_MAX) return false;
+  if (job.sp) { const i = queue.findIndex((q) => !q.sp); if (i >= 0) queue.splice(i, 0, job); else queue.push(job); } else queue.push(job);
+  pump();
+  return true;
+}
+async function pump() {
+  if (busy) return;
+  const job = queue.shift();
+  if (!job) return;
+  busy = true;
+  try { await job.run(); } catch (err) { logger.warn(`Chat AI job failed: ${err.message}`); } finally { busy = false; setImmediate(pump); }
+}
+const queuedFor = (channelId) => queue.some((q) => q.channelId === channelId);
+
+// ---- the message handler (bot/events/messageCreate.js) ----
+const ownerHasSp = (ownerId) => require('./supportPack').ownerHasSp(ownerId).catch(() => false);
+const downloadNoticeAt = new Map(); // guildId -> when the «still downloading» line was last said
+
+/**
+ * Reads a message on a server with the module on: remembers it in the module's channels, answers when it should.
+ * Not awaited by the caller.
+ */
+async function onMessage(message, settings) {
+  if (!require('../utils/features').isEnabled(settings, 'chatAi')) return;
+  const cfg = mc.read(settings, 'chatai');
+  const botId = message.client?.user?.id;
+  if (!botId) return;
+  const refId = message.reference?.messageId;
+  const ref = refId ? message.channel?.messages?.cache?.get(refId) : null;
+  const d = decide(message, cfg, botId, ref?.author?.id || (message.mentions?.repliedUser?.id ?? null));
+  const channelId = message.channel.id;
+  const own = (cfg.channels || []).some((c) => c.channelId === channelId || c.channelId === message.channel.parentId);
+  const text = stripCall(message.content || '', botId, message);
+  if (own && text) remember(channelId, 'user', `${nameOf(message)}: ${text}`);
+  if (!d) return;
+
+  const state = activeEngine.ready();
+  if (state === 'off') return;
+  const guildId = message.guild.id;
+  const st = statOf(guildId);
+  // the model is still downloading: say so once in 10 minutes to someone who called the bot; silence in the chat channels
+  if (state !== 'ready') {
+    if (d.why === 'mention' && Date.now() - (downloadNoticeAt.get(guildId) || 0) > 10 * 60_000) {
+      downloadNoticeAt.set(guildId, Date.now());
+      await message.reply({ content: 'Я ещё загружаю свою нейросеть — это несколько минут при первом запуске. Спросите чуть позже.', allowedMentions: { parse: [], repliedUser: false } }).catch(() => {});
+    }
+    return;
+  }
+  const key = `${guildId}:${message.author.id}`;
+  const now = Date.now();
+  if (now - (lastAsk.get(key) || 0) < cfg.cooldown * 1000 || overHour(guildId, cfg.perHour, now)) {
+    if (d.why === 'mention') message.react('⏳').catch(() => {});
+    return;
+  }
+  if (d.why === 'channel' && queuedFor(channelId)) return; // one answer per chat channel in the queue: it reads the newest talk
+  lastAsk.set(key, now);
+  if (lastAsk.size > 20000) lastAsk.delete(lastAsk.keys().next().value);
+  countHour(guildId, now);
+
+  const sp = await ownerHasSp(message.guild.ownerId);
+  const ok = enqueue({ sp, channelId, run: () => answer(message, settings, cfg, d, text) });
+  if (!ok) { st.busy++; if (d.why === 'mention') message.react('⏳').catch(() => {}); }
+}
+
+async function answer(message, settings, cfg, d, text) {
+  const channel = message.channel;
+  // removed meanwhile (automod, the author): no answer to a message that is gone
+  if (channel.messages?.cache && !channel.messages.cache.has(message.id)) return;
+  const guildId = message.guild.id;
+  const st = statOf(guildId);
+  const lang = require('../../i18n').langOf?.(guildId, channel.id, channel.parentId) || 'ru';
+  const botName = String(message.guild.members?.me?.displayName || message.client.user.username || 'Dark').slice(0, 32);
+  const swear = d.persona === 'ham' && cfg.swear;
+  const system = systemPrompt({ persona: d.persona, swear, botName, guildName: String(message.guild.name).slice(0, 60), extra: cfg.extra, lang });
+  // the talk before this message (in a chat channel), or the message it replies to
+  let history = historyOf(channel.id);
+  const asked = `${nameOf(message)}: ${text || CALLED}`;
+  if (history.length && history[history.length - 1].role === 'user' && history[history.length - 1].text === asked.slice(0, TEXT_MAX)) history = history.slice(0, -1);
+  if (!history.length && message.reference?.messageId) {
+    const ref = channel.messages?.cache?.get(message.reference.messageId);
+    if (ref?.content) history = [{ role: ref.author?.id === message.client.user.id ? 'assistant' : 'user', text: stripCall(ref.content, message.client.user.id).slice(0, TEXT_MAX) }];
+  }
+
+  const typing = setInterval(() => channel.sendTyping?.().catch(() => {}), 8000);
+  channel.sendTyping?.().catch(() => {});
+  let out = null; let ms = 0;
+  try {
+    let retry = RETRY;
+    for (let attempt = 0; attempt < 2 && !out; attempt++) {
+      const r = await activeEngine.generate({
+        system: attempt ? system + retry : system,
+        history: [...examples(d.persona), ...history], text: asked, maxTokens: TOKENS[cfg.length] || TOKENS.short, temperature: attempt ? 0.5 : 0.7
+      });
+      ms += r.ms || 0;
+      const c = guard.check(r.text, { persona: d.persona, swear, cut: r.cut });
+      // a small model likes to copy its own earlier answer from the talk: that is asked again too
+      if (c.ok && repeats(c.text, history)) { st.refused++; retry = RETRY_REPEAT; continue; }
+      if (c.ok) out = c.text; else { st.refused++; retry = RETRY; }
+    }
+  } catch (err) {
+    logger.warn(`Chat AI: ${err.message}`);
+    return;
+  } finally { clearInterval(typing); }
+  if (!out) out = pickOne(FALLBACK[d.persona] || FALLBACK.normal);
+  if (channel.messages?.cache && !channel.messages.cache.has(message.id)) return;
+  const sent = await message.reply({ content: out, allowedMentions: { parse: [], repliedUser: false } }).catch(() => null);
+  if (!sent) return;
+  st.answers++; st.msTotal += ms;
+  const own = (cfg.channels || []).some((c) => c.channelId === channel.id || c.channelId === channel.parentId);
+  if (own) remember(channel.id, 'assistant', out);
+}
+
+module.exports = {
+  onMessage, decide, stripCall, systemPrompt, status, prepare, todayOf, forget, pickModel, engineInstalled, MODELS, PERSONAS,
+  FALLBACK, QUEUE_MAX, TOKENS, stopProcess, repeats,
+  _remember: remember, _history: historyOf, _queue: queue, _idle: () => !busy && !queue.length,
+  _setEngine: (e) => { activeEngine = e || engine; },
+  _reset: () => { memory.clear(); lastAsk.clear(); hourly.clear(); stats.clear(); queue.length = 0; busy = false; downloadNoticeAt.clear(); }
+};

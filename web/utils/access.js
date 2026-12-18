@@ -116,6 +116,8 @@ const RULES = [
   R(ANY, /^\/automod(\/|$)/, 'settings.core'), // and its pictures: «Обучение», banned and allowed pictures
   R(READ, /^\/logs$/, 'logs.view'),
   R(WRITE, /^\/logs$/, 'settings.core'),
+  // «ИИ-собеседник»: what the bot says in the chat — server settings
+  R(ANY, /^\/chat-ai(\/|$)/, 'settings.core'),
   // the newcomer tour gives roles — server settings; the knowledge base is also the ticket team's
   R(ANY, /^\/onboarding(\/|$)/, 'settings.core'),
   R(ANY, /^\/onboarding-wiki(\/|$)/, ['settings.core', 'tickets.manage']),

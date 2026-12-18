@@ -175,6 +175,9 @@ module.exports = (sequelize) => {
       questConfig: { type: DataTypes.TEXT, defaultValue: '{}' },
       // AI check of pictures in messages (bot/modules/imageMod.js)
       imageModConfig: { type: DataTypes.TEXT, defaultValue: '{}' },
+      // «ИИ-собеседник»: the bot talks in the chat (bot/modules/chatAi.js); off until an admin turns it on
+      chatAiEnabled: { type: DataTypes.BOOLEAN, defaultValue: false },
+      chatAiConfig: { type: DataTypes.TEXT, defaultValue: '{}' },
       // AI check of the text of messages: insults and threats (bot/modules/textAi.js)
       textAiConfig: { type: DataTypes.TEXT, defaultValue: '{}' },
       setupProfile: { type: DataTypes.STRING(20), allowNull: true },

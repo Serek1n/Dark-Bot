@@ -1,6 +1,6 @@
 {
   "name": "dark-bot",
-  "version": "4.26.1",
+  "version": "4.27.0",
   "description": "Discord bot: leveling, economy, moderation, tickets, temp voice, custom commands, music, YouTube/Twitch alerts + web dashboard",
   "main": "bot/index.js",
   "scripts": {
@@ -60,7 +60,8 @@
   },
   "optionalDependencies": {
     "@discordjs/opus": "^0.11.0",
-    "onnxruntime-node": "1.22.0"
+    "onnxruntime-node": "1.22.0",
+    "node-llama-cpp": "3.22.4"
   },
   "overrides": {
     "@discordjs/node-pre-gyp": {
@@ -70,7 +71,13 @@
       "uuid": "^11.1.1"
     },
     "adm-zip": "^0.6.1",
-    "semver@^7": "^7.8.6"
+    "semver@^7": "^7.8.6",
+    "@node-llama-cpp/linux-x64-cuda": "npm:@node-llama-cpp/linux-x64@3.22.4",
+    "@node-llama-cpp/linux-x64-cuda-ext": "npm:@node-llama-cpp/linux-x64@3.22.4",
+    "@node-llama-cpp/linux-x64-vulkan": "npm:@node-llama-cpp/linux-x64@3.22.4",
+    "@node-llama-cpp/win-x64-cuda": "npm:@node-llama-cpp/win-x64@3.22.4",
+    "@node-llama-cpp/win-x64-cuda-ext": "npm:@node-llama-cpp/win-x64@3.22.4",
+    "@node-llama-cpp/win-x64-vulkan": "npm:@node-llama-cpp/win-x64@3.22.4"
   },
   "allowScripts": {
     "sqlite3": true,

@@ -18,6 +18,8 @@ module.exports = [
   },
   // the word filter deliberately matches invisible and combining characters
   { files: ['bot/utils/profanity.js'], rules: { 'no-irregular-whitespace': 'off', 'no-misleading-character-class': 'off' } },
+  // the chat AI child process is an ES module (node-llama-cpp ships ESM only)
+  { files: ['**/*.mjs'], languageOptions: { sourceType: 'module' } },
   { files: ['test_harness/**'], rules: { 'no-unused-vars': 'off', 'no-undef': 'off' } },
   // the panel's own scripts: plain browser scripts (CSP 'self', defer), not modules
   {

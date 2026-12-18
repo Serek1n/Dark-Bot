@@ -38,6 +38,8 @@ module.exports = {
     // Pictures (files, stickers, link previews, custom emoji of other servers in the text): AI models look at them in the
     // background (a few seconds), the message is removed if one is bad
     if (message.attachments?.size || message.embeds?.length || message.stickers?.size || /<a?:\w{2,32}:\d{17,20}>/.test(message.content || '')) require('../modules/imageMod').scan(message, settings).catch(() => {});
+    // «ИИ-собеседник»: answers in its channels or when the bot is called, in the background (bot/modules/chatAi.js)
+    require('../modules/chatAi').onMessage(message, settings).catch((err) => logger.warn(`Chat AI: ${err.message}`));
 
     // Leveling
     try {

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: guild.name + ' — ИИ-собеседник' }) %></head>
+<body>
+  <div class="app-layout with-nav">
+    <%- include('../partials/sidebar') %>
+    <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
+      <div class="page-header">
+        <%- include('../partials/module-head') %>
+        <h1>ИИ-собеседник</h1>
+        <p class="page-intro">Бот болтает в чате как участник сервера. Два характера: <b>обычный</b> — дружелюбный и по делу, и <b>нейрохам</b> — дерзкий, с сарказмом подкалывает собеседника. Нейросеть работает на сервере бота: бесплатно, без ключей, сообщения никуда не отправляются.</p>
+      </div>
+      <% const g = '/dashboard/' + guild.id;
+         const text = channels.filter((c) => c.type === 0 || c.type === 5);
+         const st = status; const m = st.model;
+         const chOpt = (cur) => '<option value="">Выберите канал</option>' + text.map((c) => '<option value="' + c.id + '"' + (cur === c.id ? ' selected' : '') + '>#' + c.name.replace(/</g, '&lt;') + '</option>').join('');
+         const gone = (id) => id && !text.some((c) => c.id === id); %>
+
+      <section class="card set-section">
+        <h2>Нейросеть</h2>
+        <% if (!m) { %>
+          <p class="set-lead">Владелец бота отключил ИИ-собеседника на этом боте.</p>
+        <% } else if (!st.engine) { %>
+          <p class="set-lead">Не установлено: владельцу бота нужно выполнить <code>npm install</code>.</p>
+        <% } else { %>
+          <p class="set-lead">
+            Модель: <b><%= m.title %></b> (<%= m.name %>).
+            <% if (st.file.ready) { %>Готова.<% } else if (st.file.downloading) { %>Скачивается — это несколько минут.<% } else if (st.file.lastError) { %><%= st.file.lastError %>.<% } else { %>Скачается, когда вы включите модуль.<% } %>
+            Бот отвечает по одному сообщению за раз для всех серверов, поэтому в часы нагрузки ответ может прийти не сразу.
+          </p>
+          <div class="stat-row four">
+            <div class="stat-box"><div class="value"><%= today.answers %></div><div class="label">Ответов сегодня</div></div>
+            <div class="stat-box"><div class="value"><%= today.answers ? (today.avgMs / 1000).toFixed(1) : '—' %></div><div class="label">Секунд на ответ</div></div>
+            <div class="stat-box"><div class="value"><%= today.refused %></div><div class="label">Ответов отброшено проверкой</div></div>
+            <div class="stat-box"><div class="value"><%= today.busy %></div><div class="label">Пропущено из-за очереди</div></div>
+          </div>
+        <% } %>
+      </section>
+
+      <form method="post" action="<%= g %>/chat-ai/settings" class="form-stack card set-section" id="channels">
+        <h2>Каналы для общения</h2>
+        <p class="set-lead">До 10 каналов. В режиме «Отвечать всем» бот отвечает на каждое сообщение канала и помнит последние реплики разговора 15 минут. В режиме «Когда позовут» — только если его упомянули или ответили на его сообщение. Сообщения, похожие на команды других ботов (<code>!play</code>, <code>.help</code>), бот пропускает.</p>
+        <input type="hidden" name="_fields" value="channels" />
+        <% const row = (c, i) => { const p = 'channels_' + i + '_'; %>
+          <details class="cv-card" data-cv-item<%= c.isNew ? ' open' : '' %>>
+            <summary><b><% if (c.isNew) { %>Новый канал<% } else { const ch = text.find((x) => x.id === c.channelId); %><%= ch ? '#' + ch.name : 'Канал удалён' %> · <%= c.persona === 'ham' ? 'нейрохам' : 'обычный' %><% } %></b></summary>
+            <div class="cv-card-tools" data-cv-tools-slot></div>
+            <div class="fld"><label for="<%= p %>channelId">Канал</label><select id="<%= p %>channelId" name="<%= p %>channelId"><%- chOpt(c.channelId) %></select><% if (!c.isNew && gone(c.channelId)) { %><p class="set-help">Канал удалён или бот его не видит.</p><% } %></div>
+            <div class="fld"><label for="<%= p %>persona">Характер</label><select id="<%= p %>persona" name="<%= p %>persona">
+              <option value="normal" <%= c.persona !== 'ham' ? 'selected' : '' %>>Обычный собеседник</option>
+              <option value="ham" <%= c.persona === 'ham' ? 'selected' : '' %>>Нейрохам</option>
+            </select></div>
+            <div class="fld"><label for="<%= p %>mode">Когда отвечать</label><select id="<%= p %>mode" name="<%= p %>mode">
+              <option value="all" <%= c.mode !== 'mention' ? 'selected' : '' %>>Отвечать всем</option>
+              <option value="mention" <%= c.mode === 'mention' ? 'selected' : '' %>>Когда позовут</option>
+            </select></div>
+          </details>
+        <% }; %>
+        <div class="cv" data-cv="chatAiChannels" data-cv-prefix="channels" data-cv-max="10" data-cv-cols='[{"f":"channelId","t":"Канал"},{"f":"persona","t":"Характер"}]'>
+          <%- include('../partials/cv-head', { addLabel: '+ Добавить канал' }) %>
+          <div data-cv-items><% cfg.channels.forEach((c, i) => row(c, i)) %></div>
+          <template data-cv-template><% row({ channelId: null, persona: 'normal', mode: 'all', isNew: true }, '__i__') %></template>
+        </div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
+      </form>
+
+      <form method="post" action="<%= g %>/chat-ai/settings" class="form-stack card set-section" id="behaviour">
+        <h2>Характер и ограничения</h2>
+        <input type="hidden" name="_fields" value="mentions,swear,length,cooldown,perHour,extra" />
+        <div class="set-row">
+          <div class="set-text"><label for="mentions">В остальных каналах</label><p class="set-help">Когда бота упомянули или ответили на его сообщение</p></div>
+          <div class="set-ctl"><select id="mentions" name="mentions">
+            <option value="normal" <%= cfg.mentions === 'normal' ? 'selected' : '' %>>Отвечает обычный собеседник</option>
+            <option value="ham" <%= cfg.mentions === 'ham' ? 'selected' : '' %>>Отвечает нейрохам</option>
+            <option value="off" <%= cfg.mentions === 'off' ? 'selected' : '' %>>Не отвечать</option>
+          </select></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><label for="swear">Нейрохаму можно материться</label><p class="set-help">Обычный собеседник не матерится никогда. Шутки про национальность, религию, здоровье, внешность, угрозы и интимные темы бот не пропустит в любом случае</p></div>
+          <div class="set-ctl"><input type="checkbox" class="switch" id="swear" name="swear" <%= cfg.swear ? 'checked' : '' %> /></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><label for="length">Длина ответов</label></div>
+          <div class="set-ctl"><select id="length" name="length">
+            <option value="short" <%= cfg.length !== 'normal' ? 'selected' : '' %>>Коротко, быстрее</option>
+            <option value="normal" <%= cfg.length === 'normal' ? 'selected' : '' %>>Подробнее</option>
+          </select></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><label for="cooldown">Пауза для одного участника</label><p class="set-help">Сколько ждать между ответами одному и тому же человеку</p></div>
+          <div class="set-ctl"><input type="number" id="cooldown" name="cooldown" min="3" max="300" step="1" value="<%= cfg.cooldown %>" /> <span class="set-unit">сек</span></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><label for="perHour">Ответов в час на сервере</label><p class="set-help">Дальше бот молчит до следующего часа</p></div>
+          <div class="set-ctl"><input type="number" id="perHour" name="perHour" min="10" max="300" step="1" value="<%= cfg.perHour %>" /></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><label for="extra">О боте</label><p class="set-help">Пара слов о характере или сервере, которые бот учтёт. Например: «любит котов, сервер про Minecraft»</p></div>
+          <div class="set-ctl"><input type="text" id="extra" name="extra" maxlength="300" value="<%= cfg.extra %>" /></div>
+        </div>
+        <div class="set-actions"><button class="btn" type="submit" data-save>Сохранить</button></div>
+      </form>
+
+      <form method="post" action="<%= g %>/chat-ai/forget" class="card set-section" data-no-guard data-confirm="Бот забудет, о чём говорили в его каналах. Продолжить?" data-confirm-ok="Забыть">
+        <h2>Память</h2>
+        <p class="set-lead">Бот помнит последние сообщения своих каналов не дольше 15 минут и только в оперативной памяти: на диск они не пишутся и для обучения не используются. Можно стереть их сразу.</p>
+        <div class="set-actions"><button class="btn btn-secondary" type="submit">Забыть разговор</button></div>
+      </form>
+    </main>
+  </div>
+</body>
+</html>

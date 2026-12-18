@@ -27,6 +27,7 @@ const FEATURES = [
   { key: 'logs', field: 'logsEnabled', title: 'Логи сервера', desc: 'События сервера в отдельном форуме', commands: [], page: 'logs' },
   { key: 'groups', field: 'groupsEnabled', title: 'Сбор групп и очереди', desc: 'Сбор групп, живые очереди, турниры, подбор времени и доска задач: /lfg, /queue, /tournament, /meet, /board', commands: ['lfg', 'queue', 'tournament', 'meet', 'board'], page: 'groups' },
   { key: 'onboarding', field: 'onboardingEnabled', title: 'Тур новичка и база знаний', desc: 'Тур для новичков с ролями за ответы и статьи /wiki', commands: ['wiki'], page: 'onboarding' },
+  { key: 'chatAi', field: 'chatAiEnabled', title: 'ИИ-собеседник', desc: 'Бот болтает в чате: обычный собеседник или нейрохам', commands: [], page: 'chat-ai', defaultOn: false },
   { key: 'report', field: 'reportEnabled', title: 'Жалобы', desc: 'Пункт «Report message» в меню сообщения', commands: ['report'], contextCommands: ['Report message', 'Report member'], page: 'moderation' }
 ];
 
@@ -40,7 +41,7 @@ const featureForCommand = (name) => byCommand.get(name);
 function isEnabled(settings, key) {
   const f = FEATURES.find((x) => x.key === key);
   if (!f) return true;
-  if (!settings) return f.key !== 'automod';
+  if (!settings) return f.key !== 'automod' && f.defaultOn !== false;
   return Boolean(settings[f.field]);
 }
 

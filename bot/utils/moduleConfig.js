@@ -241,6 +241,28 @@ const SPECS = {
       learnLogChannelId: { type: 'id', def: null } // the learning log: votes, approvals and follow-ups
     }
   },
+  // «ИИ-собеседник»: the bot talks in the chat, a friendly companion or a «нейрохам» (bot/modules/chatAi.js); the switch
+  // is chatAiEnabled (bot/utils/features.js)
+  chatai: {
+    column: 'chatAiConfig',
+    fields: {
+      // its channels: every message is answered («all») or only a call to the bot («mention»), each with its character
+      channels: {
+        type: 'list', max: 10, def: [],
+        item: {
+          channelId: { type: 'id', required: true },
+          persona: { type: 'enum', values: ['normal', 'ham'], def: 'normal' },
+          mode: { type: 'enum', values: ['all', 'mention'], def: 'all' }
+        }
+      },
+      mentions: { type: 'enum', values: ['off', 'normal', 'ham'], def: 'normal' }, // a call to the bot in other channels
+      swear: { type: 'bool', def: false }, // the «хам» may swear (never the normal one)
+      cooldown: { type: 'int', min: 3, max: 300, def: 15 }, // seconds between answers to one member
+      perHour: { type: 'int', min: 10, max: 300, def: 60 }, // answers per hour on the server
+      length: { type: 'enum', values: ['short', 'normal'], def: 'short' },
+      extra: { type: 'str', max: 300, def: '' } // a few words about the bot's character from the server
+    }
+  },
   // «Автомодерация» → «Оскорбления и угрозы (ИИ)»: a small text model reads messages (bot/modules/textAi.js)
   textai: {
     column: 'textAiConfig',

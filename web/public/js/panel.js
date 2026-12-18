@@ -79,6 +79,7 @@
     ticketclosed: ['Обращение закрыто', false],
     pollended: ['Опрос завершён, итоги отправлены', false],
     reminderdeleted: ['Напоминание удалено', false],
+    forgotten: ['Бот забыл разговоры своих каналов', false],
     importdone: ['Настройки загружены из файла', false],
     moduleReset: ['Настройки модуля сброшены к стандартным', false],
     notmember: ['Участника нет на сервере', true],
