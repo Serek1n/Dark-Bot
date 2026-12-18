@@ -629,12 +629,28 @@ async function setPanelTheme(userId, designId) {
     const d = await get(designId);
     if (!d || d.kind !== 'panel' || !(await owns(id, d))) throw new DesignError('Сначала возьмите эту тему в галерее.');
     value = d.id;
+    await noteUse(id, d);
   }
   await db().UserPref.upsert({ userId: id, panelDesignId: value });
   // «Вернуть обычную тему» means the panel's own look: an own theme of «Оформление» is turned off too (it stays kept)
   if (!value) { const own = await ownPanel(id); if (own.on) await db().UserPref.upsert({ userId: id, panelTheme: JSON.stringify({ on: false, data: own.data }) }); }
   panelCache.delete(id);
   return value;
+}
+
+/**
+ * A design of Dark is the person's without «Взять» (owns() says so), so the counter «взяли» counted none of them: the first time
+ * a person puts one on a server or on their panel, they are written down once (via free) and the counter grows by one.
+ */
+async function noteUse(userId, d) {
+  const id = String(userId || '');
+  if (!d?.official || !/^\d{15,25}$/.test(id)) return;
+  const { DesignPurchase, Design, inTransaction } = db();
+  if (await DesignPurchase.findOne({ where: { designId: d.id, userId: id }, attributes: ['id'] })) return;
+  await inTransaction(async (t) => {
+    await DesignPurchase.create({ designId: d.id, userId: id, via: 'free', price: 0, authorShare: 0 }, { transaction: t });
+    await Design.increment('installs', { by: 1, where: { id: d.id }, transaction: t });
+  }).catch((err) => { if (!(/UNIQUE/i.test(String(err?.message)) || err?.name === 'SequelizeUniqueConstraintError')) throw err; });
 }
 
 /** Puts a bot design the person has on a server (the caller checked their right to change the server's look). */
@@ -645,11 +661,12 @@ async function installOnServer(userId, designId, settings) {
   applyToServer(settings, dataOf(d));
   await settings.save();
   ap().forget(settings.guildId);
+  await noteUse(userId, d);
   return d;
 }
 
 module.exports = {
   DesignError, KINDS, STATUS, MAX_PRICE, AUTHOR_SHARE, PLUS_SHARE, MAX_PENDING, PLUS_MONTHLY, PANEL_KEYS, PANEL_DEFAULT, OFFICIAL,
   cleanBot, fromServer, lookOf, applyToServer, cleanPanel, cleanCss, CSS_MAX, panelCss, panelVars, mediaOf, mediaCss, botFromForm, botToForm, panelToForm, panelFromForm, PANEL_PARTS, mixPanelForm, PANEL_STATES, PANEL_STATES_DEFAULT, SHAPE, LIGHT_DEFAULT, RADII, FONTS, ensureOfficial, dataOf, list, get, visibleTo, owns, library,
-  offerFor, acquire, submit, withdraw, moderate, pending, mine, earnings, panelCssOf, setPanelTheme, installOnServer, ownPanel, saveOwnPanel, ownPanelOff
+  offerFor, acquire, submit, withdraw, moderate, pending, mine, earnings, panelCssOf, setPanelTheme, installOnServer, noteUse, ownPanel, saveOwnPanel, ownPanelOff
 };

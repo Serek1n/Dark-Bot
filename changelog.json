@@ -1,5 +1,21 @@
 [
  {
+  "bot": "4.29.2",
+  "panel": "4.29.2",
+  "codename": "Rift",
+  "date": "2026-12-18",
+  "botChanges": [],
+  "panelChanges": [
+   "В галерее дизайнов счётчик «взяли» учитывает и дизайны от Dark."
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "In the design gallery the «taken» counter now counts Dark's designs too."
+   ]
+  }
+ },
+ {
   "bot": "4.29.1",
   "panel": "4.29.1",
   "codename": "Rift",

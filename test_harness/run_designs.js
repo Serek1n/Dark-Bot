@@ -179,6 +179,28 @@ fs.mkdirSync('./data', { recursive: true });
     await D.setPanelTheme(BUYER, paid.id);
   });
 
+  await test('«взяли» of Dark\'s designs: counts each person once when they put it on a server or on their panel', async () => {
+    const mono = await db.Design.findOne({ where: { slug: 'dark-monolith' } });
+    eq(mono.installs, 1, 'POOR put Монолит on a server above');
+    const S = await db.GuildSettings.findOne({ where: { guildId: G } });
+    await D.installOnServer(POOR, mono.id, S); await D.installOnServer(POOR, mono.id, S);
+    eq((await mono.reload()).installs, 1, 'the same person again — still one');
+    await D.installOnServer(BUYER, mono.id, S);
+    eq((await mono.reload()).installs, 2, 'another person');
+    const theme = await db.Design.findOne({ where: { official: true, kind: 'panel' } });
+    const was = theme.installs;
+    await D.setPanelTheme(POOR, theme.id); await D.setPanelTheme(POOR, theme.id);
+    eq((await theme.reload()).installs, was + 1, 'a panel theme once per person');
+    const own = await db.DesignPurchase.findOne({ where: { designId: theme.id, userId: POOR } });
+    eq(own.via, 'free', 'written down as free');
+    // the old servers: who has a theme of Dark on the panel now is counted by the migration; nothing else is guessed
+    await db.DesignPurchase.destroy({ where: { designId: theme.id } }); await theme.update({ installs: 0 });
+    await require('../db/migrations/0071_design_uses').up({ sequelize: db.sequelize });
+    eq((await theme.reload()).installs, 1, 'POOR has it on the panel');
+    eq((await mono.reload()).installs, 2, 'the counted ones stay');
+    await D.setPanelTheme(POOR, null);
+  });
+
   await test('the person\'s data: designs and takes in the export; erasing makes the designs anonymous and hidden', async () => {
     const out = await require('../bot/modules/userData').exportData(AUTHOR);
     assert(JSON.stringify(out).includes('Розовый вечер'), 'export holds the designs');
