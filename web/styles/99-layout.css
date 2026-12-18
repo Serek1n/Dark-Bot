@@ -401,6 +401,9 @@ td.cv-tools { display: table-cell; }
 @keyframes cv-flash { from { background: var(--ember-tint); } to { background: transparent; } }
 .cv-card { display: grid; gap: var(--sp-1); padding: 12px; margin: 0 0 var(--sp-1); border: 1px solid var(--hairline); border-radius: var(--r-control); background: var(--panel-raised); }
 .cv-card .cv-tools { justify-content: flex-end; }
+/* a card that folds (<details>): the browser lays its content out in a box of its own, so the grid gap above does not
+   reach the fields — they stuck to each other (chat-ai, settings, polls). The same 8px between them by margins. */
+details.cv-card > :not(summary) + :not(summary) { margin-top: var(--sp-1); }
 .cv-card-head { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .cv-card-head [data-cv-n] { color: var(--fog); font-variant-numeric: tabular-nums; }
 .perm-grid { display: flex; flex-wrap: wrap; gap: 6px 14px; }

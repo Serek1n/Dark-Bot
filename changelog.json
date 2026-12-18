@@ -1,5 +1,21 @@
 [
  {
+  "bot": "4.29.1",
+  "panel": "4.29.1",
+  "codename": "Rift",
+  "date": "2026-12-18",
+  "botChanges": [],
+  "panelChanges": [
+   "В раскрывающихся карточках (каналы, опросы) поля больше не слипаются."
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "In folding cards (channels, polls) the fields no longer stick to each other."
+   ]
+  }
+ },
+ {
   "bot": "4.29.0",
   "panel": "4.29.0",
   "codename": "Rift",

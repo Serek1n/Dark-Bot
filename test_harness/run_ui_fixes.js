@@ -89,6 +89,10 @@ const css = require('../web/styles').css ? require('../web/styles').css() : fs.r
     assert(/allowedMentions: \{ users: \[reminder\.userId\] \}/.test(src), 'the bot pings the author only');
   });
 
+  await test('cards that fold (<details>): the fields inside keep the 8px gap', async () => {
+    assert(/details\.cv-card > :not\(summary\) \+ :not\(summary\)\s*\{\s*margin-top:\s*var\(--sp-1\)/.test(css), 'margin between the fields of a <details> card');
+  });
+
   console.log(results.join('\n')); console.log(`\nИтого: ${results.length - failed}/${results.length} прошли успешно`);
   process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
