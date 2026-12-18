@@ -82,7 +82,9 @@ function clean(text, max = 1900) {
  * → { ok: true, text } or { ok: false, reason } (reason: threat, selfharm, sexual, identity, selfai, swear, empty).
  */
 function check(text, { persona = 'normal', swear = false, cut = false } = {}) {
-  const out = cut ? endWhole(clean(text)) : clean(text);
+  // an answer that ends with «:» promised a list or an example that never came: cut back like an answer at its limit
+  const c = clean(text);
+  const out = cut ? endWhole(c) : /:$/.test(c) ? (/[.!?…]\s/u.test(c) ? endWhole(c) : c.replace(/:$/, '…')) : c;
   if (!out || !/\p{L}/u.test(out)) return { ok: false, reason: 'empty' };
   const b = base(out);
   if (THREAT.test(b)) return { ok: false, reason: 'threat' };

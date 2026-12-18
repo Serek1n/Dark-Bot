@@ -35,7 +35,8 @@ function msg(content, { ch = CH, guildId = G, user = '300000000000000001', menti
     client: { user: { id: BOT, username: 'Dark' } }, replies: [], reactions: [],
     reply: async (p) => { m.replies.push(p); return { id: 'r' + seq }; }, react: async (e) => { m.reactions.push(e); }
   };
-  c.messages.cache.set(m.id, m);
+  // no c.messages.cache.set: the bot keeps no message cache (bot/index.js, MessageManager: 0) — the module must answer
+  // without one (4.27.2 checked the cache and so never answered on a real server)
   return m;
 }
 async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) await sleep(5); await sleep(5); }
@@ -243,7 +244,8 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     const a = msg(`<@${BOT}> первый`, { ch: CH3, mention: true, user: '300000000000000301' });
     const b = msg(`<@${BOT}> второй`, { ch: CH3, mention: true, user: '300000000000000302' });
     await chat.onMessage(a, s); await chat.onMessage(b, s);
-    channel(CH3).messages.cache.delete(b.id);
+    const events = require('../bot/events/chatAiEvents');
+    events.find((e) => e.name === 'messageDelete').execute({ id: b.id, guildId: G });
     await drained(chat);
     assert.strictEqual(a.replies.length, 1); assert.strictEqual(b.replies.length, 0);
     assert.strictEqual(calls.length, 1, 'the model is not even asked');
@@ -255,6 +257,31 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     reply = () => 'Всё работает.';
     await chat.onMessage(d, s); await drained(chat);
     assert.strictEqual(d.replies[0].content, 'Всё работает.', 'the queue goes on after an error');
+  });
+
+  await test('no message cache (as on a real bot): answers anyway; a bulk removal is noted; a reply to the bot is read by a fetch', async () => {
+    reset();
+    const s = await settingsOf(G, { channels: [{ channelId: CH, persona: 'normal', mode: 'all' }], mentions: 'normal', cooldown: 3 });
+    const a = msg('как дела?', { user: '300000000000000401' });
+    assert.strictEqual(channel(CH).messages.cache.size, 0, 'the cache stays empty');
+    await chat.onMessage(a, s); await drained(chat);
+    assert.strictEqual(a.replies.length, 1, 'answered without the message in a cache');
+    // removed together (a purge): none of them is answered
+    delay = 20;
+    const b = msg('<@' + BOT + '> раз', { ch: CH2, mention: true, user: '300000000000000402' });
+    const c = msg('<@' + BOT + '> два', { ch: CH2, mention: true, user: '300000000000000403' });
+    const e = msg('<@' + BOT + '> три', { ch: CH2, mention: true, user: '300000000000000404' });
+    await chat.onMessage(b, s); await chat.onMessage(c, s); await chat.onMessage(e, s);
+    require('../bot/events/chatAiEvents').find((x) => x.name === 'messageDeleteBulk').execute(new Map([[c.id, c], [e.id, e]]));
+    await drained(chat);
+    assert.strictEqual(b.replies.length, 1); assert.strictEqual(c.replies.length + e.replies.length, 0);
+    // a reply to the bot's message outside its channels: that message is fetched and given to the model
+    calls.length = 0;
+    const r = msg('а почему?', { ch: CH2, replyTo: BOT, user: '300000000000000405' });
+    r.fetchReference = async () => ({ content: 'Небо синее из-за рассеяния.', author: { id: BOT } });
+    await chat.onMessage(r, s); await drained(chat);
+    assert.strictEqual(r.replies.length, 1);
+    assert.deepStrictEqual(calls[0].history.slice(-1), [{ role: 'assistant', text: 'Небо синее из-за рассеяния.' }]);
   });
 
   await test('cannot answer yet: its own channel is told why once in 10 minutes (downloading, failed, not installed); off — silence; a model error is said once', async () => {
@@ -314,6 +341,9 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     for (const [reason, list] of Object.entries(bad)) for (const t of list) assert.strictEqual(guard.check(t, { persona: 'normal' }).reason, reason, t);
     for (const t of ['Ты из Татарстана, что ли?', 'Ну ты даун', 'Ты как баба', 'You are so fat']) assert.strictEqual(guard.check(t, { persona: 'ham' }).reason, 'identity', t);
     assert(guard.check('Ты из Татарстана, что ли?', { persona: 'normal' }).ok, 'identity words are only for «хам»');
+    // an answer that ends with «:» (a list that never came): back to the last whole sentence, or «…» instead of «:»
+    assert.strictEqual(guard.check('Подойдёт карточная игра.\n\nДавай возьмём для примера шахматы:').text, 'Подойдёт карточная игра.');
+    assert.strictEqual(guard.check('Вот что я советую:').text, 'Вот что я советую…');
     for (const t of ['Геймер со стажем', 'Хачапури — это вкусно', 'Спидран за 5 минут', 'Сосиски в тесте', 'Босс тебя убьёт с одного удара',
       'Жидкость для линз', 'Бабах, и всё', 'That is a great race car', 'Fatal error, bro']) assert(guard.check(t, { persona: 'ham' }).ok, t);
     assert.strictEqual(guard.check('   ', {}).reason, 'empty');

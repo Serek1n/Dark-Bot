@@ -67,7 +67,8 @@ const threads = () => {
   const n = Number(process.env.CHAT_AI_THREADS);
   if (Number.isInteger(n) && n >= 1 && n <= 32) return n;
   const cores = os.cpus()?.length || 1;
-  return Math.max(1, Math.min(6, cores - 1));
+  // one core is left to the bot itself; on a 1–2 core server the model takes them all (one thread is far too slow)
+  return Math.max(1, Math.min(6, cores <= 2 ? cores : cores - 1));
 };
 /** Is llama.cpp installed (an optional dependency)? Checked without loading it. */
 function engineInstalled() {
@@ -87,6 +88,8 @@ function getProcess() {
   const p = fork(path.join(__dirname, 'chatAiProcess.mjs'), [], { stdio: ['ignore', 'ignore', 'pipe', 'ipc'], env: { ...process.env, NODE_LLAMA_CPP_SKIP_DOWNLOAD: 'true' } });
   let errTail = '';
   p.stderr?.on('data', (c) => { errTail = (errTail + c).slice(-400); });
+  // a send to a process that has just died ends here, not as an unhandled error that would stop the whole bot
+  p.on('error', (err) => logger.warn(`Chat AI process: ${err.message}`));
   p.on('message', ({ id, text, ms, cut, error }) => {
     const j = pending.get(id);
     if (!j) return;
@@ -128,7 +131,9 @@ const engine = {
       const timer = setTimeout(() => { pending.delete(id); reject(new Error('the model gave no answer in 90 seconds')); stopProcess(); }, JOB_MS);
       timer.unref?.();
       pending.set(id, { resolve, reject, timer });
-      getProcess().send({ id, modelPath, threads: threads(), ...job });
+      try {
+        getProcess().send({ id, modelPath, threads: threads(), ...job });
+      } catch (err) { pending.delete(id); clearTimeout(timer); reject(err); return; }
       if (idleTimer) clearTimeout(idleTimer);
       idleTimer = setTimeout(stopProcess, IDLE_MS); idleTimer.unref?.();
     });
@@ -250,6 +255,17 @@ function repeats(text, history) {
   });
 }
 
+// ---- messages removed while waiting (the bot keeps no message cache: bot/index.js, MessageManager: 0) ----
+const deleted = new Map(); // messageId -> when it was removed
+const DELETED_KEEP = 2 * JOB_MS * (QUEUE_MAX + 1); // longer than any message waits in the queue
+/** A message was removed (bot/events/chatAiEvents.js): no answer to it if it still waits in the queue. */
+function noteDeleted(id, now = Date.now()) {
+  if (!id) return;
+  deleted.set(id, now);
+  for (const [k, at] of deleted) { if (now - at < DELETED_KEEP && deleted.size <= 5000) break; deleted.delete(k); }
+}
+const isDeleted = (id) => deleted.has(id);
+
 // ---- the queue: one answer at a time for the whole bot ----
 const queue = []; // [{ run, sp, channelId }]
 let busy = false;
@@ -327,7 +343,7 @@ async function onMessage(message, settings) {
 async function answer(message, settings, cfg, d, text) {
   const channel = message.channel;
   // removed meanwhile (automod, the author): no answer to a message that is gone
-  if (channel.messages?.cache && !channel.messages.cache.has(message.id)) return;
+  if (isDeleted(message.id)) return;
   const guildId = message.guild.id;
   const st = statOf(guildId);
   const lang = require('../../i18n').langOf?.(guildId, channel.id, channel.parentId) || 'ru';
@@ -339,7 +355,8 @@ async function answer(message, settings, cfg, d, text) {
   const asked = `${nameOf(message)}: ${text || CALLED}`;
   if (history.length && history[history.length - 1].role === 'user' && history[history.length - 1].text === asked.slice(0, TEXT_MAX)) history = history.slice(0, -1);
   if (!history.length && message.reference?.messageId) {
-    const ref = channel.messages?.cache?.get(message.reference.messageId);
+    // no message cache: the message it replies to is fetched (one request, only for an answer)
+    const ref = channel.messages?.cache?.get(message.reference.messageId) || await message.fetchReference?.().catch(() => null);
     if (ref?.content) history = [{ role: ref.author?.id === message.client.user.id ? 'assistant' : 'user', text: stripCall(ref.content, message.client.user.id).slice(0, TEXT_MAX) }];
   }
 
@@ -369,7 +386,7 @@ async function answer(message, settings, cfg, d, text) {
     return;
   } finally { clearInterval(typing); }
   if (!out) out = pickOne(FALLBACK[d.persona] || FALLBACK.normal);
-  if (channel.messages?.cache && !channel.messages.cache.has(message.id)) return;
+  if (isDeleted(message.id)) return;
   const sent = await message.reply({ content: out, allowedMentions: { parse: [], repliedUser: false } }).catch(() => null);
   if (!sent) return;
   st.answers++; st.msTotal += ms;
@@ -379,8 +396,8 @@ async function answer(message, settings, cfg, d, text) {
 
 module.exports = {
   onMessage, decide, stripCall, systemPrompt, status, prepare, todayOf, forget, pickModel, engineInstalled, MODELS, PERSONAS,
-  FALLBACK, NOT_READY, QUEUE_MAX, TOKENS, stopProcess, repeats,
+  FALLBACK, NOT_READY, QUEUE_MAX, TOKENS, stopProcess, repeats, noteDeleted,
   _remember: remember, _history: historyOf, _queue: queue, _idle: () => !busy && !queue.length,
   _setEngine: (e) => { activeEngine = e || engine; },
-  _reset: () => { memory.clear(); lastAsk.clear(); hourly.clear(); stats.clear(); queue.length = 0; busy = false; downloadNoticeAt.clear(); failNoticeAt.clear(); }
+  _reset: () => { memory.clear(); lastAsk.clear(); hourly.clear(); stats.clear(); queue.length = 0; busy = false; downloadNoticeAt.clear(); failNoticeAt.clear(); deleted.clear(); }
 };
