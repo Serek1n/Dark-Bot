@@ -210,17 +210,30 @@ const OFFTOPIC = {
 const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
 
 // ---- memory of the channels (in memory only) ----
-const memory = new Map(); // channelId -> [{ role, text, at }]
-function remember(channelId, role, text, now = Date.now()) {
+const memory = new Map(); // channelId -> [{ role, text, at, persona? }] (persona: of the bot's own answers)
+function remember(channelId, role, text, now = Date.now(), persona = null) {
   if (!text) return;
   const list = (memory.get(channelId) || []).filter((m) => now - m.at < CONTEXT_MIN * 60_000);
-  list.push({ role, text: String(text).slice(0, TEXT_MAX), at: now });
+  list.push({ role, text: String(text).slice(0, TEXT_MAX), at: now, ...(persona ? { persona } : {}) });
   while (list.length > CONTEXT_MAX) list.shift();
   memory.delete(channelId); memory.set(channelId, list); // the latest channel goes to the end
   while (memory.size > CONTEXT_CHANNELS) memory.delete(memory.keys().next().value);
 }
-function historyOf(channelId, now = Date.now()) {
-  return (memory.get(channelId) || []).filter((m) => now - m.at < CONTEXT_MIN * 60_000).map(({ role, text }) => ({ role, text }));
+/**
+ * The talk of a channel. With `persona`, the talk up to the bot's last answer in another character is left out: after
+ * the channel was switched from «нейрохам» to the plain one, the model read its own teasing answers and went on teasing,
+ * and took what others said then for facts about the new speaker (seen in a real chat: «Ты где пропал? Надо было тебе
+ * напомнить: завтра экзамен» in the plain character). Measured on the smart model: leaving out only the answers was not
+ * enough — the old messages of the members still turned up in the answers.
+ */
+function historyOf(channelId, now = Date.now(), persona = null) {
+  let list = (memory.get(channelId) || []).filter((m) => now - m.at < CONTEXT_MIN * 60_000);
+  if (persona) {
+    let cut = -1;
+    list.forEach((m, i) => { if (m.role === 'assistant' && m.persona && m.persona !== persona) cut = i; });
+    if (cut >= 0) list = list.slice(cut + 1);
+  }
+  return list.map(({ role, text }) => ({ role, text }));
 }
 /** Takes a user's message back out of a channel's talk (the latest one with this text). */
 function unremember(channelId, text) {
@@ -485,7 +498,7 @@ function warmFor(message, cfg, chCfg, now = Date.now()) {
   if (now - (lastWarm.get(id) || 0) < WARM_GAP_MS) return;
   lastWarm.set(id, now);
   if (lastWarm.size > CONTEXT_CHANNELS) lastWarm.delete(lastWarm.keys().next().value);
-  const history = historyOf(id);
+  const history = historyOf(id, now, chCfg.persona);
   const { system } = promptOf(message, cfg, chCfg.persona);
   activeEngine.warm({ system, history: [...examplesOf(id, chCfg.persona, history, ''), ...history] }).catch(() => {});
 }
@@ -511,7 +524,7 @@ async function answer(message, settings, cfg, d, text) {
   const st = statOf(guildId);
   const { system, long, swear, looks, adult, lang } = promptOf(message, cfg, d.persona);
   // the talk before this message (in a chat channel), or the message it replies to
-  let history = historyOf(channel.id);
+  let history = historyOf(channel.id, Date.now(), d.persona);
   const asked = `${nameOf(message)}: ${text || CALLED}`;
   if (history.length && history[history.length - 1].role === 'user' && history[history.length - 1].text === asked.slice(0, TEXT_MAX)) history = history.slice(0, -1);
   if (!history.length && message.reference?.messageId) {
@@ -620,7 +633,7 @@ async function answer(message, settings, cfg, d, text) {
   st.answers++; st.msTotal += ms;
   const own = (cfg.channels || []).some((c) => c.channelId === channel.id || c.channelId === channel.parentId);
   if (!own) return;
-  if (ownLine) unremember(channel.id, asked); else remember(channel.id, 'assistant', out);
+  if (ownLine) unremember(channel.id, asked); else remember(channel.id, 'assistant', out, Date.now(), d.persona);
 }
 
 module.exports = {

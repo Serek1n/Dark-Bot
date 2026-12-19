@@ -1,5 +1,23 @@
 [
  {
+  "bot": "4.29.3",
+  "panel": "4.29.3",
+  "codename": "Rift",
+  "date": "2026-12-19",
+  "botChanges": [
+   "Обычный характер ИИ-собеседника больше не подхватывает стиль шутника после смены режима.",
+   "ИИ-собеседник в обычном характере не придумывает события из жизни собеседника."
+  ],
+  "panelChanges": [],
+  "en": {
+   "botChanges": [
+    "The AI companion's plain character no longer picks up the joker's style after a switch.",
+    "In the plain character the AI companion no longer makes up events from a member's life."
+   ],
+   "panelChanges": []
+  }
+ },
+ {
   "bot": "4.29.2",
   "panel": "4.29.2",
   "codename": "Rift",

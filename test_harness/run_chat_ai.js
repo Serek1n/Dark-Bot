@@ -529,6 +529,22 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     chat.forget(CH); assert.deepStrictEqual(chat._history(CH, now), []);
   });
 
+  const eq = (x, y, m) => assert.deepStrictEqual(x, y, m);
+  await test('the character switched: the talk under the other character is not given to the model; the prompt keeps the plain one kind', async () => {
+    reset();
+    const now = Date.now();
+    chat._remember(CH, 'user', 'Аня: завтра экзамен', now);
+    chat._remember(CH, 'assistant', 'Явился наконец, двоечник.', now, 'ham');
+    chat._remember(CH, 'user', 'Zoir: привет', now);
+    eq(chat._history(CH, now, 'normal').map((m) => m.text), ['Zoir: привет'], 'only after the last answer in the other character');
+    eq(chat._history(CH, now, 'ham').length, 3, 'the same character — the whole talk');
+    eq(chat._history(CH, now).length, 3, 'no character asked — everything');
+    chat._remember(CH, 'assistant', 'Привет! Как дела?', now, 'normal');
+    eq(chat._history(CH, now, 'normal').length, 2, 'own answers stay');
+    const sys = chat.systemPrompt({ persona: 'normal', botName: 'Dark', guildName: 'Сервер' });
+    assert(/Не подкалывай/.test(sys) && /Не придумывай, что было у него раньше/.test(sys), sys);
+  });
+
   await test('the model by the bot\'s settings: auto by memory, lite, smart, off; status for the panel', async () => {
     const keep = { CHAT_AI: process.env.CHAT_AI, CHAT_AI_MODEL: process.env.CHAT_AI_MODEL };
     try {

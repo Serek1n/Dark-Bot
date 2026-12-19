@@ -40,7 +40,9 @@ function systemPrompt({ persona, swear, looks = false, adult = false, long = fal
       + `${swear ? 'Мат можно, но не через слово.' : 'Без мата.'} Не говори, что ты ИИ. ${common}${adultLine}${own}`;
   }
   return `Ты — ${botName}, участник Discord-сервера «${guildName}». ${chat} Отвечаешь ${long ? 'в 2–5 предложений' : 'коротко, в 1–3 предложения'}: `
-    + `дружелюбно, с юмором и по делу. Если не знаешь — так и скажи. Без мата. ${common}${adultLine}${own}`;
+    + 'дружелюбно, с юмором и по делу. Не подкалывай и не дразни собеседника. Не придумывай, что было у него раньше '
+    + '(экзамены, дела, где он пропадал): о нём ты знаешь только то, что он написал в этом чате. '
+    + `Если не знаешь — так и скажи. Без мата. ${common}${adultLine}${own}`;
 }
 // a short talk shown to the model before the real one: a small model keeps a character much better with an example
 // (the names are made up; they are not members of any server)
@@ -126,11 +128,11 @@ const RETRY_BLAND = ' Ты ответил как вежливый помощни
 const nudgeOf = (persona, long) => (long ? NUDGE_LONG : NUDGE)[persona] || '';
 const NUDGE_LONG = {
   ham: '\n\n(Ответь на это сообщение как нейрохам, не про старое: на «ты», 2–3 дерзкие смешные фразы, без вежливости.)',
-  normal: '\n\n(Ответь как участник чата: на «ты», по делу, 2–5 предложений.)'
+  normal: '\n\n(Ответь как участник чата: на «ты», по делу и по-доброму, 2–5 предложений, без подколок и выдумок о нём.)'
 };
 const NUDGE = {
   ham: '\n\n(Ответь на это сообщение как нейрохам, не про старое: на «ты», 1–2 дерзкие смешные фразы.)',
-  normal: '\n\n(Ответь как участник чата: на «ты», коротко и по делу.)'
+  normal: '\n\n(Ответь как участник чата: на «ты», коротко, по делу и по-доброму, без подколок и выдумок о нём.)'
 };
 // added when the first answer repeated one of the bot's own answers in this talk
 /**
