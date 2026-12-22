@@ -3,6 +3,7 @@
 // something counted in it, the same for the same member and day (a seeded shuffle), so nothing runs on a timer.
 // Periods are UTC days and weeks from Monday.
 const { QueryTypes } = require('sequelize');
+const { put } = require('../utils/bounded');
 const { MemberQuest, sequelize } = require('../../db');
 const mc = require('../utils/moduleConfig');
 const logger = require('../utils/logger');
@@ -75,8 +76,7 @@ async function ensure(guildId, userId, cfg, now = new Date()) {
     ...generate(cfg, 'weekly', guildId, userId, w).map((q) => ({ ...q, period: 'weekly', periodKey: w }))
   ].map((q) => ({ ...q, guildId, userId, progress: 0 }));
   if (rows.length) await MemberQuest.bulkCreate(rows, { ignoreDuplicates: true });
-  if (made.size > 20000) made.clear();
-  made.add(k);
+  put(made, k, null, 20000);
 }
 
 /** Pays the reward of a finished quest once (the completedAt stamp is the lock). */
@@ -101,8 +101,7 @@ async function progress(guildId, userIds, type, amount = 1, { settings = null, n
   let list = ids;
   if (type === 'messages') {
     const t = now.getTime();
-    list = ids.filter((id) => { const k = `${guildId}:${id}`; if (lastMessage.get(k) > t - MESSAGE_GAP_MS) return false; lastMessage.set(k, t); return true; });
-    if (lastMessage.size > 50000) lastMessage.clear();
+    list = ids.filter((id) => { const k = `${guildId}:${id}`; if (lastMessage.get(k) > t - MESSAGE_GAP_MS) return false; put(lastMessage, k, t, 50000); return true; });
     if (!list.length) return [];
   }
   const s = await settingsOf(guildId, settings);

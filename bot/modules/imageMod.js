@@ -17,6 +17,7 @@
 const crypto = require('crypto');
 const path = require('path');
 const axios = require('axios');
+const { put } = require('../utils/bounded');
 const mc = require('../utils/moduleConfig');
 const logger = require('../utils/logger');
 
@@ -106,7 +107,7 @@ function release() {
 const hourly = new Map(); // guildId -> { start, n }
 function takeQuota(guildId, now = Date.now()) {
   const h = hourly.get(guildId);
-  if (!h || now - h.start >= 3600_000) { hourly.set(guildId, { start: now, n: 1 }); if (hourly.size > 5000) hourly.clear(); return true; }
+  if (!h || now - h.start >= 3600_000) { put(hourly, guildId, { start: now, n: 1 }, 5000); return true; }
   if (h.n >= limits().perHour) return false;
   h.n++;
   return true;
@@ -117,8 +118,7 @@ const told = new Map(); // guildId -> when
 function overloaded(guildId, why, now = Date.now()) {
   if (why === 'quota') state.overQuota++; // a full queue is counted where it happens (slot)
   if (!guildId || now - (told.get(guildId) || 0) < 3600_000) return false;
-  if (told.size > 5000) told.clear();
-  told.set(guildId, now);
+  put(told, guildId, now, 5000);
   const text = why === 'quota'
     ? `За этот час сервер прислал больше ${limits().perHour} картинок: остальные до конца часа проходят без проверки ИИ. Запрещённые модераторами картинки по-прежнему удаляются.`
     : 'Бот сейчас проверяет слишком много картинок сразу: часть прошла без проверки ИИ. Если это повторяется, возможен рейд картинками — включите «Анти-рейд» или ограничьте вложения.';

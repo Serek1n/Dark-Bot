@@ -42,7 +42,7 @@ function computeAdjustRoleChanges(levelRoles, level, current, replace, allowRemo
 const cache = new Map();
 const TTL_MS = 60 * 1000;
 // A change in the panel (same process) is used at once, not after the minute.
-['afterCreate', 'afterUpdate', 'afterDestroy', 'afterBulkCreate', 'afterBulkUpdate', 'afterBulkDestroy'].forEach((hook) => LevelRole.addHook(hook, () => cache.clear()));
+require('../utils/cacheHooks').dropOnChange(LevelRole, ['afterCreate', 'afterUpdate', 'afterDestroy', 'afterBulkCreate', 'afterBulkUpdate', 'afterBulkDestroy'], cache);
 async function getLevelRoles(guildId) {
   const hit = cache.get(guildId);
   if (hit && hit.expires > Date.now()) return hit.rows;

@@ -3,6 +3,9 @@
 // answers: { id, result } or { id, error }.
 const path = require('path');
 
+/** How long a job waited, for its error: the limit differs between the models. */
+const waitText = (ms) => (ms === 60_000 ? 'минуту' : ms % 60_000 === 0 ? `${ms / 60_000} мин` : `${Math.round(ms / 1000)} с`);
+
 function create({ file, workerData = undefined, idleMs = 30 * 60_000, jobMs = 60_000, memoryMb = 512, error = (msg) => new Error(msg) }) {
   let worker = null; let seq = 0; let idleTimer = null;
   const pending = new Map(); // id -> { resolve, reject, timer }
@@ -29,7 +32,8 @@ function create({ file, workerData = undefined, idleMs = 30 * 60_000, jobMs = 60
       pending.clear();
     };
     w.on('error', fail);
-    w.on('exit', (code) => { if (code) fail(new Error(`поток модели завершился (код ${code})`)); else if (worker === w) worker = null; });
+    // a thread that ended by itself (code 0) while jobs wait: they fail now, not at their timeouts
+    w.on('exit', (code) => { if (code || (worker === w && pending.size)) fail(new Error(`поток модели завершился (код ${code})`)); else if (worker === w) worker = null; });
     worker = w;
     return w;
   }
@@ -37,7 +41,7 @@ function create({ file, workerData = undefined, idleMs = 30 * 60_000, jobMs = 60
   function run(job, transfer = []) {
     return new Promise((resolve, reject) => {
       const id = ++seq;
-      const timer = setTimeout(() => { pending.delete(id); reject(error('не ответила за минуту')); stop(); }, jobMs);
+      const timer = setTimeout(() => { pending.delete(id); reject(error(`не ответила за ${waitText(jobMs)}`)); stop(); }, jobMs);
       timer.unref?.();
       pending.set(id, { resolve, reject, timer });
       get().postMessage({ id, ...job }, transfer);
@@ -48,4 +52,4 @@ function create({ file, workerData = undefined, idleMs = 30 * 60_000, jobMs = 60
   return { run, stop, get running() { return Boolean(worker); } };
 }
 
-module.exports = { create };
+module.exports = { create, waitText };

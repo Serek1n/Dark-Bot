@@ -175,6 +175,21 @@ const entry = (action, executorId, extra = {}) => ({ action, executorId, ...extr
     } finally { server.close(); }
   });
 
+  await test('while the answer is fresh, the next entries of the attack make no requests to Discord; all dangerous roles go', async () => {
+    nuke._reset(); await setCfg({});
+    const g = fakeGuild(); let asked = 0; const real = g.members.fetch;
+    const who = '200000000000000001';
+    g.roles.cache.set('400000000000000006', { id: '400000000000000006', name: 'Пинги', position: 1, managed: false, permissions: perm(['MentionEveryone']) });
+    (await real(who)).roles.cache.set('400000000000000006', g.roles.cache.get('400000000000000006'));
+    g.members.fetch = async (id) => { asked++; return real(id); };
+    for (let i = 0; i < 12; i++) await nuke.onAuditEntry(entry(12, who), g, settings);
+    assert.strictEqual(asked, 1, 'asked once: ' + asked); assert.strictEqual(g.removed.length, 1);
+    assert(g.removed[0][1].includes('400000000000000006') && !g.removed[0][1].includes('400000000000000002'), String(g.removed[0][1]));
+    nuke._reset(); g.removed.length = 0;
+    await Promise.all(Array.from({ length: 6 }, () => nuke.onAuditEntry(entry(12, who), g, settings)));
+    assert.strictEqual(g.removed.length, 1, 'entries at the same moment — one answer');
+  });
+
   console.log(results.join('\n'));
   console.log(`\nИтого: ${results.length - failed}/${results.length} прошли успешно`);
   await db.sequelize.close().catch(() => {});

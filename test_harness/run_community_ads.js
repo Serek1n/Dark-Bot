@@ -129,6 +129,23 @@ fs.mkdirSync('./data', { recursive: true });
     eq((await db.PromoJoin.findOne({ where: { targetId: C.A.id, userId: U[1] } })).status, 'refunded', 'refunded row');
   });
 
+  await test('paid: the host\'s wallet is frozen — the advertiser gets the price back once, the host nothing', async () => {
+    const who = '700000000000000107'; const at = new Date(now.getTime() + 25 * H); // the next day: a fresh budget
+    const start = await coins.balanceOf(coins.guildWallet(G.A)); const hostStart = await coins.balanceOf(coins.guildWallet(G.H));
+    assert((await ads.press({ hostId: C.H.id, targetId: C.A.id, market: 'paid', userId: who }, at)).counted, 'counted'); members[G.A].add(who);
+    eq((await ads.onMemberJoined(G.A, who, at)).status, 'joined', 'joined');
+    eq(await coins.balanceOf(coins.guildWallet(G.A)), start - s.paidPrice, 'charged');
+    await coins.setFrozen(OWNER, coins.guildWallet(G.H), true);
+    const later = new Date(at.getTime() + 80 * H);
+    try {
+      const runs = await Promise.all([ads.settle(later), ads.settle(later)]);
+      eq(runs.reduce((n, r) => n + r.refunded, 0), 1, 'refunded once'); eq(runs.reduce((n, r) => n + r.settled, 0), 0, 'not settled');
+    } finally { await coins.setFrozen(OWNER, coins.guildWallet(G.H), false); }
+    await ads.settle(later);
+    eq(await coins.balanceOf(coins.guildWallet(G.A)), start, 'the price is back'); eq(await coins.balanceOf(coins.guildWallet(G.H)), hostStart, 'the host got nothing');
+    eq((await db.PromoJoin.findOne({ where: { targetId: C.A.id, userId: who } })).status, 'refunded', 'closed');
+  });
+
   await test('free: exchange credit is spent on the join and earned by the host; back when he leaves; no credit — no charge', async () => {
     const before = (await ads.planOf(C.B.id)).credit; const hostBefore = (await ads.planOf(C.H.id)).credit;
     await ads.press({ hostId: C.H.id, targetId: C.B.id, market: 'free', userId: U[3] }, now); members[G.B].add(U[3]);

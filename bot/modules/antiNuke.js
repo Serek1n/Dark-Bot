@@ -16,7 +16,8 @@ const TITLE = { channels: 'удаление каналов', roles: 'удале�
 // deleted channels and roles come back from a snapshot of the structure (bot/modules/structureSnapshots.js)
 const RESTORE_HINT = 'Удалённое можно вернуть из снимка структуры: панель → «Наказания» → «Настройки» → «Снимки структуры».';
 const COOLDOWN_MS = 5 * 60_000; // one answer per offender in this time
-const DANGER = ['Administrator', 'ManageGuild', 'ManageRoles', 'ManageChannels', 'ManageWebhooks', 'BanMembers', 'KickMembers', 'ModerateMembers'];
+// one list with the scripts: also mass pings, deleting messages and threads — an offender must not go on with those
+const { DANGEROUS: DANGER } = require('./scripts');
 
 const counts = new Map(); // `${guildId}:${userId}:${kind}` -> [times]
 const answered = new Map(); // `${guildId}:${userId}` -> time
@@ -53,11 +54,15 @@ async function onAuditEntry(entry, guild, settings = null) {
   counts.set(key, list);
   if (counts.size > 5000) counts.delete(counts.keys().next().value);
   if (list.length < limitOf(cfg, kind)) return null;
+  // already answered for this person: no request to Discord for every next entry of the same attack
+  const done = `${guild.id}:${userId}`;
+  const recent = () => now - (answered.get(done) || 0) < COOLDOWN_MS;
+  if (recent()) return null;
   const member = await guild.members.fetch(userId).catch(() => null);
   if (trusted(guild, cfg, userId, member)) return null;
-  const done = `${guild.id}:${userId}`;
-  if (now - (answered.get(done) || 0) < COOLDOWN_MS) return null;
-  answered.set(done, now);
+  if (recent()) return null; // another entry answered while this one waited for the member
+  answered.delete(done); answered.set(done, now);
+  for (const [k, t] of answered) { if (now - t < COOLDOWN_MS) break; answered.delete(k); } // the ended ones, oldest first
   counts.delete(key);
   return respond(guild, settings, cfg, { userId, member, kind, count: list.length });
 }

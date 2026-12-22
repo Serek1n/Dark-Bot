@@ -46,7 +46,7 @@ const cache = new Map(); // guildId -> { rules, expires }
 const lastRun = new Map(); // `${rule}:${user}` -> time
 const givenByRule = new Map(); // `${guild}:${user}:${role}` -> time: a role a rule gave does not start role rules again
 
-['afterSave', 'afterUpsert', 'afterDestroy', 'afterBulkCreate', 'afterBulkUpdate', 'afterBulkDestroy'].forEach((hook) => CustomCommand.addHook(hook, () => cache.clear()));
+require('../utils/cacheHooks').dropOnChange(CustomCommand, ['afterSave', 'afterUpsert', 'afterDestroy', 'afterBulkCreate', 'afterBulkUpdate', 'afterBulkDestroy'], cache);
 
 const SNOW = /^\d{15,25}$/;
 const parse = (s) => { try { const o = typeof s === 'string' ? JSON.parse(s || '{}') : s; return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; } };

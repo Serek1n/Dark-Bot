@@ -18,6 +18,7 @@
 // Support Pack ends, or the large model cannot work (not downloaded yet, TEXT_AI_LARGE=off, an error), the base one reads.
 const path = require('path');
 const crypto = require('crypto');
+const { put } = require('../utils/bounded');
 const mc = require('../utils/moduleConfig');
 const logger = require('../utils/logger');
 
@@ -139,7 +140,7 @@ let running = 0;
 const hourly = new Map();
 function takeQuota(guildId, now = Date.now()) {
   const h = hourly.get(guildId);
-  if (!h || now - h.start >= 3600_000) { hourly.set(guildId, { start: now, n: 1 }); if (hourly.size > 5000) hourly.clear(); return true; }
+  if (!h || now - h.start >= 3600_000) { put(hourly, guildId, { start: now, n: 1 }, 5000); return true; }
   if (h.n >= limits().perHour) return false;
   h.n++;
   return true;

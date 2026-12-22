@@ -14,11 +14,13 @@ function warnOnce(what, text) {
   if (log?.warn) log.warn('[crypto] ' + text); else console.warn('[crypto] ' + text); // with the time, like every other line
 }
 
+const keyOf = (secret) => crypto.createHash('sha256').update('dark-bot:data:v1:' + secret).digest();
+
 function key() {
   const secret = process.env.DATA_KEY || process.env.SESSION_SECRET;
   if (!secret || secret.length < 16) { warnOnce('nokey', 'DATA_KEY/SESSION_SECRET is missing or shorter than 16 characters: secrets are kept unencrypted.'); return null; }
   if (!process.env.DATA_KEY) warnOnce('fallback', 'DATA_KEY is not set: SESSION_SECRET is used as the key. Add DATA_KEY with the same value as SESSION_SECRET to .env (then SESSION_SECRET can be changed without losing saved secrets).');
-  return crypto.createHash('sha256').update('dark-bot:data:v1:' + secret).digest();
+  return keyOf(secret);
 }
 
 const isEncrypted = (v) => typeof v === 'string' && v.startsWith(PREFIX);
@@ -27,11 +29,21 @@ const isEncrypted = (v) => typeof v === 'string' && v.startsWith(PREFIX);
 function encrypt(value) {
   if (value === null || value === undefined || value === '' || isEncrypted(value)) return value;
   const k = key();
-  if (!k) return value;
+  return k ? seal(value, k) : value;
+}
+function seal(value, k) {
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv('aes-256-gcm', k, iv);
   const body = Buffer.concat([cipher.update(String(value), 'utf8'), cipher.final()]);
   return PREFIX + Buffer.concat([iv, cipher.getAuthTag(), body]).toString('base64');
+}
+
+/** Opens a sealed value with a key of keyOf(); throws when the key is another one or the value is damaged. */
+function open(value, k) {
+  const raw = Buffer.from(value.slice(PREFIX.length), 'base64');
+  const decipher = crypto.createDecipheriv('aes-256-gcm', k, raw.subarray(0, 12));
+  decipher.setAuthTag(raw.subarray(12, 28));
+  return Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString('utf8');
 }
 
 /** Decrypts; an old plain value is returned as it is, an unreadable one (other key, damaged) gives null. */
@@ -39,15 +51,10 @@ function decrypt(value) {
   if (!isEncrypted(value)) return value;
   const k = key();
   if (!k) { warnOnce('nodecrypt', 'an encrypted secret cannot be read: no key is set.'); return null; }
-  try {
-    const raw = Buffer.from(value.slice(PREFIX.length), 'base64');
-    const decipher = crypto.createDecipheriv('aes-256-gcm', k, raw.subarray(0, 12));
-    decipher.setAuthTag(raw.subarray(12, 28));
-    return Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString('utf8');
-  } catch {
+  try { return open(value, k); } catch {
     warnOnce('badkey', 'an encrypted secret cannot be read (another key or damaged value): reconnect it in the panel.');
     return null;
   }
 }
 
-module.exports = { encrypt, decrypt, isEncrypted };
+module.exports = { encrypt, decrypt, isEncrypted, keyOf, seal, open }; // the last three: scripts/rekey-data.js

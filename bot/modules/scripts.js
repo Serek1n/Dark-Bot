@@ -40,7 +40,7 @@ function db() {
   const d = require('../../db');
   if (!hooked && d.GuildScript) {
     hooked = true;
-    ['afterSave', 'afterUpsert', 'afterDestroy', 'afterBulkCreate', 'afterBulkUpdate', 'afterBulkDestroy'].forEach((h) => d.GuildScript.addHook(h, () => cache.clear()));
+    require('../utils/cacheHooks').dropOnChange(d.GuildScript, ['afterSave', 'afterUpsert', 'afterDestroy', 'afterBulkCreate', 'afterBulkUpdate', 'afterBulkDestroy'], cache);
   }
   return d;
 }

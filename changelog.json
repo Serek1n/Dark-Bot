@@ -1,5 +1,31 @@
 [
  {
+  "bot": "4.29.4",
+  "panel": "4.29.4",
+  "codename": "Rift",
+  "date": "2026-12-22",
+  "botChanges": [
+   "Обмен рекламой: если площадке нельзя выплатить монеты, они возвращаются рекламодателю.",
+   "Защита от сноса сервера снимает у нарушителя все опасные роли, а не только часть.",
+   "Изменение настроек одного сервера больше не замедляет остальные.",
+   "Лимиты и паузы не сбрасываются у всех сразу при большом числе участников."
+  ],
+  "panelChanges": [
+   "Ключи API: счётчик запросов считает точно, даже когда они приходят одновременно."
+  ],
+  "en": {
+   "botChanges": [
+    "Ad exchange: if a host can't be paid its coins, they go back to the advertiser.",
+    "The server wipe protection takes all dangerous roles from an offender, not just some.",
+    "Changing one server's settings no longer slows down the others.",
+    "Limits and cooldowns are no longer reset for everyone at once on a large member count."
+   ],
+   "panelChanges": [
+    "API keys: the request counter is exact even when requests come at the same time."
+   ]
+  }
+ },
+ {
   "bot": "4.29.3",
   "panel": "4.29.3",
   "codename": "Rift",

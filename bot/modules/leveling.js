@@ -1,3 +1,4 @@
+const { put } = require('../utils/bounded');
 const { MemberProfile, GuildSettings, sequelize, inTransaction } = require('../../db');
 const { withLock, withLocks } = require('../utils/lock');
 const { QueryTypes } = require('sequelize');
@@ -38,7 +39,7 @@ function randomInt(min, max) {
 // by this process drops the entry at once.
 const SETTINGS_TTL_MS = 5000;
 const settingsCache = new Map();
-['afterSave', 'afterUpdate', 'afterDestroy', 'afterBulkUpdate', 'afterBulkDestroy'].forEach((hook) => GuildSettings.addHook(hook, () => settingsCache.clear()));
+require('../utils/cacheHooks').dropOnChange(GuildSettings, ['afterSave', 'afterUpdate', 'afterDestroy', 'afterBulkUpdate', 'afterBulkDestroy'], settingsCache);
 
 async function getOrCreateSettings(guildId) {
   const hit = settingsCache.get(guildId);
@@ -246,8 +247,7 @@ async function grantMessageXpUnlocked(guildId, userId, where = [], member = null
   const gained = scale(randomInt(settings.xpPerMessageMin, settings.xpPerMessageMax), boost.xp);
   const coins = scale(Math.max(0, Number(settings.chatCoinsPerMessage) || 0), boost.coins);
   const result = await addGain(guildId, userId, { track: 'chat', xp: gained, coins, settings, message: true });
-  if (lastXpGrant.size > 50000) lastXpGrant.clear();
-  lastXpGrant.set(memKey, now);
+  put(lastXpGrant, memKey, now, 50000);
   return result;
 }
 

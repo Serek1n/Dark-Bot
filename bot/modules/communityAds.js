@@ -412,9 +412,10 @@ async function settle(now = new Date()) {
   // the row is closed (joined → settled | refunded) and the exchange credit moved in one transaction: a second settlement
   // running at the same time, or a restart between the two writes, cannot pay the same join twice. Coins of the paid
   // market are safe by their operation keys; the row is still closed only once.
-  const close = (row, fields, creditTo = null, n = 0) => inTransaction(async (t) => {
+  const close = (row, fields, creditTo = null, n = 0, also = null) => inTransaction(async (t) => {
     const [taken] = await PromoJoin.update(fields, { where: { id: row.id, status: 'joined' }, transaction: t });
     if (taken && creditTo) await sequelize.query('UPDATE promo_plans SET credit = credit + ? WHERE communityId = ?', { replacements: [n, creditTo], transaction: t });
+    if (taken && also) await also(t);
     return taken > 0;
   });
   for (const row of due) {
@@ -424,20 +425,24 @@ async function settle(now = new Date()) {
     if (g) left = !(await g.members.fetch(row.userId).catch(() => null));
     const refund = async (note) => {
       const free = row.market !== 'paid';
-      if (!free && target) {
-        await coins().move(coins().guildWallet(target.guildId), row.price, { kind: 'adrefund', opKey: `adrefund:${row.id}`, note: `Возврат за рекламу: ${note}`, allowFrozen: true });
-      }
-      if (await close(row, { status: 'refunded', note }, free && target ? target.id : null, row.price)) out.refunded++;
+      // the coins and the row in one transaction: a restart in between can't leave a refunded join that is paid out later
+      const back = !free && target ? (t) => coins().move(coins().guildWallet(target.guildId), row.price, { kind: 'adrefund', opKey: `adrefund:${row.id}`, note: `Возврат за рекламу: ${note}`, allowFrozen: true }, t) : null;
+      if (await close(row, { status: 'refunded', note }, free && target ? target.id : null, row.price, back)) out.refunded++;
     };
     if (left) { await refund('участник вышел'); continue; }
     if (!host) { await refund('площадки больше нет'); continue; }
     const plan = await PromoPlan.findOne({ where: { communityId: host.id }, attributes: ['quality'], raw: true });
     const payout = Math.max(1, Math.floor(row.price * shareOf(row.market, plan?.quality ?? 0.5)));
-    let note = null;
     if (row.market === 'paid') {
-      try { await coins().move(coins().guildWallet(host.guildId), payout, { kind: 'adhost', opKey: `adhost:${row.id}`, note: `Обмен рекламой: показ «${target ? target.name : '—'}»` }); } catch (err) { if (!(err instanceof coins().CoinError)) throw err; note = err.message.slice(0, 200); }
+      // the host can't be paid (its wallet is frozen): the advertiser gets the price back. Before, the join was closed as
+      // paid with a payout of 0, and the advertiser's coins were lost
+      try { await coins().move(coins().guildWallet(host.guildId), payout, { kind: 'adhost', opKey: `adhost:${row.id}`, note: `Обмен рекламой: показ «${target ? target.name : '—'}»` }); } catch (err) {
+        if (!(err instanceof coins().CoinError)) throw err;
+        await refund('площадке нельзя выплатить');
+        continue;
+      }
     }
-    if (await close(row, { status: 'settled', payout: note ? 0 : payout, note }, row.market !== 'paid' && plan ? host.id : null, payout)) out.settled++;
+    if (await close(row, { status: 'settled', payout }, row.market !== 'paid' && plan ? host.id : null, payout)) out.settled++;
   }
   return out;
 }

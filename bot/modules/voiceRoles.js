@@ -8,7 +8,7 @@ const { canSelfGive } = require('../utils/safeRole');
 
 const cache = new Map(); // guildId -> { rows, at }
 const TTL = 60_000;
-['afterCreate', 'afterUpdate', 'afterDestroy', 'afterBulkCreate', 'afterBulkDestroy'].forEach((h) => VoiceRole.addHook(h, () => cache.clear()));
+require('../utils/cacheHooks').dropOnChange(VoiceRole, ['afterCreate', 'afterUpdate', 'afterDestroy', 'afterBulkCreate', 'afterBulkDestroy'], cache);
 
 async function rulesFor(guildId) {
   const hit = cache.get(guildId);

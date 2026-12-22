@@ -5,11 +5,11 @@ function loadCommands() {
   const commands = new Map();
   const commandsDir = path.join(__dirname, '..', 'commands');
 
-  for (const category of fs.readdirSync(commandsDir)) {
+  for (const category of fs.readdirSync(commandsDir).sort()) {
     const categoryPath = path.join(commandsDir, category);
     if (!fs.statSync(categoryPath).isDirectory()) continue;
 
-    for (const file of fs.readdirSync(categoryPath).filter((f) => f.endsWith('.js'))) {
+    for (const file of fs.readdirSync(categoryPath).filter((f) => f.endsWith('.js')).sort()) {
       const command = require(path.join(categoryPath, file));
       // One module can expose several flat slash commands ("variants"): each one runs the module's
       // execute() with a fixed internal subcommand, so /profile and /top share one implementation.

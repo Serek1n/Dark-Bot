@@ -10,6 +10,7 @@ const {
   StringSelectMenuBuilder, ModalBuilder, TextInputBuilder, TextInputStyle
 } = require('discord.js');
 const { Op } = require('sequelize');
+const { put } = require('../utils/bounded');
 const { Ticket } = require('../../db');
 const embeds = require('../utils/embeds');
 const logger = require('../utils/logger');
@@ -104,8 +105,7 @@ async function noteActivity(message) {
   if (!id || !openChannels.has(id) || message.author?.bot) return;
   const now = Date.now();
   if (!replied.has(id) && now - (askedReply.get(id) || 0) >= 10_000) { // the first answer of someone else than the author
-    askedReply.set(id, now);
-    if (askedReply.size > 2000) askedReply.clear();
+    put(askedReply, id, now, 2000);
     const [n] = await Ticket.update({ firstReplyAt: new Date(now), firstReplyBy: message.author.id }, { where: { channelId: id, status: 'open', firstReplyAt: null, userId: { [Op.ne]: message.author.id } } }).catch(() => [0]);
     if (n) { replied.add(id); askedReply.delete(id); }
   }

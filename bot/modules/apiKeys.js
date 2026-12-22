@@ -96,9 +96,13 @@ function failed(ip, now = Date.now()) {
 }
 
 const minute = new Map(); // keyId → { n, reset }
+const NOT_FOUND_MS = 400; // the least time of a «not found» by a linked account
 function overMinute(id, now = Date.now()) {
   let w = minute.get(id);
-  if (!w || w.reset <= now) { w = { n: 0, reset: now + 60_000 }; minute.set(id, w); }
+  if (!w || w.reset <= now) {
+    w = { n: 0, reset: now + 60_000 }; minute.delete(id); minute.set(id, w);
+    for (const [k, v] of minute) { if (v.reset > now) break; minute.delete(k); } // the ended windows, oldest first
+  }
   w.n++;
   return w.n > PER_MINUTE ? Math.ceil((w.reset - now) / 1000) : 0;
 }
@@ -120,7 +124,8 @@ async function authenticate(header, ip, now = new Date()) {
   const wait = overMinute(row.id, at);
   if (wait) throw Object.assign(new ApiError(429, 'rate', `Больше ${PER_MINUTE} запросов в минуту с одним ключом. Подождите ${wait} с.`), { retryAfter: wait });
   row.scopeList = scopesOf(row);
-  db().ApiKey.update({ lastUsedAt: now, uses: (row.uses || 0) + 1 }, { where: { id: row.id } }).catch(() => {});
+  // counted by the database: two requests at once read the same `uses`, and one of them was lost
+  db().ApiKey.update({ lastUsedAt: now, uses: db().sequelize.literal('COALESCE(uses, 0) + 1') }, { where: { id: row.id } }).catch(() => {});
   return row;
 }
 function need(row, scope) {
@@ -153,9 +158,15 @@ async function byLink(client, guildId, provider, externalId) {
   if (!id.KINDS.includes(String(provider))) throw new ApiError(400, 'provider', `Сервис — один из: ${id.KINDS.join(', ')}.`);
   const guild = client?.guilds?.cache?.get(guildId);
   if (!guild) throw new ApiError(503, 'offline', 'Бот сейчас не в сети. Попробуйте позже.');
+  const started = Date.now();
   const link = await id.findShared(provider, externalId);
   const inGuild = link ? await guild.members.fetch(link.userId).catch(() => null) : null;
-  if (!link || !inGuild) throw new ApiError(404, 'not_found', 'Участник с таким аккаунтом не найден или скрыл привязку.');
+  if (!link || !inGuild) {
+    // a linked account costs a request to Discord, an unlinked one does not: without the wait the time of the answer
+    // told a key of any server that the account is linked by someone
+    await new Promise((r) => { setTimeout(r, Math.max(0, NOT_FOUND_MS - (Date.now() - started))); });
+    throw new ApiError(404, 'not_found', 'Участник с таким аккаунтом не найден или скрыл привязку.');
+  }
   return { ...(await member(guildId, link.userId)), links: await id.sharedOf(link.userId) };
 }
 
