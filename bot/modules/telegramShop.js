@@ -56,7 +56,10 @@ async function setPackages(actorId, values) {
 }
 
 async function api(method, body) {
-  const res = await fetchImpl(`https://api.telegram.org/bot${token()}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
+  const res = await fetchImpl(`https://api.telegram.org/bot${token()}/${method}`, {
+    method: 'POST', signal: AbortSignal.timeout(method === 'getUpdates' ? 35000 : 10000),
+    headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {})
+  });
   const data = await res.json().catch(() => ({}));
   if (!data.ok) throw new ShopError(`Telegram: ${data.description || res.status}`);
   return data.result;
@@ -179,25 +182,61 @@ async function creditPurchase(payment, tgUserId) {
       const [changed] = await DarkCoinOrder.update({ status: 'paid', chargeId, tgUserId: tgUserId ? String(tgUserId) : null, paidAt: new Date() }, { where: { id: o.id, status: 'created' }, transaction: t });
       if (!changed) return { credited: false, duplicate: true, order: o };
       // a purchase is credited even to a frozen wallet: the person paid; spending stays blocked while it is frozen
-      await coins().move(o.userId, o.coins, { kind: 'purchase', opKey: `tg-payment:${chargeId.slice(0, 80)}`, note: `Покупка за ${o.stars} ⭐ · заказ №${o.id}`, allowFrozen: true }, t);
+      // Keep the entire opaque payment identity, even with punctuation or a common long prefix.
+      const opKey = 'tg-payment:' + crypto.createHash('sha256').update(chargeId).digest('hex');
+      await coins().move(o.userId, o.coins, { kind: 'purchase', opKey, note: `Покупка за ${o.stars} ⭐ · заказ №${o.id}`, allowFrozen: true }, t);
       return { credited: true, order: await DarkCoinOrder.findByPk(o.id, { transaction: t }) };
     });
   } catch (err) {
-    if (/UNIQUE/i.test(String(err?.message))) return { credited: false, duplicate: true, order: o };
+    if (/UNIQUE/i.test(String(err?.message))) {
+      const paid = await DarkCoinOrder.findOne({ where: { chargeId } });
+      if (paid) return { credited: false, duplicate: true, order: paid };
+    }
     throw err;
   }
 }
 
 // ---- long polling ----
 let running = false;
+async function processPayment(row) {
+  try {
+    await handleUpdate({ message: JSON.parse(row.message) });
+    await row.destroy();
+  } catch (err) {
+    logger.warn('Telegram payment pending: ' + err.message);
+    await row.increment('attempts');
+  }
+}
+
 async function pollOnce() {
-  const { PlatformSetting } = db();
+  const { PlatformSetting, TelegramPayment, inTransaction } = db();
+  // A bad order cannot hold up the next one. Retry even when Telegram has no new updates.
+  const pending = await TelegramPayment.findAll({ order: [['attempts', 'ASC'], ['createdAt', 'ASC']], limit: 25 });
+  for (const payment of pending) await processPayment(payment);
   const row = await PlatformSetting.findOne({ where: { key: 'tg_offset' } });
   const offset = Number(row?.value || 0);
   const updates = await api('getUpdates', { offset, timeout: 25, allowed_updates: ['message', 'pre_checkout_query'] });
   for (const u of updates) {
-    try { await handleUpdate(u); } catch (err) { logger.warn(`Telegram update ${u.update_id}: ${err.message}`); }
-    await PlatformSetting.upsert({ key: 'tg_offset', value: String(u.update_id + 1) });
+    const next = { key: 'tg_offset', value: String(u.update_id + 1) };
+    const m = u.message;
+    const pay = m?.successful_payment;
+    if (pay?.telegram_payment_charge_id) {
+      // Only keep the fields needed for credit and the receipt. A crash after credit is
+      // harmless: replaying a charge already on the order cannot credit it again.
+      const { telegram_payment_charge_id: chargeId, invoice_payload, currency, total_amount } = pay;
+      const message = JSON.stringify({ chat: { id: m.chat?.id }, from: { id: m.from?.id },
+        successful_payment: { telegram_payment_charge_id: chargeId, invoice_payload, currency, total_amount } });
+      const payment = await inTransaction(async (transaction) => {
+        const saved = await TelegramPayment.findByPk(chargeId, { transaction }) ||
+          await TelegramPayment.create({ chargeId, message }, { transaction });
+        await PlatformSetting.upsert(next, { transaction });
+        return saved;
+      });
+      await processPayment(payment);
+    } else {
+      try { await handleUpdate(u); } catch (err) { logger.warn('Telegram update ' + u.update_id + ': ' + err.message); }
+      await PlatformSetting.upsert(next);
+    }
   }
   return updates.length;
 }

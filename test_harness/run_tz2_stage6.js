@@ -10,7 +10,11 @@ stub('middleware/ensureAuth.js', { ensureAuth: (q, s, n) => n() });
 stub('middleware/ensureGuildAccess.js', { ensureGuildAccess: (q, s, n) => { q.user = q.user || { id: '100000000000000009', username: 'admin' }; q.access = q.access || { full: true, scopes: new Set(), reason: 'owner' }; n(); } });
 const CH = [{ id: '300000000000000001', name: 'general', type: 0 }, { id: '300000000000000002', name: 'mod-log', type: 0 }];
 const RO = [{ id: '400000000000000001', name: 'Модераторы', position: 5 }, { id: '400000000000000002', name: 'Mute', position: 2 }];
-stub('discordApi.js', { getBotGuildIds: async () => [], getBotGuilds: async () => new Map(), getGuildChannels: async () => CH, getGuildRoles: async () => RO, getGuild: async (id) => ({ id, name: 'T', icon: null }), getUsers: async () => ({}), botApi: { get: async () => { throw new Error('offline'); } } });
+stub('discordApi.js', { getBotGuildIds: async () => [], getBotGuilds: async () => new Map(), getGuildChannels: async () => CH, getGuildRoles: async () => RO, getGuild: async (id) => ({ id, name: 'T', icon: null }), getUsers: async () => ({}), botApi: { get: async (url) => {
+  if (url === '/guilds/' + G) return { data: { owner_id: '100000000000000009', roles: [...RO, { id: 'bot', position: 10, permissions: String(P.ManageRoles) }] } };
+  if (url.startsWith('/guilds/' + G + '/members/')) return { data: { roles: ['bot'] } };
+  throw new Error('offline');
+} } });
 const express = require('express');
 const { PermissionFlagsBits: P, ChannelType } = require('discord.js');
 

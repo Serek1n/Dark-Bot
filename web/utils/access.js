@@ -235,6 +235,7 @@ async function resolve(guildId, userId, { guild = null, settings = null } = {}) 
   return { full: false, scopes, member, reason: scopes.size ? 'granted' : 'none' };
 }
 
+const canStrict = (access) => Boolean(access?.full && ['owner', 'admin', 'bot-owner'].includes(access.reason));
 const allows = (access, scopes) => Boolean(access && (access.full || (scopes && scopes.some((s) => access.scopes.has(s)))));
 
 /** Middleware for one route: the request needs one of these scopes (ensureGuildAccess must run first). */
@@ -265,4 +266,4 @@ function mayEdit(access, target) {
   return { ok: true };
 }
 
-module.exports = { SCOPES, SCOPE_KEYS, SCOPE_TITLE, PRESETS, ROLE_PRESETS, MATRIX, RULES, scopeFor, rulesForClient, parseScopes, resolve, allows, requireScope, forbidden, mayEdit, memberInfo, forget, forgetGuild, grantedScopes, SNOW };
+module.exports = { canStrict, SCOPES, SCOPE_KEYS, SCOPE_TITLE, PRESETS, ROLE_PRESETS, MATRIX, RULES, scopeFor, rulesForClient, parseScopes, resolve, allows, requireScope, forbidden, mayEdit, memberInfo, forget, forgetGuild, grantedScopes, SNOW };

@@ -33,7 +33,7 @@ router.get('/:guildId/access', ensureGuildAccess, async (req, res) => {
   entries.forEach((e) => { e.changed = Boolean(e.preset && !same(e.scopes, e.preset.scopes)); });
   const bound = Object.fromEntries(presets.map((p) => [p.key, entries.filter((e) => e.presetId === p.key)]));
   const me = req.access;
-  const canStrict = me.full && ['owner', 'admin', 'bot-owner'].includes(me.reason);
+  const canStrict = access.canStrict(me);
   const botTop = await require('../../utils/roles').botTopPosition(guildId).catch(() => null);
   res.render('dashboard/access', {
     guild, settings, botTop, active: 'access', entries, users, presets, bound, log, LABELS: audit.LABELS, A: access, canStrict, myTop: me.member?.top ?? Infinity,
@@ -103,7 +103,7 @@ router.post('/:guildId/access/settings', ensureGuildAccess, async (req, res) => 
   if ('panelStrict' in req.body || req.body._fields?.includes('panelStrict')) {
     const strict = req.body.panelStrict === 'on';
     if (strict !== Boolean(settings.panelStrict)) {
-      if (!['owner', 'admin', 'bot-owner'].includes(me.reason)) return res.redirect(`/dashboard/${guildId}/access?invalid=1&why=${encodeURIComponent('Строгий режим включают и выключают только владелец и администраторы сервера.')}`);
+      if (!access.canStrict(me)) return res.redirect(`/dashboard/${guildId}/access?invalid=1&why=${encodeURIComponent('Строгий режим включают и выключают только владелец и администраторы сервера.')}`);
       settings.panelStrict = strict; changes.push(strict ? 'включил строгий режим' : 'выключил строгий режим');
     }
   }
@@ -130,13 +130,14 @@ router.get('/:guildId/audit', ensureGuildAccess, async (req, res) => {
   const parse = (t) => { try { return JSON.parse(t); } catch { return null; } };
   const entries = rows.map((r) => ({ id: r.id, section: r.targetSection, title: H.SECTIONS[r.targetSection]?.title || r.targetSection, detail: r.detail, userId: r.userId, at: r.createdAt,
     rollbackOfId: r.rollbackOfId, restore: r.action === 'config.restore', changes: H.diff(parse(r.beforeJson), parse(r.afterJson)).slice(0, 40) }));
-  res.render('dashboard/audit', { guild, active: 'audit', entries, users, SECTIONS: H.SECTIONS, section, show: H.show, canRestore: Boolean(req.access?.full), done: String(req.query.restored || '') });
+  res.render('dashboard/audit', { guild, active: 'audit', entries, users, SECTIONS: H.SECTIONS, section, show: H.show, canStrict: access.canStrict(req.access), canRestore: Boolean(req.access?.full), done: String(req.query.restored || '') });
 });
 router.post('/:guildId/audit/:id(\\d+)/restore', ensureGuildAccess, async (req, res) => {
   const { guildId } = req.params;
   if (!req.access?.full) return res.redirect(`/dashboard/${guildId}/audit?restored=denied`);
   req.rollbackOf = Number(req.params.id); // the middleware writes the restore to the journal with a link to this entry
-  const r = await require('../../utils/configHistory').restore(guildId, Number(req.params.id));
+  const r = await require('../../utils/configHistory').restore(guildId, Number(req.params.id), req.access);
+  if (r.denied) return res.redirect(`/dashboard/${guildId}/audit?restored=denied`);
   res.redirect(`/dashboard/${guildId}/audit?restored=${r.ok ? 'ok' : 'fail'}`);
 });
 

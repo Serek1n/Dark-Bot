@@ -48,6 +48,19 @@ const run = (...args) => spawnSync('bash', ['scripts/update.sh', ...args], { cwd
 const version = () => fs.readFileSync(path.join(server, 'VERSION'), 'utf8').trim();
 const branch = () => git(server, 'rev-parse', '--abbrev-ref', 'HEAD');
 
+test('a failed backup stops the update before checkout, install or restart', () => {
+  const script = path.join(server, 'scripts', 'backup-db.js');
+  const original = fs.readFileSync(script);
+  try {
+    fs.writeFileSync(script, 'process.exit(1);');
+    const r = run();
+    assert.notStrictEqual(r.status, 0);
+    assert.match(r.stderr, /ALLOW_UPDATE_WITHOUT_BACKUP/);
+    assert.strictEqual(branch(), 'beta');
+    assert(!fs.existsSync(path.join(server, 'data', 'calls.log')));
+  } finally { fs.writeFileSync(script, original); }
+});
+
 test('a server still on beta moves to main: the release runs, beta is gone, a copy of the database is made, .env and data stay', () => {
   fs.writeFileSync(path.join(server, 'package-lock.json'), '{"changed":"by npm on the server"}\n'); // the old "git pull" blocker
   const r = run();

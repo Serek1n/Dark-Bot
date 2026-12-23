@@ -101,6 +101,26 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     ih._windows.clear();
   });
 
+  await test('signed deliveries can retry after failure, resist concurrent replays and expire in ten minutes', async () => {
+    const signed = await ih.create(G, OWNER, ih.fromForm({ name: 'Проверка', channelId: TEXT, title: 'Тест' }), { secret: 'test-key' });
+    const [slug, token] = urlParts(signed.url);
+    const raw = Buffer.from('{"id":42}');
+    const headers = { 'x-hub-signature-256': crypto.createHmac('sha256', 'test-key').update(raw).digest('hex') };
+    const now = Date.now();
+    const receive = (ms, bot = client) => ih.receive({ slug, token, raw, headers, client: bot, now: now + ms });
+    const before = sent.length;
+    try {
+      assert.strictEqual((await receive(0, { channels: { cache: new Map() } })).code, 502);
+      const pair = await Promise.all([receive(1), receive(1)]);
+      assert.deepStrictEqual(pair.map((r) => r.code).sort(), [200, 202]);
+      assert.strictEqual(sent.length, before + 1);
+      assert((await receive(600000)).body.duplicate);
+      assert.strictEqual((await receive(600001)).code, 200);
+      assert.strictEqual(sent.length, before + 2);
+    } finally { await ih.remove(G, signed.hook.id); }
+    assert.strictEqual(await db.InboundReceipt.count({ where: { hookId: signed.hook.id } }), 0);
+  });
+
   let gh;
   await test('the signature: HMAC-SHA256 over the raw body, «sha256=» or bare; a wrong one refused; the secret encrypted', async () => {
     const v = ih.fromForm({ name: 'GitHub', channelId: FORUM, ...ih.PRESETS.github_issues.template, filterPath: 'header.x-github-event', filterValues: 'issues, issue_comment',
@@ -113,6 +133,10 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     assert.strictEqual((await post(gh.url, body, { 'x-github-event': 'issues' })).code, 401);
     const r = await post(gh.url, body, { 'x-github-event': 'issues', 'x-hub-signature-256': sig });
     assert.strictEqual(r.code, 200, JSON.stringify(r));
+    const replay = await post(gh.url, body, { 'x-github-event': 'issues', 'x-hub-signature-256': sig.slice(7).toUpperCase() });
+    assert.strictEqual(replay.code, 202);
+    assert(replay.body.duplicate && !replay.body.delivered);
+    assert.strictEqual((await gh.hook.reload()).delivered, 1);
     gh.sign = (b) => 'sha256=' + crypto.createHmac('sha256', 'топ-секрет').update(b).digest('hex');
   });
 

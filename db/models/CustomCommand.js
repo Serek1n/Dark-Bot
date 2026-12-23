@@ -9,6 +9,7 @@ module.exports = (sequelize) => {
       trigger: { type: DataTypes.STRING, allowNull: false },
       response: { type: DataTypes.TEXT, allowNull: false }, // may be '' when the answer is only an embed
       embed: { type: DataTypes.TEXT, allowNull: true }, // message editor: the embed part
+      updatedBy: { type: DataTypes.STRING, allowNull: true }, // last editor whose role rights were checked
       createdBy: { type: DataTypes.STRING, allowNull: false },
       // triggers v2 (bot/modules/customCommands.js): what starts it, what must hold, what it does
       kind: { type: DataTypes.STRING(10), allowNull: false, defaultValue: 'command' }, // command | keyword | join | role | event

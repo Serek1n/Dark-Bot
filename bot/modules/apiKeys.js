@@ -179,10 +179,10 @@ async function leaderboard(guildId, { track = 'total', limit = 10 } = {}) {
 
 const dayStart = (now) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 /** Coins moved by the key today (UTC), a sum of |amount| from the economy journal. */
-async function movedToday(key, now = new Date()) {
+async function movedToday(key, now = new Date(), transaction) {
   const [row] = await db().sequelize.query(
     'SELECT COALESCE(SUM(ABS(amount)), 0) AS n FROM economy_tx WHERE guildId = ? AND kind = ? AND otherId = ? AND createdAt >= ?',
-    { replacements: [key.guildId, 'api', `api:${key.id}`, dayStart(now)], type: require('sequelize').QueryTypes.SELECT }
+    { transaction, replacements: [key.guildId, 'api', `api:${key.id}`, dayStart(now)], type: require('sequelize').QueryTypes.SELECT }
   );
   return Number(row?.n || 0);
 }
@@ -199,22 +199,24 @@ async function moveCoins(key, userId, body = {}, now = new Date()) {
   const amount = Number(body.amount);
   if (!Number.isInteger(amount) || amount === 0 || Math.abs(amount) > MAX_OP) throw new ApiError(400, 'amount', `amount — целое число, не 0, по модулю до ${MAX_OP.toLocaleString('ru-RU')}.`);
   const reason = String(body.reason ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
-  const { ApiKeyOp } = db();
-  const seen = await ApiKeyOp.findOne({ where: { keyId: key.id, opKey } });
-  if (seen) return { ...JSON.parse(seen.response), repeated: true };
-  return require('../utils/lock').withLock(`apikey:coins:${key.id}`, async () => {
-    const again = await ApiKeyOp.findOne({ where: { keyId: key.id, opKey } });
-    if (again) return { ...JSON.parse(again.response), repeated: true };
-    const used = await movedToday(key, now);
+  const { ApiKeyOp, inTransaction } = db();
+  return inTransaction(async (transaction) => {
+    const seen = await ApiKeyOp.findOne({ where: { keyId: key.id, opKey }, transaction });
+    if (seen) {
+      const first = JSON.parse(seen.response);
+      if (first.userId !== String(userId) || first.amount !== amount) throw new ApiError(409, 'idempotency', 'Этот idempotencyKey уже использован для другого участника или суммы.');
+      return { ...first, repeated: true };
+    }
+    const used = await movedToday(key, now, transaction);
     if (used + Math.abs(amount) > key.dailyLimit) throw new ApiError(429, 'daily', `Дневной лимит ключа — ${key.dailyLimit.toLocaleString('ru-RU')} монет, сегодня уже ${used.toLocaleString('ru-RU')}.`);
     const ledger = require('./econ/ledger');
     const meta = { otherId: `api:${key.id}`, note: `${key.name}${reason ? `: ${reason}` : ''}` };
     const after = amount > 0
-      ? await ledger.give(key.guildId, String(userId), 'balance', amount, 'api', meta)
-      : await ledger.take(key.guildId, String(userId), 'balance', -amount, 'api', meta);
+      ? await ledger.give(key.guildId, String(userId), 'balance', amount, 'api', meta, transaction)
+      : await ledger.take(key.guildId, String(userId), 'balance', -amount, 'api', meta, transaction);
     if (after === null) throw new ApiError(409, 'funds', 'У участника не хватает монет.');
     const result = { userId: String(userId), amount, balance: Number(after) };
-    await ApiKeyOp.create({ keyId: key.id, opKey, response: JSON.stringify(result) });
+    await ApiKeyOp.create({ keyId: key.id, opKey, response: JSON.stringify(result) }, { transaction });
     return result;
   });
 }

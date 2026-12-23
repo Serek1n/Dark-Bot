@@ -15,6 +15,7 @@ router.get('/:guildId/custom-commands', ensureGuildAccess, async (req, res) => {
   const [guild, rows, settings, channels, roles] = await Promise.all([getGuild(req.params.guildId), CustomCommand.findAll({ where: { guildId: req.params.guildId }, order: [['id', 'ASC']], raw: true }),
     getSettings(req.params.guildId), getGuildChannels(req.params.guildId).catch(() => []), getGuildRoles(req.params.guildId).catch(() => [])]);
   const rules = rows.map((r) => cc().normalize(r));
+  for (const rule of rules) rule.needsReview = !rule.updatedBy && cc().roleActions(rule.actions).length > 0;
   const edit = req.query.edit ? rules.find((r) => String(r.id) === String(req.query.edit)) || null : null;
   // the run history: what the rules did, what failed and why (bot/modules/automationRuns.js)
   const history = require('../../../bot/modules/automationRuns');
@@ -79,11 +80,20 @@ function ruleFromBody(body, prefix) {
   return { kind, key, row: { kind, response, embed, conditionsJson: JSON.stringify(conditions), actionsJson: JSON.stringify(actions), cooldownSec, enabled: body.enabled !== 'off' } };
 }
 
+async function refused(req, row) {
+  const ids = cc().roleActions(cc().actionsOf(row.actionsJson, row.kind));
+  if (!ids.length) return false;
+  const guard = await require('../../utils/roles').roleGuard(req.params.guildId, req.user.id);
+  return ids.some(guard.check);
+}
+
 router.post('/:guildId/custom-commands', ensureGuildAccess, async (req, res) => {
   const guildId = req.params.guildId;
   const settings = await getSettings(guildId);
   const r = ruleFromBody(req.body, settings.prefix);
   if (r.error) return res.redirect(saved(guildId, 'custom-commands', 'invalid'));
+  if (await refused(req, r.row)) return res.redirect(saved(guildId, 'custom-commands', 'rolenotallowed'));
+  r.row.updatedBy = req.user.id;
   const editId = Number(req.body.id) || 0;
   let row = editId ? await CustomCommand.findOne({ where: { id: editId, guildId } }) : null;
   // a command or a keyword with the same text is the same rule: saving it again replaces it
@@ -99,6 +109,7 @@ router.post('/:guildId/custom-commands', ensureGuildAccess, async (req, res) => 
 
 router.post('/:guildId/custom-commands/toggle/:id', ensureGuildAccess, async (req, res) => {
   const row = await CustomCommand.findOne({ where: { id: Number(req.params.id) || 0, guildId: req.params.guildId } });
+  if (row && !row.enabled && await refused(req, row)) return res.redirect(saved(req.params.guildId, 'custom-commands', 'rolenotallowed'));
   if (row) await row.update({ enabled: !row.enabled });
   res.redirect(saved(req.params.guildId, 'custom-commands'));
 });

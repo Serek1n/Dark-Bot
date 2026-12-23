@@ -121,6 +121,17 @@ async function until(fn, ms = 3000) { const end = Date.now() + ms; while (Date.n
     assert.deepStrictEqual(j.result, { userId: U, amount: 200, balance: 500 });
     r = await coins(full.key, U, { amount: 200, reason: 'Победа в матче', idempotencyKey: 'match-0001' }); j = await r.json();
     assert(j.result.repeated && j.result.balance === 500, 'a repeat changes nothing');
+    for (const [user, amount] of [[U2, 200], [U, -200]]) {
+      assert.strictEqual((await coins(full.key, user, { amount, idempotencyKey: 'match-0001' })).status, 409);
+    }
+    const create = db.ApiKeyOp.create;
+    try {
+      db.ApiKeyOp.create = async () => { throw new Error('test failure after ledger write'); };
+      for (const amount of [50, -50]) {
+        assert.strictEqual((await coins(full.key, U, { amount, idempotencyKey: 'rollback-01' })).status, 500);
+        assert.strictEqual(Number((await db.MemberProfile.findOne({ where: { guildId: G, userId: U } })).balance), 500);
+      }
+    } finally { db.ApiKeyOp.create = create; }
     assert.strictEqual(Number((await db.MemberProfile.findOne({ where: { guildId: G, userId: U } })).balance), 500);
     r = await coins(full.key, U2, { amount: -50, idempotencyKey: 'buy-0000001' });
     assert.strictEqual(r.status, 409, 'too little');

@@ -43,7 +43,7 @@ const KEEP_DAILY = 7;
 
 if (!fs.existsSync(dbFile)) { console.log('База ещё не создана — копировать нечего.'); process.exit(0); }
 fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
+const stamp = new Date().toISOString().replace(/[:T.]/g, '-').slice(0, 23);
 const out = path.join(dir, `${path.basename(dbFile, '.sqlite')}-${stamp}-${label}.sqlite`);
 vacuumInto(dbFile, out).then(() => {
   {

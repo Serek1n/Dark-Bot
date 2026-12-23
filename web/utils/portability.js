@@ -5,16 +5,18 @@
 // achievements, roles for levels, shop items, panel access — merged by their natural key (a list item of the file
 // updates the item of the same name here or is added; nothing here is deleted, so members keep what they earned).
 // Files of dark-settings/1 load as before. Loading always shows what would change first (a dry run).
+const { permitted, mayLoad } = require('./portableFields');
 const SNOW = /^\d{15,25}$/;
 // never carried over: who the server is, its money and seasons, secrets, the IDs of messages posted on that server
 const SKIP = /^(guildId|createdAt|updatedAt|treasury|seasonNumber|seasonStartedAt|logWebhookId|logWebhookToken)$|Token$|Secret$|MessageId$/;
-const JSON_COLUMNS = ['ticketConfig', 'pollConfig', 'funConfig', 'reminderConfig', 'brandConfig', 'moduleScope', 'appearance', 'botEvents', 'channelLanguages'];
+const JSON_COLUMNS = [...Object.values(require('../../bot/utils/moduleConfig').SPECS).map((s) => s.column),
+  'moduleScope', 'appearance', 'botEvents', 'channelLanguages'];
 
 // The server's own lists in a file of dark-settings/2: the model, who may load it (the panel scope), the fields carried,
 // which of them hold JSON text (carried as objects, so a YAML file reads well) and the key an item is matched by.
 const COLLECTIONS = [
   { key: 'customCommands', model: 'CustomCommand', title: 'Свои команды и правила', scope: 'settings.core', match: ['trigger'],
-    fields: ['trigger', 'response', 'embed', 'kind', 'conditionsJson', 'actionsJson', 'cooldownSec', 'enabled'], json: ['embed', 'conditionsJson', 'actionsJson'], fill: { createdBy: 'by' } },
+    fields: ['trigger', 'response', 'embed', 'kind', 'conditionsJson', 'actionsJson', 'cooldownSec', 'enabled'], json: ['embed', 'conditionsJson', 'actionsJson'], fill: { createdBy: 'by', updatedBy: 'by' } },
   { key: 'scripts', model: 'GuildScript', title: 'Скрипты', scope: 'settings.core', match: ['name'],
     fields: ['name', 'trigger', 'key', 'channelId', 'code', 'blocks', 'personaName', 'personaAvatar', 'enabled'], json: ['blocks'], fill: { updatedBy: 'by' } },
   { key: 'achievements', model: 'Achievement', title: 'Достижения', scope: 'leveling.manage', match: ['name'],
@@ -29,9 +31,10 @@ const MAX_ITEMS = 500; // per list of a file
 const parseText = (v) => { if (typeof v !== 'string') return v; try { return JSON.parse(v); } catch { return v; } };
 
 /** The server's lists for the file: { key: [items] }. */
-async function exportCollections(db, guildId) {
+async function exportCollections(db, guildId, access) {
   const out = {};
   for (const c of COLLECTIONS) {
+    if (!mayLoad(access, c.scope)) continue;
     const rows = await db[c.model].findAll({ where: { guildId }, order: [['id', 'ASC']], limit: MAX_ITEMS, raw: true });
     out[c.key] = rows.map((r) => Object.fromEntries(c.fields.map((f) => [f, c.json.includes(f) ? parseText(r[f]) : r[f]])));
   }
@@ -53,10 +56,10 @@ function parseFile(text) {
 const FORMATS = ['dark-settings/1', 'dark-settings/2'];
 
 /** The file: { format, exportedAt, guild, settings, collections (v2), names: { channels, roles } }. */
-function exportSettings(settings, { guild, channels = [], roles = [], collections = null }) {
+function exportSettings(settings, { access, guild, channels = [], roles = [], collections = null }) {
   const out = {};
   const values = settings.dataValues || settings;
-  for (const [k, v] of Object.entries(values)) if (!SKIP.test(k)) out[k] = v;
+  for (const [k, v] of Object.entries(values)) if (permitted(access, k) && !SKIP.test(k)) out[k] = v;
   for (const c of JSON_COLUMNS) if (typeof out[c] === 'string') { try { out[c] = JSON.parse(out[c]); } catch { /* left as text */ } }
   // IDs of messages inside the configs belong to the old server
   if (out.ticketConfig && typeof out.ticketConfig === 'object') { out.ticketConfig = { ...out.ticketConfig }; delete out.ticketConfig.panelMessageId; }
@@ -71,7 +74,7 @@ function exportSettings(settings, { guild, channels = [], roles = [], collection
  * The values of a file for this server: { values, report: { kept, mapped, dropped: [{ field, id, name }] } }.
  * attributes: the model's columns (unknown keys of the file are left out); channels, roles: this server's.
  */
-function importSettings(file, { attributes, channels = [], roles = [], map = null }) {
+function importSettings(file, { access, attributes, channels = [], roles = [], map = null }) {
   if (!file || typeof file !== 'object' || !FORMATS.includes(file.format) || !file.settings || typeof file.settings !== 'object') throw Object.assign(new Error('Это не файл настроек Dark.'), { user: true });
   const names = file.names || { channels: {}, roles: {} };
   const here = { ch: new Set(channels.map((c) => c.id)), ro: new Set(roles.map((r) => r.id)) };
@@ -107,8 +110,8 @@ function importSettings(file, { attributes, channels = [], roles = [], map = nul
   };
   const values = {};
   for (const [k, v] of Object.entries(file.settings)) {
-    if (SKIP.test(k) || !attributes[k]) continue;
-    let x = walk(v, k);
+    if (!permitted(access, k) || SKIP.test(k) || !Object.hasOwn(attributes, k)) continue;
+    let x = walk(JSON_COLUMNS.includes(k) ? parseText(v) : v, k);
     // the language of channels is keyed by the channel: its keys are matched like values
     if (k === 'channelLanguages') {
       const obj = typeof v === 'string' ? parseText(v) : v;
@@ -123,6 +126,7 @@ function importSettings(file, { attributes, channels = [], roles = [], map = nul
     for (const c of COLLECTIONS) {
       const list = file.collections[c.key];
       if (!Array.isArray(list)) continue;
+      if (!mayLoad(access, c.scope)) { collections[c.key] = []; continue; }
       collections[c.key] = list.slice(0, MAX_ITEMS).filter((it) => it && typeof it === 'object').map((it) => {
         const o = {};
         for (const f of c.fields) {
@@ -169,24 +173,61 @@ function plan(result, settings, lists = {}) {
   return { settings: changes, collections };
 }
 
-/** Loads the chosen lists: an item updates the one with the same key or is added. Returns { key: { added, changed } }. */
-async function applyCollections(db, guildId, result, keys, by) {
-  const done = {};
-  await db.inTransaction(async (t) => {
-    for (const c of COLLECTIONS) {
-      if (!keys.includes(c.key) || !result.collections[c.key]) continue;
-      const Model = db[c.model];
-      const rows = await Model.findAll({ where: { guildId }, transaction: t });
-      const here = new Map(rows.map((r) => [keyOf(c, r), r]));
-      const d = { added: 0, changed: 0 };
-      for (const it of result.collections[c.key]) {
-        const fill = Object.fromEntries(Object.entries(c.fill || {}).map(([f]) => [f, by]));
-        const r = here.get(keyOf(c, it));
-        if (r) { r.set({ ...it, ...(fill.updatedBy ? { updatedBy: by } : {}) }); if (r.changed()) { await r.save({ transaction: t }); d.changed++; } } else { await Model.create({ ...it, ...fill, guildId }, { transaction: t }); d.added++; }
-      }
-      done[c.key] = d;
+function requireAllowed(ids, guard) {
+  for (const id of ids) {
+    if (id == null || id === '') continue;
+    if (typeof id !== 'string' || !SNOW.test(id) || guard.check(id)) {
+      throw Object.assign(new Error('Недоступная роль'), { importError: 'rolenotallowed' });
     }
-  });
+  }
+}
+
+function checkSettingsRoles(values, guard) {
+  const mc = require('../../bot/utils/moduleConfig');
+  const mod = mc.read(values, 'mod');
+  requireAllowed([values.autoRoleId, mc.read(values, 'onboard').passRoleId,
+    mod.muteRoleId, mod.quarantineRoleId, ...mod.restrictRoles.map((p) => p.roleId),
+    ...mod.punishRoles.map((p) => p.roleId), ...mod.ladder.map((p) => p.roleId)], guard);
+}
+
+function checkItem(key, item, guard) {
+  if (key === 'customCommands') {
+    const cc = require('../../bot/modules/customCommands');
+    requireAllowed(cc.roleActions(cc.actionsOf(item.actionsJson, item.kind)), guard);
+  } else if (key === 'scripts') {
+    const problem = guard.checkScript(item);
+    if (problem) throw Object.assign(new Error(problem), { importError: 'invalid' });
+  } else if (key === 'achievements') requireAllowed([item.rewardRoleId], guard);
+  else if (key === 'shopItems' || key === 'levelRoles') requireAllowed([item.roleId], guard);
+}
+
+/** Loads the chosen lists: an item updates the one with the same key or is added. Returns { key: { added, changed } }. */
+async function applyCollections(db, guildId, result, keys, by, t, guard) {
+  const done = {};
+  for (const c of COLLECTIONS) {
+    if (!keys.includes(c.key) || !result.collections[c.key]) continue;
+    const Model = db[c.model];
+    const rows = await Model.findAll({ where: { guildId }, transaction: t });
+    const here = new Map(rows.map((r) => [keyOf(c, r), r]));
+    const d = { added: 0, changed: 0 };
+    for (const it of result.collections[c.key]) {
+      const fill = Object.fromEntries(Object.entries(c.fill || {}).map(([f]) => [f, by]));
+      const r = here.get(keyOf(c, it));
+      // Validate the effective item: a partial update can retain a role or code from the old row.
+      checkItem(c.key, { ...r?.dataValues, ...it }, guard);
+      if (r) {
+        // A toggle or partial file must never lend another person's code the importer's permissions.
+        const edited = c.key === 'scripts' ? Object.hasOwn(it, 'code') : c.key !== 'customCommands' || Object.hasOwn(it, 'actionsJson');
+        r.set({ ...it, ...(fill.updatedBy && edited ? { updatedBy: by } : {}) });
+        if (r.changed()) { await r.save({ transaction: t }); d.changed++; }
+      } else {
+        const created = await Model.create({ ...it, ...fill, guildId }, { transaction: t });
+        here.set(keyOf(c, it), created);
+        d.added++;
+      }
+    }
+    done[c.key] = d;
+  }
   return done;
 }
 
@@ -194,8 +235,8 @@ async function applyCollections(db, guildId, result, keys, by) {
  * What of a file this server has no match for: [{ id, kind: 'channel' | 'role', name, type, fields, guess }] — for the matching
  * step of the import, where a person picks this server's channel or role for each (guess: the same name in any case).
  */
-function unresolved(file, { attributes, channels = [], roles = [] }) {
-  const { report } = importSettings(file, { attributes, channels, roles });
+function unresolved(file, { access, attributes, channels = [], roles = [] }) {
+  const { report } = importSettings(file, { access, attributes, channels, roles });
   const names = file.names || { channels: {}, roles: {} };
   const by = new Map();
   for (const d of report.dropped) {
@@ -214,23 +255,25 @@ function unresolved(file, { attributes, channels = [], roles = [] }) {
 // a module's own settings, for «Сбросить модуль»: its columns by name (its on/off switch is not touched)
 const MODULE_COLUMNS = {
   tickets: /^ticket/, polls: /^pollConfig$/, fun: /^funConfig$/, reminders: /^reminderConfig$/, brand: /^brandConfig$/,
-  welcome: /^(welcome(?!Enabled)|leave|autoRole|restore)/, leveling: /^(xp|chat(?!.*Enabled)|voice(?!Roles)|levelUp|leaderboard|crystalsPerLevel|levelRoles)/,
-  moderation: /^mod(?!erationEnabled)/, tempVoice: /^tempVoice(?!Enabled)/, appearance: /^appearance$/, events: /^botEvents$/
+  welcome: /^(welcome(?!Enabled)|leave|autoRole|restore)/, leveling: /^(xp|chatCoins|voice(Xp|Coins|Skip|Min)|levelUp|leaderboard|crystalsPerLevel|levelRoles)/,
+  moderation: /^mod(?!erationEnabled|uleScope)/, tempVoice: /^tempVoice(?!Enabled)/, appearance: /^appearance$/, events: /^botEvents$/
 };
 const MODULE_TITLES = { tickets: 'Тикеты', polls: 'Голосования', fun: 'Мини-игры', reminders: 'Напоминания', brand: 'Ответы бота', welcome: 'Приветствие и автороль', leveling: 'Уровни', moderation: 'Наказания', tempVoice: 'Временные голосовые', appearance: 'Оформление', events: 'События бота' };
 
 /** Puts a module's columns back to the model's defaults (and forgets where it works). Returns the columns reset. */
-function resetModule(settings, module, attributes) {
+function resetModule(settings, module, attributes, access) {
   const re = MODULE_COLUMNS[module];
-  if (!re) return [];
+  if (!(re instanceof RegExp)) return [];
   const done = [];
   for (const [k, a] of Object.entries(attributes)) {
-    if (!re.test(k) || /Enabled$/.test(k)) continue;
+    if (!permitted(access, k) || !re.test(k) || /Enabled$/.test(k)) continue;
     settings[k] = a.defaultValue !== undefined ? (typeof a.defaultValue === 'function' ? null : a.defaultValue) : null;
     done.push(k);
   }
+  if (!done.length) return done;
+  if (!permitted(access, 'moduleScope')) return done;
   try { const all = JSON.parse(settings.moduleScope || '{}'); if (all[module]) { delete all[module]; settings.moduleScope = JSON.stringify(all); } } catch { /* nothing kept */ }
   return done;
 }
 
-module.exports = { exportSettings, exportCollections, parseFile, importSettings, plan, applyCollections, unresolved, resetModule, COLLECTIONS, FORMATS, MODULE_COLUMNS, MODULE_TITLES, SKIP };
+module.exports = { checkSettingsRoles, exportSettings, exportCollections, parseFile, importSettings, plan, applyCollections, unresolved, resetModule, COLLECTIONS, FORMATS, MODULE_COLUMNS, MODULE_TITLES, SKIP };

@@ -140,7 +140,7 @@ async function complete(goal, settings) {
     const ids = (await EconomyGoalContrib.findAll({ where: { goalId: goal.id, amount: { [Op.gt]: 0 } }, raw: true })).map((r) => r.userId).filter(Boolean);
     for (const id of ids) {
       const m = guild ? await guild.members.fetch(id).catch(() => null) : null;
-      if (m && (await m.roles.add(goal.roleId, `Общая цель «${goal.title}»`).then(() => true).catch(() => false))) given++;
+      if (m && require('../../utils/safeRole').canSelfGive(guild.roles.cache.get(goal.roleId), guild) && (await m.roles.add(goal.roleId, `Общая цель «${goal.title}»`).then(() => true).catch(() => false))) given++;
     }
   }
   await refreshCard(goal, settings, { final: true });

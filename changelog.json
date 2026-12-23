@@ -1,5 +1,39 @@
 [
  {
+  "bot": "4.29.5",
+  "panel": "4.29.5",
+  "codename": "Rift",
+  "date": "2026-12-23",
+  "botChanges": [
+   "Проверьте и сохраните заново старые правила с ролями и скрипты без автора.",
+   "Команды и скрипты учитывают права редактора. Бот проверяет роль общей цели перед выдачей.",
+   "Бот учитывает позднее подтверждение оплаты от Platega после отмены заказа.",
+   "Начисления за Telegram Stars и возвраты Platega можно повторить после сбоя.",
+   "Входящие вебхуки с подписью отсекают повторы в течение 10 минут.",
+   "При потоке событий бот читает настройки статистики сервера одним запросом."
+  ],
+  "panelChanges": [
+   "Перенос и сброс настроек учитывают выданные права.",
+   "Вернуть права из журнала могут только владелец и администраторы.",
+   "Повтор операции с монетами через API не меняет баланс дважды."
+  ],
+  "en": {
+   "botChanges": [
+    "Review and save old rules with role actions and scripts without an author again.",
+    "Rules check editor permissions. The bot checks goal reward roles before granting them.",
+    "The bot accepts late payment confirmations from Platega after cancellation.",
+    "Telegram Stars credits and Platega chargebacks can be retried after a failure.",
+    "Signed incoming webhooks ignore duplicate deliveries for 10 minutes.",
+    "Burst events share a single lookup of the server statistics settings."
+   ],
+   "panelChanges": [
+    "Settings transfers and resets respect delegated permissions.",
+    "Only owners and administrators can restore access rules from history.",
+    "Retrying an API coin operation no longer changes the balance twice."
+   ]
+  }
+ },
+ {
   "bot": "4.29.4",
   "panel": "4.29.4",
   "codename": "Rift",

@@ -4,6 +4,7 @@ const { getGuild } = require('../../discordApi');
 const { saved, getSettings } = require('../../utils/common');
 
 const router = express.Router();
+const fields = require('../../utils/portableFields');
 
 // ---- Features: switch parts of the bot on and off ----
 const { FEATURES } = require('../../../bot/utils/features');
@@ -30,8 +31,8 @@ router.get('/:guildId/settings/export', ensureGuildAccess, async (req, res) => {
   const [guild, settings, channels, roles] = await Promise.all([getGuild(req.params.guildId), getSettings(req.params.guildId), getGuildChannels(req.params.guildId).catch(() => []), getGuildRoles(req.params.guildId).catch(() => [])]);
   const P = require('../../utils/portability');
   // dark-settings/2: the settings and the server's own lists (custom commands, scripts, achievements, level roles, shop, access)
-  const collections = await P.exportCollections(require('../../../db'), req.params.guildId);
-  const file = P.exportSettings(settings, { guild, channels, roles, collections });
+  const collections = await P.exportCollections(require('../../../db'), req.params.guildId, req.access);
+  const file = P.exportSettings(settings, { access: req.access, guild, channels, roles, collections });
   if (req.query.format === 'yaml') {
     res.set('Content-Type', 'application/yaml; charset=utf-8');
     res.set('Content-Disposition', `attachment; filename="dark-settings-${req.params.guildId}.yaml"`);
@@ -41,8 +42,6 @@ router.get('/:guildId/settings/export', ensureGuildAccess, async (req, res) => {
   res.set('Content-Disposition', `attachment; filename="dark-settings-${req.params.guildId}.json"`);
   res.send(JSON.stringify(file, null, 2));
 });
-// May the viewer load this list? Its panel scope, or full access (panel rights are only loaded with full access).
-const mayLoad = (req, scope) => Boolean(req.access?.full || (scope !== 'full' && req.access?.scopes?.has?.(scope)));
 router.post('/:guildId/settings/import', express.urlencoded({ extended: true, limit: '3mb' }), ensureGuildAccess, async (req, res) => {
   const { guildId } = req.params;
   const { getGuildChannels, getGuildRoles } = require('../../discordApi');
@@ -58,7 +57,7 @@ router.post('/:guildId/settings/import', express.urlencoded({ extended: true, li
     for (const [k, v] of Object.entries(req.body)) { const m = /^map_(\d{15,25})$/.exec(k); if (m) map[m[1]] = /^\d{15,25}$/.test(String(v)) ? String(v) : ''; }
   } else {
     let todo;
-    try { todo = P.unresolved(file, { attributes, channels, roles }); } catch { return res.redirect(saved(guildId, 'settings', 'invalid')); }
+    try { todo = P.unresolved(file, { access: req.access, attributes, channels, roles }); } catch { return res.redirect(saved(guildId, 'settings', 'invalid')); }
     if (todo.length) {
       const guild = await getGuild(guildId);
       return res.render('dashboard/settings-import', { guild, settings, active: 'settings', todo: todo.slice(0, 100), more: Math.max(0, todo.length - 100), json: String(req.body.json), from: file.guild?.name || null,
@@ -66,21 +65,34 @@ router.post('/:guildId/settings/import', express.urlencoded({ extended: true, li
     }
   }
   let r;
-  try { r = P.importSettings(file, { attributes, channels, roles, map }); } catch (err) { return res.redirect(saved(guildId, 'settings', 'invalid')); }
+  try {
+    r = P.importSettings(file, { access: req.access, attributes, channels, roles, map });
+    if (!fields.validate(r.values, settings, channels, roles)) return res.redirect(saved(guildId, 'settings', 'invalid'));
+  } catch { return res.redirect(saved(guildId, 'settings', 'invalid')); }
   const db = require('../../../db');
   // step 2, the dry run: what would change — the settings field by field, the lists by what is added and changed
   if (req.body.confirm !== '1') {
     const lists = {};
-    for (const c of P.COLLECTIONS) if (r.collections[c.key]) lists[c.key] = await db[c.model].findAll({ where: { guildId }, raw: true });
+    for (const c of P.COLLECTIONS) if (r.collections[c.key]?.length) lists[c.key] = await db[c.model].findAll({ where: { guildId }, raw: true });
     const diff = P.plan(r, settings, lists);
-    for (const c of diff.collections) c.allowed = mayLoad(req, c.scope);
+    for (const c of diff.collections) c.allowed = fields.mayLoad(req.access, c.scope);
     const guild = await getGuild(guildId);
     return res.render('dashboard/settings-import-preview', { guild, settings, active: 'settings', diff, json: String(req.body.json), map: map || {}, from: file.guild?.name || null, format: file.format, dropped: r.report.dropped.length });
   }
-  Object.assign(settings, r.values);
-  await settings.save();
-  const keys = P.COLLECTIONS.filter((c) => req.body[`apply_${c.key}`] === 'on' && mayLoad(req, c.scope)).map((c) => c.key);
-  if (keys.length) await P.applyCollections(db, guildId, r, keys, req.user?.id || 'import');
+  const keys = P.COLLECTIONS.filter((c) => r.collections[c.key] && req.body[`apply_${c.key}`] === 'on' && fields.mayLoad(req.access, c.scope)).map((c) => c.key);
+  const guard = await require('../../utils/automationGuard').automationGuard(guildId, req.user.id, keys.includes('scripts'));
+  try {
+    P.checkSettingsRoles(r.values, guard);
+    await db.inTransaction(async (transaction) => {
+      await P.applyCollections(db, guildId, r, keys, req.user.id, transaction, guard);
+      settings.set(r.values);
+      await settings.save({ transaction });
+    });
+  } catch (err) {
+    if (err.importError) return res.redirect(saved(guildId, 'settings', err.importError));
+    throw err;
+  }
+  require('../../utils/access').forgetGuild(guildId);
   require('../../../bot/modules/branding').forget(guildId);
   const imp = Buffer.from(JSON.stringify({ kept: r.report.kept, mapped: r.report.mapped, dropped: r.report.dropped.slice(0, 20).map((d) => d.name || d.id), more: Math.max(0, r.report.dropped.length - 20), lists: keys.length })).toString('base64url');
   res.redirect(`/dashboard/${guildId}/settings?importdone=1&imp=${imp}`);
@@ -88,7 +100,7 @@ router.post('/:guildId/settings/import', express.urlencoded({ extended: true, li
 router.post('/:guildId/settings/reset-module', ensureGuildAccess, async (req, res) => {
   const { guildId } = req.params;
   const settings = await getSettings(guildId);
-  const done = require('../../utils/portability').resetModule(settings, String(req.body.module || ''), settings.constructor.rawAttributes);
+  const done = require('../../utils/portability').resetModule(settings, String(req.body.module || ''), settings.constructor.rawAttributes, req.access);
   if (!done.length) return res.redirect(saved(guildId, 'settings', 'invalid'));
   await settings.save();
   require('../../../bot/modules/branding').forget(guildId);

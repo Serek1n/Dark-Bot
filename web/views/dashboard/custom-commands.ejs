@@ -142,7 +142,7 @@
                 <tr<%= c.enabled ? '' : ' class="cc-off"' %>>
                   <td><span class="badge badge-mute"><%= KIND[c.kind] %></span> <% if (c.kind === 'command') { %><code><%= p %><%= c.key %></code><% } else if (c.kind === 'keyword') { %><code><%= c.key %></code><% } else if (c.kind === 'role') { %><%= roleName(c.key) %><% } else if (c.kind === 'event') { %><%= (EVT[c.key] && EVT[c.key].title) || c.key %><% } %></td>
                   <td><%= cond.length ? cond.join('; ') : '—' %></td>
-                  <td><%= act.join(', ') %><% if (els.length) { %><br /><small class="muted">иначе: <%= els.join(', ') %></small><% } %><% if (c.cooldownSec > 3) { %> <small class="muted">· раз в <%= c.cooldownSec %> с</small><% } %></td>
+                  <td><% if (c.needsReview) { %><strong>Действия с ролями приостановлены. Проверьте и сохраните правило заново.</strong><br /><% } %><%= act.join(', ') %><% if (els.length) { %><br /><small class="muted">иначе: <%= els.join(', ') %></small><% } %><% if (c.cooldownSec > 3) { %> <small class="muted">· раз в <%= c.cooldownSec %> с</small><% } %></td>
                   <td class="cc-row-act">
                     <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/custom-commands/toggle/<%= c.id %>"><button class="btn btn-sm btn-secondary" type="submit" aria-pressed="<%= c.enabled ? 'true' : 'false' %>"><%= c.enabled ? 'Выключить' : 'Включить' %></button></form>
                     <a class="btn btn-sm btn-secondary" href="/dashboard/<%= guild.id %>/custom-commands?edit=<%= c.id %>#ccAdd">Изменить</a>

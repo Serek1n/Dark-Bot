@@ -44,6 +44,7 @@ function makeMessage(guild, channel, member, content) {
   const settings = { customCommandsEnabled: true, prefix: '!' };
   const { guild, channel, sent } = makeGuild();
   const member = makeMember(guild);
+  member.roles.highest = { position: 5 };
 
   await test('sandbox: no Node, no network, no timers; loops and memory are stopped', async () => {
     const r = await scripts.dryRun(G, 'reply(typeof require + typeof process + typeof fetch + typeof setTimeout)', {});
@@ -62,7 +63,7 @@ function makeMessage(guild, channel, member, content) {
   });
 
   await test('a command: the code answers with the name, counts with the store, reacts', async () => {
-    await db.GuildScript.create({ guildId: G, name: 'Счётчик', trigger: 'command', key: '!счёт, count', code: 'const n = store.add("n:" + event.user.id, 1);\nreply(`${event.user.displayName}, раз ${n}, аргументы: ${event.args.join(" ")}`);\nreact("👍");' });
+    await db.GuildScript.create({ guildId: G, updatedBy: member.id, name: 'Счётчик', trigger: 'command', key: '!счёт, count', code: 'const n = store.add("n:" + event.user.id, 1);\nreply(`${event.user.displayName}, раз ${n}, аргументы: ${event.args.join(" ")}`);\nreact("👍");' });
     const m = makeMessage(guild, channel, member, '!COUNT a b');
     assert.strictEqual(await scripts.onMessage(m, settings), 1);
     assert.strictEqual(m._replies[0].content, 'Тестер, раз 1, аргументы: a b');
@@ -79,7 +80,7 @@ function makeMessage(guild, channel, member, content) {
 
   await test('roles: only safe roles below the bot; messages only to this server', async () => {
     scripts._test.reset();
-    const script = { id: 99, name: 'Роли', personaName: null };
+    const script = { id: 99, updatedBy: member.id, name: 'Роли', personaName: null };
     const ctx = { guild, member, user: member.user, channel, script };
     const r = await scripts._test.applyEffects([
       { type: 'addRole', roleId: '111111111111111111' }, { type: 'addRole', roleId: '222222222222222222' },
@@ -99,7 +100,7 @@ function makeMessage(guild, channel, member, content) {
 
   await test('persona: answers go through a webhook with the script name; buttons run the script again', async () => {
     scripts._test.reset(); sent.length = 0;
-    const s = await db.GuildScript.create({ guildId: G, name: 'Кнопки', trigger: 'command', key: 'menu', personaName: 'Помощник', code: 'if (event.type === "button") reply({ content: "нажато " + event.button.id, ephemeral: true });\nelse reply({ content: "меню", buttons: [{ label: "Да", id: "yes", style: "success" }, { label: "Сайт", url: "https://example.com" }] });' });
+    const s = await db.GuildScript.create({ guildId: G, updatedBy: member.id, name: 'Кнопки', trigger: 'command', key: 'menu', personaName: 'Помощник', code: 'if (event.type === "button") reply({ content: "нажато " + event.button.id, ephemeral: true });\nelse reply({ content: "меню", buttons: [{ label: "Да", id: "yes", style: "success" }, { label: "Сайт", url: "https://example.com" }] });' });
     const m = makeMessage(guild, channel, member, '!menu');
     await scripts.onMessage(m, settings);
     const hook = sent.find((x) => x.ch === 'hook');
@@ -119,10 +120,10 @@ function makeMessage(guild, channel, member, content) {
     const errs = await scripts.applyStore(G, { big: { v: 'x'.repeat(scripts.LIMITS.VALUE_BYTES + 10) } });
     assert.strictEqual(errs[0].code, 'too_big');
     sent.length = 0;
-    await db.GuildScript.create({ guildId: G, name: 'Привет', trigger: 'join', channelId: channel.id, code: 'reply("Привет, <@" + event.user.id + ">!")' });
+    await db.GuildScript.create({ guildId: G, updatedBy: member.id, name: 'Привет', trigger: 'join', channelId: channel.id, code: 'reply("Привет, <@" + event.user.id + ">!")' });
     assert.strictEqual(await scripts.onJoin(member, settings), 1);
     assert(sent.some((x) => /Привет, <@123456789012345678>/.test(x.p.content)));
-    const t = await db.GuildScript.create({ guildId: G, name: 'Часы', trigger: 'timer', key: '5', channelId: channel.id, code: 'reply("тик")' });
+    const t = await db.GuildScript.create({ guildId: G, updatedBy: member.id, name: 'Часы', trigger: 'timer', key: '5', channelId: channel.id, code: 'reply("тик")' });
     assert.strictEqual(scripts.normalize(t).every, 60, 'less than 10 minutes is not allowed');
     const client = { guilds: { cache: new Map([[G, guild]]) } };
     assert.strictEqual(await scripts.runTimers(client), 1);
@@ -130,7 +131,7 @@ function makeMessage(guild, channel, member, content) {
     await scripts._test.flush();
     const row = await db.GuildScript.findOne({ where: { name: 'Привет' } });
     assert.strictEqual(row.runs, 1);
-    await db.GuildScript.create({ guildId: G, name: 'Сломан', trigger: 'message', code: 'nope()' });
+    await db.GuildScript.create({ guildId: G, updatedBy: member.id, name: 'Сломан', trigger: 'message', code: 'nope()' });
     scripts._test.reset();
     await scripts.onMessage(makeMessage(guild, channel, member, 'обычное сообщение'), settings);
     await scripts._test.flush();

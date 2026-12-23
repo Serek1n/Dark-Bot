@@ -160,6 +160,45 @@ stub('botBridge.js', { getClient: () => ({ guilds: { cache: new Map([[G, guild]]
     as(MANAGER); assert.strictEqual((await get(`/${G}/economy`)).status, 200, 'back');
   });
 
+  await test('a settings delegate can neither import, preview nor export another scope; strict mode survives import', async () => {
+    as(OWNER);
+    await post('/' + G + '/access/save', { targetType: 'user', targetId: MANAGER, scopes: ['settings.core'] });
+    await post('/' + G + '/access/settings', { panelStrict: 'on', panelAuditChannelId: '800000000000000001' });
+    as(MANAGER);
+    const before = await db.GuildSettings.findByPk(G);
+    assert.strictEqual((await get('/' + G + '/access')).status, 403);
+    const file = await (await get('/' + G + '/settings/export')).json();
+    assert.deepStrictEqual(Object.keys(file.collections).sort(), ['customCommands', 'scripts']);
+    for (const name of ['panelStrict', 'panelAuditChannelId', 'modWarnExpireDays', 'dailyCoins', 'xpPerMessageMin']) assert(!(name in file.settings), name);
+    const json = JSON.stringify({ format: 'dark-settings/2', settings: { panelStrict: 0, panelAuditChannelId: null,
+      modWarnExpireDays: 1, dailyCoins: 700, xpPerMessageMin: 400, prefix: '?' } });
+    const preview = await (await post('/' + G + '/settings/import', { json })).text();
+    assert(!preview.includes('<code>panelStrict</code>'));
+    const res = await post('/' + G + '/settings/import', { json, confirm: '1' });
+    assert.match(res.headers.get('location'), /importdone/);
+    const after = await db.GuildSettings.findByPk(G);
+    assert.strictEqual(after.prefix, '?');
+    const denied = await post('/' + G + '/settings/reset-module', { module: 'leveling' });
+    assert.match(denied.headers.get('location'), /invalid/);
+    for (const k of ['panelStrict', 'panelAuditChannelId', 'modWarnExpireDays', 'dailyCoins', 'xpPerMessageMin']) assert.strictEqual(after[k], before[k], k);
+    assert.strictEqual((await get('/' + G + '/access')).status, 403);
+    as(OWNER);
+    await post('/' + G + '/access/settings', { _fields: 'panelStrict' });
+  });
+
+  await test('restoring panel rules requires an administrator even with Manage Server', async () => {
+    const row = await db.PanelAudit.create({ guildId: G, action: 'config', targetSection: 'access', beforeJson: JSON.stringify({ panelStrict: true }) });
+    const route = '/' + G + '/audit/' + row.id + '/restore';
+    as(MANAGER);
+    assert.match((await post(route)).headers.get('location'), /restored=denied/);
+    assert(!(await db.GuildSettings.findByPk(G)).panelStrict);
+    as(ADMIN);
+    assert.match((await post(route)).headers.get('location'), /restored=ok/);
+    assert((await db.GuildSettings.findByPk(G)).panelStrict);
+    as(OWNER);
+    await post('/' + G + '/access/settings', { _fields: 'panelStrict' });
+  });
+
   await test('changes made with delegated rights go into the panel log', async () => {
     as(OWNER); await post(`/${G}/access/save`, { targetType: 'user', targetId: NOBODY, scopes: ['overview.view', 'polls.manage'] });
     as(NOBODY);

@@ -14,11 +14,15 @@ fs.mkdirSync('./data', { recursive: true });
   assert((await cols('guild_settings')).includes('voiceSkipMuted'));
 
   // an old database: columns missing, an index missing, nothing recorded
+  await db.CustomCommand.create({ guildId: 'g', trigger: 'old', response: 'text', createdBy: 'creator' });
+  await q('ALTER TABLE custom_commands DROP COLUMN updatedBy');
   await q('ALTER TABLE guild_settings DROP COLUMN voiceSkipMuted');
   await q('DROP INDEX IF EXISTS member_profiles_guild_xp');
   await q('DELETE FROM schema_migrations');
   await db.init();
   assert((await cols('guild_settings')).includes('voiceSkipMuted'), 'missing column added');
+  const old = await db.CustomCommand.findOne({ where: { trigger: 'old' } });
+  assert(old.createdBy === 'creator' && old.updatedBy === null, 'the creator is not assumed to be the last editor');
   assert((await q("SELECT name FROM sqlite_master WHERE name = 'member_profiles_guild_xp'")).length === 1, 'missing index created');
   assert.deepStrictEqual(await names(), files);
 

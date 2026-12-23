@@ -115,7 +115,7 @@
             <tbody>
               <% scripts.forEach((s) => { %>
                 <tr<%= s.enabled ? '' : ' class="cc-off"' %>>
-                  <td data-label="Скрипт"><div><b><%= s.name %></b><% if (s.blocks) { %> <span class="badge badge-mute">блоки</span><% } %><% if (s.personaName) { %> <small class="muted">как «<%= s.personaName %>»</small><% } %></div></td>
+                  <td data-label="Скрипт"><div><b><%= s.name %></b><% if (!s.updatedBy) { %> <strong>Проверьте и сохраните код заново.</strong><% } %><% if (s.blocks) { %> <span class="badge badge-mute">блоки</span><% } %><% if (s.personaName) { %> <small class="muted">как «<%= s.personaName %>»</small><% } %></div></td>
                   <td data-label="Когда"><div><span class="badge badge-mute"><%= TRIGGER_TEXT[s.trigger] %></span>
                     <% if (s.trigger === 'command') { %><code><%= s.words.map((w) => p + w).join(', ') %></code><% } else if (s.trigger === 'timer') { %>каждые <%= s.every %> мин<% } %>
                     <% if (s.channelId) { %><small class="muted"><%= chName(s.channelId) %></small><% } %></div></td>

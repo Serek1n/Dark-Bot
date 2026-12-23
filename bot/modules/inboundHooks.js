@@ -163,6 +163,7 @@ async function remove(guildId, id) {
   if (!hook) return false;
   replyThreads = null;
   await db.InboundThread.destroy({ where: { hookId: hook.id } });
+  await db.InboundReceipt.destroy({ where: { hookId: hook.id } });
   await hook.destroy();
   return true;
 }
@@ -187,6 +188,17 @@ function signatureOk(hook, headers, raw) {
   return Boolean(sent) && same(sent, want);
 }
 
+// The supported HMAC signs the raw body only. An unsigned timestamp header cannot
+// establish freshness. Reserve the signed body before delivery, including concurrent requests.
+async function reserve(hookId, raw, now) {
+  const digest = crypto.createHash('sha256').update(raw).digest('hex');
+  return db.inTransaction(async (transaction) => {
+    await db.InboundReceipt.destroy({ where: { expiresAt: { [require('sequelize').Op.lte]: new Date(now) } }, transaction });
+    if (await db.InboundReceipt.findOne({ where: { hookId, digest }, transaction })) return null;
+    return db.InboundReceipt.create({ hookId, digest, expiresAt: new Date(now + 10 * 60000) }, { transaction });
+  });
+}
+
 async function note(hook, status, deliveredNow = false) {
   await db.InboundHook.update({ lastAt: new Date(), lastStatus: status, received: db.sequelize.literal('received + 1'), ...(deliveredNow ? { delivered: db.sequelize.literal('delivered + 1') } : {}) }, { where: { id: hook.id } }).catch(() => {});
 }
@@ -209,7 +221,12 @@ async function receive({ slug, token, headers = {}, raw = Buffer.alloc(0), clien
     if (isEcho(hook, data, headers)) { await note(hook, 'echo'); return { code: 202, body: { ok: true, delivered: false } }; }
     if (!passes(hook, data, headers)) { await note(hook, 'filtered'); return { code: 202, body: { ok: true, delivered: false } }; }
     if (!client) { await note(hook, 'bot_offline'); return { code: 503, body: { ok: false, error: 'try again later' } }; }
-    const status = await deliver(client, hook, data, headers);
+    const receipt = hook.signingSecret ? await reserve(hook.id, raw, now) : null;
+    if (hook.signingSecret && !receipt) return { code: 202, body: { ok: true, delivered: false, duplicate: true } };
+    let status;
+    try { status = await deliver(client, hook, data, headers); } finally {
+      if (receipt && status !== 'ok') await receipt.destroy();
+    }
     await note(hook, status, status === 'ok');
     return status === 'ok' ? { code: 200, body: { ok: true, delivered: true } } : { code: status === 'empty' ? 422 : 502, body: { ok: false, error: status } };
   } catch (err) {
@@ -352,6 +369,7 @@ async function onForumReply(message) {
 }
 
 async function prune(now = Date.now()) {
+  await db.InboundReceipt.destroy({ where: { expiresAt: { [require('sequelize').Op.lte]: new Date(now) } } });
   return db.InboundThread.destroy({ where: { updatedAt: { [require('sequelize').Op.lt]: new Date(now - KEEP_THREADS_DAYS * 86400000) } } });
 }
 

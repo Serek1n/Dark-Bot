@@ -16,9 +16,9 @@ function fakeClient() {
   const roles = new Map([['400000000000000001', { id: '400000000000000001', name: 'Спасибо', permissions: { has: () => false }, position: 1 }]]);
   const guild = { id: G, ownerId: '1', channels: { cache: channels }, roles: { cache: roles }, iconURL: () => null };
   const user = { id: U, username: 'u', bot: false, send: async (p) => { sent.push({ to: 'dm', p }); }, displayAvatarURL: () => null };
-  const member = { id: U, user, guild, displayName: 'U', roles: { cache: new Map(), add: async (r) => { member.roles.cache.set(r.id || r, r); }, remove: async () => {} } };
+  const member = { id: U, user, guild, displayName: 'U', permissions: { has: () => false }, roles: { highest: { position: 3 }, cache: new Map(), add: async (r) => { member.roles.cache.set(r.id || r, r); }, remove: async () => {} } };
   const botUser = { id: BOT, username: 'bot', bot: true };
-  guild.members = { me: { id: BOT, user: botUser, roles: { highest: { position: 10 } } }, fetch: async (id) => (id === U ? member : null) };
+  guild.members = { me: { id: BOT, user: botUser, permissions: { has: () => true }, roles: { highest: { position: 10 } } }, fetch: async (id) => (id === U ? member : null) };
   guild.client = { user: botUser };
   return { client: { user: botUser, guilds: { cache: new Map([[G, guild]]) } }, guild, member, sent };
 }
@@ -29,7 +29,7 @@ function fakeClient() {
   const bus = require('../bot/utils/domainEvents');
   const settings = await require('../bot/modules/leveling').getOrCreateSettings(G);
   settings.customCommandsEnabled = true; await settings.save();
-  const rule = (key, actions, extra = {}) => db.CustomCommand.create({ guildId: G, createdBy: U, trigger: cc.storedTrigger('event', key, Math.random().toString(36).slice(2)), kind: 'event', response: extra.response || '', conditionsJson: JSON.stringify(extra.conditions || {}), actionsJson: JSON.stringify(actions), cooldownSec: extra.cooldownSec ?? 0, enabled: true });
+  const rule = (key, actions, extra = {}) => db.CustomCommand.create({ guildId: G, createdBy: U, updatedBy: U, trigger: cc.storedTrigger('event', key, Math.random().toString(36).slice(2)), kind: 'event', response: extra.response || '', conditionsJson: JSON.stringify(extra.conditions || {}), actionsJson: JSON.stringify(actions), cooldownSec: extra.cooldownSec ?? 0, enabled: true });
   const clean = async () => { await db.CustomCommand.destroy({ where: {} }); cc._reset(); bus._reset(); };
 
   await test('a ticket is opened: the answer goes into the ticket channel with its number, the author gets a role', async () => {

@@ -148,31 +148,33 @@ const json = (x) => JSON.stringify(x, (k, v) => (typeof v === 'bigint' ? String(
   });
 
   // ---- the settings file ----
+  const access = { full: true, reason: 'owner' };
   const P = require('../web/utils/portability');
   await test('the settings file: no secrets or money; IDs here kept, missing ones found by name, the rest left out and named; a module reset', async () => {
     const s = await getOrCreateSettings(G);
     Object.assign(s, { welcomeChannelId: CH, leaveChannelId: CH2, autoRoleId: ROLE, logWebhookToken: 'secret', treasury: 500 });
     mc.write(s, 'tickets', { supportRoles: [ROLE, ROLE2], panelMessageId: '900000000000000001' }); await s.save();
-    const file = P.exportSettings(s, { guild: { id: G, name: 'Old' }, channels: [{ id: CH, name: 'общий', type: 0 }, { id: CH2, name: 'прощания', type: 0 }], roles: [{ id: ROLE, name: 'Админ' }, { id: ROLE2, name: 'Модер' }] });
+    const file = P.exportSettings(s, { access, guild: { id: G, name: 'Old' }, channels: [{ id: CH, name: 'общий', type: 0 }, { id: CH2, name: 'прощания', type: 0 }], roles: [{ id: ROLE, name: 'Админ' }, { id: ROLE2, name: 'Модер' }] });
     assert(!('logWebhookToken' in file.settings) && !('treasury' in file.settings) && !('guildId' in file.settings) && !file.settings.ticketConfig.panelMessageId, 'nothing private');
     const NEW_CH = '810000000000000001', NEW_ROLE = '610000000000000001';
-    const r = P.importSettings(JSON.parse(JSON.stringify(file)), { attributes: db.GuildSettings.rawAttributes, channels: [{ id: CH, name: 'общий', type: 0 }, { id: NEW_CH, name: 'прощания', type: 0 }], roles: [{ id: NEW_ROLE, name: 'Админ' }] });
+    const r = P.importSettings(JSON.parse(JSON.stringify(file)), { access, attributes: db.GuildSettings.rawAttributes, channels: [{ id: CH, name: 'общий', type: 0 }, { id: NEW_CH, name: 'прощания', type: 0 }], roles: [{ id: NEW_ROLE, name: 'Админ' }] });
     assert(r.values.welcomeChannelId === CH && r.values.leaveChannelId === NEW_CH && r.values.autoRoleId === NEW_ROLE, JSON.stringify([r.values.welcomeChannelId, r.values.leaveChannelId, r.values.autoRoleId]));
     assert.deepStrictEqual(JSON.parse(r.values.ticketConfig).supportRoles, [NEW_ROLE]);
     assert(r.report.kept >= 1 && r.report.mapped >= 2 && r.report.dropped.some((d) => d.name === 'Модер'), JSON.stringify(r.report));
     assert.throws(() => P.importSettings({ settings: {} }, { attributes: {} }), /не файл настроек/);
-    const done = P.resetModule(s, 'tickets', db.GuildSettings.rawAttributes);
+    const done = P.resetModule(s, 'tickets', db.GuildSettings.rawAttributes, access);
     assert(done.includes('ticketConfig') && !done.includes('ticketsEnabled') && mc.read(s, 'tickets').supportRoles.length === 0, done.join());
   });
 
   // ---- the panel pages ----
   const stub = (rel, exports) => { const f = require.resolve(path.join('..', 'web', rel)); require.cache[f] = { id: f, filename: f, loaded: true, exports }; };
-  stub('middleware/ensureGuildAccess.js', { ensureGuildAccess: (q, s, n) => { q.user = { id: 'ADMIN' }; n(); } });
+  stub('middleware/ensureGuildAccess.js', { ensureGuildAccess: (q, s, n) => { q.user = { id: 'ADMIN' }; q.access = access; n(); } });
   stub('discordApi.js', {
     getGuild: async (id) => ({ id, name: 'T', icon: null }), getUsers: async () => ({}), getBotGuildIds: async () => new Set([G]),
     getGuildChannels: async () => [{ id: CH, name: 'общий', type: 0 }, { id: CH2, name: 'прощания', type: 0 }], getGuildRoles: async () => [{ id: ROLE, name: 'Админ', position: 1 }]
   });
-  stub('botBridge.js', { getClient: () => null, settingsChanged: () => {} });
+  const guild = { id: G, ownerId: 'ADMIN', members: { me: { permissions: { has: () => true }, roles: { highest: { position: 10 } } } }, roles: { cache: new Map([[ROLE, { id: ROLE, position: 1 }]]) } };
+  stub('botBridge.js', { getClient: () => ({ guilds: { cache: new Map([[G, guild]]) } }), settingsChanged: () => {} });
   require('../web/modules');
   const express = require('express');
   const app = express(); app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views')); app.use(express.urlencoded({ extended: true }));

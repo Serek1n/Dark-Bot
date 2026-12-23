@@ -6,16 +6,7 @@
 const { PermissionFlagsBits: P } = require('discord.js');
 const { getClient } = require('../botBridge');
 
-const { DANGEROUS, CRITICAL } = require('../../bot/utils/safeRole');
-
-const REASONS = {
-  noperm: 'у бота нет права «Управлять ролями»',
-  managed: 'управляется интеграцией',
-  bot: 'выше роли бота',
-  you: 'не ниже вашей высшей роли',
-  danger: 'с правами модерации — только для администраторов',
-  critical: 'даёт управление сервером — бот такие роли сам не выдаёт'
-};
+const { DANGEROUS, CRITICAL, REASONS, liveRoleGuard } = require('../../bot/utils/safeRole');
 
 /**
  * Returns { check(roleId) -> null | reason text, annotate(roles) -> roles with `blocked` }.
@@ -25,26 +16,7 @@ async function roleGuard(guildId, userId) {
   if (!userId) { const no = () => 'нет пользователя'; return { check: no, annotate: (roles) => roles.map((r) => ({ ...r, blocked: no() })) }; }
   const guild = getClient()?.guilds.cache.get(guildId);
   if (!guild) return restGuard(guildId, userId);
-  const owners = (process.env.BOT_OWNER_IDS || '').split(',').map((s) => s.trim()).filter(Boolean);
-  const isOwner = guild.ownerId === userId || owners.includes(userId);
-  const member = isOwner ? null : await guild.members.fetch(userId).catch(() => null);
-  const isAdmin = isOwner || Boolean(member?.permissions?.has(P.Administrator));
-  const botTop = guild.members.me?.roles?.highest?.position ?? 0;
-  const botCanManage = Boolean(guild.members.me?.permissions?.has(P.ManageRoles));
-  const userTop = isOwner ? Infinity : (member?.roles?.highest?.position ?? 0);
-
-  const check = (roleId) => {
-    const role = guild.roles.cache.get(String(roleId));
-    if (!role || role.id === guild.id) return 'роль не найдена';
-    if (!botCanManage) return REASONS.noperm;
-    if (role.managed) return REASONS.managed;
-    if (role.position >= botTop) return REASONS.bot;
-    if (role.position >= userTop) return REASONS.you;
-    if ((BigInt(role.permissions?.bitfield ?? 0n) & CRITICAL) !== 0n) return REASONS.critical;
-    if (!isAdmin && (BigInt(role.permissions?.bitfield ?? 0n) & DANGEROUS) !== 0n) return REASONS.danger;
-    return null;
-  };
-  return { check, annotate: (roles) => roles.map((r) => ({ ...r, blocked: check(r.id) })) };
+  return liveRoleGuard(guild, userId);
 }
 
 /**

@@ -342,7 +342,7 @@
                   <td class="nowrap"><span class="badge <%= RCL[o.status] || '' %>"><%= RST[o.status] || o.status %></span></td>
                   <td class="nowrap"><%= o.paidAt ? when(o.paidAt) : '—' %></td>
                   <td class="muted pf-txid" title="<%= o.transactionId || '' %>"><%= o.transactionId ? o.transactionId.slice(0, 8) + '…' : '—' %></td>
-                  <td class="nowrap"><% if (o.status === 'created' && o.transactionId) { %><form class="form-stack" method="post" action="/platform/payments/<%= o.id %>/check"><button class="btn btn-secondary btn-sm" type="submit">Проверить статус</button></form><% } %></td>
+                  <td class="nowrap"><% if (['created', 'canceled'].includes(o.status) && o.transactionId) { %><form class="form-stack" method="post" action="/platform/payments/<%= o.id %>/check"><button class="btn btn-secondary btn-sm" type="submit">Проверить статус</button></form><% } %></td>
                 </tr>
               <% }) %>
             </tbody>

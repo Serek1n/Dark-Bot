@@ -84,6 +84,9 @@ router.post('/:guildId/custom-code', ensureGuildAccess, async (req, res) => {
   if (r.error) return back(r.error);
   const bad = await sc().syntaxError(r.row.code).catch((e) => e.message);
   if (bad) return back(`В коде ошибка: ${bad}`);
+  const guard = await require('../../utils/automationGuard').automationGuard(guildId, req.user.id, true);
+  const denied = guard.checkScript(r.row);
+  if (denied) return back(denied);
   const { GuildScript } = db();
   const row = id ? await GuildScript.findOne({ where: { id, guildId } }) : null;
   if (!row && (await GuildScript.count({ where: { guildId } })) >= sc().LIMITS.SCRIPTS) return back(`На сервере уже ${sc().LIMITS.SCRIPTS} скриптов — удалите ненужный.`);
@@ -94,7 +97,11 @@ router.post('/:guildId/custom-code', ensureGuildAccess, async (req, res) => {
 
 router.post('/:guildId/custom-code/toggle/:id', ensureGuildAccess, async (req, res) => {
   const row = await db().GuildScript.findOne({ where: { id: Number(req.params.id) || 0, guildId: req.params.guildId } });
-  if (row) await row.update({ enabled: !row.enabled });
+  if (row && !row.enabled) {
+    const guard = await require('../../utils/automationGuard').automationGuard(req.params.guildId, req.user.id, true);
+    if (!row.updatedBy || guard.checkScript(row)) return res.redirect(saved(req.params.guildId, PAGE, 'invalid'));
+    await row.update({ enabled: true });
+  } else if (row) await row.update({ enabled: false });
   res.redirect(saved(req.params.guildId, PAGE));
 });
 

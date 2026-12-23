@@ -10,7 +10,11 @@ stub('middleware/ensureAuth.js', { ensureAuth: (q, s, n) => n() });
 stub('middleware/ensureGuildAccess.js', { ensureGuildAccess: (q, s, n) => { q.user = q.user || { id: '100000000000000009', username: 'admin' }; q.access = q.access || { full: true, scopes: new Set(), reason: 'owner' }; n(); } });
 const CH = [{ id: '300000000000000001', name: 'general', type: 0 }, { id: '300000000000000002', name: 'mod-log', type: 0 }];
 const RO = [{ id: '400000000000000001', name: 'Модераторы', position: 5 }, { id: '400000000000000002', name: 'Участник', position: 2 }, { id: '400000000000000003', name: 'DJ', position: 3 }];
-stub('discordApi.js', { getBotGuildIds: async () => [], getBotGuilds: async () => new Map(), getGuildChannels: async () => CH, getGuildRoles: async () => RO, getGuild: async (id) => ({ id, name: 'T', icon: null }), getUsers: async () => ({}), botApi: { get: async () => { throw new Error('offline'); } } });
+stub('discordApi.js', { getBotGuildIds: async () => [], getBotGuilds: async () => new Map(), getGuildChannels: async () => CH, getGuildRoles: async () => RO, getGuild: async (id) => ({ id, name: 'T', icon: null }), getUsers: async () => ({}), botApi: { get: async (url) => {
+  if (url === '/guilds/' + G) return { data: { owner_id: '100000000000000009', roles: [...RO, { id: 'bot', position: 10, permissions: String(P.ManageRoles) }] } };
+  if (url.startsWith('/guilds/' + G + '/members/')) return { data: { roles: ['bot'] } };
+  throw new Error('offline');
+} } });
 const express = require('express');
 const { PermissionFlagsBits: P, ChannelType } = require('discord.js');
 
@@ -27,13 +31,13 @@ function member(id, { roles = [], perms = 0n, guild } = {}) {
   return m;
 }
 function fakeGuild() {
-  const g = { id: G, name: 'Тест', created: [] };
-  const roleObj = (id, name, extra = {}) => ({ id, name, managed: false, editable: true, permissions: { bitfield: 0n }, ...extra });
+  const g = { id: G, name: 'Тест', ownerId: '100000000000000009', created: [] };
+  const roleObj = (id, name, extra = {}) => ({ id, name, position: 2, managed: false, editable: true, permissions: { bitfield: 0n }, ...extra });
   g.roles = { cache: new Map([['400000000000000002', roleObj('400000000000000002', 'Участник')], ['400000000000000009', roleObj('400000000000000009', 'Админ', { permissions: { bitfield: P.Administrator } })]]) };
   const chan = (id, name, type = ChannelType.GuildText) => ({ id, name, type, sent: [], send: async (p) => { chan.last = p; g.sent = (g.sent || []).concat([[id, p]]); } });
   g.channels = { cache: new Map([['300000000000000001', chan('300000000000000001', 'general')], ['300000000000000002', chan('300000000000000002', 'mod-log')]]),
     create: async (o) => { const id = String(300000000000000100n + BigInt(g.created.length)); const c = chan(id, o.name, o.type); g.channels.cache.set(id, c); g.created.push(o); return c; } };
-  g.members = { me: { id: '100000000000000001' } };
+  g.members = { me: { id: '100000000000000001', permissions: { has: () => true }, roles: { highest: { position: 10 } } } };
   g.iconURL = () => null;
   return g;
 }

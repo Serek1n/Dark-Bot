@@ -149,7 +149,13 @@ esac
 PREV_BRANCH="$(current_branch)"
 PREV_COMMIT="$(current_commit)"
 say "Копия базы"
-node scripts/backup-db.js "before-${BRANCH}" || echo "Копию сделать не удалось — продолжаю"
+if ! node scripts/backup-db.js "before-$BRANCH"; then
+  if [ "${ALLOW_UPDATE_WITHOUT_BACKUP:-0}" != 1 ]; then
+    echo "Копия базы не создана. Обновление остановлено до смены версии. Для запуска на свой риск задайте ALLOW_UPDATE_WITHOUT_BACKUP=1." >&2
+    exit 1
+  fi
+  echo "ВНИМАНИЕ: продолжаю без копии базы (ALLOW_UPDATE_WITHOUT_BACKUP=1)." >&2
+fi
 
 if deploy "$BRANCH" "$TARGET"; then
   echo "$BRANCH $(current_commit)" > "$LAST_GOOD"

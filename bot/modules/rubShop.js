@@ -94,9 +94,10 @@ async function quote({ pkg }, userId = null) {
   return { packageKey: p.key, coins: p.coins, amount: p.rub };
 }
 
+const REQUEST_MS = 15_000;
 async function api(method, path, body) {
   const res = await fetchImpl(`${apiBase()}${path}`, {
-    method, headers: { 'content-type': 'application/json', 'X-MerchantId': merchantId(), 'X-Secret': secret() },
+    method, signal: AbortSignal.timeout(REQUEST_MS), headers: { 'content-type': 'application/json', 'X-MerchantId': merchantId(), 'X-Secret': secret() },
     body: body ? JSON.stringify(body) : undefined
   });
   const data = await res.json().catch(() => ({}));
@@ -137,12 +138,12 @@ async function createPayment(userId, choice, { source = null } = {}) {
       metadata: { user_email: email, userId: String(userId) }
     });
   } catch (err) {
-    await order.update({ status: 'canceled' }).catch(() => {});
+    await RubOrder.update({ status: 'canceled' }, { where: { id: order.id, status: 'created' } }).catch(() => {});
     throw err;
   }
   const url = String(data.redirect || data.url || '');
   if (!data.transactionId || !/^https:\/\//.test(url)) {
-    await order.update({ status: 'canceled' }).catch(() => {});
+    await RubOrder.update({ status: 'canceled' }, { where: { id: order.id, status: 'created' } }).catch(() => {});
     logger.warn(`Platega answer without a transaction or a form: ${JSON.stringify(data).slice(0, 300)}`);
     throw new PayError('Платёжная система ответила неполными данными. Попробуйте ещё раз.');
   }
@@ -154,7 +155,10 @@ async function createPayment(userId, choice, { source = null } = {}) {
 async function credit(order, transactionId) {
   const { RubOrder, inTransaction } = db();
   return inTransaction(async (t) => {
-    const [changed] = await RubOrder.update({ status: 'paid', paidAt: new Date() }, { where: { id: order.id, status: 'created' }, transaction: t });
+    // Platega can confirm after cancellation: https://docs.platega.com/canceled-40029713e0
+    const [changed] = await RubOrder.update({ status: 'paid', paidAt: new Date() }, {
+      where: { id: order.id, status: { [Op.in]: ['created', 'canceled'] } }, transaction: t
+    });
     if (!changed) return { credited: false, duplicate: true };
     const sp = require('./supportPack');
     if (sp.isPackage(order.packageKey)) { await sp.extend(order.userId, sp.monthsOf(order.packageKey), 'rub', t, new Date(), { plus: sp.isPlusPackage(order.packageKey) }); return { credited: true }; }
@@ -169,16 +173,15 @@ async function credit(order, transactionId) {
  * not more than were bought; a spent rest is not claimed, the balance never goes below zero (decision DEC-09, COL-01).
  * Once per order (operation key chargeback:<order>), even from a frozen wallet. Returns how many were taken.
  */
-async function takeBack(order) {
+async function takeBack(order, t) {
+  if (!t) return db().inTransaction((transaction) => takeBack(order, transaction));
   const want = Math.trunc(Number(order.coins) || 0);
   if (want <= 0) return 0;
-  return db().inTransaction(async (t) => {
-    const w = await db().DarkWallet.findOne({ where: { userId: String(order.userId) }, transaction: t });
-    const n = Math.min(want, Math.max(0, Math.trunc(Number(w?.balance) || 0)));
-    if (n <= 0) return 0;
-    const r = await coins().move(order.userId, -n, { kind: 'chargeback', opKey: `chargeback:${order.id}`, note: `Возврат платежа · заказ №${order.id}`, allowFrozen: true }, t);
-    return r.duplicate ? 0 : n;
-  });
+  const w = await db().DarkWallet.findOne({ where: { userId: String(order.userId) }, transaction: t });
+  const n = Math.min(want, Math.max(0, Math.trunc(Number(w?.balance) || 0)));
+  if (n <= 0) return 0;
+  const r = await coins().move(order.userId, -n, { kind: 'chargeback', opKey: `chargeback:${order.id}`, note: `Возврат платежа · заказ №${order.id}`, allowFrozen: true }, t);
+  return r.duplicate ? 0 : n;
 }
 
 /** Applies a status of a payment (from the callback or from a check). Idempotent. Returns what happened. */
@@ -199,13 +202,18 @@ async function applyStatus(order, { status, amount, currency, transactionId }) {
     return 'canceled';
   }
   if (status === 'CHARGEBACKED') {
-    const [changed] = await db().RubOrder.update({ status: 'chargeback' }, { where: { id: order.id, status: { [Op.ne]: 'chargeback' } } });
-    const sp = require('./supportPack');
-    if (changed && order.status === 'paid' && sp.isPackage(order.packageKey)) await sp.extend(order.userId, -sp.monthsOf(order.packageKey), 'rub', null, new Date(), { plus: sp.isPlusPackage(order.packageKey) }).catch(() => {}); // the months paid back are taken back
-    let taken = 0;
-    if (changed && order.status === 'paid' && !sp.isPackage(order.packageKey)) {
-      taken = await takeBack(order).catch((err) => { logger.warn(`Chargeback of order #${order.id}: coins not taken back: ${err.message}`); return 0; });
-    }
+    const taken = await db().inTransaction(async (transaction) => {
+      // A concurrent callback may already have credited or reversed this order.
+      const current = await db().RubOrder.findByPk(order.id, { transaction });
+      if (current.status === 'chargeback') return 0;
+      const paid = current.status === 'paid';
+      await current.update({ status: 'chargeback' }, { transaction });
+      if (!paid) return 0;
+      const sp = require('./supportPack');
+      if (!sp.isPackage(current.packageKey)) return takeBack(current, transaction);
+      await sp.extend(current.userId, -sp.monthsOf(current.packageKey), 'rub', transaction, new Date(), { plus: sp.isPlusPackage(current.packageKey) });
+      return 0;
+    });
     logger.warn(`Platega chargeback for order #${order.id} (user ${order.userId}): ${taken} of ${order.coins} DARK Coins taken back`);
     return 'chargeback';
   }
@@ -223,7 +231,11 @@ async function handleCallback(headers, body) {
   let order = await RubOrder.findOne({ where: { transactionId: id } });
   if (!order) { const m = /^rub:(\d+)$/.exec(String(body.payload || '')); if (m) order = await RubOrder.findByPk(Number(m[1])); }
   if (!order) { logger.warn(`Platega callback for an unknown payment ${id}`); return { code: 200, result: 'unknown' }; }
-  if (!order.transactionId) await order.update({ transactionId: id }).catch(() => {});
+  if (!order.transactionId) {
+    await RubOrder.update({ transactionId: id }, { where: { id: order.id, transactionId: null } });
+    await order.reload();
+  }
+  if (order.transactionId !== id) return { code: 200, result: 'mismatch' };
   return { code: 200, result: await applyStatus(order, { status: body.status, amount: body.amount, currency: body.currency, transactionId: id }) };
 }
 
@@ -232,7 +244,7 @@ async function check(orderId, userId) {
   const { RubOrder } = db();
   const order = await RubOrder.findOne({ where: { id: Number(orderId) || 0, userId: String(userId) } });
   if (!order) return null;
-  if (order.status === 'created' && order.transactionId && enabled()) {
+  if (['created', 'canceled'].includes(order.status) && order.transactionId && enabled()) {
     try {
       const t = await api('GET', `/transaction/${encodeURIComponent(order.transactionId)}`);
       await applyStatus(order, { status: t.status, amount: t.paymentDetails?.amount, currency: t.paymentDetails?.currency, transactionId: order.transactionId });
@@ -286,7 +298,7 @@ async function funnel(days = 30, now = new Date()) {
 async function ping() {
   if (!enabled()) return { ok: false, text: 'Ключи не заданы: впишите PLATEGA_MERCHANT_ID и PLATEGA_SECRET в .env и перезапустите бота.' };
   try {
-    const res = await fetchImpl(`${apiBase()}/transaction/00000000-0000-0000-0000-000000000000`, { method: 'GET', headers: { 'X-MerchantId': merchantId(), 'X-Secret': secret() } });
+    const res = await fetchImpl(`${apiBase()}/transaction/00000000-0000-0000-0000-000000000000`, { method: 'GET', signal: AbortSignal.timeout(REQUEST_MS), headers: { 'X-MerchantId': merchantId(), 'X-Secret': secret() } });
     if (res.status === 401 || res.status === 403) return { ok: false, text: 'Platega не приняла ключи (401): проверьте PLATEGA_MERCHANT_ID и PLATEGA_SECRET.' };
     if (res.status === 404 || res.ok || res.status === 400) return { ok: true, text: 'Platega отвечает и принимает ключи магазина.' };
     return { ok: false, text: `Platega ответила ${res.status}. Попробуйте позже.` };

@@ -26,6 +26,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const probe = (async () => { while (probing) { const t = Date.now(); await db.GuildSettings.findByPk(G, { attributes: ['guildId'] }); const d = Date.now() - t; worst = Math.max(worst, d); if (d > 200) console.log(`   [probe] ${d} ms at phase ${phase}`); await sleep(20); } })();
 
   await test('10 000 events on the bus: none lost, all counted in the server stats, the rules looked at each', async () => {
+    let reads = 0;
+    db.GuildSettings.addHook('beforeFind', 'statsProbe', (opts) => { if (opts.attributes?.includes('serverStatsEnabled')) reads++; });
     phase = 'bus'; bus._reset(); stats.subscribe(); cc._reset();
     const client = { guilds: { cache: new Map([[G, { id: G, channels: { cache: new Map() }, members: { fetch: async () => null } }]]) } };
     cc.subscribe(client);
@@ -47,6 +49,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     assert.strictEqual(s.failed, 0, 'no listener failed');
     assert.strictEqual(seen, 2500);
     await stats.flushAll();
+    db.GuildSettings.removeHook('beforeFind', 'statsProbe');
+    assert.strictEqual(reads, 1, 'one lookup for a burst of events on a server');
     const row = await db.GuildStatDay.findOne({ where: { guildId: G } });
     assert.ok(row, 'a day row');
     assert.deepStrictEqual([row.ticketsOpened, row.ticketsClosed, row.modCases], [2500, 2500, 2500]);

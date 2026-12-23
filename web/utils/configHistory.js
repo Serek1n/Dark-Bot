@@ -110,13 +110,15 @@ async function apply(guildId, key, state) {
 }
 
 /** Restores the state before an entry; the restore is written to the journal by the middleware around the request. */
-async function restore(guildId, entryId) {
+async function restore(guildId, entryId, access) {
   const { PanelAudit } = db();
   const e = await PanelAudit.findOne({ where: { id: entryId, guildId } });
   if (!e || !e.targetSection || !e.beforeJson) return { ok: false, why: 'Эта запись не хранит прежнюю версию.' };
+  if (e.targetSection === 'access' && !require('./access').canStrict(access)) return { ok: false, denied: true };
   let state;
   try { state = JSON.parse(e.beforeJson); } catch { return { ok: false, why: 'Прежняя версия повреждена.' }; }
   await apply(guildId, e.targetSection, state);
+  if (e.targetSection === 'access') require('./access').forgetGuild(guildId);
   logger.info(`Config ${e.targetSection} of ${guildId} restored to before #${e.id}`);
   return { ok: true, section: e.targetSection };
 }

@@ -15,6 +15,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
 
 (async () => {
   const db = require('../db'); await db.init();
+  const owner = { full: true, reason: 'owner' };
   const P = require('../web/utils/portability');
   const yaml = require('js-yaml');
   const { getOrCreateSettings } = require('../bot/modules/leveling');
@@ -28,8 +29,8 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
 
   await test('export v2: the lists are in the file, JSON fields as objects; YAML reads back to the same file', async () => {
     const s = await getOrCreateSettings(G); s.channelLanguages = JSON.stringify({ [CH]: 'en' }); await s.save();
-    const collections = await P.exportCollections(db, G);
-    const file = P.exportSettings(s, { guild: { id: G, name: 'Old' }, channels: [{ id: CH, name: 'общий', type: 0 }], roles: [{ id: ROLE, name: 'VIP' }], collections });
+    const collections = await P.exportCollections(db, G, owner);
+    const file = P.exportSettings(s, { access: owner, guild: { id: G, name: 'Old' }, channels: [{ id: CH, name: 'общий', type: 0 }], roles: [{ id: ROLE, name: 'VIP' }], collections });
     assert.strictEqual(file.format, 'dark-settings/2');
     assert.deepStrictEqual(file.collections.customCommands[0].actionsJson, [{ type: 'reply', channelId: CH }]);
     assert.strictEqual(file.collections.shopItems[0].roleId, ROLE);
@@ -56,8 +57,16 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     },
     names: { channels: { [OLD_CH]: { n: 'общий', t: 0 }, '899999999999999999': { n: 'нет-такого', t: 0 } }, roles: { [OLD_ROLE]: 'VIP' } }
   });
-  const here = { attributes: db.GuildSettings.rawAttributes, channels: [{ id: CH, name: 'общий', type: 0 }, { id: CH2, name: 'другой', type: 0 }], roles: [{ id: ROLE, name: 'VIP' }] };
+  const here = { access: owner, attributes: db.GuildSettings.rawAttributes, channels: [{ id: CH, name: 'общий', type: 0 }, { id: CH2, name: 'другой', type: 0 }], roles: [{ id: ROLE, name: 'VIP' }] };
 
+  await test('an owner can transfer strict mode without changing any default module settings', async () => {
+    const source = db.GuildSettings.build({ guildId: G, panelStrict: true });
+    const file = P.exportSettings(source, here);
+    const { values } = P.importSettings(file, here);
+    assert.strictEqual(values.panelStrict, true);
+    assert(require('../web/utils/portableFields').validate(values, source, here.channels, here.roles));
+    for (const [k, v] of Object.entries(values)) assert.deepStrictEqual(v, source[k], k);
+  });
   await test('import v2: IDs in the lists and in the keys of channel languages matched by name; items without a key and unknown lists left out', async () => {
     const r = P.importSettings(foreign(), here);
     assert.strictEqual(r.values.welcomeChannelId, CH);
@@ -92,11 +101,15 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     getGuild: async (id) => ({ id, name: 'T', icon: null }), getUsers: async () => ({}), getBotGuildIds: async () => new Set([G]),
     getGuildChannels: async () => here.channels, getGuildRoles: async () => here.roles
   });
-  stub('botBridge.js', { getClient: () => null, settingsChanged: () => {} });
+  const guild = { id: G, ownerId: 'ADMIN', members: { me: { permissions: { has: () => true }, roles: { highest: { position: 10 } } } },
+    roles: { cache: new Map([[ROLE, { id: ROLE, position: 1, permissions: { bitfield: 0n } }]]) } };
+  stub('botBridge.js', { getClient: () => ({ guilds: { cache: new Map([[G, guild]]) } }), settingsChanged: () => {} });
   require('../web/modules');
   const express = require('express');
   const app = express(); app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views')); app.use(express.urlencoded({ extended: true }));
   app.use('/dashboard', require('../web/routes/dashboard/features'));
+  app.use('/dashboard', require('../web/routes/dashboard/customCommands'));
+  app.use('/dashboard', require('../web/routes/dashboard/customCode'));
   app.use((e, q, s, n) => s.status(500).send(String(e.stack)));
   const server = app.listen(0); const base = `http://127.0.0.1:${server.address().port}/dashboard/${G}`;
   const post = (p, body) => fetch(base + p, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body).toString() });
@@ -150,6 +163,62 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     const r = await post('/settings/import', { json: JSON.stringify({ format: 'dark-settings/1', settings: { welcomeMessage: 'Старый файл' }, names: { channels: {}, roles: {} } }), confirm: '1' });
     assert(r.status === 302 && r.headers.get('location').includes('importdone=1'));
     assert.strictEqual((await getOrCreateSettings(G)).welcomeMessage, 'Старый файл');
+  });
+  await test('role guard checks both branches, edits, toggles, settings and selected lists after remapping', async () => {
+    access = { full: false, scopes: new Set(['settings.core', 'leveling.manage', 'shop.manage']) };
+    const { PermissionFlagsBits: P } = require('discord.js');
+    const delegate = { id: 'ADMIN', roles: { highest: { position: 4 } }, permissions: { has: () => false } };
+    guild.ownerId = 'OWNER';
+    guild.members.fetch = async () => delegate;
+    const role = guild.roles.cache.get(ROLE);
+    const command = { kind: 'command', trigger: 'role', act_reply: 'on', response: 'OK' };
+    const save = async (data) => (await post('/custom-commands', { ...command, ...data })).headers.get('location');
+    assert.match(await save({ act_giveRole: ROLE }), /saved/);
+    const row = await db.CustomCommand.findOne({ where: { guildId: G, trigger: 'role' } });
+    assert.strictEqual(row.updatedBy, delegate.id);
+    role.position = 5;
+    assert.match(await save({ act_takeRole: ROLE }), /rolenotallowed/);
+    role.position = 1;
+    role.permissions.bitfield = P.ModerateMembers;
+    for (const field of ['act_giveRole', 'act_takeRole', 'else_giveRole', 'else_takeRole']) {
+      assert.match(await save({ [field]: ROLE }), /rolenotallowed/, field);
+    }
+    await row.update({ enabled: false });
+    assert.match((await post('/custom-commands/toggle/' + row.id, {})).headers.get('location'), /rolenotallowed/);
+    assert(!(await row.reload()).enabled);
+    const load = async (file, key) => (await post('/settings/import', { json: JSON.stringify(file), mapDone: '1', confirm: '1', ['apply_' + key]: 'on' })).headers.get('location');
+    for (const [key, item] of [
+      ['customCommands', { trigger: 'role', actionsJson: { else: { takeRole: OLD_ROLE } } }],
+      ['customCommands', { trigger: 'role', response: 'keeps the existing role' }],
+      ['levelRoles', { level: 20, track: 'general', roleId: OLD_ROLE }],
+      ['shopItems', { name: 'VIP', price: 100 }], ['achievements', { name: 'Новая', rewardRoleId: OLD_ROLE }]
+    ]) {
+      const file = foreign(); file.settings = { prefix: '~' }; file.collections = { [key]: [item] };
+      assert.match(await load(file, key), /rolenotallowed/, key);
+      assert.notStrictEqual((await db.GuildSettings.findByPk(G)).prefix, '~');
+    }
+    for (const settings of [{ autoRoleId: OLD_ROLE }, { onboardConfig: JSON.stringify({ passRoleId: ROLE }) }]) {
+      assert.match(await load({ ...foreign(), settings }), /rolenotallowed/);
+    }
+    for (const settings of [{ xpPerMessageMin: 9999 }, { automodSpamMessages: 1 }, { automodAction: 'typo' }, { channelLanguages: { [CH]: 'de' } }]) {
+      assert.match(await load({ ...foreign(), settings }), /invalid/);
+    }
+    const script = await db.GuildScript.create({ guildId: G, name: 'Тест', enabled: false, code: 'reply("ok")' });
+    const toggle = () => post('/custom-code/toggle/' + script.id, {});
+    assert.match((await toggle()).headers.get('location'), /invalid/);
+    assert(!(await script.reload()).enabled);
+    await script.update({ updatedBy: 'original' });
+    await toggle();
+    assert((await script.reload()).enabled);
+    assert.strictEqual(script.updatedBy, 'original');
+    const partial = { ...foreign(), settings: {}, collections: { scripts: [{ name: script.name, enabled: false }] } };
+    assert.match(await load(partial, 'scripts'), /importdone/);
+    assert.strictEqual((await script.reload()).updatedBy, 'original');
+    assert(!script.enabled);
+    guild.ownerId = 'ADMIN';
+    assert.match(await save({ act_giveRole: ROLE }), /saved/);
+    role.permissions.bitfield = P.Administrator;
+    assert.match(await save({ act_giveRole: ROLE }), /rolenotallowed/);
   });
   server.close();
 

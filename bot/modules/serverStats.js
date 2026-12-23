@@ -61,6 +61,7 @@ const VAR_NAMES = VARS.map((v) => v[0]);
 
 // ---- counting by day (in memory, then written once a minute) ----
 const pending = new Map(); // guildId -> { day, joins, leaves, messages, voiceMinutes, voicePeak, onlinePeak, members }
+const reading = new Map(); // one pending lookup per server, even on a burst of events
 const enabledCache = new Map(); // guildId -> { at, on, zone }
 const pendingHours = new Map(); // `${guildId}|${day}|${hour}|${channelId}` -> messages (written with the days, once a minute)
 const MAX_PENDING_HOURS = 50000; // a cap for a flood of channels: past it the hour is not split by channel any more
@@ -88,7 +89,17 @@ function bucket(guildId) {
 async function counting(guildId) {
   const hit = enabledCache.get(guildId);
   if (hit && Date.now() - hit.at < 60_000) return hit.on;
+  if (reading.has(guildId)) return reading.get(guildId).promise;
+  const request = {};
+  reading.set(guildId, request);
+  request.promise = readSettings(guildId, hit, request);
+  try { return await request.promise; } finally {
+    if (reading.get(guildId) === request) reading.delete(guildId);
+  }
+}
+async function readSettings(guildId, hit, request) {
   const s = await db().GuildSettings.findOne({ where: { guildId }, attributes: ['guildId', 'serverStatsEnabled', 'timezone'] }).catch(() => null);
+  if (reading.get(guildId) !== request) return counting(guildId);
   const on = s ? s.serverStatsEnabled !== false : true;
   const zone = validZone(s?.timezone) || TZ;
   const was = hit?.zone;
@@ -101,6 +112,7 @@ async function counting(guildId) {
 }
 /** Forgets the cached flag and zone of a server (after its settings are saved). */
 function forget(guildId) {
+  reading.delete(guildId);
   const hit = enabledCache.get(guildId);
   if (hit) hit.at = 0; // read again on the next event; the old zone is kept to notice the change
 }

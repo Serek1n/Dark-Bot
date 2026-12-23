@@ -34,7 +34,7 @@
           <li><code>GET <%= api %>/leaderboard?track=total&amp;limit=10</code> — таблица лидеров: total, chat или voice, до 50 мест (<code>members.read</code>)</li>
           <li><code>POST <%= api %>/members/&lt;ID&gt;/coins</code> с JSON <code>{ "amount": 100, "reason": "Победа в матче", "idempotencyKey": "match-4815" }</code> — начислить (или списать при отрицательном amount) монеты сервера (<code>economy.write</code>)</li>
         </ul>
-        <p class="hint">idempotencyKey — ваш номер операции. Повтор с тем же номером вернёт первый ответ и ничего не изменит, так что запрос можно безопасно повторить после обрыва связи. Одна операция — до <%= maxOp.toLocaleString('ru-RU') %> монет. Все операции видны в журнале экономики как «Внешний API».</p>
+        <p class="hint">idempotencyKey — ваш номер операции. Бот хранит номер 7 дней. Повтор с тем же номером вернёт первый ответ без изменения баланса. Если поменять участника или сумму, API вернёт ошибку 409. Одна операция — до <%= maxOp.toLocaleString('ru-RU') %> монет. Все операции видны в журнале экономики как «Внешний API».</p>
       </details>
 
       <% keys.forEach((k) => { %>

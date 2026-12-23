@@ -2,7 +2,7 @@ const { DataTypes, Model } = require('sequelize');
 
 // A purchase of DARK Coins for rubles through Platega (bot/modules/rubShop.js). Made on the site by a signed-in Discord user
 // (the coins always go to HIS wallet). transactionId: Platega's id of the payment, unique — one payment credits once.
-// status: created → paid | canceled; paid → chargeback. packageKey: a tariff, or 'custom' for a sum of one's own.
+// status: created → paid | canceled; canceled → paid (late confirmation); paid → chargeback. packageKey: a tariff, or 'custom' for a sum of one's own.
 module.exports = (sequelize) => {
   class RubOrder extends Model {}
   RubOrder.init(

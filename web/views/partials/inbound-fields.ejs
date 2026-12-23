@@ -44,7 +44,7 @@
   <div class="fld"><label for="<%= idp %>Hdr">Заголовок с подписью</label><input id="<%= idp %>Hdr" type="text" name="signatureHeader" maxlength="60" value="<%= v.header %>" /></div>
 </div>
 <% if (edit && v.hasSecret) { %><div class="set-row"><div class="set-text"><label for="<%= idp %>Clr">Убрать секрет и не проверять подпись</label></div><div class="set-ctl"><input type="checkbox" class="switch" id="<%= idp %>Clr" name="clearSecret" /></div></div><% } %>
-<p class="hint">С секретом бот принимает только запросы с верной подписью тела — как у GitHub («Secret» в настройках вебхука). Секрет хранится зашифрованным.</p>
+<p class="hint">С секретом бот принимает только запросы с верной подписью тела — как у GitHub («Secret» в настройках вебхука). Секрет хранится зашифрованным. В течение 10 минут бот доставляет запросы с одинаковым подписанным телом один раз.</p>
 <h3>Ответы в GitHub</h3>
 <p class="hint mt-0">Только для форума с полем номера задачи (пресет «GitHub: задачи»). Ответ участника в посте уйдёт комментарием к задаче. Нужен токен GitHub с правом писать в задачи этого репозитория (fine-grained token: Issues — Read and write). Токен хранится зашифрованным и нигде не показывается.</p>
 <div class="panel-grid-2">

@@ -8,7 +8,7 @@ const MAX_AVATAR = 8 * 1024 * 1024;
 // Addresses a webhook picture must never be fetched from: this machine, private networks, link-local, multicast.
 const blocked = new net.BlockList();
 for (const [addr, bits] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['224.0.0.0', 4], ['240.0.0.0', 4]]) blocked.addSubnet(addr, bits, 'ipv4');
-for (const [addr, bits] of [['::', 128], ['::1', 128], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8], ['64:ff9b::', 96], ['2001:db8::', 32]]) blocked.addSubnet(addr, bits, 'ipv6');
+for (const [addr, bits] of [['::', 96], ['2002::', 16], ['64:ff9b:1::', 48], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8], ['64:ff9b::', 96], ['2001:db8::', 32]]) blocked.addSubnet(addr, bits, 'ipv6');
 
 function isPrivateIp(ip) {
   let addr = String(ip).replace(/^\[|\]$/g, '');
@@ -43,7 +43,7 @@ async function fetchAvatar(url) {
   let u; try { u = new URL(url); } catch { throw new Error('Ссылка на картинку некорректна.'); }
   if (u.protocol !== 'https:') throw new Error('Ссылка на картинку должна начинаться с https://');
   if (net.isIP(u.hostname.replace(/^\[|\]$/g, '')) && isPrivateIp(u.hostname)) throw new Error('По этой ссылке нельзя загрузить картинку.'); // an address written in the link skips DNS
-  const res = await axios.get(u.href, { responseType: 'arraybuffer', timeout: 10000, maxContentLength: MAX_AVATAR, maxRedirects: 0, httpsAgent: agent, validateStatus: (s) => s === 200 }).catch(() => { throw new Error('Не удалось скачать картинку по ссылке (или адрес недопустим).'); });
+  const res = await axios.get(u.href, { responseType: 'arraybuffer', timeout: 10000, maxContentLength: MAX_AVATAR, maxRedirects: 0, proxy: false, httpsAgent: agent, validateStatus: (s) => s === 200 }).catch(() => { throw new Error('Не удалось скачать картинку по ссылке (или адрес недопустим).'); });
   const type = String(res.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
   if (!['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(type)) throw new Error('Аватарка должна быть PNG, JPG, GIF или WebP.');
   return `data:${type};base64,${Buffer.from(res.data).toString('base64')}`;

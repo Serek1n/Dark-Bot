@@ -12,7 +12,7 @@
 // button of a message the code sent (it runs the same script with event.button). The same limits for every server,
 // free: SCRIPTS scripts, CODE_CHARS characters each, RUNS_PER_MIN runs a minute a server.
 // Optional persona: the answers come under the script's own name and avatar — through a webhook of the channel.
-const { ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits, MessageFlags } = require('discord.js');
+const { ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits, MessageFlags, ChannelType } = require('discord.js');
 const path = require('path');
 const logger = require('../utils/logger');
 
@@ -55,7 +55,7 @@ function normalize(row) {
   const r = row?.get ? row.get({ plain: true }) : row;
   const trigger = TRIGGERS.includes(r.trigger) ? r.trigger : 'command';
   return {
-    id: r.id, guildId: r.guildId, name: String(r.name || '').slice(0, 60), trigger, enabled: r.enabled !== false,
+    id: r.id, guildId: r.guildId, updatedBy: r.updatedBy, name: String(r.name || '').slice(0, 60), trigger, enabled: r.enabled !== false,
     words: trigger === 'command' ? wordsOf(r.key) : [],
     every: trigger === 'timer' ? int(r.key, LIMITS.TIMER_MIN, LIMITS.TIMER_MAX, 60) : null,
     channelId: SNOW.test(String(r.channelId || '')) ? String(r.channelId) : null,
@@ -246,15 +246,34 @@ function roleProblem(guild, role) {
 }
 async function memberOf(guild, id) { return guild.members.cache.get(id) || guild.members.fetch(id).catch(() => null); }
 
+function canUseChannel(author, channel, write = true) {
+  if (!channel || !author) return false;
+  const perms = channel.permissionsFor?.(author);
+  // ThreadChannel.permissionsFor returns the parent permissions, even for private threads.
+  if (channel.type === ChannelType.PrivateThread && !perms?.has(PermissionFlagsBits.ManageThreads) &&
+      !channel.members?.cache?.has(author.id) && channel.ownerId !== author.id) return false;
+  const send = channel.isThread?.() ? PermissionFlagsBits.SendMessagesInThreads : PermissionFlagsBits.SendMessages;
+  return Boolean(perms?.has(PermissionFlagsBits.ViewChannel) && (!write || perms.has(send)));
+}
+
+async function editor(guild, id) {
+  if (!id) return null;
+  return memberOf(guild, id);
+}
+
 /** Does the wishes of one run. ctx: { guild, member, user, channel, message, interaction, script }. → { done, errors } */
 async function applyEffects(effects, ctx) {
   const { guild, script } = ctx;
+  const author = ctx.author || await editor(guild, script.updatedBy);
+  const owner = author && author.id === guild.ownerId;
+  const top = owner ? Infinity : author?.roles?.highest?.position ?? 0;
   const done = []; const errors = [];
   let messages = 0; let answered = false;
   const err = (action, code, detail) => errors.push({ action, code, detail });
   for (const fx of (Array.isArray(effects) ? effects : []).slice(0, LIMITS.EFFECTS)) {
     const t = fx?.type;
     try {
+      if (!author) { err(t, 'no_access', 'Проверьте и сохраните код заново.'); continue; }
       if (t === 'reply' || t === 'send' || t === 'dm') {
         if (++messages > LIMITS.MESSAGES) { err(t, 'too_many', `больше ${LIMITS.MESSAGES} сообщений за запуск`); continue; }
         const payload = payloadOf(fx.message, script.id);
@@ -265,6 +284,7 @@ async function applyEffects(effects, ctx) {
           await u.send(rest); done.push('dm'); continue;
         }
         if (t === 'reply' && ctx.interaction && !answered) {
+          if (!canUseChannel(author, ctx.interaction.channel)) { err(t, 'no_access', 'Автор не может писать в этот канал.'); continue; }
           const i = ctx.interaction; const { ephemeral, ...rest } = payload;
           const p = { ...rest, ...(ephemeral ? { flags: MessageFlags.Ephemeral } : {}) };
           if (i.deferred || i.replied) await i.followUp(p); else await i.reply(p);
@@ -276,6 +296,7 @@ async function applyEffects(effects, ctx) {
           if (!channel || channel.guildId !== guild.id) { err(t, 'no_channel', 'канала нет на этом сервере'); continue; }
         } else channel = ctx.channel || (script.channelId ? guild.channels.cache.get(script.channelId) : null);
         if (!channel?.isTextBased?.()) { err(t, 'no_channel', t === 'reply' ? 'отвечать некуда: у этого события нет канала — выберите канал или используйте send' : 'в этот канал нельзя писать'); continue; }
+        if (!canUseChannel(author, channel)) { err(t, 'no_access', 'Автор не может писать в этот канал.'); continue; }
         const me = guild.members.me;
         if (me && channel.permissionsFor && !channel.permissionsFor(me)?.has(PermissionFlagsBits.SendMessages)) { err(t, 'no_access', `у бота нет права писать в #${channel.name}`); continue; }
         if (t === 'reply' && ctx.message && !script.personaName) {
@@ -288,17 +309,26 @@ async function applyEffects(effects, ctx) {
         const role = guild.roles.cache.get(fx.roleId);
         const why = roleProblem(guild, role);
         if (why) { err(t, 'role', why); continue; }
+        if (!(role.position < top)) { err(t, 'role', 'Роль не ниже высшей роли автора.'); continue; }
         const target = fx.userId ? await memberOf(guild, fx.userId) : ctx.member;
         if (!target) { err(t, 'no_member', 'участника нет на сервере'); continue; }
+        if (!owner && target.id !== author.id && (target.id === guild.ownerId || !(target.roles.highest?.position < top))) {
+          err(t, 'role', 'Участник не ниже автора кода.'); continue;
+        }
+        if (fx.userId && fx.userId !== ctx.member?.id && !owner && !author.permissions.has(PermissionFlagsBits.ManageRoles)) {
+          err(t, 'role', 'Автор не может менять роли других участников.'); continue;
+        }
         if (t === 'addRole') await target.roles.add(role, `Код «${script.name}»`); else await target.roles.remove(role, `Код «${script.name}»`);
         done.push(t); continue;
       }
       if (t === 'react') {
         if (!ctx.message) { err(t, 'no_message', 'реакцию можно поставить только на сообщение-команду'); continue; }
+        if (!ctx.channel?.permissionsFor?.(author)?.has(PermissionFlagsBits.AddReactions)) { err(t, 'no_access', 'Автор не может ставить реакции.'); continue; }
         await ctx.message.react(String(fx.emoji).slice(0, 60)); done.push('react'); continue;
       }
       if (t === 'deleteMessage') {
         if (!ctx.message) { err(t, 'no_message', 'удалить можно только сообщение, на которое ответил код'); continue; }
+        if (!ctx.channel?.permissionsFor?.(author)?.has(PermissionFlagsBits.ManageMessages)) { err(t, 'no_access', 'Автор не может удалять сообщения.'); continue; }
         if (!ctx.message.deletable) { err(t, 'no_access', 'у бота нет права «Управлять сообщениями»'); continue; }
         await ctx.message.delete(); done.push('deleteMessage'); continue;
       }
@@ -334,6 +364,13 @@ async function flush() {
 /** Runs one script for one event: the code, then its wishes. → { ok, done, errors, logs, error, ms } */
 async function run(script, ctx, event) {
   const guildId = ctx.guild.id;
+  // Check visibility before the sandbox sees the event or can copy it to the shared store.
+  const author = await editor(ctx.guild, script.updatedBy);
+  if (!author || (ctx.channel && !canUseChannel(author, ctx.channel, false))) {
+    const error = author ? 'Автору недоступен канал события.' : 'Автор недоступен. Проверьте и сохраните код заново.';
+    note(script, false, error);
+    return { ok: false, skipped: 'no_access', error };
+  }
   if (overRate(guildId)) return { ok: false, skipped: 'rate' };
   let result;
   try {
@@ -344,7 +381,7 @@ async function run(script, ctx, event) {
   let done = []; let errors = [];
   if (result.ok) {
     errors = await applyStore(guildId, result.store);
-    const r = await applyEffects(result.effects, { ...ctx, script });
+    const r = await applyEffects(result.effects, { ...ctx, script, author });
     done = r.done; errors = errors.concat(r.errors);
   } else errors = [{ action: 'code', code: 'error', detail: result.error }];
   const ok = result.ok && !errors.length;
@@ -463,4 +500,4 @@ async function syntaxError(code) {
 
 const _test = { setRunCode: (fn) => { const old = runCode; runCode = fn; return old; }, reset: () => { cache.clear(); stores.clear(); rate.clear(); cool.clear(); counters.clear(); hooks.clear(); }, flush, applyEffects, roleProblem, runTimers };
 
-module.exports = { TRIGGERS, LIMITS, BUTTON, DANGEROUS, wordsOf, normalize, scriptsOf, payloadOf, eventOf, run, onMessage, onJoin, onLeave, isScriptButton, handleButton, runTimers, start, dryRun, syntaxError, storeSnapshot, applyStore, clearStore, _test };
+module.exports = { roleProblem, canUseChannel, TRIGGERS, LIMITS, BUTTON, DANGEROUS, wordsOf, normalize, scriptsOf, payloadOf, eventOf, run, onMessage, onJoin, onLeave, isScriptButton, handleButton, runTimers, start, dryRun, syntaxError, storeSnapshot, applyStore, clearStore, _test };

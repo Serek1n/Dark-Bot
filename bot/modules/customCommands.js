@@ -101,10 +101,14 @@ function storedTrigger(kind, key, suffix = Date.now().toString(36)) {
   return String(key).toLowerCase().slice(0, 32);
 }
 
+function roleActions(actions) {
+  return [actions.giveRole, actions.takeRole, actions.else?.giveRole, actions.else?.takeRole].filter(Boolean);
+}
+
 function normalize(row) {
   const kind = KINDS.includes(row.kind) ? row.kind : 'command';
   return {
-    id: row.id, kind, trigger: row.trigger, key: keyOf({ ...row, kind }),
+    id: row.id, updatedBy: row.updatedBy, kind, trigger: row.trigger, key: keyOf({ ...row, kind }),
     response: row.response || '', embed: row.embed || null,
     conditions: conditionsOf(row.conditionsJson), actions: actionsOf(row.actionsJson, kind),
     cooldownSec: int(row.cooldownSec, 0, 86400, 3), enabled: row.enabled === undefined || row.enabled === null ? true : Boolean(Number(row.enabled) || row.enabled === true)
@@ -192,18 +196,20 @@ async function runActionsDetailed(rule, ctx) {
     }
   }
   if (member && (a.giveRole || a.takeRole)) {
-    const { canSelfGive } = require('../utils/safeRole');
+    const { canSelfGive, liveRoleGuard } = require('../utils/safeRole');
+    const guard = await liveRoleGuard(guild, rule.updatedBy);
     if (a.giveRole && !member.roles.cache.has(a.giveRole)) {
       const role = guild.roles.cache.get(a.giveRole);
       if (!role) fail('giveRole', 'norole');
-      else if (!canSelfGive(role, guild)) fail('giveRole', 'unsafe');
+      else if (!canSelfGive(role, guild) || guard.check(a.giveRole)) fail('giveRole', 'unsafe');
       else {
         givenByRule.set(`${guild.id}:${member.id}:${role.id}`, Date.now() + 10_000);
         await member.roles.add(role, `Своя команда: ${rule.key || rule.kind}`).then(() => done.push('giveRole')).catch((err) => { logger.warn(`Custom command role failed: ${err.message}`); fail('giveRole', 'discord', err); });
       }
     }
     if (a.takeRole && member.roles.cache.has(a.takeRole)) {
-      await member.roles.remove(a.takeRole, `Своя команда: ${rule.key || rule.kind}`).then(() => done.push('takeRole')).catch((err) => fail('takeRole', 'discord', err));
+      if (guard.check(a.takeRole)) fail('takeRole', 'unsafe');
+      else await member.roles.remove(a.takeRole, `Своя команда: ${rule.key || rule.kind}`).then(() => done.push('takeRole')).catch((err) => fail('takeRole', 'discord', err));
     }
   }
   if (user && (a.xp > 0 || a.coins > 0)) {
@@ -387,4 +393,4 @@ function subscribe(client) {
 
 const _reset = () => { subscribed.forEach((off) => off()); subscribed = []; cache.clear(); lastRun.clear(); givenByRule.clear(); rate.clear(); };
 
-module.exports = { KINDS, EVENT_TRIGGERS, onEvent, subscribe, MAX_DELAY_MIN, MAX_JOBS, RATE_PER_MIN, elseOf, runJob, runDueJobs, startJobs, findCustomResponse, findCustomCommand, rulesFor, normalize, conditionsOf, actionsOf, storedTrigger, keyOf, conditionFails, runActions, runActionsDetailed, onMessage, onJoin, onRolesAdded, _reset };
+module.exports = { roleActions, KINDS, EVENT_TRIGGERS, onEvent, subscribe, MAX_DELAY_MIN, MAX_JOBS, RATE_PER_MIN, elseOf, runJob, runDueJobs, startJobs, findCustomResponse, findCustomCommand, rulesFor, normalize, conditionsOf, actionsOf, storedTrigger, keyOf, conditionFails, runActions, runActionsDetailed, onMessage, onJoin, onRolesAdded, _reset };
