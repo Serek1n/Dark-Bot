@@ -19,7 +19,11 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
 (async () => {
   const db = require('../db'); await db.init();
   const axios = require('axios');
-  const { createCanvas } = require('@napi-rs/canvas');
+  const { createCanvas, GlobalFonts } = require('@napi-rs/canvas');
+  // Use the shipped Cyrillic fonts so synthetic pictures and OCR masks do not depend on runner system fonts.
+  const fontsDir = path.join(__dirname, '..', 'bot', 'assets', 'fonts');
+  assert(GlobalFonts.registerFromPath(path.join(fontsDir, 'DejaVuSans.ttf'), 'ImageModTestSans'), 'register test fixture font');
+  assert(GlobalFonts.registerFromPath(path.join(fontsDir, 'DejaVuSans-Bold.ttf'), 'ImageModTestSansBold'), 'register bold test fixture font');
   const png = (color, w = 900, h = 600) => { const c = createCanvas(w, h); const x = c.getContext('2d'); x.fillStyle = color; x.fillRect(0, 0, w, h); return c.toBuffer('image/png'); };
   const PICS = { red: png('#ff0000'), blue: png('#0000ff', 300, 300), green: png('#00ff00', 40, 40) };
   // moving pictures: a harmless first second, then gore (blue) — made by ffmpeg, as Discord's would be
@@ -422,7 +426,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     const copies = {
       jpeg: await original.encode('jpeg', 35),
       half: (await copyOf({ width: W / 2, height: H / 2 }, (x) => x.drawImage(original, 0, 0, W / 2, H / 2))).toBuffer('image/png'),
-      caption: (await copyOf(original, (x) => { x.drawImage(original, 0, 0); x.fillStyle = '#fff'; x.fillRect(0, H * 0.85, W, H * 0.15); x.fillStyle = '#000'; x.font = 'bold 50px sans-serif'; x.fillText('КТО ЭТО', 20, H * 0.97); })).toBuffer('image/png'),
+      caption: (await copyOf(original, (x) => { x.drawImage(original, 0, 0); x.fillStyle = '#fff'; x.fillRect(0, H * 0.85, W, H * 0.15); x.fillStyle = '#000'; x.font = '50px ImageModTestSansBold'; x.fillText('КТО ЭТО', 20, H * 0.97); })).toBuffer('image/png'),
       bars: (await copyOf({ width: W, height: H * 1.3 }, (x) => { x.fillStyle = '#fff'; x.fillRect(0, 0, W, H * 1.3); x.drawImage(original, 0, H * 0.15); })).toBuffer('image/png'),
       crop: (await copyOf({ width: W * 0.9, height: H * 0.9 }, (x) => x.drawImage(original, W * 0.05, H * 0.05, W * 0.9, H * 0.9, 0, 0, W * 0.9, H * 0.9))).toBuffer('image/png'),
       mirror: (await copyOf(original, (x) => { x.translate(W, 0); x.scale(-1, 1); x.drawImage(original, 0, 0); })).toBuffer('image/png')
@@ -485,14 +489,14 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
       let r = seed * 31 + 7; const rnd = () => { r = (r * 16807) % 2147483647; return r / 2147483647; };
       for (let i = 0; i < 160; i++) { x.fillStyle = `hsl(${Math.floor(rnd() * 360)},70%,${15 + Math.floor(rnd() * 70)}%)`; x.fillRect(rnd() * w, rnd() * h, 6 + rnd() * 40, 6 + rnd() * 40); }
       x.lineWidth = 3; for (let i = 0; i < 40; i++) { x.strokeStyle = `hsl(${Math.floor(rnd() * 360)},80%,40%)`; x.beginPath(); x.moveTo(rnd() * w, rnd() * h); x.lineTo(rnd() * w, rnd() * h); x.stroke(); }
-      x.font = 'bold 34px sans-serif'; for (let i = 0; i < 12; i++) { x.fillStyle = i % 2 ? '#fff' : '#111'; x.fillText('КАДР ' + Math.floor(rnd() * 9999), rnd() * w * 0.8, 30 + rnd() * h * 0.9); }
+      x.font = '34px ImageModTestSansBold'; for (let i = 0; i < 12; i++) { x.fillStyle = i % 2 ? '#fff' : '#111'; x.fillText('КАДР ' + Math.floor(rnd() * 9999), rnd() * w * 0.8, 30 + rnd() * h * 0.9); }
       return c;
     };
     // a Discord-like screenshot: the same sidebar and header every time, different content
     const screenshot = (content) => {
       const c = createCanvas(1600, 900); const x = c.getContext('2d');
       x.fillStyle = '#313338'; x.fillRect(0, 0, 1600, 900); x.fillStyle = '#2b2d31'; x.fillRect(0, 0, 300, 900); x.fillRect(300, 0, 1300, 60);
-      x.font = '26px sans-serif'; x.fillStyle = '#b5bac1';
+      x.font = '26px ImageModTestSans'; x.fillStyle = '#b5bac1';
       ['# общий', '# мемы', '# новости', '# правила', '# музыка', '# флуд', '# скриншоты', '# голос'].forEach((n, i) => x.fillText(n, 30, 120 + i * 60));
       x.fillStyle = '#f2f3f5'; x.fillText('# мемы', 330, 40); x.fillText('Сервер друзей', 30, 40);
       x.drawImage(content, 380, 140, 720, 560);
@@ -558,7 +562,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     assert.strictEqual(cmd.data.toJSON().type, 3); assert.strictEqual(cmd.data.toJSON().name, 'Allow picture');
     imageMod._test.cache.clear(); imageMod._test.hourly.clear(); imageBans._test.cache.clear();
     // a «red» picture the AI takes for 18+; a moderator posts it and allows it
-    const pic = createCanvas(900, 600); const x = pic.getContext('2d'); x.fillStyle = '#ff0000'; x.fillRect(0, 0, 900, 600); x.fillStyle = '#ffffff'; x.font = 'bold 80px sans-serif'; x.fillText('ЗАКАТ', 300, 330);
+    const pic = createCanvas(900, 600); const x = pic.getContext('2d'); x.fillStyle = '#ff0000'; x.fillRect(0, 0, 900, 600); x.fillStyle = '#ffffff'; x.font = '80px ImageModTestSansBold'; x.fillText('ЗАКАТ', 300, 330);
     PICS.sunset = pic.toBuffer('image/png'); PICS.sunsetCopy = await pic.encode('jpeg', 50);
     const s = settingsWith({ violence: false, selfHarm: false });
     const before = message(['sunset']); assert.strictEqual((await imageMod.scan(before.m, s))?.key, 'sexual', 'removed before the allow');
@@ -709,12 +713,12 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
   await test('text on pictures: a meme caption gets a pass with only its white letters, subtitles with only the yellow ones; Tesseract reads for real', async () => {
     const { createCanvas: cc } = require('@napi-rs/canvas');
     const meme = cc(800, 500); const x = meme.getContext('2d');
-    x.fillStyle = '#3a5a40'; x.fillRect(0, 0, 800, 500); x.font = 'bold 72px sans-serif'; x.fillStyle = '#fff'; x.fillText('ПУТИН', 200, 120);
+    x.fillStyle = '#3a5a40'; x.fillRect(0, 0, 800, 500); x.font = '72px ImageModTestSansBold'; x.fillStyle = '#fff'; x.fillText('ПУТИН', 200, 120);
     assert.strictEqual((await imageText._test.prepare(meme.toBuffer('image/png'))).length, 2, 'the white mask pass');
     assert.strictEqual((await imageText._test.prepare(png('#ffffff'))).length, 1, 'a white page is read once');
     assert.deepStrictEqual(await imageText._test.prepare(Buffer.from('not a picture')), []);
     const page = cc(900, 300); const y = page.getContext('2d');
-    y.fillStyle = '#fff'; y.fillRect(0, 0, 900, 300); y.font = '48px sans-serif'; y.fillStyle = '#000'; y.fillText('Зеленский и Трамп', 60, 160);
+    y.fillStyle = '#fff'; y.fillRect(0, 0, 900, 300); y.font = '48px ImageModTestSans'; y.fillStyle = '#000'; y.fillText('Зеленский и Трамп', 60, 160);
     imageText._test.setRead(realRead);
     try {
       const text = await imageText.textOf(page.toBuffer('image/png'));
@@ -722,7 +726,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
       // yellow letters without an outline over a busy photo: only the yellow pass reads them
       const sub = cc(900, 400); const z = sub.getContext('2d'); z.fillStyle = '#334'; z.fillRect(0, 0, 900, 400);
       for (let i = 0; i < 60; i++) { z.fillStyle = `hsl(${(i * 47) % 360},40%,${25 + (i % 5) * 8}%)`; z.fillRect((i * 97) % 900, (i * 53) % 400, 160, 120); }
-      z.font = 'bold 56px sans-serif'; z.fillStyle = '#ffe600'; z.fillText('ГОЛОСУЙ ЗА ПУТИНА', 60, 220);
+      z.font = '56px ImageModTestSansBold'; z.fillStyle = '#ffe600'; z.fillText('ГОЛОСУЙ ЗА ПУТИНА', 60, 220);
       const passes = await imageText._test.prepare(sub.toBuffer('image/png'));
       assert.strictEqual(passes.length, 2, 'as it is + yellow (no white letters)');
       const t2 = await imageText.textOf(sub.toBuffer('image/png'));
