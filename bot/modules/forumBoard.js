@@ -106,6 +106,18 @@ async function createCard(channel, { title, by, stage = 'review' }) {
 async function moveTo(client, c, stage, by, extra = {}) {
   const st = BY_KEY.get(stage);
   if (!st) fail('Такого этапа нет.');
+  const link = await require('../utils/records').get(c.guildId, 'boardReward', String(c.id));
+  if (link) {
+    await withLock('bounty:' + link.id, async () => {
+      const job = await db.Bounty.findOne({ where: { guildId:c.guildId, id:link.id, status:'board' } });
+      if (!job) return;
+      if ((extra.assigneeId || c.assigneeId) !== job.workerId) fail('Недостаточно прав.');
+      if (!['done','declined'].includes(stage)) return;
+      if (by !== job.authorId) fail('Недостаточно прав.');
+      const pay = stage === 'done' && new Date(job.dueAt) > new Date();
+      await require('./bounties').finish(job.id, pay ? 'worker' : 'author', pay ? 'done' : 'cancelled', 'Board #' + c.id);
+    });
+  }
   const from = BY_KEY.get(c.stage);
   Object.assign(c, extra, { stage });
   if (['done', 'declined'].includes(stage)) c.finishedAt = new Date(); else c.finishedAt = null;
@@ -237,4 +249,24 @@ async function prune(client, now = Date.now()) {
   return n;
 }
 
-module.exports = { PREFIX, STAGES, BoardError, mayManage, payload, syncTags, setupForum, createCard, moveTo, isBoardComponent, handleComponent, command, onThreadCreate, boardOf, moveFromPanel, prune, KEEP_DAYS };
+async function reward(i) {
+  const b = require('./bounties');
+  const guildId = i.guild.id;
+  const settings = await require('./leveling').getOrCreateSettings(guildId);
+  const scope = mc.scopeOf(settings, 'economy');
+  const reply = (content) => i.reply({ content, ephemeral:true, allowedMentions:{ parse:[] } });
+  if (!require('../utils/features').isEnabled(settings,'economy') ||
+      !mc.scopeAllows(scope, { channelId:i.channel.id, parentId:i.channel.parentId, roles:[...i.member.roles.cache.keys()] }).ok) return reply('Недостаточно прав.');
+  const card = await db.BoardCard.findOne({ where:{ guildId, channelId:i.channel.id, createdBy:i.user.id } });
+  if (!card) return reply('Недостаточно прав.');
+  return withLock('board:' + card.id, async () => {
+    await card.reload();
+    if (await require('../utils/records').get(guildId,'boardReward',String(card.id))) return reply('Недостаточно прав.');
+    try {
+      const input = await b.validate(guildId, settings, i.user.id, { title:card.title, reward:i.options.getInteger('reward'), days:i.options.getInteger('days') });
+      const job = await b.open({ guildId, channelId:card.channelId, authorId:i.user.id, ...input, board:card });
+      return reply('Board #' + card.id + ' · ' + job.reward + ' → <@' + job.workerId + '>');
+    } catch (e) { if (e instanceof b.BountyError) return reply(e.message); throw e; }
+  });
+}
+module.exports = { reward, PREFIX, STAGES, BoardError, mayManage, payload, syncTags, setupForum, createCard, moveTo, isBoardComponent, handleComponent, command, onThreadCreate, boardOf, moveFromPanel, prune, KEEP_DAYS };

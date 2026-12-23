@@ -10,7 +10,7 @@ const crypto = require('crypto');
 const { spawn } = require('child_process');
 
 const num = (v, def, min, max) => { const n = Number(v); return Number.isFinite(n) && n >= min && n <= max ? n : def; };
-const MAX_FRAMES = () => num(process.env.IMAGE_MOD_FRAMES, 6, 1, 20); // frames of one clip, the first one included
+const MAX_FRAMES = () => require('./operations').degraded() ? 1 : num(process.env.IMAGE_MOD_FRAMES, 6, 1, 20); // frames of one clip, the first one included
 const MAX_SECONDS = 120; // a longer clip: its first two minutes
 const SIDE = 640; // the frames are made smaller: the models look at 224–384 px anyway; the text stays readable
 const TIMEOUT_MS = 30_000;

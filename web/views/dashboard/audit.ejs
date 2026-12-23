@@ -48,6 +48,10 @@
             </table></div>
           <% } %>
           <% if (canRestore && (e.section !== 'access' || locals.canStrict)) { %>
+            <details><summary>Предпросмотр восстановления</summary>
+              <% if (e.changed) { %><p>Раздел менялся после этой записи.</p><% } %>
+              <% for (const c of e.preview || []) { %><p><code><%= c.path %></code> · <%= show(c.before) %> → <%= show(c.after) %></p><% } %>
+            </details>
             <form method="post" action="<%= g %>/audit/<%= e.id %>/restore" class="form-stack au-act" data-confirm="Вернуть раздел «<%= e.title %>» к виду до изменения #<%= e.id %>? Изменения, сделанные после него в этом разделе, тоже откатятся.">
               <button class="btn btn-secondary btn-sm" type="submit">Восстановить версию до изменения</button>
             </form>

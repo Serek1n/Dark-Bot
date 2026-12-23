@@ -111,6 +111,14 @@ fs.mkdirSync('./data', { recursive: true });
     eq(row.status, 'joined', 'joined');
     eq(await coins.balanceOf(coins.guildWallet(G.A)), start - s.paidPrice, 'charged');
     eq((await ads.settle(new Date(now.getTime() + 10 * H))).settled, 0, 'waits');
+    const api = guilds.get(G.A).members;
+    const fetchMember = api.fetch;
+    api.fetch = async () => { throw Object.assign(new Error('offline'), { code:'ECONNRESET' }); };
+    try {
+      const delayed = await ads.settle(new Date(now.getTime() + 80 * H));
+      eq(delayed.settled + delayed.refunded, 0, 'a network failure leaves settlement pending');
+      eq(await coins.balanceOf(coins.guildWallet(G.H)), hostStart, 'nothing paid on failure');
+    } finally { api.fetch = fetchMember; }
     const plan = await ads.planOf(C.H.id);
     const r = await ads.settle(new Date(now.getTime() + 80 * H));
     eq(r.settled, 1, 'settled');

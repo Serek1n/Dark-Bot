@@ -10,7 +10,7 @@ const SNOW = /^\d{15,25}$/;
 // never carried over: who the server is, its money and seasons, secrets, the IDs of messages posted on that server
 const SKIP = /^(guildId|createdAt|updatedAt|treasury|seasonNumber|seasonStartedAt|logWebhookId|logWebhookToken)$|Token$|Secret$|MessageId$/;
 const JSON_COLUMNS = [...Object.values(require('../../bot/utils/moduleConfig').SPECS).map((s) => s.column),
-  'moduleScope', 'appearance', 'botEvents', 'channelLanguages'];
+  'moduleScope', 'appearance', 'botEvents', 'channelLanguages', 'tempVoiceTriggerAccess', 'tempVoiceAllowRoles', 'tempVoiceDenyRoles', 'tempVoiceTriggers'];
 
 // The server's own lists in a file of dark-settings/2: the model, who may load it (the panel scope), the fields carried,
 // which of them hold JSON text (carried as objects, so a YAML file reads well) and the key an item is matched by.

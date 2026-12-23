@@ -42,7 +42,7 @@ function ytDlpBaseArgs() {
 
 // Since 2025.11.12 yt-dlp needs a JavaScript runtime to solve YouTube's challenges (without it: "n challenge" / "Requested
 // format is not available"), and only Deno is on by default. The bot itself runs on Node, so yt-dlp is given this very
-// Node, plus permission to fetch the challenge solver (EJS) from GitHub if its build does not carry it. Older yt-dlp does
+// Node. Fetching EJS from GitHub requires an explicit opt-in. Older yt-dlp does
 // not know these options and would refuse to start, so they are added only once the installed version is known to be new
 // enough. YTDLP_JS_RUNTIME=off turns this off; a --js-runtimes of your own in YTDLP_EXTRA_ARGS wins.
 const EJS_SINCE = '2025.11.12';
@@ -83,7 +83,7 @@ function jsRuntimeArgs(extra = '') {
   if (/--js-runtimes?\b/.test(extra)) return [];
   if (!versionAtLeast(ytDlp.version, EJS_SINCE)) return [];
   const args = ['--js-runtimes', `node:${process.execPath}`];
-  if (!/--remote-components\b/.test(extra)) args.push('--remote-components', 'ejs:github');
+  if (process.env.YTDLP_REMOTE_COMPONENTS === '1' && !/--remote-components\b/.test(extra)) args.push('--remote-components', 'ejs:github');
   return args;
 }
 

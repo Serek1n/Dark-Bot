@@ -42,11 +42,19 @@ sequelize.connectionManager.getConnection = async function getConnection(options
 class NestedTransactionError extends Error {}
 const txScope = new (require('async_hooks').AsyncLocalStorage)();
 let txQueue = Promise.resolve();
+let depth = 0;
+async function watched(work, transaction) {
+  const trace = new Error('Slow SQLite transaction');
+  const timer = setTimeout(() => console.warn(trace.stack), 150);
+  timer.unref();
+  try { return await work(transaction); } finally { clearTimeout(timer); }
+}
 function inTransaction(work) {
   const outer = txScope.getStore();
   if (outer && outer.active) return Promise.reject(new NestedTransactionError('inTransaction was called inside another inTransaction: pass its transaction instead'));
   const scope = { active: true };
-  const run = txQueue.then(() => txScope.run(scope, () => sequelize.transaction({ type: 'IMMEDIATE' }, work))).finally(() => { scope.active = false; });
+  depth++;
+  const run = txQueue.then(() => txScope.run(scope, () => sequelize.transaction({ type: 'IMMEDIATE' }, (t) => watched(work, t)))).finally(() => { depth--; scope.active = false; });
   txQueue = run.catch(() => {});
   return run;
 }
@@ -89,4 +97,4 @@ async function init() {
   await sequelize.query('PRAGMA optimize;').catch(() => {});
 }
 
-module.exports = { sequelize, init, inTransaction, NestedTransactionError, ...models };
+module.exports = { transactionDepth: () => depth, sequelize, init, inTransaction, NestedTransactionError, ...models };

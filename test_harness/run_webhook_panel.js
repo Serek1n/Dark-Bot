@@ -83,6 +83,9 @@ const express = require('express');
     const e = sent[0][1].embeds && sent[0][1].embeds[0]; assert(e && e.color === 0x9a93ff && e.description.includes('@everyone') && !sent[0][1].content, 'framed by default: ' + JSON.stringify(sent[0][1]));
     await post('/H5/send', { content: 'простой', style: 'plain' }); await post('/H5/send', { content: 'с заголовком', title: 'Новости' });
     assert(sent[1][1].content === 'простой' && !sent[1][1].embeds && sent[2][1].embeds[0].title === 'Новости', 'plain / title'); sent.length = 1;
+    await post('/H5/send', { content: '@everyone <@123> <@&456>', style:'v2', layout:'line text line' });
+    const v2 = sent.pop()[1];
+    assert(v2.flags === 32768 && !v2.content && !v2.embeds && v2.components.length === 3 && !v2.allowed_mentions.parse.length, 'V2 no mentions');
     assert(loc(await post('/H5/send', { content: '   ' })).includes('invalid=1') && loc(await post('/H2/send', { content: 'x' })).includes('invalid=1') && sent.length === 1, 'refused');
   });
   await test('avatar from a link: https and public hosts only', async () => {

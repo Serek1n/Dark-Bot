@@ -182,6 +182,22 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     assert(require('../web/modules').PAGE_NEEDS['economy-deals'].includes('bounties'));
   });
 
+  await test('board: payment can only be released once by the author', async () => {
+    const board = require('../bot/modules/forumBoard');
+    const card = await db.BoardCard.create({ guildId:G, channelId:CH, title:'Test', stage:'doing', createdBy:AUTHOR, assigneeId:WORKER });
+    await ledger.give(G,AUTHOR,'balance',100,'admin');
+    const input = { guildId:G, channelId:CH, authorId:AUTHOR, title:card.title, reward:100, days:1, board:card };
+    const job = await bounties.open(input);
+    await assert.rejects(bounties.open(input));
+    await assert.rejects(board.moveTo(client,card,'done',OTHER));
+    const start = await balance(WORKER);
+    await board.moveTo(client,card,'done',AUTHOR);
+    assert.strictEqual((await job.reload()).status,'done');
+    const paid = await balance(WORKER);
+    assert(paid > start);
+    await board.moveTo(client,card,'done',AUTHOR);
+    assert.strictEqual(await balance(WORKER), paid);
+  });
   console.log(results.join('\n'));
   console.log(`\nИтого: ${results.length - failed}/${results.length} прошли успешно`);
   await db.sequelize.close();

@@ -28,8 +28,12 @@ const remove = (id, reason) => botApi.delete(`/webhooks/${id}`, { headers: { 'X-
 const frame = (title, text) => ({ color: 0x9a93ff, ...(title ? { title: String(title).slice(0, 256) } : {}), description: String(text).slice(0, 4000), timestamp: new Date().toISOString() });
 
 /** Posts through a webhook, as plain text or in a frame; no mentions are parsed, so @everyone stays text. */
-const send = (hook, { content, username, avatarUrl, framed, title }) =>
-  axios.post(`https://discord.com/api/v10/webhooks/${hook.id}/${hook.token}`, { ...(framed ? { embeds: [frame(title, content)] } : { content }), ...(username ? { username } : {}), ...(avatarUrl ? { avatar_url: avatarUrl } : {}), allowed_mentions: { parse: [] } }, { timeout: 10000 });
+function v2(content, layout) {
+  const { flags, components } = require('../bot/modules/archive').payload(content, layout);
+  return { flags, components };
+}
+const send = (hook, { content, username, avatarUrl, framed, title, layout }) =>
+  axios.post(`https://discord.com/api/v10/webhooks/${hook.id}/${hook.token}${layout ? '?with_components=true' : ''}`, { ...(layout ? v2(content, layout) : framed ? { embeds: [frame(title, content)] } : { content }), ...(username ? { username } : {}), ...(avatarUrl ? { avatar_url: avatarUrl } : {}), allowed_mentions: { parse: [] } }, { timeout: 10000 });
 
 // Russian text for a Discord error; `explainKey` gives the short code used in links.
 const { errorKey: explainKey, errorText: explain } = require('../bot/utils/discordErrors');

@@ -11,6 +11,7 @@ module.exports = {
     // Mute / deafen / camera toggles are not channel changes — skip them (saves DB hits and
     // stops a user sitting in the "join to create" channel from spawning duplicate rooms).
     if (oldState.channelId === newState.channelId) return;
+    if (process.env.WHISPER_BIN) require('../modules/minutes').moved(oldState, newState);
     await trackVoiceState(oldState, newState).catch((err) => logger.error('Voice time error:', err));
     // the focus timer's mute goes when its member moves or comes back to voice (bot/modules/voiceSessions.js)
     await require('../modules/voiceSessions').onVoiceState(oldState, newState).catch((err) => logger.warn(`Focus unmute: ${err.message}`));

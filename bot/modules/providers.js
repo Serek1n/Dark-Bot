@@ -1,0 +1,51 @@
+const records = require('../utils/records');
+const crypto = require('../../db/crypto');
+const urls = {
+  openai: 'https://api.openai.com/v1/chat/completions',
+  openrouter: 'https://openrouter.ai/api/v1/chat/completions',
+  deepseek: 'https://api.deepseek.com/chat/completions',
+  gemini: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
+  anthropic: 'https://api.anthropic.com/v1/messages'
+};
+async function configure(guildId, owner, body) {
+  if (body.remove === 'yes') return records.remove(guildId, 'provider', owner);
+  if (!Object.hasOwn(urls, body.provider) || typeof body.secret !== 'string' || crypto.isEncrypted(body.secret) ||
+      !/^[!-~]{12,512}$/.test(body.secret) || !/^[\w.:/-]{1,120}$/.test(body.model || '') ||
+      crypto.keyStatus() !== 'dedicated') throw new RangeError();
+  const budget = Number(body.limit);
+  if (!Number.isSafeInteger(budget) || budget <= 0 || budget > 1000000) throw new RangeError();
+  const secret = crypto.encrypt(body.secret);
+  if (!crypto.isEncrypted(secret)) throw new RangeError();
+  await records.set(guildId, 'provider', owner, { provider: body.provider, model: body.model, secret, budget });
+}
+async function resolve(guildId, userId, t) {
+  for (const owner of [userId, 'guild'].filter(Boolean)) {
+    const cfg = await records.get(guildId, 'provider', owner, t);
+    if (!cfg) continue;
+    const key = crypto.isEncrypted(cfg.secret) && crypto.decrypt(cfg.secret);
+    if (!key || !Object.hasOwn(urls, cfg.provider)) throw new Error('Provider unavailable');
+    return { url: urls[cfg.provider], provider: cfg.provider, model: cfg.model, key, budget: cfg.budget, owner };
+  }
+  const url = new URL(process.env.CHAT_PROVIDER_URL);
+  const local = ['127.0.0.1','localhost'].includes(url.hostname);
+  if (url.protocol !== 'https:' && !(local && url.protocol === 'http:')) throw new Error('Provider unavailable');
+  const key = process.env.CHAT_PROVIDER_KEY;
+  if ((!key && !local) || !process.env.CHAT_PROVIDER_MODEL) throw new Error('Provider unavailable');
+  return { url, model: process.env.CHAT_PROVIDER_MODEL, key, owner: 'host', budget: Number(process.env.CHAT_PROVIDER_LIMIT) || 0 };
+}
+async function send(cfg, messages, maxTokens) {
+  const anthropic = cfg.provider === 'anthropic';
+  const headers = { 'Content-Type': 'application/json' };
+  const body = { model: cfg.model, messages, max_tokens: maxTokens };
+  if (anthropic) {
+    headers['x-api-key'] = cfg.key;
+    headers['anthropic-version'] = '2023-06-01';
+    body.system = messages[0].content;
+    body.messages = messages.slice(1);
+  } else if (cfg.key) headers.Authorization = 'Bearer ' + cfg.key;
+  const response = await fetch(cfg.url, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15000), headers, body: JSON.stringify(body) });
+  if (!response.ok) throw new Error('Provider unavailable');
+  const data = await response.json();
+  return { text: anthropic ? data.content?.[0]?.text : data.choices?.[0]?.message?.content, tokens: data.usage?.total_tokens };
+}
+module.exports = { configure, resolve, send, urls };

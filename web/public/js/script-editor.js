@@ -240,6 +240,7 @@
     var type = form.querySelector('[data-sc-ttype]').value;
     var text = form.querySelector('[data-sc-ttext]').value;
     var body = new URLSearchParams();
+    body.set('sample', form.querySelector('[data-sc-sample]').value);
     body.set('mode', modeInput.value);
     if (modeInput.value === 'blocks') body.set('blocks', JSON.stringify(state)); else body.set('code', code.value);
     body.set('type', type); body.set('text', type === 'button' ? '' : text); body.set('button', type === 'button' ? text : '');
@@ -249,7 +250,7 @@
       .then(function (r) { return r.json(); })
       .then(function (r) {
         out.textContent = '';
-        out.appendChild(el('div', { class: r.ok ? 'sc-ok' : 'cc-run-err', text: r.ok ? 'Готово за ' + (r.ms || 0) + ' мс' : 'Ошибка: ' + r.error }));
+        out.appendChild(el('div', { class: r.ok ? 'sc-ok' : 'cc-run-err', text: r.ok ? 'Готово за ' + (r.ms || 0) + ' мс · RAM ' + (r.bytes || 0) + ' B / ' + r.memoryLimitMb + ' MB' : 'Ошибка: ' + r.error }));
         var ul = el('ul');
         (r.effects || []).forEach(function (fx) { ul.appendChild(el('li', { text: describe(fx) })); });
         Object.keys(r.store || {}).forEach(function (k) { var v = r.store[k]; ul.appendChild(el('li', { text: v.del ? 'Стереть «' + k + '»' : 'Сохранить «' + k + '» = ' + JSON.stringify(v.v) })); });

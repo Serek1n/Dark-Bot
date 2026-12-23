@@ -11,7 +11,7 @@ const db = () => require('../../../db');
 const SNOW = /^\d{15,25}$/;
 const PAGE = 'custom-code';
 
-const TRIGGER_TEXT = { command: 'Команда', message: 'Любое сообщение', join: 'Вход на сервер', leave: 'Выход с сервера', timer: 'По таймеру' };
+const TRIGGER_TEXT = { media: 'OCR / QR', board: 'Board · owner', command: 'Команда', message: 'Любое сообщение', join: 'Вход на сервер', leave: 'Выход с сервера', timer: 'По таймеру' };
 
 /** The form → a row, or { error } with a sentence for the person. Pure except for building code from blocks. */
 function scriptFromBody(body, prefix) {
@@ -30,6 +30,7 @@ function scriptFromBody(body, prefix) {
     key = String(every);
   }
   const channelId = SNOW.test(String(body.channelId || '')) ? String(body.channelId) : null;
+  if (['media', 'board'].includes(trigger) && !channelId) return { error: 'Выберите канал.' };
   if (trigger === 'timer' && !channelId) return { error: 'Выберите канал: таймеру некуда писать.' };
   const personaName = String(body.personaName || '').trim().slice(0, 80) || null;
   if (personaName && /discord|clyde/i.test(personaName)) return { error: 'Discord не разрешает имена со словами «discord» и «clyde».' };
@@ -147,8 +148,16 @@ router.post('/:guildId/custom-code/test', ensureGuildAccess, async (req, res) =>
     button: type === 'button' ? { id: String(req.body.button || '').replace(/[^\w-]/g, '').slice(0, 50), messageId: '0' } : null
   };
   try {
-    const r = await sc().dryRun(guildId, code, event);
-    res.json({ ok: r.ok, effects: r.effects || [], store: r.store || {}, logs: r.logs || [], error: r.error || null, ms: r.ms, checks: r.checks || [] });
+    let sample = event;
+    if (req.body.sample) {
+      try {
+        if (String(req.body.sample).length > 8192) throw new Error();
+        sample = JSON.parse(req.body.sample);
+        if (!sample || Array.isArray(sample) || typeof sample !== 'object') throw new Error();
+      } catch { return res.status(400).json({ ok: false, error: 'Invalid event JSON' }); }
+    }
+    const r = await sc().dryRun(guildId, code, sample);
+    res.json({ ok: r.ok, effects: r.effects || [], store: r.store || {}, logs: r.logs || [], error: r.error || null, ms: r.ms, bytes: r.bytes, memoryLimitMb: sc().LIMITS.MEMORY_MB, checks: r.checks || [] });
   } catch (e) {
     res.status(500).json({ ok: false, error: e.message });
   }

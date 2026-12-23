@@ -27,13 +27,15 @@ const db = () => require('../../db');
 
 const echoes = new Map(); // `${guildId}:${userId}:${kind}` → until
 const lastAnnounce = new Map(); // clusterId → at
-function markEcho(guildId, userId, kind, now = Date.now()) {
+async function markEcho(guildId, userId, kind, now = Date.now()) {
   if (echoes.size > 20_000) for (const [k, until] of echoes) if (until < now) echoes.delete(k);
+  await require('../utils/records').set(guildId, 'echo', userId + ':' + kind, now + ECHO_MS, new Date(now + ECHO_MS));
   echoes.set(`${guildId}:${userId}:${kind}`, now + ECHO_MS);
 }
-function takeEcho(guildId, userId, kind, now = Date.now()) {
-  const k = `${guildId}:${userId}:${kind}`; const until = echoes.get(k);
-  if (until === undefined) return false;
+async function takeEcho(guildId, userId, kind, now = Date.now()) {
+  const k = `${guildId}:${userId}:${kind}`; const until = echoes.get(k) ?? await require('../utils/records').get(guildId, 'echo', userId + ':' + kind);
+  if (until == null) return false;
+  if (!await require('../utils/records').remove(guildId, 'echo', userId + ':' + kind)) return false;
   echoes.delete(k);
   return until >= now;
 }
@@ -163,7 +165,7 @@ const logOf = (cluster) => { try { const l = JSON.parse(cluster.log || '[]'); re
 async function onBanChange(kind, ban) {
   const guild = ban?.guild; const userId = ban?.user?.id;
   if (!guild || !userId) return null;
-  if (takeEcho(guild.id, userId, kind)) return null; // made by the cluster itself
+  if (await takeEcho(guild.id, userId, kind)) return null; // made by the cluster itself
   const found = await clusterOf(guild.id).catch(() => null);
   if (!found) return null;
   const { cluster, nodes } = found;
@@ -186,18 +188,18 @@ async function onBanChange(kind, ban) {
         if (kind === 'ban') {
           const already = await g.bans.fetch({ user: userId, force: false }).catch(() => null);
           if (already) { res.skipped++; continue; }
-          markEcho(g.id, userId, 'ban');
+          await markEcho(g.id, userId, 'ban');
           await g.bans.create(userId, { reason: text });
         } else {
           const banned = await g.bans.fetch({ user: userId, force: false }).catch(() => null);
           if (!banned) { res.skipped++; continue; }
-          markEcho(g.id, userId, 'unban');
+          await markEcho(g.id, userId, 'unban');
           await g.bans.remove(userId, text);
         }
         res.ok++;
         require('../utils/domainEvents').emit('cluster.synced', { guildId: g.id, userId, clusterId: cluster.id, fromGuildId: guild.id, kind });
       } catch (e) {
-        takeEcho(g.id, userId, kind);
+        await takeEcho(g.id, userId, kind);
         res.failed++;
         logger.warn(`[cluster] ${kind} ${userId} on ${g.id}: ${e.message}`);
       }
@@ -243,7 +245,7 @@ async function announce({ client, clusterId, userId, ru, en, now = Date.now() })
 async function onModCase(e, client) {
   const kind = e?.action === 'quarantine' ? 'quarantine' : e?.action === 'unquarantine' ? 'unquarantine' : null;
   if (!kind || !e.guildId || !e.userId) return null;
-  if (takeEcho(e.guildId, e.userId, kind)) return null; // made by the cluster itself
+  if (await takeEcho(e.guildId, e.userId, kind)) return null; // made by the cluster itself
   const guild = guildOf(client, e.guildId);
   if (!guild) return null;
   const found = await clusterOf(guild.id).catch(() => null);
@@ -265,17 +267,17 @@ async function onModCase(e, client) {
       try {
         if (kind === 'quarantine') {
           if (active) { res.skipped++; continue; }
-          markEcho(g.id, e.userId, 'quarantine');
+          await markEcho(g.id, e.userId, 'quarantine');
           await pun.apply(g, member, 'quarantine', { ms: e.duration ? Number(e.duration) : null, moderatorId: client.user?.id || null, reason });
         } else {
           if (!active) { res.skipped++; continue; }
-          markEcho(g.id, e.userId, 'unquarantine');
+          await markEcho(g.id, e.userId, 'unquarantine');
           await pun.lift(g, active, { by: client.user?.id || null, reason });
         }
         res.ok++;
         require('../utils/domainEvents').emit('cluster.synced', { guildId: g.id, userId: e.userId, clusterId: cluster.id, fromGuildId: guild.id, kind });
       } catch (err) {
-        takeEcho(g.id, e.userId, kind);
+        await takeEcho(g.id, e.userId, kind);
         res.failed++;
         logger.warn(`[cluster] ${kind} ${e.userId} on ${g.id}: ${err.message}`);
       }

@@ -1,0 +1,8 @@
+.operations { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; color: var(--paper); }
+.operations :is(select, textarea, input:not([type=checkbox]), button) { max-width: 100%; padding: .65rem; background: var(--panel); color: var(--paper); border: 1px solid var(--field-border); border-radius: var(--r-control); }
+.operations :is(select, textarea) { width: 100%; display: block; }
+.operations textarea { min-height: 7rem; }
+.operations button:hover, .operations :focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
+.operations pre, .operations p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.operations button:disabled { color: var(--fog); cursor: not-allowed; }
+@media (max-width: 640px) { .operations .card { padding: .75rem; min-width: 0; } }

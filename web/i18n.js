@@ -3,9 +3,8 @@
 // sentences are replaced as a whole, values printed with <%= %> pass through __t (names stay, known texts are translated),
 // dates are written the English way. Scripts in /js are served translated too.
 const fs = require('fs');
-const os = require('os');
+const ejs = require('ejs');
 const path = require('path');
-const crypto = require('crypto');
 const i18n = require('../i18n');
 const { apply, jsLiterals } = require('../i18n/templateUnits');
 const { fmtDate, fmtNum } = require('../shared/time');
@@ -50,29 +49,25 @@ function translateTemplate(src) {
   return out;
 }
 
-let enDir = null;
-/** Makes (once) the English copy of all templates and returns its folder. */
-function englishViews() {
-  if (enDir) return enDir;
-  const files = [];
-  const walk = (d) => { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (f.endsWith('.ejs')) files.push(p); } };
-  walk(VIEWS);
-  const hash = crypto.createHash('sha1');
-  for (const f of files) hash.update(f).update(fs.readFileSync(f));
-  hash.update(JSON.stringify(Object.keys(require('../i18n/en.json')).length));
-  for (const f of [path.join(__dirname, '..', 'i18n', 'en.json'), path.join(__dirname, '..', 'i18n', 'templateUnits.js'), __filename]) hash.update(fs.readFileSync(f));
-  const dir = path.join(os.tmpdir(), `dark-views-en-${hash.digest('hex').slice(0, 12)}`);
-  if (!fs.existsSync(path.join(dir, '.done'))) {
-    for (const f of files) {
-      const target = path.join(dir, path.relative(VIEWS, f));
-      fs.mkdirSync(path.dirname(target), { recursive: true });
-      fs.writeFileSync(target, translateTemplate(fs.readFileSync(f, 'utf8')));
-    }
-    fs.writeFileSync(path.join(dir, '.done'), new Date().toISOString());
-  }
-  enDir = dir;
-  return dir;
+// Keep translated sources in memory. EJS resolves includes relative to the original file.
+const sources = new Map();
+function source(file) {
+  if (!file || !path.resolve(file).startsWith(VIEWS + path.sep)) throw new Error('Unknown template');
+  if (!sources.has(file)) sources.set(file, translateTemplate(fs.readFileSync(file, 'utf8')));
+  return sources.get(file);
 }
+function engine(file, data, done) {
+  if (data.lang !== 'en') return ejs.renderFile(file, data, done);
+  let html;
+  try {
+    html = ejs.render(source(file), data, {
+      filename: file,
+      includer: (_, filename) => ({ filename, template: source(filename) })
+    });
+  } catch (err) { return done(err); }
+  done(null, html);
+}
+const installed = new WeakSet();
 
 const t = (v) => (typeof v === 'string' ? i18n.toEnglish(v, false) : v);
 const same = (v) => v;
@@ -80,6 +75,10 @@ let enErrorTexts = null;
 
 /** Middleware: req.lang, and res.render picks the English copy for English viewers. */
 function panelLanguage(req, res, next) {
+  if (req.app?.engine && !installed.has(req.app)) {
+    req.app.engine('ejs', engine);
+    installed.add(req.app);
+  }
   req.lang = langOfRequest(req);
   res.locals.lang = req.lang;
   res.locals.__t = same;
@@ -94,14 +93,6 @@ function panelLanguage(req, res, next) {
     res.locals.termText = (ms) => i18n.runWith({ lang: 'en' }, () => formatTerm(ms)); // "10 d", not "10 д"
     enErrorTexts = enErrorTexts || Object.fromEntries(Object.entries(req.app.locals.errorTexts || {}).map(([k, v]) => [k, t(v)]));
     res.locals.errorTexts = enErrorTexts;
-    const render = res.render.bind(res);
-    res.render = (view, opts, cb) => {
-      if (typeof view === 'string' && !path.isAbsolute(view)) {
-        const file = path.join(englishViews(), `${view}.ejs`);
-        if (fs.existsSync(file)) return render(file, opts, cb);
-      }
-      return render(view, opts, cb);
-    };
   }
   next();
 }
@@ -137,4 +128,4 @@ function switchLanguage(req, res) {
   res.redirect(/^\/(?!\/)[\w\-/?=&.%]*$/.test(next) ? next : '/'); // only a path on this site
 }
 
-module.exports = { panelLanguage, englishScripts, switchLanguage, translateTemplate, englishViews, langOfRequest, translateJs };
+module.exports = { panelLanguage, englishScripts, switchLanguage, translateTemplate, engine, langOfRequest, translateJs };

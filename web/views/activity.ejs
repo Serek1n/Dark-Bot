@@ -1,0 +1,24 @@
+<!doctype html><html lang="<%= locals.lang || 'ru' %>"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dark · <%= member.guild.name %></title><link rel="stylesheet" href="/css/style.css"></head>
+<body><main class="operations">
+<% const en = locals.lang === 'en'; const owner = member.id === member.guild.ownerId; %>
+<h1><%= member.guild.name %></h1>
+<section class="card"><h2><%= en ? 'Board' : 'Доска' %></h2>
+<% for(const c of cards) { %><p><%= c.stage %> · <%= c.title %></p><% } %></section>
+<h2><%= en ? 'Predictions · practice points' : 'Прогнозы · учебные баллы' %> · <%= balance %></h2>
+<% if(owner) { %><form method="post" class="card">
+<label><%= en ? 'Question' : 'Вопрос' %><input required name="title" maxlength="120"></label>
+<label><%= en ? 'Hours' : 'Часов' %><input type="number" name="hours" value="24" min="1" max="720"></label>
+<button name="action" value="open"><%= en ? 'Create' : 'Создать' %></button></form><% } %>
+<% for(const row of markets) { const p = row.value; %>
+<section class="card"><h3><%= p.title %></h3><p><%= new Date(p.closes).toISOString() %> · <%= p.bets.length %> · <%= p.result %></p>
+<% if(!p.result) { %><form method="post">
+<input type="hidden" name="key" value="<%= row.key %>">
+<select name="side"><option value="yes"><%= en ? 'Yes' : 'Да' %></option><option value="no"><%= en ? 'No' : 'Нет' %></option>
+<% if(owner) { %><option value="cancel"><%= en ? 'Refund' : 'Вернуть баллы' %></option><% } %></select>
+<% if(Date.now() < p.closes && !p.bets.some(b=>b.userId===member.id)) { %>
+<input type="number" name="stake" min="1" value="1"><button name="action" value="bet"><%= en ? 'Predict' : 'Прогноз' %></button><% } %>
+<% if(owner) { %><button name="action" value="settle"><%= en ? 'Settle' : 'Рассчитать' %></button><% } %></form><% } %>
+</section><% } %>
+</main></body></html>

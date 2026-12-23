@@ -93,6 +93,13 @@ app.use((req, res, next) => {
 app.use(panelI18n.panelLanguage); // English pages for English viewers
 app.use(require('./middleware/shield')); // a flood of requests must not take the bot down with the panel (limits, shedding, micro-cache)
 // For an outside monitor (UptimeRobot and the like): 200 while the panel answers, the database opens and the bot is on Discord.
+app.get('/metrics', async (req, res) => {
+  const token = process.env.METRICS_TOKEN;
+  if (!token || token.length < 24 || req.headers.authorization !== 'Bearer ' + token) return res.sendStatus(404);
+  const sample = await require('../bot/utils/records').get('0', 'runtime');
+  if (!sample) return res.sendStatus(503);
+  res.type('text/plain').send(Object.entries(sample).map(([k, v]) => 'dark_' + k + ' ' + Number(v)).join('\n') + '\n');
+});
 app.get('/healthz', async (req, res) => {
   const client = require('./botBridge').getClient?.();
   let dbOk = true;
@@ -138,6 +145,7 @@ app.use(
 );
 app.use(passport.initialize());
 app.use(passport.session());
+app.use('/activity', require('./routes/activity'));
 app.use(require('./middleware/visitSource').visitSource); // the first source of the visit and an invitation link (cookies)
 app.use(panelAudit); // after the session: it knows who changed what (and keeps the key settings before and after)
 

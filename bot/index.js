@@ -45,6 +45,7 @@ let webServer = null;
 
 async function main() {
   await init();
+  require('../db/crypto').checkKey();
   logger.info('Database ready.');
 
   for (const [name, command] of loadCommands()) {

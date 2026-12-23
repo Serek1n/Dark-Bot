@@ -246,7 +246,7 @@ const text = (p) => JSON.stringify(p && p.embeds ? p.embeds.map((e) => (e.toJSON
     const subs = voice.options.map((o) => o.name);
     for (const s of ['breakout', 'gather', 'focus', 'focus-stop']) assert(subs.includes(s), s);
     const stg = require('../bot/commands/voice/stage.js').data.toJSON();
-    assert.deepStrictEqual(stg.options.map((o) => o.name), ['ask', 'questions']);
+    assert.deepStrictEqual(stg.options.map((o) => o.name), ['notes', 'privacy', 'ask', 'questions']);
     const vr = require('../bot/modules/voiceRoom');
     const s = await getOrCreateSettings(G);
     assert(vr.ownerMay(s, 'gather', owner) === vr.ownerMay(s, 'breakout', owner));

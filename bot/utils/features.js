@@ -3,7 +3,7 @@
 // Moderation (/mod) and the server logs can be switched off too: the switch is in the panel, so an admin can always turn
 // them back on there.
 const FEATURES = [
-  { key: 'leveling', field: 'levelingEnabled', title: 'Уровни', desc: 'Опыт за чат и голос, команды /profile, /top, /calc и /level', commands: ['profile', 'top', 'calc', 'level'], contextCommands: ['Profile'], page: 'leveling' },
+  { key: 'leveling', field: 'levelingEnabled', title: 'Уровни', desc: 'Опыт за чат и голос, команды /profile, /top, /calc и /level', commands: ['profile', 'top', 'calc', 'level', 'kudos', 'passport'], contextCommands: ['Profile', 'Mark helpful'], page: 'leveling' },
   { key: 'achievements', field: 'achievementsEnabled', title: 'Достижения', desc: 'Награды за сообщения, голос, уровни, экономику и участие, свои достижения сервера: /achievements', commands: ['achievements'], page: 'achievements' },
   { key: 'economy', field: 'economyEnabled', title: 'Экономика', desc: 'Ежедневная награда, баланс и переводы: /daily, /balance, /pay', commands: ['daily', 'balance', 'pay', 'work', 'gift', 'deal', 'quests', 'auction', 'bounty'], page: 'economy' },
   { key: 'shop', field: 'shopEnabled', title: 'Магазин', desc: 'Покупка ролей и предметов за валюту: /shop', commands: ['shop'], page: 'shop' },
@@ -12,7 +12,7 @@ const FEATURES = [
   { key: 'welcome', field: 'welcomeEnabled', title: 'Приветствие и автороль', desc: 'Сообщение и роль для новых участников', commands: [], page: 'welcome' },
   { key: 'serverStats', field: 'serverStatsEnabled', title: 'Статистика сервера', desc: 'Участники, приходы и уходы, сообщения и голос по дням; счётчики в названиях каналов; команда /stats', commands: ['stats'], page: 'server-stats' },
   { key: 'customCommands', field: 'customCommandsEnabled', title: 'Свои команды', desc: 'Ответы на сообщения с префиксом, например !правила', commands: [], page: 'custom-commands' },
-  { key: 'tempVoice', field: 'tempVoiceEnabled', title: 'Временные голосовые', desc: 'Личные комнаты по входу в специальный канал, кнопки управления ими и команда /voice', commands: ['voice'], page: 'temp-voice' },
+  { key: 'tempVoice', field: 'tempVoiceEnabled', title: 'Временные голосовые', desc: 'Личные комнаты по входу в специальный канал, кнопки управления ими и команда /voice', commands: ['voice', 'stage', 'space'], page: 'temp-voice' },
   { key: 'alerts', field: 'alertsEnabled', title: 'Оповещения', desc: 'Уведомления о новых видео YouTube, стримах Twitch и постах Reddit', commands: [], page: 'alerts' },
   { key: 'polls', field: 'pollsEnabled', title: 'Голосования', desc: 'Команда /poll: голосование с вариантами ответа', commands: ['poll'], page: 'polls' },
   { key: 'giveaways', field: 'giveawaysEnabled', title: 'Розыгрыши', desc: 'Команда /giveaway: призы с таймером и случайными победителями; монеты, кристаллы или роль бот выдаёт сам', commands: ['giveaway'], page: 'giveaways' },

@@ -34,6 +34,7 @@ router.get('/:guildId/:alias', (req, res, next) => {
 // The JSON API for settings first, then the sections of the panel (web/routes/dashboard/domains/*.js: each groups the files
 // of its pages; a page file defines its own full paths, so the order between sections does not matter).
 router.use(require('./api'));
+router.use(require('./operations'));
 for (const domain of ['settings', 'levels', 'economy', 'members', 'moderation', 'automation', 'integrations', 'community']) {
   router.use(require('./domains/' + domain));
 }

@@ -422,7 +422,13 @@ async function settle(now = new Date()) {
     const [target, host] = await Promise.all([Community.findByPk(row.targetId, { raw: true }), Community.findByPk(row.hostId, { raw: true })]);
     let left = false;
     const g = target ? client()?.guilds?.cache?.get(target.guildId) : null;
-    if (g) left = !(await g.members.fetch(row.userId).catch(() => null));
+    if (g) {
+      try { left = !(await g.members.fetch(row.userId)); }
+      catch (err) {
+        if (err.code !== 10007) continue; // retry transient failures on the next settlement tick
+        left = true;
+      }
+    }
     const refund = async (note) => {
       const free = row.market !== 'paid';
       // the coins and the row in one transaction: a restart in between can't leave a refunded join that is paid out later

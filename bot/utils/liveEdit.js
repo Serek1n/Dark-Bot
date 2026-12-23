@@ -24,19 +24,45 @@ const stats = { edits: 0, merged: 0, gone: 0, failed: 0, resumed: 0 };
 const model = () => { try { return require('../../db').LiveCard || null; } catch { return null; } };
 const quiet = (p) => Promise.resolve(p).catch((err) => { if (Date.now() - lastLogAt > 60_000) { lastLogAt = Date.now(); logger.warn(`Live card registry: ${err.message}`); } });
 
+// During a burst, persist the latest state of each card once per event-loop turn.
+// Serialize batches so an older clean write cannot hide a new pending edit.
+const writes = new Map();
+let batch;
+let tail = Promise.resolve();
+function flushRegistry() {
+  clearImmediate(batch);
+  batch = null;
+  const M = model();
+  if (!M || !writes.size) return tail;
+  const rows = [...writes.values()];
+  writes.clear();
+  tail = quiet(tail.then(async () => {
+    const updates = rows.filter((r) => !r.drop);
+    const removed = rows.filter((r) => r.drop).map((r) => r.key);
+    for (let i = 0; i < updates.length; i += 100) {
+      await M.bulkCreate(updates.slice(i, i + 100), {
+        updateOnDuplicate: ['guildId', 'kind', 'ref', 'channelId', 'messageId', 'dirtyAt', 'editedAt', 'updatedAt']
+      });
+    }
+    if (removed.length) await M.destroy({ where: { key: removed } });
+  }));
+  return tail;
+}
+function enqueue(row) {
+  writes.set(row.key, row);
+  if (!batch) batch = setImmediate(flushRegistry);
+}
 function markDirty(key, state) {
   if (!state.meta || state.dirty) return;
   state.dirty = true;
-  const M = model();
-  if (M) quiet(M.upsert({ key, ...state.meta, ref: state.meta.ref != null ? String(state.meta.ref) : null, dirtyAt: new Date() }));
+  enqueue({ key, ...state.meta, ref: state.meta.ref != null ? String(state.meta.ref) : null, dirtyAt:new Date() });
 }
 function markClean(key, state) {
   if (!state.dirty) return;
   state.dirty = false;
-  const M = model();
-  if (M) quiet(M.update({ dirtyAt: null, editedAt: new Date() }, { where: { key } }));
+  enqueue({ key, ...state.meta, ref: state.meta.ref != null ? String(state.meta.ref) : null, dirtyAt:null, editedAt:new Date() });
 }
-function dropRow(key) { const M = model(); if (M) quiet(M.destroy({ where: { key } })); }
+function dropRow(key) { enqueue({ key, drop:true }); }
 let lastLogAt = 0;
 
 function hook() {
@@ -113,7 +139,8 @@ function register(kind, fn) { kinds.set(kind, fn); }
 function track(key, meta) {
   const M = model();
   if (!M || !meta?.guildId || !meta?.kind) return Promise.resolve();
-  return quiet(M.upsert({ key, ...meta, ref: meta.ref != null ? String(meta.ref) : null, dirtyAt: new Date() }));
+  enqueue({ key, ...meta, ref: meta.ref != null ? String(meta.ref) : null, dirtyAt: new Date() });
+  return flushRegistry();
 }
 
 /**
@@ -150,6 +177,7 @@ async function flushAll() {
     if (state.timer) { clearTimeout(state.timer); state.timer = null; }
     if (state.edit) await run(key, state);
   }));
+  await flushRegistry();
 }
 
 const pending = () => [...cards.values()].filter((s) => s.edit || s.timer).length;

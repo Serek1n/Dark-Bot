@@ -19,7 +19,7 @@ const axios = require('axios');
   const hook = (id, owner, name = 'h' + id) => ({ id, name, channelId: 'C1', url: `https://discord.com/api/webhooks/${id}/tok`, owner: { id: owner },
     send: async (x) => sent.push([id, x]), delete: async (r) => { deleted.push([id, r]); store = store.filter((h) => h.id !== id); }, edit: async (x) => edited.push([id, x]) });
   let store = [hook('1', BOT), hook('2', 'SOMEONE'), hook('LOG', BOT)];
-  const channel = { id: 'C1', createWebhook: async (o) => { if (channel.fail) throw new Error(channel.fail); created.push(o); const h = hook('N' + created.length, BOT, o.name); store.push(h); return h; } };
+  const channel = { id: 'C1', permissionsFor: () => ({ has: () => !channel.denied }), createWebhook: async (o) => { if (channel.fail) throw new Error(channel.fail); created.push(o); const h = hook('N' + created.length, BOT, o.name); store.push(h); return h; } };
   const oldMsgs = [];
   const panelChannel = { id: 'P1', send: async () => ({ id: 'MSG' + (oldMsgs.length + 1) }), messages: { delete: async (id) => oldMsgs.push(id) } };
   const channels = new Map([['C1', channel], ['P1', panelChannel]]);
@@ -99,6 +99,11 @@ const axios = require('axios');
     const p = sent[sent.length - 1][1]; assert(p.content === 'просто текст' && !p.embeds, 'plain: ' + txt(p));
     await press('wh:m:send:1', { fields: { text: 'a', title: 'Заголовок', frame: 'да' } });
     assert(sent[sent.length - 1][1].embeds[0].toJSON().title === 'Заголовок', 'title');
+    const before = sent.length;
+    channel.denied = true;
+    await press('wh:m:send:1', { fields: { text:'revoked', layout:'text' } });
+    channel.denied = false;
+    assert(sent.length === before, 'channel permission rechecked at submit');
     assert(said(await press('wh:m:send:1', { fields: { text: 'x'.repeat(2001), frame: 'нет' } })).includes('2000'), 'plain limit');
   });
   await test('send/edit/delete refuse a webhook that is not the bot\'s own (another bot, the log webhook)', async () => {

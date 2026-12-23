@@ -35,7 +35,7 @@ const groups = {
   'webhooks.manage': 'webhooksEnabled webhookPanelChannelId',
   'tempvoice.manage': [
     'tempVoiceOwnerPerms tempVoiceAutoTransfer tempVoiceRemember tempVoiceCooldownSec tempVoiceMaxRooms tempVoiceBitrate tempVoiceDefaultAccess tempVoiceDenyRoles',
-    'tempVoiceAllowRoles tempVoiceKind voiceRolesExclude tempVoiceEnabled voiceRolesEnabled spaceConfig voicePlusConfig',
+    'tempVoiceAllowRoles tempVoiceTriggerAccess tempVoiceKind voiceRolesExclude tempVoiceEnabled voiceRolesEnabled spaceConfig voicePlusConfig',
     'tempVoiceJoinChannelId tempVoiceCategoryId tempVoiceUserLimit tempVoiceTriggers tempVoiceNameTemplate tempVoicePanelChannelId'
   ].join(' ')
 };
@@ -61,6 +61,20 @@ const choices = {
 const lengths = { welcomeMessage: 1800, leaveMessage: 1800, levelUpMessage: 1500, automodNickReplacement: 32, tempVoiceNameTemplate: 90 };
 
 function validate(values, settings, channels, roles) {
+  if (values.tempVoiceTriggerAccess !== undefined) {
+    try {
+      const cfg = JSON.parse(values.tempVoiceTriggerAccess);
+      if (!cfg || Array.isArray(cfg) || typeof cfg !== 'object' || (cfg.bypass !== undefined && typeof cfg.bypass !== 'boolean')) return false;
+      const rules = cfg.rules === undefined ? [] : cfg.rules;
+      if (!Array.isArray(rules) || rules.length > 26 || new Set(rules.map((r) => r.channelId)).size !== rules.length) return false;
+      for (const rule of rules) {
+        if (!channels.some((c) => c.id === rule.channelId)) return false;
+        for (const list of [rule.allow, rule.deny]) {
+          if (!Array.isArray(list) || list.length > 50 || list.some((id) => !roles.some((r) => r.id === id && !r.managed))) return false;
+        }
+      }
+    } catch { return false; }
+  }
   for (const [key, section] of Object.entries(schema.SECTIONS)) {
     if (key === 'core.basics' && values.timezone === null) continue; // null is the server default
     const checked = schema.validate(key, values, { channels, roles });

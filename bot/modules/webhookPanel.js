@@ -125,6 +125,7 @@ async function afterChoice(i, kind, id, ctx) {
       input('text', 'Текст сообщения', { paragraph: true, required: true, max: 4000 }),
       input('title', 'Заголовок рамки (необязательно)', { max: 256 }),
       input('username', 'Другое имя на этот раз (необязательно)', { max: 80 }),
+      input('layout', 'Components V2 · line text line', { max: 500 }),
       input('frame', 'В рамке? да или нет', { max: 3, value: require('../../i18n').currentLang() === 'en' ? 'yes' : 'да' })));
   }
   if (kind === 'edit') {
@@ -158,7 +159,10 @@ async function sendThrough(i, ctx, id) {
   const framed = !/^(нет|no|н|n|0)$/i.test((i.fields.getTextInputValue('frame') || '').trim());
   if (!framed && text.length > 2000) fail('Обычным текстом можно не больше 2000 символов. Включите рамку (да) или сократите текст.');
   const title = (i.fields.getTextInputValue('title') || '').trim();
-  const body = framed ? { embeds: [embeds.baseEmbed().setDescription(text.slice(0, 4000)).setTitle(title || null)] } : { content: text };
+  const layout = (i.fields.getTextInputValue('layout') || '').trim();
+  const channel = ctx.guild.channels.cache.get(hook.channelId);
+  if (!channel?.permissionsFor(i.member)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ManageWebhooks])) fail('Недостаточно прав.');
+  const body = layout ? require('./archive').payload(text, layout) : framed ? { embeds: [embeds.baseEmbed().setDescription(text.slice(0, 4000)).setTitle(title || null)] } : { content: text };
   await hook.send({ ...body, username, allowedMentions: { parse: [] } }); // no @everyone through a webhook
   return reply(i, `Сообщение отправлено от имени **${username || hook.name}** в <#${hook.channelId}>.`, true);
 }

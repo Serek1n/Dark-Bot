@@ -34,9 +34,24 @@ const ids = (text) => { try { const v = JSON.parse(text || '[]'); return Array.i
  * May this member create a room? A role of «Запрет» says no; a non-empty «Только для» list needs one of its roles.
  * Returns null (yes) or the reason. Pure.
  */
-function mayCreate(settings, member) {
+function triggerAccess(settings) {
+  let data;
+  try { data = JSON.parse(settings?.tempVoiceTriggerAccess || '{}'); } catch { data = {}; }
+  const rules = new Map();
+  for (const rule of Array.isArray(data?.rules) ? data.rules.slice(0, MAX_EXTRA + 1) : []) {
+    if (!SNOWFLAKE.test(String(rule?.channelId))) continue;
+    const clean = (list) => Array.isArray(list) ? list.filter((id) => SNOWFLAKE.test(String(id))).map(String).slice(0, 50) : [];
+    rules.set(String(rule.channelId), { deny: clean(rule.deny), allow: clean(rule.allow) });
+  }
+  return { bypass: data?.bypass !== false, rules };
+}
+
+function mayCreate(settings, member, channelId) {
+  const { bypass, rules } = triggerAccess(settings);
+  if (bypass && member?.permissions?.has?.(require('discord.js').PermissionFlagsBits.ManageChannels)) return null;
+  const rule = rules.get(channelId);
   const has = (id) => Boolean(member?.roles?.cache?.has?.(id));
-  const deny = ids(settings?.tempVoiceDenyRoles); const allow = ids(settings?.tempVoiceAllowRoles);
+  const deny = rule?.deny ?? ids(settings?.tempVoiceDenyRoles); const allow = rule?.allow ?? ids(settings?.tempVoiceAllowRoles);
   const hit = deny.find(has);
   if (hit) return { why: 'deny', roleId: hit };
   if (allow.length && !allow.some(has)) return { why: 'allow' };
@@ -46,4 +61,4 @@ function mayCreate(settings, member) {
 /** Is there any trigger at all? (cheap check before work) */
 const hasTriggers = (settings) => Boolean(settings?.tempVoiceJoinChannelId) || extraTriggers(settings).length > 0;
 
-module.exports = { extraTriggers, triggerFor, hasTriggers, mayCreate, roleIds: ids, MAX_EXTRA };
+module.exports = { extraTriggers, triggerFor, hasTriggers, triggerAccess, mayCreate, roleIds: ids, MAX_EXTRA };

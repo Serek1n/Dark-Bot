@@ -1,3 +1,41 @@
+// Resolve without executing lazy handlers. Missing files must fail before Discord login.
+const lazyFiles = [
+  '../../i18n/commandNames',
+  '../commands/moderation/reportUser',
+  '../commands/utility/diagnostics',
+  '../commands/utility/setup',
+  '../modules/achievements',
+  '../modules/appealDm',
+  '../modules/auctions',
+  '../modules/bounties',
+  '../modules/branding',
+  '../modules/communities',
+  '../modules/communityAds',
+  '../modules/econ/components',
+  '../modules/forumBoard',
+  '../modules/funPvp',
+  '../modules/helpQueues',
+  '../modules/imageLearn',
+  '../modules/kudos',
+  '../modules/lfg',
+  '../modules/lockdown',
+  '../modules/meetPlanner',
+  '../modules/minutes',
+  '../modules/music/playlistView',
+  '../modules/onboarding',
+  '../modules/polls',
+  '../modules/reports',
+  '../modules/scripts',
+  '../modules/tournaments',
+  '../modules/userData',
+  '../modules/verdicts',
+  '../modules/voiceSessions',
+  '../modules/wiki',
+  '../utils/interactionGuard',
+  '../utils/missingPermissions',
+];
+for (const file of lazyFiles) require.resolve(file);
+
 const { MessageFlags } = require('discord.js');
 const embeds = require('../utils/embeds');
 const logger = require('../utils/logger');
@@ -35,14 +73,16 @@ function gatedModule(interaction) {
 module.exports = {
   name: 'interactionCreate',
   async execute(interaction) {
+    // Consent can be withdrawn even after a role, cooldown or module setting changed.
+    if (interaction.isCommand?.() || interaction.isAutocomplete?.()) require('../../i18n/commandNames').normalize(interaction, interaction.client.commands);
+    if (interaction.guildId && interaction.commandName === 'stage' && interaction.options?.getSubcommand?.(false) === 'notes' &&
+        interaction.options.getString('action') === 'withdraw' && interaction.isChatInputCommand()) return require('../modules/minutes').command(interaction);
     // too many presses from one person: told once, the rest ignored (autocomplete is typing, it is not counted)
     if (!interaction.isAutocomplete?.()) {
       const verdict = require('../utils/interactionGuard').check(interaction.user?.id || 'unknown');
       if (verdict === 'tell') return interaction.reply({ embeds: [embeds.info('Слишком часто. Подождите несколько секунд и попробуйте снова.')], flags: MessageFlags.Ephemeral }).catch(() => {});
       if (verdict === 'drop') return;
     }
-    // a server with Russian command names: the command gets the English names back (i18n/commandNames.js)
-    if (interaction.isCommand?.() || interaction.isAutocomplete?.()) require('../../i18n/commandNames').normalize(interaction, interaction.client.commands);
     if (interaction.isChatInputCommand() || interaction.isContextMenuCommand()) {
       const command = interaction.client.commands.get(interaction.commandName);
       if (!command) return;
@@ -55,12 +95,14 @@ module.exports = {
         // Features an admin switched off in the panel answer with a short note instead of running.
         const feature = interaction.guildId ? featureForCommand(interaction.commandName) : null;
         const featureSettings = feature ? await getOrCreateSettings(interaction.guildId) : null;
-        if (feature && !isEnabled(featureSettings, feature.key)) {
+        // Disabling creation must not prevent owners from closing existing project spaces.
+        const managingSpace = interaction.commandName === 'space' && ['invite', 'remove', 'delete', 'info'].includes(interaction.options?.getSubcommand?.(false));
+        if (feature && !managingSpace && !isEnabled(featureSettings, feature.key)) {
           return await interaction.reply({ embeds: [embeds.info(disabledText(featureSettings, feature.key))], flags: MessageFlags.Ephemeral });
         }
         // «Где и для кого работает модуль» (bot/utils/moduleConfig.js): channels, roles without access, a pause
         const scope = feature && mc.SCOPE_MODULES.includes(feature.key) ? mc.scopeOf(featureSettings, feature.key) : null;
-        if (scope && (scope.allow.length || scope.deny.length || scope.exceptRoles.length || scope.cooldown)) {
+        if (scope && (scope.allow.length || scope.deny.length || scope.allowRoles.length || scope.exceptRoles.length || scope.cooldown)) {
           const ch = interaction.channel;
           const verdict = mc.scopeAllows(scope, { channelId: interaction.channelId, parentId: ch?.isThread?.() ? ch.parentId : null, roles: [...(interaction.member?.roles?.cache?.keys?.() || interaction.member?.roles || [])] });
           if (!verdict.ok) {
@@ -129,8 +171,11 @@ module.exports = {
     const gated = interaction.guildId ? gatedModule(interaction) : null;
     if (gated) {
       const st = await getOrCreateSettings(interaction.guildId);
-      if (!isEnabled(st, gated)) {
-        const note = { embeds: [embeds.info(disabledText(st, gated))], flags: MessageFlags.Ephemeral };
+      const allowed = mc.scopeAllows(mc.scopeOf(st, gated), { channelId: interaction.channelId,
+        parentId: interaction.channel?.isThread?.() ? interaction.channel.parentId : null,
+        roles: [...(interaction.member?.roles?.cache?.keys?.() || [])] }).ok;
+      if (!isEnabled(st, gated) || !allowed) {
+        const note = { embeds: [embeds.info(allowed ? disabledText(st, gated) : 'Недостаточно прав.')], flags: MessageFlags.Ephemeral };
         await (interaction.replied || interaction.deferred ? interaction.followUp(note) : interaction.reply(note)).catch(() => {});
         return;
       }

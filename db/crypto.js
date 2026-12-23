@@ -16,6 +16,12 @@ function warnOnce(what, text) {
 
 const keyOf = (secret) => crypto.createHash('sha256').update('dark-bot:data:v1:' + secret).digest();
 
+function keyStatus() {
+  const secret = process.env.DATA_KEY || process.env.SESSION_SECRET;
+  if (!secret || secret.length < 16) return 'missing';
+  return process.env.DATA_KEY ? 'dedicated' : 'session';
+}
+
 function key() {
   const secret = process.env.DATA_KEY || process.env.SESSION_SECRET;
   if (!secret || secret.length < 16) { warnOnce('nokey', 'DATA_KEY/SESSION_SECRET is missing or shorter than 16 characters: secrets are kept unencrypted.'); return null; }
@@ -57,4 +63,4 @@ function decrypt(value) {
   }
 }
 
-module.exports = { encrypt, decrypt, isEncrypted, keyOf, seal, open }; // the last three: scripts/rekey-data.js
+module.exports = { keyStatus, checkKey: () => Boolean(key()), encrypt, decrypt, isEncrypted, keyOf, seal, open }; // the last three: scripts/rekey-data.js

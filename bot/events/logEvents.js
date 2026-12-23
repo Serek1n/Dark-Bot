@@ -76,6 +76,7 @@ on('messageCreate', async (message) => {
   if (!cfg || cfg.threadIds.has(message.channelId) || (message.webhookId && message.webhookId === cfg.webhookId)) return;
   L.remember(message);
   if (L.skipped(cfg, { channel: message.channel, member: message.member, isBot: message.author?.bot || message.webhookId })) return;
+  if (cfg.archive && !cfg.disabled.has('messages')) await require('../modules/archive').capture(message, cfg.archive).catch((err) => require('../utils/logger').warn(err.message));
   if (message.attachments.size && (await L.isOn(message.guild.id, 'files'))) {
     await L.log(message.guild.id, 'files', (base) =>
       base(COLORS.create)
@@ -104,6 +105,7 @@ on('messageUpdate', async (oldMessage, newMessage) => {
   L.remember(newMessage);
   if (L.skipped(cfg, { channel: newMessage.channel, member: newMessage.member || newMessage.guild.members?.cache?.get(authorId), isBot: newMessage.author?.bot || newMessage.webhookId || cached?.isBot })) return;
   if (before !== after && before !== null && before !== undefined) {
+    if (cfg.archive && !cfg.disabled.has('messages') && newMessage.author) await require('../modules/archive').capture(newMessage, cfg.archive).catch((err) => require('../utils/logger').warn(err.message));
     await L.log(guildId, 'messages', (base) =>
       base(COLORS.edit)
         .setTitle('Сообщение изменено')
@@ -139,7 +141,9 @@ on('messageDelete', async (message) => {
   await L.log(guildId, 'messages', async (base) => {
     // The audit log has an entry only when somebody else deleted the message (one entry covers several deletions).
     const entry = authorId ? await A.find(message.guild, AE.MessageDelete, (e) => e.targetId === authorId && (!e.extra?.channel || e.extra.channel.id === message.channelId), { wait: 800, tries: 1, consume: false }) : null;
+    const snapshot = cfg.archive && await require('../../db').GuildRecord.findOne({ where: { guildId, kind: 'snapshot', 'value.original': message.id } });
     return base(COLORS.delete)
+      .setDescription(snapshot?.value?.url || null)
       .setTitle('Сообщение удалено')
       .addFields(
         { name: 'Автор', value: user(authorId), inline: true },
@@ -175,7 +179,9 @@ on('messageDeleteBulk', async (messages, channel) => {
 const inviteLine = (inv) => {
   if (!inv) return 'не удалось определить';
   if (inv.vanity) return `адрес сервера${inv.code ? ` discord.gg/${inv.code}` : ''}`;
-  return `discord.gg/${inv.code}${inv.inviterId ? ` · создал ${user(inv.inviterId)}` : ''}${inv.uses ? ` · ${inv.uses}-й вход по ней` : ''}`;
+  const details = (inv.maxUses ? ' · ' + inv.uses + '/' + inv.maxUses : '') +
+    (inv.expiresTimestamp ? ' · <t:' + Math.floor(inv.expiresTimestamp / 1000) + ':f>' : '');
+  return `discord.gg/${inv.code}${details}${inv.inviterId ? ` · создал ${user(inv.inviterId)}` : ''}${inv.uses ? ` · ${inv.uses}-й вход по ней` : ''}`;
 };
 on('guildMemberAdd', async (member) => {
   const isBot = member.user.bot;
@@ -511,7 +517,16 @@ on('webhooksUpdate', async (channel) => {
   await L.log(guild.id, 'server', async (base) => {
     const touches = (e) => [e.target?.channelId, e.target?.channel_id, changeOf(e, 'channel_id')?.old, changeOf(e, 'channel_id')?.new].includes(channel.id);
     const entry = await A.find(guild, [AE.WebhookCreate, AE.WebhookUpdate, AE.WebhookDelete], touches, { wait: 800 });
-    if (!entry || entry.executorId === guild.client.user?.id) return null; // unknown, or the bot's own (log forum, panels)
+    if (!entry) return null;
+    const cfg = await L.getConfig(guild.id);
+    const hookId = entry.targetId || entry.target?.id;
+    if (cfg?.archive?.server && hookId && hookId !== cfg.webhookId) {
+      const card = await require('../modules/archive').mirror(guild.id, cfg.archive.server, {
+        title: WEBHOOK[entry.action][0], description: 'ID ' + hookId + ' · <#' + channel.id + '>'
+      });
+      if (card?.url) await require('../utils/records').set(guild.id, 'webhookCard', hookId, { url: card.url });
+    }
+    if (entry.executorId === guild.client.user?.id) return null;
     const [title, color, label] = WEBHOOK[entry.action];
     const name = changeOf(entry, 'name')?.new ?? changeOf(entry, 'name')?.old ?? entry.target?.name ?? 'без названия';
     const fields = [{ name: 'Вебхук', value: clip(name, 80), inline: true }, { name: 'Канал', value: `<#${channel.id}>`, inline: true }];

@@ -21,7 +21,7 @@ const REVIEW_DAYS = 3;
 const KEEP_DAYS = 365; // finished tasks stay for the passport and the panel this long
 const MAX_REWARD = 1_000_000_000;
 const DAY = 86400000;
-const LIVE = ['open', 'taken', 'review', 'disputed'];
+const LIVE = ['board', 'open', 'taken', 'review', 'disputed'];
 
 class BountyError extends Error {}
 const fail = (text) => { throw new BountyError(text); };
@@ -35,6 +35,7 @@ const coinName = (settings) => settings?.currencyName || 'монет';
 const isModerator = (member) => !!member?.permissions?.has?.(PermissionFlagsBits.ModerateMembers) || !!member?.permissions?.has?.(PermissionFlagsBits.ManageGuild);
 
 const STATUS = {
+  board: 'Доска',
   open: 'Ищет исполнителя', taken: 'В работе', review: 'Сдана — ждёт приёмки автора', disputed: 'Спор — решает модератор',
   done: 'Принята и оплачена', cancelled: 'Отменена автором — награда вернулась', expired: 'Срок вышел — награда вернулась'
 };
@@ -97,11 +98,15 @@ async function validate(guildId, settings, authorId, { title, description = '', 
 }
 
 /** Saves the task and holds the reward. Returns the row, or throws a BountyError (not enough coins). */
-async function open({ guildId, channelId, authorId, title, description, reward, days, now = Date.now() }) {
+async function open({ guildId, channelId, authorId, title, description, reward, days, board = null, now = Date.now() }) {
   class Short extends Error {}
   try {
     return await db.inTransaction(async (t) => {
-      const b = await db.Bounty.create({ guildId, channelId, authorId, title, description, reward, dueAt: new Date(now + days * DAY) }, { transaction: t });
+      if (board && (board.guildId !== guildId || board.channelId !== channelId || board.createdBy !== authorId ||
+          !board.assigneeId || board.assigneeId === authorId || ['done','declined'].includes(board.stage))) fail('Недостаточно прав.');
+      const b = await db.Bounty.create({ guildId, channelId, authorId, title, description, reward,
+        ...(board ? { status:'board', workerId:board.assigneeId } : {}), dueAt: new Date(now + days * DAY) }, { transaction: t });
+      if (board) await db.GuildRecord.create({ guildId, kind:'boardReward', key:String(board.id), value:{ id:b.id } }, { transaction:t });
       if ((await ledger().take(guildId, authorId, 'balance', reward, 'bounty_hold', { note: `#${b.id} ${title}`.slice(0, 120) }, t)) === null) throw new Short();
       await db.EconomyHold.create({ guildId, fromId: authorId, toId: holdKey(b.id), currency: 'coins', amount: reward, releaseAt: b.dueAt, status: 'bounty' }, { transaction: t });
       return b;
@@ -283,7 +288,7 @@ async function portfolio(guildId, userId) {
 
 /** Open tasks past their date go back to the author; handed-in tasks unanswered for REVIEW_DAYS are accepted. */
 async function tick(client, now = Date.now()) {
-  const expired = await db.Bounty.findAll({ where: { status: 'open', dueAt: { [Op.lte]: new Date(now) } }, attributes: ['id'], limit: 50 });
+  const expired = await db.Bounty.findAll({ where: { status: ['open','board'], dueAt: { [Op.lte]: new Date(now) } }, attributes: ['id'], limit: 50 });
   for (const { id } of expired) {
     await withLock(`bounty:${id}`, async () => { const b = await finish(id, 'author', 'expired', 'Никто не выполнил задачу в срок.', now); if (b) await refresh(client, b); })
       .catch((err) => logger.warn(`Bounty ${id} expiry: ${err.message}`));

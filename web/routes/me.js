@@ -40,6 +40,15 @@ router.get('/', signedIn, async (req, res) => {
   });
 });
 
+router.post('/provider', signedIn, limit, express.urlencoded({ extended: false }), async (req, res) => {
+  const guildId = req.body.guildId;
+  if (typeof guildId !== 'string' || !/^\d{15,25}$/.test(guildId)) return res.sendStatus(400);
+  if (req.body.remove !== 'yes' && !await client()?.guilds.cache.get(guildId)?.members.fetch(req.user.id).catch(() => null)) return res.sendStatus(403);
+  try { await require('../../bot/modules/providers').configure(guildId, req.user.id, req.body); }
+  catch (err) { if (err instanceof RangeError) return res.sendStatus(400); throw err; }
+  res.redirect('/me?done=prefs');
+});
+
 router.get('/export', signedIn, limit, async (req, res) => {
   const data = await ud().exportData(req.user.id);
   res.set('Content-Type', 'application/json; charset=utf-8');

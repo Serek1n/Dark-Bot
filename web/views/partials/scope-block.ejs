@@ -6,7 +6,7 @@
 <form method="post" action="/dashboard/<%= guild.id %>/scope/<%= module %>" class="form-stack card set-section scope-block">
   <h2>Где и для кого работает</h2>
   <p class="set-lead">Команды модуля в чужих каналах и у исключённых ролей отвечают коротким отказом, видным только автору.</p>
-  <input type="hidden" name="_fields" value="allow,deny,exceptRoles,cooldown" />
+  <input type="hidden" name="_fields" value="allow,deny,allowRoles,exceptRoles,cooldown" />
   <div class="set-row stacked">
     <div class="set-text"><span class="set-title">Только в этих каналах</span><p class="set-help">Пусто — во всех каналах сервера</p></div>
     <div class="set-ctl"><%- include('pick-list', { name: 'allow', items: textCh, selected: scopeCfg.allow, kind: 'channels', empty: 'Каналов не найдено' }) %></div>
@@ -14,6 +14,10 @@
   <div class="set-row stacked">
     <div class="set-text"><span class="set-title">Кроме этих каналов</span></div>
     <div class="set-ctl"><%- include('pick-list', { name: 'deny', items: textCh, selected: scopeCfg.deny, kind: 'channels', empty: 'Каналов не найдено' }) %></div>
+  </div>
+  <div class="set-row stacked">
+    <div class="set-text"><span class="set-title">Роли с доступом</span><p class="set-help">Пустой список разрешает доступ всем. Запрет имеет приоритет.</p></div>
+    <div class="set-ctl"><%- include('pick-list', { name: 'allowRoles', items: roleItems, selected: scopeCfg.allowRoles, kind: 'roles', empty: 'Ролей не найдено' }) %></div>
   </div>
   <div class="set-row stacked">
     <div class="set-text"><span class="set-title">Роли без доступа</span><p class="set-help">Участник с любой из них не может пользоваться командами модуля</p></div>

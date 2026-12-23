@@ -437,8 +437,8 @@ function modBeforeWrite(merged, values, cur) {
 SPECS.mod.pre = modPre; SPECS.mod.post = modPost; SPECS.mod.beforeWrite = modBeforeWrite;
 
 // «Где и для кого работает модуль»: one more column, keyed by module
-const SCOPE = { allow: { type: 'ids', max: 50, def: [] }, deny: { type: 'ids', max: 50, def: [] }, exceptRoles: { type: 'ids', max: 20, def: [] }, cooldown: { type: 'int', min: 0, max: 3600, def: 0 } };
-const SCOPE_MODULES = ['polls', 'fun', 'reminders', 'tickets', 'giveaways', 'music', 'leveling', 'economy', 'customCommands'];
+const SCOPE = { allow: { type: 'ids', max: 50, def: [] }, deny: { type: 'ids', max: 50, def: [] }, allowRoles: { type: 'ids', max: 20, def: [] }, exceptRoles: { type: 'ids', max: 20, def: [] }, cooldown: { type: 'int', min: 0, max: 3600, def: 0 } };
+const SCOPE_MODULES = ['polls', 'fun', 'reminders', 'tickets', 'giveaways', 'music', 'leveling', 'economy', 'customCommands', 'groups', 'tempVoice', 'onboarding', 'webhooks', 'chatAi', 'events'];
 
 const ERR = { int: 'Нужно целое число', range: (f) => `Значение от ${f.min} до ${f.max}`, long: (f) => `Не длиннее ${f.max} символов`, required: 'Заполните это поле',
   choice: 'Выберите один из вариантов', hex: 'Цвет в виде #rrggbb', many: (f) => `Не больше ${f.max}` };
@@ -568,7 +568,7 @@ function scopeOf(settings, module) {
 }
 function scopeFromForm(body = {}) {
   const errors = {};
-  const values = formFields(SCOPE, { allow: [], deny: [], exceptRoles: [], ...body }, '', errors);
+  const values = formFields(SCOPE, { allow: [], deny: [], allowRoles: [], exceptRoles: [], ...body }, '', errors);
   return { values, fieldErrors: errors };
 }
 function writeScope(settings, module, values) {
@@ -582,6 +582,7 @@ function writeScope(settings, module, values) {
  */
 function scopeAllows(scope, { channelId, parentId, roles = [] }) {
   const here = [channelId, parentId].filter(Boolean);
+  if (scope.allowRoles?.length && !roles.some((r) => scope.allowRoles.includes(r))) return { ok: false, why: 'role' };
   if (scope.exceptRoles.length && roles.some((r) => scope.exceptRoles.includes(r))) return { ok: false, why: 'role' };
   if (scope.deny.length && here.some((c) => scope.deny.includes(c))) return { ok: false, why: 'channel' };
   if (scope.allow.length && !here.some((c) => scope.allow.includes(c))) return { ok: false, why: 'channel', allow: scope.allow };

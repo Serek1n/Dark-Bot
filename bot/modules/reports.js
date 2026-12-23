@@ -59,7 +59,10 @@ async function fileReport(guild, { reporter, target, category, reason, message }
     guildId: guild.id, reporterId: reporter.id, targetId: target.id, category: CATEGORIES[category] ? category : 'other',
     reason: reason ? String(reason).slice(0, 1000) : null, messageUrl: message?.url || null, messageText: message ? String(message.content || '').slice(0, 1000) : null
   });
-  const sent = await channel.send({ embeds: [reportEmbed(r, { targetTag: target.tag || target.username })], components: reportComponents(r), allowedMentions: { parse: [] } }).catch(() => null);
+  const embed = reportEmbed(r, { targetTag: target.tag || target.username });
+  const signals = Object.values(require('./operations').signals(guild.id, message?.id));
+  if (signals.length) embed.addFields({ name: 'AutoMod', value: [...new Set(signals)].join('\n').slice(0, 1000) });
+  const sent = await channel.send({ embeds: [embed], components: reportComponents(r), allowedMentions: { parse: [] } }).catch(() => null);
   if (!sent) { await r.destroy(); return { ok: false, text: 'Не удалось отправить жалобу: у бота нет прав в канале жалоб.' }; }
   await r.update({ logChannelId: channel.id, logMessageId: sent.id });
   return { ok: true, text: `Жалоба #${r.id} отправлена модераторам.` };

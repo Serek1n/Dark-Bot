@@ -384,6 +384,7 @@ const failNoticeAt = new Map(); // guildId -> when «не получилось �
  */
 async function onMessage(message, settings) {
   if (!require('../utils/features').isEnabled(settings, 'chatAi')) return;
+  if (!mc.scopeAllows(mc.scopeOf(settings, 'chatAi'), { channelId: message.channel.id, parentId: message.channel.parentId, roles: [...(message.member?.roles?.cache?.keys?.() || [])] }).ok) return;
   const cfg = mc.read(settings, 'chatai');
   const botId = message.client?.user?.id;
   if (!botId) return;
@@ -400,7 +401,9 @@ async function onMessage(message, settings) {
   if (cfg.reactions && chCfg && chCfg.mode !== 'mention' && text && !called && reactTo(message, text, chCfg, cfg, Boolean(d))) return;
   if (!d) { if (chCfg && text) warmFor(message, cfg, chCfg); return; }
 
-  const state = activeEngine.ready();
+  const profile = await require('../utils/records').get(message.guild.id, 'studio');
+  const external = profile?.external && profile.channel === channelId;
+  const state = external && pickModel() ? 'ready' : activeEngine.ready();
   if (state === 'off') return; // the bot's owner turned it off on purpose
   const guildId = message.guild.id;
   const st = statOf(guildId);
@@ -522,7 +525,13 @@ async function answer(message, settings, cfg, d, text) {
   if (isDeleted(message.id)) return;
   const guildId = message.guild.id;
   const st = statOf(guildId);
-  const { system, long, swear, looks, adult, lang } = promptOf(message, cfg, d.persona);
+  const studio = require('./studio');
+  const profile = await require('../utils/records').get(guildId, 'studio');
+  const active = profile && (!profile.channel || profile.channel === channel.id);
+  const generate = active && profile.external
+    ? (job) => studio.generate(guildId, channel.id, message.author.id, { ...job, text })
+    : (job) => activeEngine.generate(job);
+  const { system, long, swear, looks, adult, lang } = promptOf(message, active ? { ...cfg, extra: [cfg.extra, studio.prompt(profile, message.guild.name)].filter(Boolean).join('\n') } : cfg, d.persona);
   // the talk before this message (in a chat channel), or the message it replies to
   let history = historyOf(channel.id, Date.now(), d.persona);
   const asked = `${nameOf(message)}: ${text || CALLED}`;
@@ -579,7 +588,7 @@ async function answer(message, settings, cfg, d, text) {
   try {
     let retry = RETRY;
     for (let attempt = 0; attempt < 2 && !out; attempt++) {
-      const r = await activeEngine.generate({
+      const r = await generate({
         // a second try asks for the change after the message, not in the instructions: the instructions, examples and
         // talk stay the same, so the model does not read them again (chatAiProcess.mjs keeps what it has read)
         system,
@@ -636,7 +645,7 @@ async function answer(message, settings, cfg, d, text) {
   if (ownLine) unremember(channel.id, asked); else remember(channel.id, 'assistant', out, Date.now(), d.persona);
 }
 
-module.exports = {
+module.exports = { queueDepth: () => queue.length,
   onMessage, decide, stripCall, systemPrompt, status, prepare, todayOf, forget, pickModel, engineInstalled, MODELS, PERSONAS,
   FALLBACK, OFFTOPIC, NOT_READY, QUEUE_MAX, TOKENS, stopProcess, repeats, dropCopied, noteDeleted, warmAtStart, reactionFor,
   _remember: remember, _history: historyOf, _queue: queue, _idle: () => !busy && !queue.length,

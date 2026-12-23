@@ -234,6 +234,8 @@ async function scan(message, settings) {
     if (!v) return null;
     state.flagged++;
     const why = `${v.reason} (ИИ, ${Math.round(v.score * 100)}%)`;
+    require('./operations').signal(message, 'text', why);
+    if (cfg.mode !== 'delete' && await require('./operations').observe(message.guild.id, 'toxic', cfg.mode + ' · ' + why, message.author.id)) return { ...v, mode: 'observe' };
     if (cfg.mode === 'delete') {
       await automod.handleViolation(settings, message, why, 'toxic');
     } else if (cfg.mode === 'verdict') {

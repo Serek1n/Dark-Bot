@@ -9,15 +9,15 @@ const COMMANDS = {
   deal: 'сделка', balance: 'баланс', daily: 'ежедневно', pay: 'перевод', gift: 'подарок', quests: 'задания', shop: 'магазин',
   work: 'работа', dice: 'кубик', coinflip: 'монетка', '8ball': 'шар', rps: 'камень-ножницы-бумага', tictactoe: 'крестики-нолики',
   blackjack: 'блэкджек', gamestats: 'статистика-игр', achievements: 'достижения', level: 'уровень', profile: 'профиль', top: 'топ',
-  calc: 'калькулятор', appeal: 'апелляция', lockdown: 'тревога', mod: 'модерация', report: 'жалоба', temprole: 'временная-роль',
+  calc: 'калькулятор', appeal: 'апелляция', lockdown: 'изоляция', mod: 'модерация', report: 'жалоба', temprole: 'временная-роль',
   play: 'играть', repeat: 'повтор', playlist: 'плейлист', diagnostics: 'диагностика', giveaway: 'розыгрыш', help: 'помощь',
   userinfo: 'участник', serverinfo: 'сервер', platform: 'платформа', poll: 'опрос', remind: 'напомнить', setup: 'настройка',
-  stats: 'статистика', space: 'пространство', stage: 'сцена', lfg: 'сбор', queue: 'очередь', tournament: 'турнир', wiki: 'вики', meet: 'встреча', board: 'доска', passport: 'паспорт', kudos: 'польза', auction: 'аукцион', bounty: 'задание', ticket: 'тикет', vote: 'голос-за-сервер', webhook: 'вебхук', voice: 'комната',
+  stats: 'статистика', space: 'пространство', stage: 'сцена', lfg: 'сбор', queue: 'очередь', tournament: 'турнир', wiki: 'вики', meet: 'встреча', board: 'доска', passport: 'паспорт', kudos: 'благодарность', auction: 'аукцион', bounty: 'заказ', ticket: 'тикет', vote: 'голос-за-сервер', webhook: 'вебхук', voice: 'комната',
   history: 'история', verdict: 'вердикт'
 };
 
 const SUBCOMMANDS = {
-  breakout: 'группы', gather: 'собрать', focus: 'фокус', 'focus-stop': 'фокус-стоп', ask: 'спросить', questions: 'вопросы',
+  reward: 'награда', editor: 'редактор', notes: 'конспект', privacy: 'приватность', breakout: 'группы', gather: 'собрать', focus: 'фокус', 'focus-stop': 'фокус-стоп', ask: 'спросить', questions: 'вопросы',
   create: 'создать', redeem: 'активировать', list: 'список', all: 'все', grant: 'выдать', revoke: 'отнять', add: 'добавить',
   remove: 'убрать', set: 'установить', warn: 'предупреждение', unwarn: 'снять-предупреждение', warnings: 'предупреждения',
   clearwarns: 'очистить-предупреждения', mute: 'мьют', unmute: 'снять-мьют', kick: 'кик', ban: 'бан', unban: 'разбан',
@@ -37,7 +37,7 @@ const OPTIONS = {
   slots: 'места', host_role: 'роль-ведущих', team_size: 'игроков-в-команде', max_teams: 'мест', judge_role: 'роль-судей', work_minutes: 'минут-работы', break_minutes: 'минут-перерыва', rounds: 'кругов', silence: 'тишина',
   user: 'участник', amount: 'сумма', what: 'за-что', currency: 'валюта', code: 'код', sides: 'граней', count: 'количество',
   opponent: 'соперник', bet: 'ставка', side: 'сторона', question: 'вопрос', choice: 'выбор', achievement: 'достижение',
-  rating: 'рейтинг', level: 'уровень', action: 'действие', mode: 'режим', reason: 'причина', minutes: 'минуты',
+  layout: 'разметка', target: 'кому', search: 'поиск', rating: 'рейтинг', level: 'уровень', action: 'действие', mode: 'режим', reason: 'причина', minutes: 'минуты',
   invites: 'приглашения', points: 'баллы', preset: 'шаблон', silent: 'тихо', number: 'номер', duration: 'срок',
   delete_days: 'удалить-за-дни', id: 'id', bots: 'боты', contains: 'содержит', links: 'ссылки', attachments: 'вложения',
   text: 'текст', seconds: 'секунды', channel: 'канал', kind: 'вид', category: 'категория', role: 'роль', dm: 'в-лс',

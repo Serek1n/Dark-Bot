@@ -111,6 +111,7 @@ async function apply(guildId, key, state) {
 
 /** Restores the state before an entry; the restore is written to the journal by the middleware around the request. */
 async function restore(guildId, entryId, access) {
+  if (!access?.full) return { ok: false, denied: true };
   const { PanelAudit } = db();
   const e = await PanelAudit.findOne({ where: { id: entryId, guildId } });
   if (!e || !e.targetSection || !e.beforeJson) return { ok: false, why: 'Эта запись не хранит прежнюю версию.' };

@@ -270,7 +270,7 @@ const comps = (p) => (p.components || []).flatMap((r) => (r.toJSON ? r.toJSON() 
     const m = require('../bot/commands/utility/meet.js').data.toJSON();
     assert.deepStrictEqual(m.options[0].options.map((o) => o.name), ['title', 'days', 'from', 'to', 'step', 'start']);
     const b = require('../bot/commands/utility/board.js').data.toJSON();
-    assert.deepStrictEqual(b.options.map((o) => o.name), ['card', 'setup']);
+    assert.deepStrictEqual(b.options.map((o) => o.name), ['card', 'reward', 'setup']);
   });
 
   // ---- the panel ----

@@ -40,7 +40,7 @@ const express = require('express');
 // ---- capture what the bot sends to threads ----
 const { WebhookClient, ChannelType, PermissionsBitField, Collection } = require('discord.js');
 const sent = [];
-const capture = async function (p) { sent.push({ thread: p.threadId, embed: p.embeds[0].toJSON(), p }); return {}; };
+const capture = async function (p) { if (p.allowedMentions?.parse?.length !== 0) throw new Error('Unrestricted mentions'); sent.push({ thread: p.threadId, embed: p.embeds[0].toJSON(), p }); return {}; };
 WebhookClient.prototype.send = capture;
 
 (async () => {

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="<%= locals.lang || 'ru' %>">
+<head><%- include('../partials/head', { title: guild.name + ' · Monolith' }) %></head>
+<body>
+<div class="app-layout with-nav">
+<%- include('../partials/sidebar') %>
+<main class="content operations <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
+<% const en = locals.lang === 'en'; const label = (ru, english) => en ? english : ru;
+const textChannels = channels.filter(c => c.type === 0); %>
+<h1>Monolith · <%= guild.name %></h1>
+<%- include('../partials/provider', { personal: false }) %>
+<section class="card">
+<h2><%= label('Состояние бота','Bot status') %></h2>
+<% for (const [k,v] of Object.entries(metrics || {})) { %><p><code><%= k %></code> · <%= v %></p><% } %>
+</section>
+<section class="card">
+<h2><%= label('Наблюдение за правилами','Rule observation') %></h2>
+<p><%= label('48 часов без наказаний за сообщения и без выполнения действий скриптов. Затем наблюдение остановится. Включите применение правил вручную.','For 48 hours message penalties and script effects are suspended. Observation then stops. Turn enforcement back on manually.') %></p>
+<form method="post"><button class="btn" name="action" value="<%= observation ? 'stop' : 'start' %>"><%= observation ? label('Применять правила','Enforce rules') : label('Наблюдать 48 часов','Observe for 48 hours') %></button></form>
+<% for (const d of decisions) { %>
+<form method="post"><input type="hidden" name="action" value="review"><input type="hidden" name="key" value="<%= d.key %>">
+<p><%= d.createdAt.toISOString() %> · <%= d.value.rule %> · <%= d.value.reason %> · <%= d.value.verdict %></p>
+<button name="verdict" value="correct"><%= label('Верно','Correct') %></button>
+<button name="verdict" value="false"><%= label('Ложное срабатывание','False positive') %></button></form>
+<% } %>
+</section>
+<form method="post" class="card form-stack">
+<h2><%= label('Архив аудита','Audit archive') %></h2>
+<p><%= label('Канал архива должен запрещать просмотр для @everyone. Разрешение допускается только для бота. Администраторы видят все каналы.','Deny View Channel for @everyone. Only the bot may have an explicit allow. Administrators can see all channels.') %></p>
+<% for (const k of categories) { %>
+<label><%= k %><select name="<%= k %>"><option value="">—</option>
+<% for (const c of textChannels) { %><option value="<%= c.id %>" <%= archive[k] === c.id ? 'selected' : '' %>>#<%= c.name %></option><% } %>
+</select></label><% } %>
+<label><%= label('Копировать сообщения и медиа из каналов','Copy messages and media from channels') %>
+<select multiple name="sources"><% for(const c of textChannels) { %><option value="<%= c.id %>" <%= archive.sources?.includes(c.id) ? 'selected' : '' %>>#<%= c.name %></option><% } %></select></label>
+<label><%= label('Хранить копии, дней','Retain copies for days') %><input name="days" type="number" min="1" max="30" value="<%= archive.days || 7 %>"></label>
+<button name="action" value="archive"><%= label('Сохранить','Save') %></button>
+</form>
+<form method="post" class="card form-stack">
+<h2>Prompt Studio</h2>
+<% for(const axis of axes) { %>
+<label><%= axis %> <input type="range" min="0" max="100" name="<%= axis %>" value="<%= profile.traits?.[axis] ?? 50 %>"></label>
+<% } %>
+<label><%= label('Личность','Persona') %> · {{guildName}}<textarea name="persona" maxlength="1600"><%= profile.persona %></textarea></label>
+<label><%= label('Примеры','Examples') %><textarea name="examples" maxlength="1200"><%= profile.examples %></textarea></label>
+<label><%= label('Границы','Boundaries') %><textarea name="boundaries" maxlength="800"><%= profile.boundaries %></textarea></label>
+<label><%= label('Канал','Channel') %><select name="channel"><option value="">—</option><% for(const c of textChannels) { %><option value="<%= c.id %>" <%= profile.channel === c.id ? 'selected' : '' %>>#<%= c.name %></option><% } %></select></label>
+<label><input name="external" type="checkbox" <%= profile.external ? 'checked' : '' %>><%= label('Разрешаю передачу текста запроса и инструкций внешней модели только в выбранном канале','I allow external processing of requests and instructions in the selected channel only') %></label>
+<label><%= label('Суточный лимит токенов с запасом','Conservative daily token budget') %><input type="number" name="budget" min="0" max="1000000" value="<%= profile.budget || 0 %>"></label>
+<pre data-studio-preview="<%= guild.name %>"></pre>
+<button name="action" value="studio"><%= label('Сохранить','Save') %></button>
+</form>
+<% if (profile.external && versions.length > 1) { %>
+<form method="post" class="card form-stack" data-compare data-no-guard>
+<input type="hidden" name="action" value="compare">
+<% for (const side of ['a','b']) { %>
+<label><%= side.toUpperCase() %><select name="<%= side %>">
+<% versions.forEach((v,n) => { %><option value="<%= v.key %>" <%= side === 'b' && n === 1 ? 'selected' : '' %>><%= v.createdAt.toISOString() %></option><% }) %>
+</select></label>
+<% } %>
+<textarea name="text" maxlength="1000" required></textarea>
+<button type="submit">A/B · 2 API <%= en ? 'requests' : 'запроса' %></button>
+<output></output>
+</form>
+<% } %>
+<% for(const v of versions) { %><details class="card"><summary><%= v.createdAt.toISOString() %></summary>
+<pre><%= JSON.stringify(v.value,null,2) %></pre><form method="post"><input type="hidden" name="key" value="<%= v.key %>"><button name="action" value="restore"><%= label('Восстановить локально','Restore locally') %></button></form></details><% } %>
+<section class="card"><h2><%= label('Монеты в обороте','Coins in circulation') %></h2>
+<% const peak = Math.max(1,...supply.map(s=>s.coins)); for (const day of supply) { %>
+<p><%= day.day %> <meter max="<%= peak %>" value="<%= day.coins %>"></meter> <%= day.coins %></p>
+<% } %></section>
+<form method="post" class="card">
+<label><input name="enabled" type="checkbox" <%= activity ? 'checked' : '' %>> Discord Activity</label>
+<button name="action" value="activity"><%= label('Сохранить','Save') %></button>
+<% if (activity) { %><a href="/activity/<%= guild.id %>"><%= label('Доска и прогнозы','Board and predictions') %></a><% } %>
+</form>
+<form method="post" class="card">
+<h2><%= label('Подписанные шаблоны личности','Signed persona templates') %></h2>
+<% if (template) { %><textarea readonly><%= template %></textarea><% } %>
+<textarea name="token" maxlength="20000"></textarea>
+<button name="action" value="preview"><%= label('Предпросмотр','Preview') %></button>
+</form>
+<section class="card">
+<h2><%= label('Сборки сервера','Server builds') %></h2>
+<p><%= label('Перед передачей проверьте код скриптов вручную. Импортированные скрипты отключены.','Review script code before sharing. Imported scripts are disabled.') %></p>
+<a class="btn" href="/dashboard/<%= guild.id %>/settings/export?format=build" download>JSON</a>
+<a class="btn" href="/dashboard/<%= guild.id %>/settings/export?format=build&amp;scripts=1" download>JSON + QuickJS</a>
+<a class="btn" href="/dashboard/<%= guild.id %>/settings#importFile"><%= label('Импорт','Import') %></a>
+</section>
+<% for(const mod of mc.SCOPE_MODULES) { %><details class="card"><summary><%= mod %></summary>
+<%- include('../partials/scope-block', { module:mod, scopeCfg: mc.scopeOf(settings,mod), channels, roles }) %></details><% } %>
+</main></div><script src="/js/operations.js" defer></script></body></html>

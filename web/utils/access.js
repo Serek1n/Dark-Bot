@@ -87,6 +87,7 @@ const RULES = [
   // access itself
   R(ANY, /^\/access(\/|$)/, 'access.manage'),
   // «Журнал изменений»: the key settings before and after each change, and their restore
+  R(ANY, /^\/operations$/, 'access.manage'), // the route also requires the guild owner
   R(ANY, /^\/audit(\/|$)/, 'access.manage'),
   // moderation
   R(READ, /^\/moderation-appeals(\/|$)/, ['appeals.read', 'appeals.decide']),
@@ -144,6 +145,9 @@ const RULES = [
   R(WRITE, /^\/config\/polls$/, 'polls.manage'),
   R(ANY, /^\/(temp-voice|temp-voice-rooms|temp-voice-panel|temp-voice-access|temp-voice-roles|temp-voice-auto|temp-voice-stats|temp-voice-spaces|temp-voice-sessions|temp-voice-settings|voice-roles)(\/|$)/, 'tempvoice.manage'),
   // «Где и для кого работает» of a module: the scope of that module
+  R(WRITE, /^\/scope\/tempVoice$/, 'tempvoice.manage'),
+  R(WRITE, /^\/scope\/groups$/, 'groups.manage'),
+  R(WRITE, /^\/scope\/webhooks$/, 'webhooks.manage'),
   R(WRITE, /^\/scope\/tickets$/, 'tickets.manage'),
   R(WRITE, /^\/scope\/polls$/, 'polls.manage'),
   R(WRITE, /^\/scope\/giveaways$/, 'giveaways.manage'),

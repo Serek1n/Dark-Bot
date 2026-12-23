@@ -90,8 +90,10 @@
                 <details>
                   <summary>Отправить сообщение</summary>
                   <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/webhooks/<%= h.id %>/send" data-no-guard>
+                    <label>Components V2<input name="layout" placeholder="line text line" maxlength="500"></label>
                     <label>Оформление</label>
                     <select name="style">
+                      <option value="v2">Components V2</option>
                       <option value="frame" selected>В рамке (как сообщения бота)</option>
                       <option value="plain">Обычным текстом</option>
                     </select>

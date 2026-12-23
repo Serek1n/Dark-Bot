@@ -57,7 +57,7 @@ function logOnce(key, text) {
   logger.warn(text);
 }
 
-/** Subscribes fn(event) to an event name. Returns the function that unsubscribes. */
+/** Subscribes fn(event, controller.signal) to an event name. Returns the function that unsubscribes. */
 function on(name, fn) {
   if (!EVENTS[name]) throw new Error(`Unknown event: ${name}`);
   if (typeof fn !== 'function') throw new Error('An event listener must be a function');
@@ -95,11 +95,13 @@ function emit(name, data = {}) {
 
 async function callOne(fn, event) {
   let timer;
+  const controller = new AbortController();
   const slow = new Promise((resolve) => { timer = setTimeout(() => resolve('slow'), HANDLER_TIMEOUT_MS); }); // not unref: the queue must go on
   try {
-    const run = Promise.resolve().then(() => fn(event));
+    const run = Promise.resolve().then(() => fn(event, controller.signal));
     const result = await Promise.race([run.then(() => 'ok'), slow]);
     if (result === 'slow') {
+      controller.abort();
       stats.slow++;
       logOnce(`slow:${event.name}`, `Event bus: a listener of ${event.name} runs longer than ${HANDLER_TIMEOUT_MS / 1000} s`);
       run.catch((err) => { stats.failed++; logOnce(`fail:${event.name}`, `Event bus: a listener of ${event.name} failed: ${err?.message || err}`); });

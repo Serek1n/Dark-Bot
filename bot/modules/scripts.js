@@ -16,7 +16,7 @@ const { ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits, Messa
 const path = require('path');
 const logger = require('../utils/logger');
 
-const TRIGGERS = ['command', 'message', 'join', 'leave', 'timer'];
+const TRIGGERS = ['command', 'message', 'join', 'leave', 'timer', 'media', 'board'];
 const LIMITS = Object.freeze({
   SCRIPTS: 25, CODE_CHARS: 20000, MS: 50, MEMORY_MB: 8, EFFECTS: 10, MESSAGES: 3, RUNS_PER_MIN: 120,
   STORE_KEYS: 500, STORE_BYTES: 200_000, VALUE_BYTES: 4000, TIMER_MIN: 10, TIMER_MAX: 7 * 24 * 60, WORDS: 5, COOLDOWN_MS: 2000
@@ -26,11 +26,16 @@ const DANGEROUS = ['Administrator', 'ManageGuild', 'ManageRoles', 'ManageChannel
 const SNOW = /^\d{15,25}$/;
 
 // ---- the sandbox thread ----
-const thread = require('../utils/modelThread').create({
+const threads = Array.from({ length: Math.min(4, Math.max(1, Number(process.env.SCRIPT_THREADS) || 2)) }, () => require('../utils/modelThread').create({
   file: path.join(__dirname, 'scriptWorker.js'), idleMs: 10 * 60_000, jobMs: 5000, memoryMb: 128,
   error: (msg) => Object.assign(new Error(`песочница: ${msg}`), { code: 'ESANDBOX' })
-});
-let runCode = (job) => thread.run(job);
+}));
+let runCode = (job) => {
+  const key = String(job.guildId);
+  delete job.guildId;
+  const hash = [...key].reduce((n, c) => (31 * n + c.charCodeAt(0)) >>> 0, 0);
+  return threads[hash % threads.length].run(job);
+};
 
 // ---- the scripts of a server (kept in memory, cleared when the panel saves) ----
 const cache = new Map(); // guildId -> { list, at }
@@ -374,12 +379,13 @@ async function run(script, ctx, event) {
   if (overRate(guildId)) return { ok: false, skipped: 'rate' };
   let result;
   try {
-    result = await runCode({ code: script.code, event, store: await storeSnapshot(guildId), limits: { ms: LIMITS.MS, memoryMb: LIMITS.MEMORY_MB, effects: LIMITS.EFFECTS } });
+    result = await runCode({ guildId, code: script.code, event, store: await storeSnapshot(guildId), limits: { ms: LIMITS.MS, memoryMb: LIMITS.MEMORY_MB, effects: LIMITS.EFFECTS } });
   } catch (e) {
     result = { ok: false, error: e.message, effects: [], store: {}, logs: [] };
   }
   let done = []; let errors = [];
   if (result.ok) {
+    if (await require('./operations').observe(guildId, 'script:' + script.id, result.effects.map((fx) => fx.type).join(', '), event.user?.id)) return { ok: true, skipped: 'observation' };
     errors = await applyStore(guildId, result.store);
     const r = await applyEffects(result.effects, { ...ctx, script, author });
     done = r.done; errors = errors.concat(r.errors);
@@ -397,6 +403,15 @@ async function run(script, ctx, event) {
 const on = (settings) => Boolean(settings?.customCommandsEnabled);
 
 /** A message: command scripts by their word, then message scripts. Returns how many ran. */
+async function onData(type, message, settings, data, signal) {
+  if (!on(settings) || !message.guild || !message.channel || message.author?.bot) return;
+  const base = { guild: message.guild, member: message.member, user: message.author, channel: message.channel, message };
+  for (const script of await scriptsOf(message.guild.id)) {
+    if (signal?.aborted || !script.enabled || !script.code || script.trigger !== type || script.channelId !== message.channel.id) continue;
+    if (type === 'board' && script.updatedBy !== message.guild.ownerId) continue;
+    await run(script, base, { ...eventOf(type, base), data });
+  }
+}
 async function onMessage(message, settings) {
   if (!on(settings) || !message.guild || message.author?.bot) return 0;
   const list = (await scriptsOf(message.guild.id)).filter((s) => s.enabled && s.code);
@@ -471,6 +486,15 @@ async function runTimers(client, now = Date.now()) {
 let timerLoop = null;
 function start(client) {
   if (timerLoop) return;
+  require('../utils/domainEvents').on('board.moved', async (e, signal) => {
+    const guild = client.guilds.cache.get(e.guildId);
+    if (!guild) return;
+    const card = await require('../../db').BoardCard.findOne({ where: { guildId: e.guildId, id: e.cardId } });
+    const channel = card && guild.channels.cache.get(card.channelId);
+    if (!channel || signal.aborted) return;
+    const settings = await require('./leveling').getOrCreateSettings(e.guildId);
+    await onData('board', { guild, channel, member: guild.members.cache.get(e.userId) }, settings, { cardId: card.id, to: e.to, from: e.from }, signal);
+  });
   timerLoop = setInterval(() => runTimers(client).catch((e) => logger.warn(`Timer scripts failed: ${e.message}`)), 60_000);
   timerLoop.unref?.();
 }
@@ -480,7 +504,7 @@ function start(client) {
  */
 async function dryRun(guildId, code, event) {
   const store = await storeSnapshot(guildId);
-  const r = await runCode({ code, event, store, limits: { ms: LIMITS.MS, memoryMb: LIMITS.MEMORY_MB, effects: LIMITS.EFFECTS } });
+  const r = await runCode({ guildId, code, event, store, limits: { ms: LIMITS.MS, memoryMb: LIMITS.MEMORY_MB, effects: LIMITS.EFFECTS } });
   const checks = [];
   if (r.ok) {
     for (const fx of r.effects) {
@@ -494,10 +518,10 @@ async function dryRun(guildId, code, event) {
 
 /** Is the code at least valid JavaScript? (the panel says so before saving) → null or the error. */
 async function syntaxError(code) {
-  const r = await runCode({ code: `return; ${code}`, event: {}, store: {}, limits: { ms: 30, memoryMb: 4, effects: 1 } }).catch((e) => ({ ok: false, error: e.message }));
+  const r = await runCode({ guildId: 0, code: `return; ${code}`, event: {}, store: {}, limits: { ms: 30, memoryMb: 4, effects: 1 } }).catch((e) => ({ ok: false, error: e.message }));
   return r.ok ? null : r.error;
 }
 
 const _test = { setRunCode: (fn) => { const old = runCode; runCode = fn; return old; }, reset: () => { cache.clear(); stores.clear(); rate.clear(); cool.clear(); counters.clear(); hooks.clear(); }, flush, applyEffects, roleProblem, runTimers };
 
-module.exports = { roleProblem, canUseChannel, TRIGGERS, LIMITS, BUTTON, DANGEROUS, wordsOf, normalize, scriptsOf, payloadOf, eventOf, run, onMessage, onJoin, onLeave, isScriptButton, handleButton, runTimers, start, dryRun, syntaxError, storeSnapshot, applyStore, clearStore, _test };
+module.exports = { onData, roleProblem, canUseChannel, TRIGGERS, LIMITS, BUTTON, DANGEROUS, wordsOf, normalize, scriptsOf, payloadOf, eventOf, run, onMessage, onJoin, onLeave, isScriptButton, handleButton, runTimers, start, dryRun, syntaxError, storeSnapshot, applyStore, clearStore, _test };

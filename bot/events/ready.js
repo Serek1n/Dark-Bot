@@ -26,6 +26,7 @@ module.exports = {
   name: Events.ClientReady,
   once: true,
   async execute(client) {
+    require('../modules/operations').start(client);
     logger.info(`Bot logged in as ${client.user.tag} (${client.guilds.cache.size} серверов)`);
     writeStatus(client);
     seedFromGuilds(client);
@@ -54,7 +55,16 @@ module.exports = {
     client.application?.fetch?.().then((app) => {
       const o = app?.owner;
       const ids = require('../modules/darkCoins').setAppOwners(o?.ownerId ? [o.ownerId] : o?.id ? [o.id] : []);
-      if (!require('../modules/darkCoins').envOwners().length) logger.info(`BOT_OWNER_IDS is empty: the platform owner is the owner of the application (${ids.join(', ') || 'unknown'})`);
+      const configured = require('../modules/darkCoins').envOwners();
+      const accepted = new Set(ids);
+      for (const member of o?.members?.values?.() || []) {
+        if (member.membershipState === 2) accepted.add(member.id);
+      }
+      // Team membership alone never grants access to the platform's wallets.
+      if (configured.length && accepted.size && !configured.some((id) => accepted.has(id))) {
+        logger.warn('BOT_OWNER_IDS: no application owner or accepted Discord team member is configured.');
+      }
+      if (!configured.length) logger.info(`BOT_OWNER_IDS is empty: the platform owner is the owner of the application (${ids.join(', ') || 'unknown'})`);
     }).catch((err) => logger.warn(`Application owner not read: ${err.message}`));
     require('../modules/communities').adoptOldPictures().catch(() => {}); // catalog pictures from Discord links → kept by the bot
     require('../modules/liveCards').startLiveCards(client).catch((err) => logger.warn(`Live cards not resumed: ${err.message}`)); // cards a restart left behind

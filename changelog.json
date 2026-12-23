@@ -1,5 +1,43 @@
 [
  {
+  "bot": "4.30.0",
+  "panel": "4.30.0",
+  "codename": "Monolith",
+  "date": "2026-12-23",
+  "botChanges": [
+   "Диагностика показывает владельцу источник ключа без раскрытия секрета.",
+   "Бот повторяет проверку рекламного перехода при сбое связи с Discord.",
+   "Очередь картинок чередует серверы и отдаёт время анимациям.",
+   "У трибун появились настройки приватности и приглашения.",
+   "/board reward резервирует награду исполнителю до приёмки задачи автором.",
+   "/wiki ищет по статьям, доступным карточкам и вашим закрытым тикетам."
+  ],
+  "panelChanges": [
+   "Для каждого входа в голосовые комнаты можно задать свои роли.",
+   "Перед откатом видно, что изменится в текущих настройках.",
+   "В песочнице можно передать событие JSON и увидеть расход памяти.",
+   "Monolith объединяет архив, наблюдение за правилами и студию промптов.",
+   "Можно подключить свой ключ ИИ. Для хранения нужен отдельный DATA_KEY."
+  ],
+  "en": {
+   "botChanges": [
+    "Owners can check the encryption key source without revealing secrets.",
+    "Discord network failures trigger another membership check before settlement.",
+    "The image queue alternates between servers and media types.",
+    "Stage access now supports privacy settings and invitations.",
+    "/board reward holds the reward until the author accepts the task.",
+    "/wiki searches articles, visible cards and your resolved tickets."
+   ],
+   "panelChanges": [
+    "Choose separate roles for each voice room trigger.",
+    "Preview changes against current settings before restoring a revision.",
+    "Test scripts with custom JSON events and see memory use.",
+    "Monolith adds an audit archive, rule observation and Prompt Studio.",
+    "Connect your own AI key. Storage requires a dedicated DATA_KEY."
+   ]
+  }
+ },
+ {
   "bot": "4.29.5",
   "panel": "4.29.5",
   "codename": "Rift",

@@ -6,6 +6,11 @@
 const { PermissionFlagsBits } = require('discord.js');
 const logger = require('../utils/logger');
 
+const records = require('../utils/records');
+async function save(guildId, s) {
+  caches.set(guildId, s);
+  await records.set(guildId, 'invites', 'config', { vanity: s.vanity, invites: [...s.invites] }, new Date(Date.now() + 86400000)).catch((e) => logger.warn(e.message));
+}
 const caches = new Map(); // guildId → { invites: Map(code → info), vanity: uses | null }
 const queues = new Map(); // guildId → the promise of the last look
 
@@ -34,7 +39,7 @@ async function snapshot(guild) {
 async function prime(guild) {
   try {
     const s = await snapshot(guild);
-    if (s) caches.set(guild.id, s);
+    if (s) await save(guild.id, s);
     if (caches.size > 5000) caches.delete(caches.keys().next().value);
     return Boolean(s);
   } catch (err) { logger.warn(`Invites: ${err.message}`); return false; }
@@ -71,10 +76,14 @@ function usedBy(guild) {
   const prev = queues.get(guild.id) || Promise.resolve();
   const run = prev.then(async () => {
     try {
-      const before = caches.get(guild.id);
+      let before = caches.get(guild.id);
+      if (!before) {
+        const saved = await records.get(guild.id, 'invites').catch(() => null);
+        if (saved) before = { ...saved, invites: new Map(saved.invites) };
+      }
       const after = await snapshot(guild);
       if (!after) return null;
-      caches.set(guild.id, after);
+      await save(guild.id, after);
       return diff(before, after, guild.vanityURLCode || null);
     } catch (err) { logger.warn(`Invites: ${err.message}`); return null; }
   });

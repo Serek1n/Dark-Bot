@@ -1,0 +1,5 @@
+<!doctype html><html lang="<%= locals.lang || 'ru' %>"><head><meta charset="utf-8"><title>Prompt Studio</title></head>
+<body><main><h1>Prompt Studio · <%= guild.name %></h1>
+<pre><%= JSON.stringify(data, null, 2) %></pre>
+<form method="post"><input type="hidden" name="token" value="<%= token %>"><button name="action" value="import"><%= locals.lang === 'en' ? 'Apply locally' : 'Применить локально' %></button></form>
+</main></body></html>

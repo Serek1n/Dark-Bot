@@ -6,7 +6,7 @@ const path = require('path');
 /** How long a job waited, for its error: the limit differs between the models. */
 const waitText = (ms) => (ms === 60_000 ? 'минуту' : ms % 60_000 === 0 ? `${ms / 60_000} мин` : `${Math.round(ms / 1000)} с`);
 
-function create({ file, workerData = undefined, idleMs = 30 * 60_000, jobMs = 60_000, memoryMb = 512, error = (msg) => new Error(msg) }) {
+function create({ file, isolated = process.env.MODEL_PROCESSES === '1' && /^(?:image|textAi).*Worker\.js$/.test(path.basename(file)), workerData = undefined, idleMs = 30 * 60_000, jobMs = 60_000, memoryMb = 512, error = (msg) => new Error(msg) }) {
   let worker = null; let seq = 0; let idleTimer = null;
   const pending = new Map(); // id -> { resolve, reject, timer }
 
@@ -14,11 +14,14 @@ function create({ file, workerData = undefined, idleMs = 30 * 60_000, jobMs = 60
     if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
     const w = worker; worker = null;
     if (w) w.terminate().catch(() => {});
+    for (const p of pending.values()) { clearTimeout(p.timer); p.reject(error('поток модели остановился')); }
+    pending.clear();
   }
   function get() {
     if (worker) return worker;
     const { Worker } = require('worker_threads');
-    const w = new Worker(path.resolve(file), { workerData: typeof workerData === 'function' ? workerData() : workerData, resourceLimits: { maxOldGenerationSizeMb: memoryMb } });
+    const options = { workerData: typeof workerData === 'function' ? workerData() : workerData, resourceLimits: { maxOldGenerationSizeMb: memoryMb } };
+    const w = isolated ? require('./modelProcess').spawn(path.resolve(file), options) : new Worker(path.resolve(file), options);
     w.unref();
     w.on('message', ({ id, result, error: msg }) => {
       const p = pending.get(id);
@@ -27,7 +30,8 @@ function create({ file, workerData = undefined, idleMs = 30 * 60_000, jobMs = 60
       if (msg) p.reject(error(msg)); else p.resolve(result);
     });
     const fail = (err) => {
-      if (worker === w) worker = null;
+      if (worker !== w) return;
+      worker = null;
       for (const p of pending.values()) { clearTimeout(p.timer); p.reject(error(err?.message || 'поток модели остановился')); }
       pending.clear();
     };
@@ -44,7 +48,8 @@ function create({ file, workerData = undefined, idleMs = 30 * 60_000, jobMs = 60
       const timer = setTimeout(() => { pending.delete(id); reject(error(`не ответила за ${waitText(jobMs)}`)); stop(); }, jobMs);
       timer.unref?.();
       pending.set(id, { resolve, reject, timer });
-      get().postMessage({ id, ...job }, transfer);
+      try { get().postMessage({ id, ...job }, transfer); }
+      catch (err) { clearTimeout(timer); pending.delete(id); reject(err); return; }
       if (idleTimer) clearTimeout(idleTimer);
       idleTimer = setTimeout(stop, idleMs); idleTimer.unref?.();
     });

@@ -278,6 +278,7 @@ async function resolveTarget(guildId, target, { webhookUrl, actor, need = 'send'
       ({ id, token } = parsed);
       const { data } = await plainApi.get(`/webhooks/${id}/${token}`).catch((err) => { if (err?.response?.status === 404 || err?.response?.status === 401) throw new KitError('Вебхук по этой ссылке не найден — возможно, его удалили.', 'gone'); throw err; });
       if (data.guild_id !== guildId) throw new KitError('Этот вебхук принадлежит другому серверу.');
+      await checkWebhook(guildId, data, actor, need);
       return { kind: 'webhook', id, token, channelId: data.channel_id, threadId, threadName, forum: null };
     }
     id = str(t.webhookId).trim();
@@ -287,6 +288,7 @@ async function resolveTarget(guildId, target, { webhookUrl, actor, need = 'send'
     const { GuildSettings } = require('../../db');
     const log = await GuildSettings.findOne({ where: { guildId }, attributes: ['logWebhookId'], raw: true }).catch(() => null);
     if (log?.logWebhookId && log.logWebhookId === id) throw new KitError('Это служебный вебхук журнала сервера: писать через него нельзя.', 'forbidden');
+    await checkWebhook(guildId, data, actor, need);
     return { kind: 'webhook', id, token: data.token, channelId: data.channel_id, threadId, threadName, forum: null };
   }
   const channelId = str(t.channelId).trim();
@@ -297,6 +299,12 @@ async function resolveTarget(guildId, target, { webhookUrl, actor, need = 'send'
   return { kind: 'channel', channelId, threadId, threadName, forum: [15, 16].includes(channel.type) };
 }
 
+async function checkWebhook(guildId, data, actor, need) {
+  if (!actor) return;
+  const channel = await channelOf(data.channel_id).catch(() => null);
+  if (!channel || channel.guild_id !== guildId) throw new KitError('Недостаточно прав.', 'forbidden');
+  await requireActor(guildId, channel, actor, need === 'read' ? 'read' : 'webhook');
+}
 const P = { ADMIN: 1n << 3n, VIEW: 1n << 10n, SEND: 1n << 11n, MANAGE_MESSAGES: 1n << 13n, HISTORY: 1n << 16n };
 const big = (v) => { try { return BigInt(v || '0'); } catch { return 0n; } };
 
@@ -333,6 +341,7 @@ async function requireActor(guildId, channel, actor, need) {
   if (!base || base.guild_id !== guildId) throw new KitError('Канал не найден на этом сервере.', 'gone');
   const perms = await actorPerms(guildId, base, actor);
   const has = (bit) => (perms & bit) === bit;
+  if (need === 'webhook' && !has(1n << 29n)) throw new KitError('Недостаточно прав.', 'forbidden');
   if (!has(P.VIEW)) throw new KitError('У вас нет доступа к этому каналу в Discord.', 'forbidden');
   if (need === 'read' && !has(P.HISTORY)) throw new KitError('У вас нет права читать историю этого канала.', 'forbidden');
   if (need === 'send' && !has(P.SEND)) throw new KitError('У вас нет права писать в этот канал в Discord.', 'forbidden');

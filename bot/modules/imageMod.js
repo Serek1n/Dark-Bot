@@ -91,12 +91,12 @@ function explain(err) {
 
 // ---- the queue: one check at a time (each model works in one thread) ----
 let running = 0;
-const waiting = [];
-function slot() {
+const waiting = new (require('../utils/fairQueue'))();
+function slot(guildId, slow) {
   const { queue } = limits();
   if (running < 1) { running++; return Promise.resolve(true); }
   if (waiting.length >= queue) { state.dropped++; return Promise.resolve(false); }
-  return new Promise((resolve) => waiting.push(resolve));
+  return new Promise((resolve) => waiting.push(guildId, slow, resolve));
 }
 function release() {
   const next = waiting.shift();
@@ -315,7 +315,7 @@ function verdict(cfg, scores, { nsfwChannel = false } = {}) {
 }
 
 /** Scores of one picture: from the cache, or by the models. null: skipped (a limit, not a picture). */
-async function scoresOf(buf, guildId, { main = true, clip = false, level = 'normal', keys = NSFW_KEYS, min: given = null, vitModel = 'base', clipModel = 'base' } = {}) {
+async function scoresOf(buf, guildId, { slow = false, main = true, clip = false, level = 'normal', keys = NSFW_KEYS, min: given = null, vitModel = 'base', clipModel = 'base' } = {}) {
   const hash = crypto.createHash('sha1').update(buf).digest('hex');
   const min = given ?? (THRESHOLDS[level] || THRESHOLDS.normal); // given: the lowest threshold of the 18+ categories on the server
   const key = `${main ? `${require('./imageVit').usable(vitModel) ? `nv${vitModel === 'large' ? 'L' : ''}` : 'n'}${min}${keys.join('')}` : '-'}:${clip ? `c${clipModel === 'large' ? 'L' : ''}` : '-'}:${hash}`;
@@ -324,7 +324,7 @@ async function scoresOf(buf, guildId, { main = true, clip = false, level = 'norm
   if (!takeQuota(guildId)) { overloaded(guildId, 'quota'); return null; }
   const input = main ? await views(buf) : true;
   if (!input || input.length === 0) return null;
-  if (!(await slot())) { overloaded(guildId, 'queue'); return null; } // the queue is full: let through rather than the bot falling behind
+  if (!(await slot(guildId, slow))) { overloaded(guildId, 'queue'); return null; } // the queue is full: let through rather than the bot falling behind
   try {
     // the two models work in their own threads at the same time: the wait is the longer one, not the sum
     const [nsfw, x] = await Promise.all([main ? localScoresOf(input, buf, { min, keys, vitModel }) : {}, clip ? require('./imageClip').score(buf, clipModel) : {}]);
@@ -422,7 +422,7 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
     let read = 0; // pictures whose text was read: the slowest part, so at most TEXT_PER_MESSAGE of them
     let qrRead = 0; // pictures looked at for QR codes, at most QR_PER_MESSAGE
     /** One picture or one frame of a moving one, by the AI: the verdict (the message is already removed) or null. */
-    const byAi = async (buf, where) => {
+    const byAi = async (buf, where, slow = false) => {
       const embOf = () => require('./imageClip').embeddingOf(buf).catch(() => null);
       let emb = memory.length ? await embOf() : null;
       const like = learn.nearest(memory, emb);
@@ -442,7 +442,7 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
         let scores = null;
         const nsfwOn = NSFW_KEYS.filter((k) => cfg[k] && !(nsfwChannel && cfg.allowNsfwChannels));
         const nsfwMin = nsfwOn.length ? Math.min(...nsfwOn.map((k) => thresholdFor(cfg, k))) : undefined;
-        try { scores = await scoresOf(buf, message.guild.id, { main: cfg._main && nsfwOn.length > 0, clip: cfg._clip, level: cfg.level, keys: nsfwOn, min: nsfwMin, vitModel: cfg._vit, clipModel: cfg._clipM }); } catch (err) {
+        try { scores = await scoresOf(buf, message.guild.id, { slow, main: cfg._main && nsfwOn.length > 0, clip: cfg._clip, level: cfg.level, keys: nsfwOn, min: nsfwMin, vitModel: cfg._vit, clipModel: cfg._clipM }); } catch (err) {
           noteError(explain(err)); // a picture that could not be checked is let through
         }
         const v = scores && verdict(cfg, scores, { nsfwChannel });
@@ -463,8 +463,10 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
           return c;
         }
       }
+      let scannedQr = '';
       if (qrs) {
         const qrText = (await qrs).join('\n');
+        scannedQr = qrText;
         const q = qrText && require('./imageQr').verdict(settings, message, qrText);
         if (q) {
           state.flagged++; state.qrFlagged = (state.qrFlagged || 0) + 1;
@@ -475,12 +477,16 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
       if (reading) {
         const text = await reading;
         // the words on the picture go through the text rules, each with its own punishment and exceptions
-        const t = automod.evaluateText(settings, message, text);
+        const t = automod.evaluateText(settings, message, text) || (/(?:confirm|verify|подтвердите).{0,50}(?:wallet|gift|кошел[её]к|подарок)/iu.test(text) && /https?:\/\//i.test(text) && { key: 'images', reason: 'Возможный фишинг' });
         if (t) {
           state.flagged++;
           await automod.handleViolation(settings, message, `${t.reason} (текст на картинке${where ? `, ${where}` : ''})`, t.key);
           return { key: t.key, reason: t.reason, score: 1, text: true };
         }
+      }
+      if (!slow && (reading || scannedQr)) {
+        const ocr = String(await reading || '').slice(0, 2000);
+        if (ocr || scannedQr) await require('./scripts').onData('media', message, settings, { ocr, qr: scannedQr.slice(0, 2000) });
       }
       return null;
     };
@@ -509,7 +515,7 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
       const moving = p.video || frames.length > 1;
       for (const f of frames) {
         const where = [p.emoji ? 'эмодзи' : '', moving ? `кадр ${f.frame + 1}${f.t ? ` (${String(f.t).replace('.', ',')} с)` : ''}` : ''].filter(Boolean).join(', ');
-        const v = await byAi(f.buf, where);
+        const v = await byAi(f.buf, where, moving);
         if (v) return v;
       }
     }
@@ -555,6 +561,7 @@ async function learnScan(message, cfg, learn) {
     }).sort((a, b) => b.score / b.min - a.score / a.min)[0];
     const emb = c.memory && c._clip ? await require('./imageClip').embeddingOf(buf).catch(() => null) : null;
     // the picture stays for everyone to see and vote on; only 18+ outside an age-restricted channel is removed (Discord's rules)
+    if (await require('./operations').observe(message.guild.id, 'images', near.key, message.author?.id)) continue;
     if (v?.key === 'sexual' && !nsfwChannel && !removed) { removed = Boolean(await message.delete().then(() => true).catch(() => false)); }
     if (v) state.flagged++;
     await learn.recordChannel({ message, cfg: c, v: near, flagged: Boolean(v), removed, buf, emb });
@@ -573,7 +580,7 @@ async function onUpdate(oldMessage, message, settings) {
   return scan(message, settings, { attachments: false, embeds: true });
 }
 
-module.exports = {
+module.exports = { queueDepth: () => waiting.length,
   scan, onUpdate, verdict, thresholdFor, picturesOf, download, status, activeFor, usesClip, usesVit, localScores, CATEGORIES, THRESHOLDS, CLIP_KEYS,
   _test: { cache, textCache, hourly, state, views, scoresOf, localScoresOf, takeQuota, stopWorker, overloaded, told, setLocalClassifier: (fn) => { const old = localClassifier; localClassifier = fn; return old; } }
 };

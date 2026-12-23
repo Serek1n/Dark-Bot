@@ -33,6 +33,14 @@ router.get('/:guildId/settings/export', ensureGuildAccess, async (req, res) => {
   // dark-settings/2: the settings and the server's own lists (custom commands, scripts, achievements, level roles, shop, access)
   const collections = await P.exportCollections(require('../../../db'), req.params.guildId, req.access);
   const file = P.exportSettings(settings, { access: req.access, guild, channels, roles, collections });
+  if (req.query.format === 'build') {
+    const signatures = require('../../../bot/modules/attestations');
+    if (!req.access?.full || !req.user?.id || guild.owner_id !== req.user.id || !signatures.enabled()) return res.sendStatus(403);
+    try {
+      const bundle = signatures.build(file, req.query.scripts === '1');
+      return res.attachment('dark-build.json').json(bundle);
+    } catch (e) { if (e instanceof RangeError) return res.sendStatus(400); throw e; }
+  }
   if (req.query.format === 'yaml') {
     res.set('Content-Type', 'application/yaml; charset=utf-8');
     res.set('Content-Disposition', `attachment; filename="dark-settings-${req.params.guildId}.yaml"`);
@@ -47,7 +55,13 @@ router.post('/:guildId/settings/import', express.urlencoded({ extended: true, li
   const { getGuildChannels, getGuildRoles } = require('../../discordApi');
   const P = require('../../utils/portability');
   let file;
-  try { file = P.parseFile(req.body.json); } catch { return res.redirect(saved(guildId, 'settings', 'invalid')); }
+  try {
+    file = P.parseFile(req.body.json);
+    if (file?.format === 'dark-build/1') {
+      file = require('../../../bot/modules/attestations').verify('build', file.token);
+      if (!file) return res.redirect(saved(guildId, 'settings', 'invalid'));
+    }
+  } catch { return res.redirect(saved(guildId, 'settings', 'invalid')); }
   const [settings, channels, roles] = await Promise.all([getSettings(guildId), getGuildChannels(guildId).catch(() => []), getGuildRoles(guildId).catch(() => [])]);
   const attributes = settings.constructor.rawAttributes;
   // step 1: what has no match here — a person picks a channel or a role for each before anything is written

@@ -21,6 +21,7 @@ module.exports = {
     const member = target.id === interaction.user.id ? interaction.member : await memberOf(guild, target);
     const d = await passport.gather(guild.id, target.id, { member });
     const name = member?.displayName || target.globalName || target.username;
+    const claims = await require('../../modules/attestations').passport(guild.id, target.id, d);
     let png = null;
     try {
       const ap = require('../../modules/appearance');
@@ -30,7 +31,7 @@ module.exports = {
     } catch (err) {
       logger.error('Failed to render the passport, falling back to text:', err);
     }
-    if (png) return interaction.editReply({ files: [new AttachmentBuilder(png, { name: 'passport.png' })], allowedMentions: { parse: [] } });
-    return interaction.editReply({ embeds: [embeds.baseEmbed().setTitle(`Паспорт: ${name}`).setDescription(passport.text(d)).setThumbnail(target.displayAvatarURL())] });
+    if (png) return interaction.editReply({ files: [new AttachmentBuilder(png, { name: 'passport.png' }), ...claims], allowedMentions: { parse: [] } });
+    return interaction.editReply({ files: claims, embeds: [embeds.baseEmbed().setTitle(`Паспорт: ${name}`).setDescription(passport.text(d)).setThumbnail(target.displayAvatarURL())] });
   }
 };

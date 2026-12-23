@@ -8,7 +8,7 @@ const { getUsers } = require('../../discordApi');
 const { roleGuard } = require('../../utils/roles');
 const { snowflake, saved, getSettings } = require('../../utils/common');
 
-const { extraTriggers, MAX_EXTRA } = require('../../../bot/utils/voiceTriggers');
+const { extraTriggers, triggerFor, triggerAccess, MAX_EXTRA } = require('../../../bot/utils/voiceTriggers');
 
 const { pickChannels, noPerm } = require('../../utils/channels');
 const router = express.Router();
@@ -38,7 +38,7 @@ const room = () => require('../../../bot/modules/voiceRoom');
 router.get('/:guildId/temp-voice-access', ensureGuildAccess, async (req, res) => {
   const data = await pageData(req, 'temp-voice-access');
   const prefs = await VoiceRoomPref.count({ where: { guildId: req.params.guildId } });
-  res.render('dashboard/temp-voice-access', { ...data, perms: room().ownerPerms(data.settings), OWNER_PERMS: room().OWNER_PERMS, ACCESS: room().ACCESS, prefs });
+  res.render('dashboard/temp-voice-access', { ...data, accessRules: triggerAccess(data.settings), perms: room().ownerPerms(data.settings), OWNER_PERMS: room().OWNER_PERMS, ACCESS: room().ACCESS, prefs });
 });
 router.post('/:guildId/temp-voice/access', ensureGuildAccess, async (req, res) => {
   const settings = await getSettings(req.params.guildId);
@@ -47,8 +47,36 @@ router.post('/:guildId/temp-voice/access', ensureGuildAccess, async (req, res) =
   const roleList = (v) => JSON.stringify([...new Set([].concat(v ?? []).map(snowflake).filter(Boolean))].slice(0, 50));
   settings.tempVoiceDenyRoles = roleList(req.body.denyRoles);
   settings.tempVoiceAllowRoles = roleList(req.body.allowRoles);
+  if (req.body.managerBypass !== undefined) {
+    const { rules } = triggerAccess(settings);
+    settings.tempVoiceTriggerAccess = packRules(req.body.managerBypass === 'on', rules);
+  }
   await settings.save();
   res.redirect(saved(req.params.guildId, 'temp-voice-access'));
+});
+
+function packRules(bypass, rules) {
+  return JSON.stringify({ bypass, rules: Array.from(rules, ([channelId, rule]) => ({ channelId, ...rule })) });
+}
+
+router.post('/:guildId/temp-voice/access/trigger', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const settings = await getSettings(guildId);
+  const channelId = snowflake(req.body.channelId);
+  const invalid = () => res.redirect(saved(guildId, 'temp-voice-access', 'invalid'));
+  if (!triggerFor(settings, channelId) || !['inherit', 'custom'].includes(req.body.mode)) return invalid();
+  const { bypass, rules } = triggerAccess(settings);
+  if (req.body.mode === 'inherit') rules.delete(channelId);
+  else {
+    const available = new Set((await getGuildRoles(guildId)).filter((r) => r.id !== guildId && !r.managed).map((r) => r.id));
+    const list = (v) => [...new Set([].concat(v ?? []).map(String))];
+    const deny = list(req.body.denyRoles), allow = list(req.body.allowRoles);
+    if (deny.length > 50 || allow.length > 50 || [...deny, ...allow].some((id) => !available.has(id))) return invalid();
+    rules.set(channelId, { deny, allow });
+  }
+  settings.tempVoiceTriggerAccess = packRules(bypass, rules);
+  await settings.save();
+  res.redirect(saved(guildId, 'temp-voice-access'));
 });
 
 // ---- Автоматизация: hand-over, limits against spam ----
@@ -128,6 +156,9 @@ router.post('/:guildId/temp-voice', ensureGuildAccess, async (req, res) => {
     extra.push({ channelId, categoryId: snowflake(cats[i]) || null, name: String(names[i] || '').trim().slice(0, 90), limit: Math.max(0, Math.min(99, parseInt(limits[i], 10) || 0)), kind: kinds[i] === 'stage' ? 'stage' : 'voice' });
   });
   settings.tempVoiceTriggers = JSON.stringify(extra);
+  const { bypass, rules } = triggerAccess(settings);
+  for (const id of rules.keys()) if (!seen.has(id)) rules.delete(id);
+  settings.tempVoiceTriggerAccess = packRules(bypass, rules);
   await settings.save();
   res.redirect(missing.length ? noPerm(req.params.guildId, 'temp-voice-rooms', missing) : saved(req.params.guildId, 'temp-voice-rooms'));
 });

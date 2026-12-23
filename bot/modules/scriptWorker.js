@@ -62,7 +62,6 @@ async function runCode({ code, event, store, limits }) {
   const started = Date.now();
   rt.setMemoryLimit(Math.round((limits?.memoryMb || 8) * 1024 * 1024));
   rt.setMaxStackSize(512 * 1024);
-  rt.setInterruptHandler(shouldInterruptAfterDeadline(started + (limits?.ms || 50)));
   const vm = rt.newContext();
   const out = { ok: false, effects: [], store: {}, logs: [], error: null, ms: 0 };
   try {
@@ -72,6 +71,16 @@ async function runCode({ code, event, store, limits }) {
     const n = vm.newNumber(limits?.effects || 10); vm.setProp(vm.global, '__LIMIT', n); n.dispose();
     // the server's code runs as the body of a function: `return` ends it early
     const source = `${PRELUDE}\n(function () {\n${String(code || '')}\n})();\nJSON.stringify({ fx: __fx, logs: __logs, changed: __changed })`;
+    // Time spent descheduled while another guild is busy isn't sandbox CPU time.
+    const ms = limits?.ms || 50;
+    const cpu = process.threadCpuUsage?.();
+    const expired = shouldInterruptAfterDeadline(Date.now() + (cpu ? ms * 5 : ms));
+    rt.setInterruptHandler(() => {
+      if (expired()) return true;
+      if (!cpu) return false;
+      const used = process.threadCpuUsage(cpu);
+      return used.user + used.system >= ms * 1000;
+    });
     const r = vm.evalCode(source, 'script.js');
     if (r.error) {
       const e = vm.dump(r.error); r.error.dispose();
@@ -87,6 +96,10 @@ async function runCode({ code, event, store, limits }) {
     out.error = describe(err);
   } finally {
     out.ms = Date.now() - started;
+    try {
+      const usage = rt.computeMemoryUsage();
+      try { out.bytes = vm.dump(usage).memory_used_size; } finally { usage.dispose(); }
+    } catch { /* a failed sandbox may be out of memory */ }
     try { vm.dispose(); } catch { /* already gone */ }
     try { rt.dispose(); } catch { /* already gone */ }
   }

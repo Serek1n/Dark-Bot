@@ -35,15 +35,17 @@ const express = require('express');
   const ic = require('../bot/events/interactionCreate');
   const run = async (name, userId) => {
     let ran = false; const replies = [];
-    const interaction = { user: userId ? { id: userId } : undefined, client: { commands: new Map([[name, { execute: async () => { ran = true; } }]]) }, commandName: name, guildId: G, isChatInputCommand: () => true, isContextMenuCommand: () => false, replied: false, deferred: false, reply: async (x) => replies.push(JSON.stringify(x)) };
+    const interaction = { user: userId ? { id: userId } : undefined, client: { commands: new Map([[name, { execute: async () => { ran = true; } }]]) }, commandName: name, guildId: G, isChatInputCommand: () => !name.includes(' '), isContextMenuCommand: () => name.includes(' '), replied: false, deferred: false, reply: async (x) => replies.push(JSON.stringify(x)) };
     await ic.execute(interaction); return { ran, text: replies.join() };
   };
   await test('a switched-off command answers with a note and does not run; switching back works', async () => {
-    for (const [name, flag, title] of [['play', 'musicEnabled', 'Музыка'], ['daily', 'economyEnabled', 'Экономика'], ['shop', 'shopEnabled', 'Магазин'], ['profile', 'levelingEnabled', 'Уровни'], ['Report message', 'reportEnabled', 'Жалобы']]) {
+    for (const [name, flag, title] of [['play', 'musicEnabled', 'Музыка'], ['daily', 'economyEnabled', 'Экономика'], ['shop', 'shopEnabled', 'Магазин'], ['profile', 'levelingEnabled', 'Уровни'],
+      ...['kudos', 'Mark helpful', 'passport'].map((name) => [name, 'levelingEnabled', 'Уровни']),
+      ...['space', 'stage'].map((name) => [name, 'tempVoiceEnabled', 'Временные голосовые']), ['Report message', 'reportEnabled', 'Жалобы']]) {
       await setFlags({ [flag]: false });
-      let r = await run(name); assert(!r.ran && r.text.includes('отключена') && r.text.includes(title), name + ' ' + r.text);
+      let r = await run(name, name); assert(!r.ran && r.text.includes('отключена') && r.text.includes(title), name + ' ' + r.text);
       await setFlags({ [flag]: true });
-      r = await run(name); assert(r.ran, name + ' back on');
+      r = await run(name, name); assert(r.ran, name + ' back on');
     }
     await setFlags({ musicEnabled: false, economyEnabled: false });
     assert((await run('mod')).ran && (await run('help')).ran, 'mod and help are never blocked');

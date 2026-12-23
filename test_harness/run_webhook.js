@@ -16,8 +16,8 @@ const { PermissionFlagsBits } = require('discord.js');
   const hook = (id, owner, name = 'h' + id) => ({ id, name, channelId: 'C1', url: `https://discord.com/api/webhooks/${id}/tok`, owner: { id: owner }, send: async (x) => sent.push([id, x]), delete: async (r) => deleted.push([id, r]) });
   let store = [hook('1', BOT), hook('2', 'SOMEONE'), hook('LOG', BOT)];
   const created = [];
-  const channel = { id: 'C1', createWebhook: async (o) => { if (channel.fail) throw new Error(channel.fail); created.push(o); const h = hook('N' + created.length, BOT, o.name); store.push(h); return h; } };
-  const guild = { id: 'WG1', client: { user: { id: BOT } }, members: { me: { permissions: { has: () => guild.botCan !== false } } }, fetchWebhooks: async () => new Map(store.map((h) => [h.id, h])) };
+  const channel = { id: 'C1', permissionsFor: () => ({ has: () => !channel.denied }), createWebhook: async (o) => { if (channel.fail) throw new Error(channel.fail); created.push(o); const h = hook('N' + created.length, BOT, o.name); store.push(h); return h; } };
+  const guild = { id: 'WG1', channels: { cache: new Map([['C1', channel]]) }, client: { user: { id: BOT } }, members: { me: { permissions: { has: () => guild.botCan !== false } } }, fetchWebhooks: async () => new Map(store.map((h) => [h.id, h])) };
   await db.GuildSettings.create({ guildId: 'WG1', logWebhookId: 'LOG' });
   const member = (can) => ({ permissions: { has: (f) => (can ? true : f !== PermissionFlagsBits.ManageWebhooks) } });
   const run = async (sub, o = {}, { can = true } = {}) => {
@@ -28,9 +28,9 @@ const { PermissionFlagsBits } = require('discord.js');
     await cmd.execute(i); return JSON.stringify(replies);
   };
 
-  await test('definition: needs Manage Webhooks by default, 5 subcommands, valid size', async () => {
+  await test('definition: needs Manage Webhooks by default, 6 subcommands, valid size', async () => {
     const j = cmd.data.toJSON();
-    assert(j.options.map((o) => o.name).join() === 'create,panel,list,delete,send', 'subs');
+    assert(j.options.map((o) => o.name).join() === 'create,panel,list,delete,editor,send', 'subs');
     assert(BigInt(j.default_member_permissions) === PermissionFlagsBits.ManageWebhooks, 'default permission');
   });
   await test('create: webhook appears with the bot avatar, the link is shown only to the author', async () => {

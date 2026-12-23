@@ -16,10 +16,10 @@ const walk = (dir, ext, out = []) => {
   }
   return out;
 };
-const compileAll = (dir) => {
+const compileAll = (dir, translate = (text) => text) => {
   const files = walk(dir, '.ejs');
   for (const f of files) {
-    try { ejs.compile(fs.readFileSync(f, 'utf8'), { filename: f }); } catch (e) { problems.push(`${path.relative(ROOT, f)}: ${e.message.split('\n')[0]}`); }
+    try { ejs.compile(translate(fs.readFileSync(f, 'utf8')), { filename: f }); } catch (e) { problems.push(`${path.relative(ROOT, f)}: ${e.message.split('\n')[0]}`); }
   }
   return files.length;
 };
@@ -31,7 +31,7 @@ const ru = compileAll(path.join(ROOT, 'web', 'views'));
 console.log(`templates (ru): ${ru}`);
 
 const i18n = require(path.join(ROOT, 'web', 'i18n'));
-const en = compileAll(i18n.englishViews());
+const en = compileAll(path.join(ROOT, 'web', 'views'), i18n.translateTemplate);
 console.log(`templates (en): ${en}`);
 
 const js = walk(path.join(ROOT, 'web', 'public', 'js'), '.js');

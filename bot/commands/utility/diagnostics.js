@@ -9,7 +9,7 @@ const FIX_ID = 'health:fix';
 const ICON = { bad: '🔴', warn: '🟡' };
 
 /** The report as a message: the problems (up to 15), what to do with each, the «fix» button when the bot can fix something. */
-function reportPayload(guild, r, done = null) {
+function reportPayload(guild, r, done = null, viewerId = null) {
   const e = embeds.baseEmbed(r.bad ? embeds.COLORS.danger : r.warn ? embeds.COLORS.warning : embeds.COLORS.success).setTitle(`Здоровье сервера: ${guild.name}`);
   if (!r.items.length) e.setDescription(`✅ Проблем не найдено. Проверено: ${r.checked}.`);
   else {
@@ -17,6 +17,15 @@ function reportPayload(guild, r, done = null) {
     if (r.items.length > 15) lines.push(`…и ещё ${r.items.length - 15}. Полный список — на странице «Обзор» в панели.`);
     e.setDescription(lines.join('\n').slice(0, 4000));
     e.setFooter({ text: `Серьёзных: ${r.bad} · предупреждений: ${r.warn} · проверено: ${r.checked}` });
+  }
+  if (viewerId && require('../../modules/darkCoins').isPlatformOwner(viewerId)) {
+    const status = require('../../../db/crypto').keyStatus();
+    const messages = {
+      dedicated: 'Используется отдельный DATA_KEY.',
+      session: 'Используется SESSION_SECRET. Настройте отдельный DATA_KEY до смены ключа сессии.',
+      missing: 'Шифрование недоступно. Проверьте DATA_KEY до сохранения секретов.'
+    };
+    e.addFields({ name: 'Шифрование секретов', value: messages[status] });
   }
   if (done) {
     const ok = done.filter((d) => d.ok).length; const fail = done.filter((d) => !d.ok);
@@ -38,7 +47,7 @@ async function handleHealthButton(interaction) {
   const settings = await getOrCreateSettings(interaction.guildId);
   const done = await health.autofix(interaction.guild, settings);
   const r = await health.inspect(interaction.guild, settings);
-  return interaction.editReply(reportPayload(interaction.guild, r, done));
+  return interaction.editReply(reportPayload(interaction.guild, r, done, interaction.user?.id));
 }
 
 module.exports = {
@@ -52,7 +61,7 @@ module.exports = {
     const { getOrCreateSettings } = require('../../modules/leveling');
     const settings = await getOrCreateSettings(interaction.guildId);
     const r = await health.inspect(interaction.guild, settings);
-    return interaction.editReply(reportPayload(interaction.guild, r));
+    return interaction.editReply(reportPayload(interaction.guild, r, null, interaction.user?.id));
   },
   reportPayload, isHealthButton, handleHealthButton, FIX_ID
 };

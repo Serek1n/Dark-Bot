@@ -63,11 +63,26 @@ async function createRoomFor(newState, settings, trigger) {
   try {
     const room = require('./voiceRoom');
     const notify = (text) => require('./userData').sendOptionalDm(member, { content: `${text}\n— сервер **${guild.name}**` });
-    // roles: «Запрет» says no, «Только для» needs one of its roles; those who manage channels may always. The member is
-    // moved out of the trigger at once — otherwise he stays there and takes its only place.
-    const no = member.permissions?.has?.(P.ManageChannels) ? null : require('../utils/voiceTriggers').mayCreate(settings, member);
+    const moveFailed = async (err) => {
+      logger.warn('Voice move failed: ' + err.message);
+      await room.logRoom(guild.id, newState.channel, 'denied', { actorId: member.id, details: 'Не удалось переместить участника. Проверьте право «Перемещать участников».' });
+      return false;
+    };
+    const disconnect = async (reason) => {
+      try { await newState.setChannel(null, reason); } catch (err) {
+        logger.warn(`Voice trigger ${guild.id}/${trigger.channelId}: ${err.message}`);
+        await room.logRoom(guild.id, newState.channel, 'denied', {
+          actorId: member.id, details: 'Не удалось отключить участника. Проверьте право «Перемещать участников».'
+        });
+      }
+    };
+    const moduleAccess = require('../utils/moduleConfig');
+    const scope = moduleAccess.scopeAllows(moduleAccess.scopeOf(settings, 'tempVoice'), {
+      channelId: trigger.channelId, roles: [...(member.roles?.cache?.keys?.() || [])]
+    });
+    const no = scope.ok ? require('../utils/voiceTriggers').mayCreate(settings, member, trigger.channelId) : { why: 'deny' };
     if (no) {
-      await newState.setChannel(null, 'Нет права создавать комнаты').catch(() => {});
+      await disconnect('Нет права создавать комнаты');
       await notify(no.why === 'deny' ? 'Вам запрещено создавать голосовые комнаты на этом сервере.' : 'Создавать голосовые комнаты на этом сервере могут только участники с определёнными ролями.');
       await room.logRoom(guild.id, null, 'denied', { actorId: member.id, details: no.why === 'deny' ? 'роль с запретом' : 'нет нужной роли' });
       return null;
@@ -75,18 +90,18 @@ async function createRoomFor(newState, settings, trigger) {
     // his own room still exists: back into it, no second room
     const own = await TempVoiceChannel.findOne({ where: { guildId: guild.id, ownerId: member.id } });
     const ownChannel = own && (await guild.channels.fetch(own.channelId).catch(() => null));
-    if (own && ownChannel) { await newState.setChannel(ownChannel).catch(() => {}); return ownChannel; }
+    if (own && ownChannel) { await newState.setChannel(ownChannel).catch(moveFailed); return ownChannel; }
     if (own && !ownChannel) { await own.destroy().catch(() => {}); forgetTempRoom(own.channelId); }
     const wait = (lastCreate.get(key) || 0) + Math.max(0, Number(settings.tempVoiceCooldownSec) || 0) * 1000 - Date.now();
     if (wait > 0) {
-      await newState.setChannel(null, 'Слишком частое создание комнат').catch(() => {});
+      await disconnect('Слишком частое создание комнат');
       await notify(`⏳ Новую комнату можно создать через ${Math.ceil(wait / 1000)} с.`);
       await room.logRoom(guild.id, null, 'spam', { actorId: member.id, details: 'частое создание комнат' });
       return null;
     }
     const max = Math.max(0, Number(settings.tempVoiceMaxRooms) || 0);
     if (max && (await TempVoiceChannel.count({ where: { guildId: guild.id } })) >= max) {
-      await newState.setChannel(null, 'Достигнут предел комнат').catch(() => {});
+      await disconnect('Достигнут предел комнат');
       await notify(`Все ${max} комнат на сервере заняты. Попробуйте позже или зайдите в уже созданную.`);
       return null;
     }
@@ -118,11 +133,12 @@ async function createRoomFor(newState, settings, trigger) {
     });
     // a stage needs a Community server: elsewhere the room is an ordinary voice one
     let channel = stage ? await makeRoom(ChannelType.GuildStageVoice).catch((err) => { logger.warn(`Stage room in ${guild.id}: ${err.message}; a voice room instead`); return null; }) : null;
+    if (stage && !channel) notify('Не удалось создать трибуну. Проверьте режим Community и права бота. Создаю голосовую комнату.').catch(() => {});
     if (!channel) channel = await makeRoom(ChannelType.GuildVoice);
     const rec = await TempVoiceChannel.create({ guildId: guild.id, channelId: channel.id, ownerId: member.id });
     rememberTempRoom(channel.id);
     // The member may already have left the trigger channel: then the new room would stay empty forever.
-    const moved = await newState.setChannel(channel).then(() => true).catch(() => false);
+    const moved = await newState.setChannel(channel).then(() => true).catch(moveFailed);
     if (!moved) {
       await channel.delete('Владелец вышел до переноса в комнату').catch(() => {});
       await TempVoiceChannel.destroy({ where: { channelId: channel.id } }).catch(() => {});

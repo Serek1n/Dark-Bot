@@ -7,12 +7,12 @@ fs.mkdirSync('./data', { recursive: true });
 const G = '777000000000000001', CH = '800000000000000001', V1 = '800000000000000011', V2 = '800000000000000012', CAT = '800000000000000020', R1 = '600000000000000001';
 const stub = (rel, exports) => { const f = require.resolve(path.join('..', 'web', rel)); require.cache[f] = { id: f, filename: f, loaded: true, exports }; };
 stub('middleware/ensureAuth.js', { ensureAuth: (q, s, n) => n() });
-stub('middleware/ensureGuildAccess.js', { ensureGuildAccess: (q, s, n) => n() });
+stub('middleware/ensureGuildAccess.js', { ensureGuildAccess: (q, s, n) => { q.access = { full:true }; n(); } });
 stub('discordApi.js', {
   getBotGuildIds: async () => new Set([G]), getBotGuilds: async () => new Map(), getUsers: async () => ({}),
   getGuildChannels: async () => [{ id: CH, name: 'общий', type: 0 }, { id: V1, name: 'Создать', type: 2 }, { id: V2, name: 'Дуо', type: 2 }, { id: CAT, name: 'Игры', type: 4 }],
   getGuildRoles: async () => [{ id: R1, name: 'Медиа', position: 1 }],
-  getGuild: async (id) => ({ id, name: 'T', icon: null }),
+  getGuild: async (id) => ({ id, name: 'T', icon: null, owner_id:'OWNER' }),
   botApi: { get: require('./ownerGuild').ownerGet(G, [R1]), post: async () => ({ data: {} }), delete: async () => ({}), put: async () => ({}) }
 });
 const results = []; let failed = 0;
@@ -163,6 +163,16 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
   const post = (p, body) => fetch(base2 + p, { method: 'POST', body: new URLSearchParams(body), redirect: 'manual' }).then((r) => r.headers.get('location') || String(r.status));
   await db.GuildSettings.findOrCreate({ where: { guildId: G } });
   const S = () => db.GuildSettings.findByPk(G);
+  await test('operations: owner can render the page and change the observation mode', async () => {
+    const view = await fetch(base2 + '/operations');
+    const html = await view.text();
+    assert(view.ok && html.includes('Prompt Studio'), html.slice(0,320));
+    const rec = require('../bot/utils/records');
+    await post('/operations',{ action:'start' });
+    assert((await rec.get(G,'observation')).until > Date.now());
+    await post('/operations',{ action:'stop' });
+    assert(!await rec.get(G,'observation'));
+  });
 
   await test('panel: welcome and farewell embeds are saved; text may be empty with an embed; switching off clears it', async () => {
     assert((await post('/welcome', { welcomeMessage: '', welcomeEmbed_on: 'on', welcomeEmbed_title: 'Привет, {name}', welcomeEmbed_color: '#123456', welcomeEmbed_image: 'javascript:x', welcomeEmbed_thumbnail: 'avatar', leaveMessage: 'пока' })).includes('saved'));
@@ -200,6 +210,14 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     assert(loc.includes('saved'));
     const s = await S();
     assert.deepStrictEqual(JSON.parse(s.tempVoiceTriggers), [{ channelId: V2, categoryId: CAT, name: 'Дуо', limit: 2, kind: 'voice' }]);
+    await post('/temp-voice/access/trigger', { channelId: V2, mode: 'custom', denyRoles: R1 });
+    const rules = require('../bot/utils/voiceTriggers').triggerAccess;
+    assert.deepStrictEqual(rules(await S()).rules.get(V2).deny, [R1]);
+    await post('/temp-voice/access', { managerBypass: 'off' });
+    assert.strictEqual(rules(await S()).bypass, false);
+    assert(rules(await S()).rules.has(V2));
+    await post('/temp-voice/access/trigger', { channelId: V2, mode: 'inherit' });
+    assert(!rules(await S()).rules.has(V2));
     assert.strictEqual(s.tempVoiceUserLimit, 99, 'limit clamped');
     const page = await (await fetch(base2 + '/temp-voice-rooms')).text(); // the tab «Создание комнат» of «Временные голосовые»
     // a list (CollectionView): the saved row, and the template of a new one

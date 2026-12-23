@@ -34,6 +34,11 @@ const webhookPage = (guildId, flag, reason) => `/dashboard/${guildId}/webhooks?$
 // The page: webhooks of the bot (for those who may manage webhooks) and the message builder (for every manager).
 router.get('/:guildId/webhooks', ensureGuildAccess, (req, res, next) => require('./messages').previewImages(req, res, next), async (req, res) => {
   const guildId = req.params.guildId;
+  if (req.query.editor !== undefined) {
+    const key = req.query.editor;
+    if (typeof key !== 'string' || !req.user?.id || !require('../../utils/rights').panelRights(req).webhooks ||
+        await require('../../../bot/utils/records').get(guildId, 'editor', key) !== req.user.id) return res.sendStatus(403);
+  }
   const { builderData } = require('./messages');
   const [guild, allChannels, settings, builder] = await Promise.all([getGuild(guildId), getGuildChannels(guildId), GuildSettings.findByPk(guildId), builderData(req)]);
   const channels = allChannels.filter((c) => WEBHOOK_CHANNEL_TYPES.includes(c.type));
@@ -96,7 +101,15 @@ router.post('/:guildId/webhooks/:id/send', webhookLimit, ensureGuildAccess, need
   try {
     const hook = (await webhooks.listOwn(guildId, BOT_ID(), settings?.logWebhookId)).find((w) => w.id === req.params.id);
     if (!hook) return res.redirect(saved(guildId, 'webhooks', 'invalid'));
-    await webhooks.send(hook, { content, framed, title: String(req.body.title || '').trim().slice(0, 256), username: String(req.body.username || '').trim().slice(0, 80) || null });
+    if (!req.guildAccess?.owner) {
+      const { botApi } = require('../../discordApi');
+      const [guild, member, channel] = await Promise.all(['/guilds/' + guildId, '/guilds/' + guildId + '/members/' + req.user.id, '/channels/' + hook.channel_id].map((path) => botApi.get(path).then((r) => r.data)));
+      const perms = require('../../utils/channels').permsFromRest(guildId, guild, member, channel);
+      const required = (1n << 29n) | (1n << 10n);
+      if (channel.guild_id !== guildId || member.user?.id !== req.user.id || (perms !== null && (perms & required) !== required)) return res.sendStatus(403);
+    }
+    const layout = req.body.style === 'v2' ? String(req.body.layout || 'text').slice(0, 500) : '';
+    await webhooks.send(hook, { content, framed, layout, title: String(req.body.title || '').trim().slice(0, 256), username: String(req.body.username || '').trim().slice(0, 80) || null });
     res.redirect(webhookPage(guildId, 'whsent'));
   } catch (err) {
     res.redirect(webhookPage(guildId, 'whfail', webhooks.explainKey(err)));

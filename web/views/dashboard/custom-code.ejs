@@ -84,6 +84,7 @@
             <div class="fld"><label for="scTType">Событие</label>
               <select id="scTType" data-sc-ttype><option value="command">Команда</option><option value="message">Сообщение</option><option value="join">Вход</option><option value="leave">Выход</option><option value="timer">Таймер</option><option value="button">Нажатие кнопки</option></select>
             </div>
+            <label>Event JSON<textarea maxlength="8192" data-sc-sample placeholder="{}"></textarea></label>
             <div class="fld"><label for="scTText">Текст сообщения или ID кнопки</label><input type="text" id="scTText" data-sc-ttext maxlength="2000" placeholder="<%= p %>кубик 20" /></div>
           </div>
           <button type="button" class="btn btn-secondary" data-sc-run>Проверить</button>

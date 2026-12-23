@@ -7,6 +7,9 @@
     <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
       <div class="page-header">
         <h1>Модули</h1>
+        <% if (locals.user?.id && locals.user.id === guild.owner_id) { %>
+          <a href="/dashboard/<%= guild.id %>/operations">Monolith · 4.30</a>
+        <% } %>
         <p class="page-intro">Включайте только то, что нужно серверу. Переключатель срабатывает сразу: выключенный модуль перестаёт работать и пропадает из работающих, а все его настройки и данные сохраняются — после включения всё вернётся как было.</p>
       </div>
       <% const M = locals.M || global.__darkModules; const mods = locals.mods || M.moduleState(settings); %>

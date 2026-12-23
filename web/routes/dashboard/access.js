@@ -128,7 +128,9 @@ router.get('/:guildId/audit', ensureGuildAccess, async (req, res) => {
   const [guild, rows] = await Promise.all([getGuild(guildId), PanelAudit.findAll({ where, order: [['id', 'DESC']], limit: 60 })]);
   const users = await getUsers([...new Set(rows.map((r) => r.userId).filter(Boolean))]);
   const parse = (t) => { try { return JSON.parse(t); } catch { return null; } };
-  const entries = rows.map((r) => ({ id: r.id, section: r.targetSection, title: H.SECTIONS[r.targetSection]?.title || r.targetSection, detail: r.detail, userId: r.userId, at: r.createdAt,
+  const now = req.access?.full ? await H.snapshot(guildId) : {};
+  const entries = rows.map((r) => ({ preview: now[r.targetSection] ? H.diff(now[r.targetSection], parse(r.beforeJson)).slice(0, 40) : [],
+    changed: now[r.targetSection] && H.diff(now[r.targetSection], parse(r.afterJson)).length, id: r.id, section: r.targetSection, title: H.SECTIONS[r.targetSection]?.title || r.targetSection, detail: r.detail, userId: r.userId, at: r.createdAt,
     rollbackOfId: r.rollbackOfId, restore: r.action === 'config.restore', changes: H.diff(parse(r.beforeJson), parse(r.afterJson)).slice(0, 40) }));
   res.render('dashboard/audit', { guild, active: 'audit', entries, users, SECTIONS: H.SECTIONS, section, show: H.show, canStrict: access.canStrict(req.access), canRestore: Boolean(req.access?.full), done: String(req.query.restored || '') });
 });

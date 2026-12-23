@@ -290,6 +290,7 @@ async function checkMemberName(member, settings) {
     const verdict = nameVerdict(settings, member);
     if (!verdict || member.manageable === false) return null;
     if (verdict.nick === member.nickname) return null;
+    if (await require('./operations').observe(member.guild.id, 'nickname', verdict.reason, member.id)) return verdict;
     await member.setNickname(verdict.nick, `Автомодерация: ${verdict.reason}`);
     if (verdict.log) await recordAndAnnounce(member.guild, { userId: member.id, moderatorId: member.client?.user?.id || '0', action: 'automod', reason: `${verdict.reason}: «${String(member.displayName || '').slice(0, 64)}»` }).catch(() => {});
     return verdict;
@@ -311,6 +312,8 @@ const lastLogged = new Map(); // guildId:userId -> when the last case of a delet
 async function handleViolation(settings, message, reason, ruleKey = null) {
   const guild = message.guild;
   const author = message.author;
+  require('./operations').signal(message, ruleKey || 'rule', reason);
+  if (await require('./operations').observe(guild.id, ruleKey, punishmentFor(settings, ruleKey).action + ' · ' + reason, author.id)) return;
   const botId = message.client.user.id;
   await message.delete().catch(() => {});
 

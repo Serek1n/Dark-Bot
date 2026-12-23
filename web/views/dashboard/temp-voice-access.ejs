@@ -8,7 +8,7 @@
       <div class="page-header">
         <%- include('../partials/module-head') %>
         <h1>Права доступа</h1>
-        <p class="page-intro">Что владельцы могут менять в своих комнатах. Люди с правом «Управлять каналами» могут всё. Доверенные (белый список) и забаненные (чёрный список) запоминаются у каждого владельца и переносятся в его следующую комнату.</p>
+        <p class="page-intro">Что владельцы могут менять в своих комнатах. Доверенные (белый список) и забаненные (чёрный список) запоминаются у каждого владельца и переносятся в его следующую комнату.</p>
       </div>
       <% const g = '/dashboard/' + guild.id; %>
       <form method="post" action="<%= g %>/temp-voice/access" class="form-stack plain">
@@ -36,6 +36,14 @@
         </div>
         <div class="card" id="who">
           <h2>Кто может создавать комнаты</h2>
+          <% const policy = locals.accessRules || { bypass: true, rules: new Map() }; %>
+          <div class="fld">
+            <label for="managerBypass">Участники с правом «Управлять каналами»</label>
+            <select id="managerBypass" name="managerBypass">
+              <option value="on" <%= policy.bypass ? 'selected' : '' %>>Могут создавать комнаты без ограничений по ролям</option>
+              <option value="off" <%= !policy.bypass ? 'selected' : '' %>>Подчиняются правилам ролей</option>
+            </select>
+          </div>
           <% const roleIds = (t) => { try { const v = JSON.parse(t || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
              const denyIds = roleIds(settings.tempVoiceDenyRoles), allowIds = roleIds(settings.tempVoiceAllowRoles);
              const pickRoles = roles.filter((r) => r.id !== guild.id && !r.managed); %>
@@ -52,11 +60,39 @@
             <div class="pick" data-kind="roles">
               <% pickRoles.forEach((r) => { %><label><input type="checkbox" name="allowRoles" value="<%= r.id %>" <%= allowIds.includes(r.id) ? 'checked' : '' %> /><span><%= r.name %></span></label><% }) %>
             </div>
-            <p class="hint">Если выбрать роли, создавать комнаты смогут только участники хотя бы с одной из них. Не выбрано — все. Запрет важнее. Люди с правом «Управлять каналами» могут всегда.</p>
+            <p class="hint">Если выбрать роли, создавать комнаты смогут только участники хотя бы с одной из них. Не выбрано — все. Запрет важнее.</p>
           </div>
         </div>
         <button class="btn" type="submit" data-save>Сохранить</button>
       </form>
+      <% const triggerIds = [settings.tempVoiceJoinChannelId, ...(locals.triggers || []).map((t) => t.channelId)].filter(Boolean); %>
+      <% if (triggerIds.length) { %>
+        <section class="card">
+          <h2>Правила каналов создания</h2>
+          <p class="hint">Для каждого канала можно заменить оба общих списка ролей. Запрет важнее разрешения. В каждом списке до 50 ролей.</p>
+          <% triggerIds.forEach((id) => { const rule = policy.rules.get(id); %>
+            <details class="fld">
+              <summary>#<%= (locals.channels || []).find((c) => c.id === id)?.name || id %> · <%= rule ? 'Свои правила' : 'Общие правила' %></summary>
+              <form method="post" class="form-stack" action="<%= g %>/temp-voice/access/trigger">
+                <input type="hidden" name="channelId" value="<%= id %>" />
+                <label for="mode-<%= id %>">Правила доступа</label>
+                <select id="mode-<%= id %>" name="mode">
+                  <option value="inherit" <%= rule ? '' : 'selected' %>>Общие правила</option>
+                  <option value="custom" <%= rule ? 'selected' : '' %>>Свои правила</option>
+                </select>
+                <% for (const [field, label, selected] of [['denyRoles', 'Запретить ролям', rule?.deny || denyIds], ['allowRoles', 'Только для ролей', rule?.allow || allowIds]]) { %>
+                  <fieldset class="fld"><legend><%= label %></legend>
+                    <div class="pick" data-kind="roles">
+                      <% pickRoles.forEach((r) => { %><label><input type="checkbox" name="<%= field %>" value="<%= r.id %>" <%= selected.includes(r.id) ? 'checked' : '' %> /><span><%= r.name %></span></label><% }) %>
+                    </div>
+                  </fieldset>
+                <% } %>
+                <button class="btn" type="submit">Сохранить правила канала</button>
+              </form>
+            </details>
+          <% }) %>
+        </section>
+      <% } %>
     </main>
   </div>
 </body>
