@@ -1,5 +1,21 @@
 [
  {
+  "bot": "4.34.0",
+  "panel": "4.34.0",
+  "codename": "Refraction",
+  "date": "2026-12-24",
+  "botChanges": [],
+  "panelChanges": [
+   "Панель показывает активные розыгрыши основного сервера со ссылкой на Discord."
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "The panel shows active giveaways from the main server with a link to Discord."
+   ]
+  }
+ },
+ {
   "bot": "4.33.2",
   "panel": "4.33.2",
   "codename": "Refraction",

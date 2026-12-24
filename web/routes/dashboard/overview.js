@@ -2,16 +2,39 @@ const express = require('express');
 const { Op } = require('sequelize');
 const { ensureGuildAccess } = require('../../middleware/ensureGuildAccess');
 const { getBotGuilds, getGuild, getUsers } = require('../../discordApi');
-const { GuildSettings, MemberProfile, Warning, ModLog, CustomCommand, Alert } = require('../../../db');
+const { GuildSettings, MemberProfile, Warning, ModLog, CustomCommand, Alert, Giveaway } = require('../../../db');
 const { refreshUserGuilds } = require('../../utils/userGuilds');
 const { inviteUrl } = require('../../../bot/utils/invite');
 const { hasManageAccess, getSettings } = require('../../utils/common');
 
 const router = express.Router();
 
+async function announcedGiveaways() {
+  const guildId = process.env.PANEL_GIVEAWAY_GUILD_ID?.trim();
+  const channelId = process.env.PANEL_GIVEAWAY_CHANNEL_ID?.trim();
+  const snowflake = /^\d{15,25}$/;
+  if (!snowflake.test(guildId || '') || !snowflake.test(channelId || '')) return [];
+  try {
+    const rows = await Giveaway.findAll({
+      where: { guildId, channelId, ended: false, endsAt: { [Op.gt]: new Date() }, messageId: { [Op.ne]: null } },
+      attributes: ['prize', 'endsAt', 'messageId'],
+      order: [['endsAt', 'ASC'], ['id', 'ASC']],
+      limit: 3
+    });
+    return rows.filter(({ messageId }) => snowflake.test(messageId)).map(({ prize, endsAt, messageId }) => ({
+      prize, endsAt, url: `https://discord.com/channels/${guildId}/${channelId}/${messageId}`
+    }));
+  } catch (err) {
+    require('../../../bot/utils/logger').warn(`Panel giveaway lookup failed: ${err.name}`);
+    return [];
+  }
+}
+
 // ---- Guild picker ----
 router.get('/', async (req, res) => {
-  const [botGuilds, userGuilds] = await Promise.all([getBotGuilds(), refreshUserGuilds(req, { force: true })]);
+  const [botGuilds, userGuilds, giveaways] = await Promise.all([
+    getBotGuilds(), refreshUserGuilds(req, { force: true }), announcedGiveaways()
+  ]);
   // «Права доступа»: a server is also listed where the person or one of his roles was given scopes; a server in the
   // strict mode lists a «Manage Server» member only if he was given scopes too (owners and administrators always)
   const { PanelRoleAccess } = require('../../../db');
@@ -42,7 +65,7 @@ router.get('/', async (req, res) => {
   }
   // Servers with the bot first, then the rest, each alphabetically.
   guilds.sort((a, b) => Number(b.botPresent) - Number(a.botPresent) || a.name.localeCompare(b.name));
-  res.render('guilds', { guilds });
+  res.render('guilds', { guilds, giveaways });
 });
 
 
@@ -62,7 +85,9 @@ function botCommandsFor(settings) {
 
 // ---- Overview ----
 router.get('/:guildId', ensureGuildAccess, async (req, res) => {
-  const [guild, settings] = await Promise.all([getGuild(req.params.guildId), getSettings(req.params.guildId)]);
+  const [guild, settings, giveaways] = await Promise.all([
+    getGuild(req.params.guildId), getSettings(req.params.guildId), announcedGiveaways()
+  ]);
   const where = { guildId: req.params.guildId };
   const [memberCount, warningCount, customCommandCount, alertCount, topMembers, recentLogs] = await Promise.all([
     MemberProfile.count({ where }), Warning.count({ where: { ...where, revokedAt: null } }), CustomCommand.count({ where }), Alert.count({ where }),
@@ -98,6 +123,7 @@ router.get('/:guildId', ensureGuildAccess, async (req, res) => {
     health: healthReport,
     healthFixed: req.query.fixed !== undefined ? { ok: Number(req.query.fixed) || 0, fail: Number(req.query.failed) || 0, why: String(req.query.why || '').slice(0, 300) } : null,
     attention,
+    giveaways,
     botCommands: botCommandsFor(settings),
     stats,
     selected,

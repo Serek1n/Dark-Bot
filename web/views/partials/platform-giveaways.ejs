@@ -1,0 +1,10 @@
+<% if (locals.giveaways?.length) { %>
+  <section class="card" aria-labelledby="platform-giveaways-title">
+    <h2 id="platform-giveaways-title">Розыгрыши на сервере Dark-Bot</h2>
+    <% for (const giveaway of giveaways) { %>
+      <p><a href="<%= giveaway.url %>" target="_blank" rel="noopener"><%= giveaway.prize %></a><br />
+        <span class="muted">До <time datetime="<%= giveaway.endsAt.toISOString() %>"><%= fmtDate(giveaway.endsAt, 'short', 'UTC') %> UTC</time></span>
+      </p>
+    <% } %>
+  </section>
+<% } %>

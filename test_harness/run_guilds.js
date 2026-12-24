@@ -25,7 +25,7 @@ const express = require('express');
   const assert = (c, m) => { if (!c) throw new Error(m); };
   const app = express(); app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views'));
   app.use('/dashboard', require('../web/routes/dashboard')); app.use((e, q, s, n) => s.status(500).send(String(e.stack)));
-  const server = app.listen(0); const page = () => fetch(`http://127.0.0.1:${server.address().port}/dashboard`).then((r) => r.text());
+  const server = app.listen(0); const page = (suffix = '') => fetch(`http://127.0.0.1:${server.address().port}/dashboard${suffix}`).then((r) => r.text());
   const names = (html) => [...html.matchAll(/class="name">([^<]*)</g)].map((m) => m[1]);
 
   await test('a new server appears without logging in again, the bot\'s current name is shown, the bot servers come first', async () => {
@@ -46,6 +46,34 @@ const express = require('express');
   await test('when Discord is unreachable the saved list is used instead of an error', async () => {
     discord.down = true; const html = await page(); discord.down = false;
     assert(names(html).length === 4 && !html.includes('Error'), 'fallback');
+  });
+  await test('official giveaways appear across the panel only while active in the configured channel', async () => {
+    const active = await db.Giveaway.create({ guildId: E, channelId: B, messageId: A, hostId: D, prize: 'Набор & подарок', endsAt: new Date(Date.now() + 60000) });
+    const sample = { guildId: E, channelId: B, messageId: A, hostId: D, endsAt: active.endsAt };
+    await db.Giveaway.bulkCreate([
+      { ...sample, guildId: A, prize: 'Wrong guild' },
+      { ...sample, channelId: C, prize: 'Wrong channel' },
+      { ...sample, messageId: null, prize: 'Unposted giveaway' },
+      { ...sample, ended: true, prize: 'Closed giveaway' },
+      { ...sample, endsAt: new Date(Date.now() - 60000), prize: 'Expired giveaway' }
+    ]);
+    const heading = 'Розыгрыши на сервере Dark-Bot';
+    assert(!(await page()).includes(heading), 'off without the source');
+    process.env.PANEL_GIVEAWAY_GUILD_ID = E;
+    process.env.PANEL_GIVEAWAY_CHANNEL_ID = B;
+    try {
+      for (const suffix of ['', '/' + A]) {
+        const html = await page(suffix);
+        assert(html.includes(heading) && html.includes('Набор &amp; подарок'), 'the active giveaway and escaped prize on ' + suffix);
+        assert(html.includes(`https://discord.com/channels/${E}/${B}/${A}`), 'direct link to the original Discord message');
+        assert(!/Wrong guild|Wrong channel|Unposted giveaway|Closed giveaway|Expired giveaway/.test(html), 'no other giveaways');
+      }
+      await active.update({ ended: true });
+      assert(!(await page()).includes(heading), 'the notice disappears as soon as the giveaway is closed');
+    } finally {
+      delete process.env.PANEL_GIVEAWAY_GUILD_ID;
+      delete process.env.PANEL_GIVEAWAY_CHANNEL_ID;
+    }
   });
   await test('the invite link carries the bot\'s own permission list, not Administrator; panel and README use the same value', async () => {
     const inv = require('../bot/utils/invite'); const { PermissionsBitField, PermissionFlagsBits: F } = require('discord.js');
