@@ -10692,7 +10692,6 @@
  "ответов сегодня": "answers today",
  "18 декабря 2026 г.": "December 18, 2026",
  " — ИИ-собеседник": " — AI chat companion",
- "<option value=\"\">Выберите канал</option>": "<option value=\"\">Choose a channel</option>",
  "Нейросеть": "Neural network",
  "Владелец бота отключил ИИ-собеседника на этом боте.": "The bot owner has turned the AI chat companion off on this bot.",
  "Модель: ⟦0⟧⟦1⟧⟦2⟧ (⟦3⟧).": "Model: ⟦0⟧⟦1⟧⟦2⟧ (⟦3⟧).",
