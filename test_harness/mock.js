@@ -122,4 +122,10 @@ function makeInteraction({ subcommand, subcommandGroup = null, options = {}, gui
   };
 }
 
-module.exports = { makeUser, makeChannel, makeMember, makeGuild, makeInteraction };
+// Test requests default to Russian, while templates use the same engine and locals as production.
+function panelLanguageForTests(req, res, next) {
+  if (!req.headers['accept-language'] || req.headers['accept-language'] === '*') req.headers['accept-language'] = 'ru';
+  return require('../web/i18n').panelLanguage(req, res, next);
+}
+
+module.exports = { makeUser, makeChannel, makeMember, makeGuild, makeInteraction, panelLanguageForTests };

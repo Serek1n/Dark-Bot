@@ -109,7 +109,9 @@ WebhookClient.prototype.send = capture;
     } finally { hookFake.get = getWebhook; }
   });
 
-  const app = express(); app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views')); app.locals.t = (value) => value; app.use(express.urlencoded({ extended: true }));
+  const app = express(); app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views'));
+  app.use(require('./mock').panelLanguageForTests);
+  app.use(express.urlencoded({ extended: true }));
   app.use('/dashboard', require('../web/routes/dashboard')); app.use((e, q, s, n) => s.status(500).send(String(e.stack)));
   axios.create = realCreate;
   const server = app.listen(0); const base = `http://127.0.0.1:${server.address().port}/dashboard/${G}`;

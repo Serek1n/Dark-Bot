@@ -11,7 +11,7 @@
         <p class="page-intro">Проверьте текст по сохранённым правилам. Сообщение и наказание не отправляются.</p>
       </div>
       <form class="card form-stack" method="post" data-no-guard data-classic>
-        <% if (message) { %><p class="callout" role="alert"><%= t(message) %></p><% } %>
+        <% if (message) { %><p class="callout" role="alert"><%= message %></p><% } %>
         <label for="check-content">Текст сообщения</label>
         <textarea id="check-content" name="content" maxlength="4000" rows="4" required><%= form.content %></textarea>
         <div class="fld-pair">
@@ -37,18 +37,18 @@
         <section class="card" role="status">
           <h2>Результат проверки</h2>
           <% if (matched) { %>
-            <p><strong><%= t(matched.title) %></strong> · <%= t(result.reason) %></p>
+            <p><strong><%= matched.title %></strong> · <%= result.reason %></p>
             <% if (result.action === 'warn') { %><p>Удалить сообщение и выдать предупреждение.</p>
             <% } else if (result.action === 'mute') { %><p>Удалить сообщение и выдать тайм-аут на <%= result.minutes %> мин.</p>
             <% } else { %><p>Удалить сообщение.</p><% } %>
             <% if (!missing) { %><p class="hint">Права бота в канале не удалось проверить.</p>
-            <% } else if (missing.length) { %><p><%= t('Боту не хватает прав: {0}').replace('{0}', permissionNames.list(missing)) %></p>
+            <% } else if (missing.length) { %><p><%= 'Боту не хватает прав: {0}'.replace('{0}', missing.map((name) => __t(permissionNames.name(name))).join(', ')) %></p>
             <% } else { %><p class="hint">У бота есть необходимые права. Для тайм-аута также важна роль самого участника.</p><% } %>
           <% } else if (result.state === 'off') { %><p>Автомодерация выключена.</p>
           <% } else if (result.state === 'moderator') { %><p>Участники с правом «Управлять сообщениями» исключены из проверки.</p>
           <% } else if (result.state === 'channel') { %><p>Канал есть в общих исключениях.</p>
           <% } else if (result.state === 'role') { %><p>Одна из ролей есть в общих исключениях.</p>
-          <% } else if (result.state === 'skipped') { %><p>Сработали исключения этих правил.</p><ul><% for (const title of result.skipped) { %><li><%= t(title) %></li><% } %></ul>
+          <% } else if (result.state === 'skipped') { %><p>Сработали исключения этих правил.</p><ul><% for (const title of result.skipped) { %><li><%= title %></li><% } %></ul>
           <% } else { %><p>Текстовые правила не нашли нарушения.</p><% } %>
         </section>
       <% } %>

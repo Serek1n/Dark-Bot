@@ -1,5 +1,23 @@
 [
  {
+  "bot": "4.36.2",
+  "panel": "4.36.2",
+  "codename": "Refraction",
+  "date": "2026-12-24",
+  "botChanges": [],
+  "panelChanges": [
+   "Исправлена ошибка при открытии страницы после сохранения ИИ-ключа.",
+   "Исправлены страницы диагностики логов, автомодерации и ошибки формы розыгрышей."
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "Fixed an error when opening the page after saving an AI key.",
+    "Fixed rendering of log diagnostics, automod tests, and giveaway form errors."
+   ]
+  }
+ },
+ {
   "bot": "4.36.1",
   "panel": "4.36.1",
   "codename": "Refraction",

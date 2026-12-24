@@ -166,7 +166,7 @@ const G = '777000000000000001';
     const app = express();
     app.set('view engine', 'ejs');
     app.set('views', path.join(__dirname, '..', 'web', 'views'));
-    app.locals.t = (value) => value;
+    app.use(require('./mock').panelLanguageForTests);
     require('../web/modules');
     app.use(express.urlencoded({ extended: false }));
     app.use('/dashboard', require('../web/routes/dashboard/giveaways'));

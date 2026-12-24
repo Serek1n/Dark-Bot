@@ -68,7 +68,7 @@
               <div class="fld fld-inline">
                 <label for="log-test-category">Тема для проверки</label>
                 <select id="log-test-category" name="category" required>
-                  <% for (const cat of categories.filter((c) => threads[c.key] && !disabled.has(c.key))) { %><option value="<%= cat.key %>"><%= t(cat.thread) %></option><% } %>
+                  <% for (const cat of categories.filter((c) => threads[c.key] && !disabled.has(c.key))) { %><option value="<%= cat.key %>"><%= cat.thread %></option><% } %>
                 </select>
               </div>
               <button type="submit" class="btn btn-secondary">Отправить тест</button>
@@ -80,13 +80,13 @@
               <tbody>
               <% for (const cat of categories.filter((c) => threads[c.key])) { const status = deliveries[cat.key]; %>
                 <tr>
-                  <th scope="row"><%= t(cat.thread) %></th>
+                  <th scope="row"><%= cat.thread %></th>
                   <td><%= status?.lastSuccess ? fmtDate(status.lastSuccess, 'short') : '—' %></td>
                   <td>
                     <% if (!status) { %>Нет данных<% } else { %>
-                      <%= fmtDate(status.at, 'short') %> · <%= status.ok ? t('Доставлено') : t(sendErrors[status.error] || sendErrors.discord) %>
+                      <%= fmtDate(status.at, 'short') %> · <%= status.ok ? 'Доставлено' : (sendErrors[status.error] || sendErrors.discord) %>
                       <% if (status.ok && status.lastFailure) { %>
-                        <br /><small class="muted"><%= t('Последний сбой') %> · <%= fmtDate(status.lastFailure.at, 'short') %> · <%= t(sendErrors[status.lastFailure.error] || sendErrors.discord) %></small>
+                        <br /><small class="muted"><%= 'Последний сбой' %> · <%= fmtDate(status.lastFailure.at, 'short') %> · <%= sendErrors[status.lastFailure.error] || sendErrors.discord %></small>
                       <% } %>
                     <% } %>
                   </td>

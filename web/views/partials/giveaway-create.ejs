@@ -1,7 +1,7 @@
 <details class="card gw-create" <%= message || !groups[0].rows.length ? 'open' : '' %>>
   <summary>Запустить розыгрыш</summary>
   <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/giveaways/start" data-no-guard>
-    <% if (message) { %><p class="callout" role="alert"><%= t(message) %></p><% } %>
+    <% if (message) { %><p class="callout" role="alert"><%= message %></p><% } %>
     <div class="gw-fields">
       <div class="fld">
         <label for="gw-channel">Канал публикации</label>

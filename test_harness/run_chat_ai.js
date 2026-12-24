@@ -728,7 +728,7 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
   require('../web/modules');
   const express = require('express');
   const app = express(); app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views')); app.use(express.urlencoded({ extended: true }));
-  app.use((rq, s, n) => { s.locals.t = (x) => x; n(); });
+  app.use(require('./mock').panelLanguageForTests);
   app.use('/dashboard', require('../web/routes/dashboard/chatAi'), require('../web/routes/dashboard/automod'));
   app.use('/me', (rq, s, n) => {
     rq.user = { id: rq.get('x-test-user') || SP_OWNER, username: 'test' };
@@ -844,7 +844,12 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     const settings = { intent: 'settings', external: 'on', channel: CH, budget: '5000', shareHistory: 'on', shareWiki: 'on' };
     assert.strictEqual((await post('/chat-ai/provider', { ...settings, channel: CH3 })).status, 400);
     assert.strictEqual((await post('/chat-ai/provider', { ...key, intent: 'key' }, SP_OWNER)).status, 403);
-    assert.strictEqual((await post('/chat-ai/provider', { ...key, intent: 'key' })).status, 302);
+    const stored = await post('/chat-ai/provider', { ...key, intent: 'key' });
+    assert.strictEqual(stored.status, 302);
+    const statusPage = await fetch(new URL(stored.headers.get('location'), base), { headers: { 'accept-language': 'en' } });
+    const statusHtml = await statusPage.text();
+    assert.strictEqual(statusPage.status, 200, statusHtml.slice(0, 800));
+    assert(statusHtml.includes('API model') && statusHtml.includes(key.model) && !statusHtml.includes(key.secret));
     assert.strictEqual((await post('/chat-ai/provider', settings)).status, 302);
     const active = await records.get(G, 'studio');
     assert.deepStrictEqual([active.persona, active.external, active.channel, active.budget], ['Existing studio persona', true, CH, 5000]);

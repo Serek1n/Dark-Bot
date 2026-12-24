@@ -436,7 +436,7 @@ const { makeUser, makeInteraction } = require('./mock');
   // ================= the panel =================
   const app = express();
   app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views'));
-  app.locals.t = (value) => value;
+  app.use(require('./mock').panelLanguageForTests);
   app.use(express.urlencoded({ extended: true }));
   app.use('/dashboard', require('../web/routes/dashboard'));
   app.use((err, req, res, next) => res.status(500).send(String(err.stack)));
