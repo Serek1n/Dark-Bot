@@ -17,24 +17,37 @@ function profile(input) {
 async function save(guildId, input) {
   const value = profile(input);
   await db.inTransaction(async (t) => {
+    const current = await records.get(guildId, 'studio', 'config', t);
+    const sameExternalChannel = value.external && current?.external && current.channel === value.channel;
     await records.set(guildId, 'persona', randomUUID(), { ...value, external: false }, null, t);
-    await records.set(guildId, 'studio', 'config', value, null, t);
+    await records.set(guildId, 'studio', 'config', {
+      ...value,
+      historySince: sameExternalChannel ? current.historySince || 0 : 0,
+      shareWiki: Boolean(sameExternalChannel && current.shareWiki === true)
+    }, null, t);
   });
 }
-async function configureExternal(guildId, { external, channel, budget }) {
+async function configureExternal(guildId, { external, channel, budget, shareHistory = false, shareWiki = false }) {
   await db.inTransaction(async (t) => {
     const current = await records.get(guildId, 'studio', 'config', t) || profile({});
-    await records.set(guildId, 'studio', 'config', { ...current, external, channel, budget }, null, t);
+    const historySince = external && shareHistory
+      ? (current.external && current.channel === channel && current.historySince) || Date.now()
+      : 0;
+    await records.set(guildId, 'studio', 'config', {
+      ...current, external, channel, budget, historySince, shareWiki: Boolean(external && shareWiki)
+    }, null, t);
   });
 }
 function prompt(cfg, guildName) {
   const traits = Object.entries(cfg.traits || {}).filter(([,n]) => n !== 50).map(([k,n]) => k + ' ' + n + '/100').join(', ');
   return [cfg.persona, traits, cfg.examples, cfg.boundaries].filter(Boolean).join('\n').replaceAll('{{guildName}}', () => guildName);
 }
-async function reserve(guildId, channelId, cost, userId) {
+async function reserveFor(guildId, channelId, userId, prepare) {
   return db.inTransaction(async (t) => {
     const current = await records.get(guildId, 'studio', 'config', t);
     if (!current?.external || current.channel !== channelId) throw new Error('External processing disabled');
+    const request = prepare(current);
+    const { cost } = request;
     const day = new Date().toISOString().slice(0, 10);
     const provider = userId ? await providers.resolve(guildId, userId, t) : null;
     if (provider) {
@@ -44,20 +57,38 @@ async function reserve(guildId, channelId, cost, userId) {
     const used = await records.get(guildId, 'budget', day, t) || 0;
     if (cost + used > current.budget) throw new Error('Daily budget exceeded');
     await records.set(guildId, 'budget', day, cost + used, new Date(Date.now() + 172800000), t);
-    return provider;
+    return { ...request, provider };
   });
 }
+async function reserve(guildId, channelId, cost, userId) {
+  return (await reserveFor(guildId, channelId, userId, () => ({ cost }))).provider;
+}
+
+function prepareChat(cfg, job) {
+  const history = Number.isSafeInteger(cfg.historySince) && cfg.historySince > 0
+    ? (job.history || []).filter((entry) => entry.at > cfg.historySince).slice(-8)
+    : [];
+  const usedWiki = cfg.shareWiki === true && Boolean(job.wiki?.before);
+  const openers = require('./chatPrompts').openersOf(history);
+  const system = [job.system, job.guidance, openers, usedWiki ? job.wiki.after : ''].filter(Boolean).join('\n');
+  const messages = [
+    { role: 'system', content: system },
+    ...history.map(({ role, text }) => ({ role, content: text })),
+    { role: 'user', content: (usedWiki ? job.wiki.before : '') + job.text }
+  ];
+  return { messages, usedWiki, cost: Buffer.byteLength(JSON.stringify(messages)) + job.maxTokens + 64 };
+}
+
 async function generate(guildId, channelId, userId, job) {
+  const started = Date.now();
   try {
-    // Only the current turn. Never export reply chains, retrieved articles or channel history.
-    const messages = [{ role: 'system', content: job.system }, { role: 'user', content: job.text }];
-    const cost = Buffer.byteLength(JSON.stringify(messages)) + job.maxTokens + 64;
     if (!userId) throw new Error();
-    const provider = await reserve(guildId, channelId, cost, userId);
-    const { text, tokens } = await providers.send(provider, messages, job.maxTokens);
+    // Read channel and context consent together with the budget, even for queued replies and retries.
+    const { provider, messages, cost, usedWiki } = await reserveFor(guildId, channelId, userId, (cfg) => prepareChat(cfg, job));
+    const { text, tokens, cut } = await providers.send(provider, messages, job.maxTokens);
     if (typeof text !== 'string') throw new Error();
     counters.provider_tokens_total += Number(tokens) || cost;
-    return { text: text.slice(0, 4000) };
+    return { text: text.slice(0, 4000), usedWiki, cut, ms: Date.now() - started };
   } catch {
     counters.provider_errors_total++;
     throw new Error('Chat provider unavailable or budget exhausted');

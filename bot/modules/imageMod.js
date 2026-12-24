@@ -315,13 +315,13 @@ function verdict(cfg, scores, { nsfwChannel = false } = {}) {
 }
 
 /** Scores of one picture: from the cache, or by the models. null: skipped (a limit, not a picture). */
-async function scoresOf(buf, guildId, { slow = false, main = true, clip = false, level = 'normal', keys = NSFW_KEYS, min: given = null, vitModel = 'base', clipModel = 'base' } = {}) {
+async function scoresOf(buf, guildId, { slow = false, main = true, clip = false, level = 'normal', keys = NSFW_KEYS, min: given = null, vitModel = 'base', clipModel = 'base', quotaTaken = false } = {}) {
   const hash = crypto.createHash('sha1').update(buf).digest('hex');
   const min = given ?? (THRESHOLDS[level] || THRESHOLDS.normal); // given: the lowest threshold of the 18+ categories on the server
   const key = `${main ? `${require('./imageVit').usable(vitModel) ? `nv${vitModel === 'large' ? 'L' : ''}` : 'n'}${min}${keys.join('')}` : '-'}:${clip ? `c${clipModel === 'large' ? 'L' : ''}` : '-'}:${hash}`;
   const hit = cached(key);
   if (hit) return hit;
-  if (!takeQuota(guildId)) { overloaded(guildId, 'quota'); return null; }
+  if (!quotaTaken && !takeQuota(guildId)) { overloaded(guildId, 'quota'); return null; }
   const input = main ? await views(buf) : true;
   if (!input || input.length === 0) return null;
   if (!(await slot(guildId, slow))) { overloaded(guildId, 'queue'); return null; } // the queue is full: let through rather than the bot falling behind
@@ -443,27 +443,29 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
       const reading = cfg._text && read < TEXT_PER_MESSAGE ? (read++, pictureText(buf).catch((err) => { noteError(explain(err)); return ''; })) : null;
       // QR codes, read in their own thread at the same time: what they hold goes through the link rules (imageQr.js)
       const qrs = cfg._qr && qrRead < QR_PER_MESSAGE ? (qrRead++, require('./imageQr').read(buf).catch((err) => { noteError(explain(err)); return []; })) : null;
-      const labels = attachmentId && externalKeys.length
-        ? await external.classify(message.guild.id, message.channelId, buf, externalKeys, cfg.level)
+      const quotaTaken = Boolean(attachmentId && externalKeys.length && takeQuota(message.guild.id));
+      const remoteScores = quotaTaken
+        ? await external.classify(message.guild.id, message.channelId, buf, externalKeys)
         : null;
-      if (labels) {
+      if (remoteScores) {
         state.checked++;
         state.lastOk = Date.now();
         state.lastError = null;
-        const key = externalKeys.find((name) => labels[name]);
-        if (key) {
+        const v = verdict(cfg, remoteScores, { nsfwChannel });
+        if (v) {
           const current = await message.fetch().catch(() => null);
           if (!current?.attachments?.has(attachmentId) || automod.isExempt(settings, current)) return null;
           state.flagged++;
-          const { reason } = CATEGORIES[key];
-          await automod.handleViolation(settings, current, `${reason} (внешний ИИ)`, 'images');
-          return { key, reason, score: null };
+          await automod.handleViolation(settings, current, `${v.reason} (внешний ИИ)`, 'images');
+          if (cfg.memory && cfg._clip && cfg.learn !== false && !emb) emb = await embOf();
+          await learn.record({ message: current, settings, cfg, v, threshold: v.min, buf, emb });
+          return { ...v, external: true };
         }
       } else if (cfg._main || cfg._clip) {
         let scores = null;
         const nsfwOn = NSFW_KEYS.filter((k) => cfg[k] && !(nsfwChannel && cfg.allowNsfwChannels));
         const nsfwMin = nsfwOn.length ? Math.min(...nsfwOn.map((k) => thresholdFor(cfg, k))) : undefined;
-        try { scores = await scoresOf(buf, message.guild.id, { slow, main: cfg._main && nsfwOn.length > 0, clip: cfg._clip, level: cfg.level, keys: nsfwOn, min: nsfwMin, vitModel: cfg._vit, clipModel: cfg._clipM }); } catch (err) {
+        try { scores = await scoresOf(buf, message.guild.id, { slow, main: cfg._main && nsfwOn.length > 0, clip: cfg._clip, level: cfg.level, keys: nsfwOn, min: nsfwMin, vitModel: cfg._vit, clipModel: cfg._clipM, quotaTaken }); } catch (err) {
           noteError(explain(err)); // a picture that could not be checked is let through
         }
         const v = scores && verdict(cfg, scores, { nsfwChannel });
@@ -475,7 +477,7 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
           await learn.record({ message, settings, cfg, v, threshold: v.min, buf, emb, place }); // «Верно» / «Ошибка» for the moderators
           return v;
         }
-      }
+      } else if (attachmentId && externalKeys.length && !quotaTaken) overloaded(message.guild.id, 'quota');
       if (cfg._custom) {
         const c = await require('./imageCustom').check(buf, message.guild.id, cfg.level).catch((err) => { noteError(explain(err)); return null; });
         if (c) {

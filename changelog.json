@@ -1,5 +1,31 @@
 [
  {
+  "bot": "4.33.0",
+  "panel": "4.33.0",
+  "codename": "Refraction",
+  "date": "2026-12-24",
+  "botChanges": [
+   "Внешний чат учитывает длину ответа и уточнения при повторе.",
+   "Внешняя модерация учитывает общие пороги и почасовые лимиты.",
+   "Модераторы могут оценивать решения API по изображениям."
+  ],
+  "panelChanges": [
+   "Для внешнего чата можно раздельно разрешить недавние реплики и статьи вики.",
+   "Настройки внешнего ИИ показывают, какие правила берутся из настроек сервера."
+  ],
+  "en": {
+   "botChanges": [
+    "External chat respects reply length and uses retry guidance.",
+    "External moderation uses shared thresholds and hourly limits.",
+    "Moderators can review API decisions on images."
+   ],
+   "panelChanges": [
+    "Allow recent chat and wiki excerpts separately for external chat.",
+    "External AI settings explain which server controls they inherit."
+   ]
+  }
+ },
+ {
   "bot": "4.32.0",
   "panel": "4.32.0",
   "codename": "Refraction",

@@ -93,15 +93,16 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     process.env.DATA_KEY = 'test-image-moderation-key';
     const external = require('../bot/modules/imageModerationProvider');
     const records = require('../bot/utils/records');
+    const learning = require('../bot/modules/imageLearn');
     const channel = '800000000000000031';
     const channels = [{ type: 0, id: channel }];
-    const key = { provider: 'openai', model: 'test-vision', secret: 'example-image-key', limit: '2', channel };
+    const key = { provider: 'openai', model: 'test-vision', secret: 'example-image-key', limit: '3', channel };
     const fetch = global.fetch;
     const requests = [];
     global.fetch = async (url, opts) => {
       requests.push({ url, opts, body: JSON.parse(opts.body) });
-      if (url.startsWith('https://api.anthropic.com/')) return Response.json({ content: [{ type: 'text', text: '{"sexual":false}' }] });
-      return Response.json({ choices: [{ message: { content: '{"sexual":true}' } }] });
+      if (url.startsWith('https://api.anthropic.com/')) return Response.json({ content: [{ type: 'text', text: '{"sexual":0.05}' }] });
+      return Response.json({ choices: [{ message: { content: '{"sexual":0.61}' } }] });
     };
     const settings = settingsWith({ violence: false, selfHarm: false });
     try {
@@ -119,8 +120,11 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
       const rejected = message(['green'], { channelId: channel, content: 'Do not send this message text' });
       const result = await imageMod.scan(rejected.m, settings);
       assert.strictEqual(result?.key, 'sexual');
-      assert.strictEqual(result?.score, null);
+      assert.strictEqual(result?.score, 0.61);
+      assert(result.external);
       assert(rejected.log.deleted, 'enforced the image rule');
+      const event = await db.ImageModEvent.findOne({ where: { guildId: G, category: 'sexual' } });
+      assert(event && event.threshold === 0.6 && event.score === result.score, 'the API decision goes into moderator feedback');
       assert.strictEqual(requests[0].opts.headers.Authorization, 'Bearer ' + key.secret);
       const data = requests[0].body.messages[1].content[1].image_url.url;
       assert(data.startsWith('data:image/jpeg;base64,'));
@@ -133,19 +137,26 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
       assert.strictEqual(await imageMod.scan(changed.m, settings), null);
       assert.strictEqual(changed.log.deleted, false, 'removed attachments cannot trigger a late deletion');
 
+      await learning.adjust(G, 'sexual', 'bad');
+      const calibrated = message(['red'], { channelId: channel });
+      assert.strictEqual(await imageMod.scan(calibrated.m, settings), null, 'feedback raises the API threshold above 0.61');
+      assert.strictEqual(calibrated.log.deleted, false);
+
       const fallback = message(['red'], { channelId: channel });
       assert.strictEqual((await imageMod.scan(fallback.m, settings))?.key, 'sexual');
       assert(fallback.log.deleted, 'the local classifier still works after the limit');
-      assert.strictEqual(requests.length, 2);
+      assert.strictEqual(requests.length, 3);
 
-      await external.configure(G, { ...key, provider: 'anthropic', consent: 'on', limit: '3' }, channels);
+      await external.configure(G, { ...key, provider: 'anthropic', consent: 'on', limit: '4' }, channels);
       assert.strictEqual(await imageMod.scan(message(['red'], { channelId: channel }).m, settings), null, 'a successful negative classification is used');
-      const request = requests[2];
+      const request = requests[3];
       assert.strictEqual(request.opts.headers['x-api-key'], key.secret);
       assert.strictEqual(request.body.messages[0].content[1].source.media_type, 'image/jpeg');
     } finally {
       global.fetch = fetch;
       await external.configure(G, { remove: 'yes' }, []);
+      await learning.reset(G);
+      await db.ImageModEvent.destroy({ where: { guildId: G } });
     }
   });
 

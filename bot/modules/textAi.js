@@ -147,12 +147,12 @@ function takeQuota(guildId, now = Date.now()) {
 }
 
 /** The highest score of each label over the parts of a text: { insult, threat, parts }, or null (too short, a limit). */
-async function scoresOf(text, guildId = null, model = 'base') {
+async function scoresOf(text, guildId = null, model = 'base', { quotaTaken = false } = {}) {
   const clean = cleanText(text);
   if ((clean.match(/\p{L}/gu) || []).length < MIN_LETTERS) return null;
   const key = (model === 'large' ? 'L' : '') + crypto.createHash('sha1').update(clean).digest('hex');
   if (cache.has(key)) return cache.get(key);
-  if (guildId && !takeQuota(guildId)) { state.overQuota++; return null; }
+  if (guildId && !quotaTaken && !takeQuota(guildId)) { state.overQuota++; return null; }
   if (running >= limits().queue) { state.dropped++; return null; } // too much at once: let through rather than fall behind
   running++;
   try {
@@ -217,15 +217,18 @@ function activeFor(settings) {
   return cfg && usable() ? cfg : null;
 }
 
-async function externalVerdict(provider, message, cfg) {
-  const text = cleanText(message.content).slice(0, CHUNK * MAX_CHUNKS);
-  if ((text.match(/\p{L}/gu) || []).length < MIN_LETTERS) return null;
+async function externalVerdict(provider, message, cfg, text) {
   if (running >= limits().queue) throw new Error('Moderation queue full');
   running++;
   try {
-    const labels = await provider.classify(message.guild.id, message.channelId, text, cfg.level);
-    const key = ['threat', 'insult'].find((name) => cfg[name] && labels[name]);
-    return key ? { key, reason: CATEGORIES[key].reason, score: null } : null;
+    const fold = require('../utils/textFold');
+    const unmasked = fold.unmask(text);
+    const input = unmasked === fold.base(text) ? text : JSON.stringify({ message: text, normalized: unmasked });
+    const keys = Object.keys(CATEGORIES).filter((key) => cfg[key]);
+    const scores = await provider.classify(message.guild.id, message.channelId, input, keys);
+    const result = verdict(cfg, scores);
+    state.checked++; state.lastOk = Date.now(); state.lastError = null;
+    return result ? { ...result, external: true } : null;
   } finally { running--; }
 }
 
@@ -243,13 +246,18 @@ async function scan(message, settings) {
     const provider = require('./textModerationProvider');
     let v;
     let scores;
+    let quotaTaken = false;
     const reviewedText = message.content;
     if (await provider.enabledIn(message.guild.id, message.channelId).catch(() => false)) {
-      try { v = await externalVerdict(provider, message, cfg); } catch { /* use the local classifier */ }
+      const text = cleanText(reviewedText).slice(0, CHUNK * MAX_CHUNKS);
+      if ((text.match(/\p{L}/gu) || []).length < MIN_LETTERS) return null;
+      if (!takeQuota(message.guild.id)) { state.overQuota++; return null; }
+      quotaTaken = true;
+      try { v = await externalVerdict(provider, message, cfg, text); } catch { /* use the local classifier */ }
     }
     if (v === undefined) {
       if (!usable()) return null;
-      try { scores = await scoresOf(message.content, message.guild.id, await modelFor(message.guild, cfg)); } catch (err) {
+      try { scores = await scoresOf(message.content, message.guild.id, await modelFor(message.guild, cfg), { quotaTaken }); } catch (err) {
         state.lastError = err.message;
         logger.warn(`Text AI: ${err.message}`);
         return null;
@@ -257,13 +265,13 @@ async function scan(message, settings) {
       v = scores && verdict(cfg, scores);
     }
     if (!v) return null;
-    if (v.score === null && cfg.mode === 'delete') {
+    if (v.external && cfg.mode === 'delete') {
       const current = await message.fetch().catch(() => null);
       if (!current || current.content !== reviewedText) return null;
       message = current;
     }
     state.flagged++;
-    const why = v.score === null ? `${v.reason} (внешний ИИ)` : `${v.reason} (ИИ, ${Math.round(v.score * 100)}%)`;
+    const why = v.external ? `${v.reason} (внешний ИИ)` : `${v.reason} (ИИ, ${Math.round(v.score * 100)}%)`;
     require('./operations').signal(message, 'text', why);
     if (cfg.mode !== 'delete' && await require('./operations').observe(message.guild.id, 'toxic', cfg.mode + ' · ' + why, message.author.id)) return { ...v, mode: 'observe' };
     if (cfg.mode === 'delete') {

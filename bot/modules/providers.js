@@ -55,10 +55,10 @@ async function resolve(guildId, userId, t) {
   if ((!key && !local) || !process.env.CHAT_PROVIDER_MODEL) throw new Error('Provider unavailable');
   return { url, model: process.env.CHAT_PROVIDER_MODEL, key, owner: 'host', budget: Number(process.env.CHAT_PROVIDER_LIMIT) || 0 };
 }
-async function send(cfg, messages, maxTokens, { vision = false } = {}) {
+async function send(cfg, messages, maxTokens) {
   const anthropic = cfg.provider === 'anthropic';
   const headers = { 'Content-Type': 'application/json' };
-  const limit = vision && cfg.provider === 'openai' ? 'max_completion_tokens' : 'max_tokens';
+  const limit = cfg.provider === 'openai' ? 'max_completion_tokens' : 'max_tokens';
   const body = { model: cfg.model, messages, [limit]: maxTokens };
   if (anthropic) {
     headers['x-api-key'] = cfg.key;
@@ -69,6 +69,20 @@ async function send(cfg, messages, maxTokens, { vision = false } = {}) {
   const response = await fetch(cfg.url, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15000), headers, body: JSON.stringify(body) });
   if (!response.ok) throw new Error('Provider unavailable');
   const data = await response.json();
-  return { text: anthropic ? data.content?.[0]?.text : data.choices?.[0]?.message?.content, tokens: data.usage?.total_tokens };
+  const choice = data.choices?.[0];
+  return {
+    text: anthropic ? data.content?.find((part) => part.type === 'text')?.text : choice?.message?.content,
+    tokens: anthropic ? (data.usage?.input_tokens || 0) + (data.usage?.output_tokens || 0) : data.usage?.total_tokens,
+    cut: anthropic ? data.stop_reason === 'max_tokens' : choice?.finish_reason === 'length'
+  };
 }
-module.exports = { configure, credentials, formState, reserveBudget, resolve, savedProvider, send, urls };
+function moderationScores(text, keys) {
+  if (typeof text !== 'string' || text.length > 512) throw new Error('Invalid classification');
+  const scores = JSON.parse(text.trim().replace(/^\x60{3}(?:json)?\s+([\s\S]*?)\s+\x60{3}$/i, '$1'));
+  if (!scores || Object.keys(scores).length !== keys.length ||
+      !keys.every((key) => Object.hasOwn(scores, key) && Number.isFinite(scores[key]) && scores[key] >= 0 && scores[key] <= 1)) {
+    throw new Error('Invalid classification');
+  }
+  return scores;
+}
+module.exports = { configure, credentials, formState, moderationScores, reserveBudget, resolve, savedProvider, send, urls };

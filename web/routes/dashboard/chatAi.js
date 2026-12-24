@@ -27,7 +27,10 @@ router.get('/:guildId/chat-ai', ensureGuildAccess, async (req, res) => {
   res.render('dashboard/chat-ai', {
     guild, settings, channels, active: 'chat-ai', cfg: mc().read(settings, 'chatai'), on, status: chat().status(), today: chat().todayOf(guildId),
     chatProvider: providerOwner ? providers.formState(provider) : null,
-    externalChat: { enabled: Boolean(profile?.external), channel: profile?.channel || '', budget: profile?.budget || 10000 },
+    externalChat: {
+      enabled: Boolean(profile?.external), channel: profile?.channel || '', budget: profile?.budget || 10000,
+      shareHistory: Boolean(profile?.historySince), shareWiki: profile?.shareWiki === true
+    },
     errors: req.query.err ? String(req.query.err).split(',') : []
   });
 });
@@ -54,7 +57,9 @@ router.post('/:guildId/chat-ai/provider', ensureGuildAccess, async (req, res) =>
       !Number.isSafeInteger(budget) || budget < 1 || budget > 1000000) {
     return res.status(400).render('error', { message: 'Выберите текстовый канал и задайте суточный лимит от 1 до 1 000 000 токенов.' });
   }
-  await studio.configureExternal(guildId, { external, channel, budget });
+  await studio.configureExternal(guildId, {
+    external, channel, budget, shareHistory: req.body.shareHistory === 'on', shareWiki: req.body.shareWiki === 'on'
+  });
   return back();
 });
 

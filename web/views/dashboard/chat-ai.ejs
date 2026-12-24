@@ -52,6 +52,10 @@
             </label>
             <label>Общий лимит токенов за сутки (UTC) <input type="number" name="budget" value="<%= externalChat.budget %>" min="1" max="1000000" required /></label>
             <label class="checkbox-row"><input type="checkbox" name="external" <%= externalChat.enabled ? 'checked' : '' %> /> Разрешаю отправлять текст запроса и инструкции модели в выбранном канале.</label>
+            <label class="checkbox-row"><input type="checkbox" name="shareHistory" <%= externalChat.shareHistory ? 'checked' : '' %> /> Разрешаю передавать последние реплики из выбранного канала.</label>
+            <label class="checkbox-row"><input type="checkbox" name="shareWiki" <%= externalChat.shareWiki ? 'checked' : '' %> /> Разрешаю использовать статьи вики во внешних ответах.</label>
+            <p class="hint">Передаются только реплики, появившиеся после разрешения. Подсказки из вики работают, когда включён ответ по базе знаний.</p>
+            <p class="hint">Характер, длина ответа, формат общения и ограничения берутся из настроек ИИ-собеседника.</p>
             <p class="hint">Сообщите участникам об обработке текста. Сначала используется личный ключ автора, затем ключ сервера, затем API, настроенный владельцем бота.</p>
             <button type="submit" class="btn">Сохранить настройки внешнего ИИ</button>
           </form>

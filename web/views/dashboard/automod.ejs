@@ -403,6 +403,7 @@
         <form method="post" action="/dashboard/<%= guild.id %>/automod/provider" class="form-stack card set-section" id="text-provider" autocomplete="off" data-no-guard>
           <h2>Внешний API для проверки текста</h2>
           <p class="set-help">Включите «Проверять текст» выше. В выбранном канале бот отправляет поставщику текст сообщения для проверки оскорблений и угроз. При сбое API или исчерпании лимита бот использует локальную модель, если она готова.</p>
+          <p class="hint">Категории, чувствительность, исключения и действия берутся из <a href="#textai">правил проверки текста</a>. Выбор локальной модели применяется при резервной проверке.</p>
           <label>Канал для проверки через API
             <select name="channel" required>
               <option value="">Выберите канал</option>

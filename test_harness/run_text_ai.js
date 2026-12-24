@@ -224,7 +224,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     const key = { provider: 'openai', model: 'test-moderation', secret: 'example-moderation-key', limit: '10000', channel: 'C1' };
     const fetch = global.fetch;
     const requests = [];
-    let response = '{"insult":false,"threat":true}';
+    let response = '{"insult":0,"threat":0.92}';
     global.fetch = async (url, opts) => {
       requests.push({ url, opts, body: JSON.parse(opts.body) });
       return Response.json({ choices: [{ message: { content: response } }] });
@@ -242,9 +242,11 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
 
       const checked = await textAi.scan(msg('Я тебе угрожаю https://example.com/secret'), settingsOf(cfg));
       assert.strictEqual(checked.key, 'threat');
-      assert.strictEqual(calls.verdict[0].score, null);
+      assert.strictEqual(calls.verdict[0].score, 0.92);
+      assert(checked.external && checked.min === textAi.thresholdFor(cfg, 'threat'));
       assert.strictEqual(requests[0].opts.headers.Authorization, 'Bearer ' + key.secret);
       assert.strictEqual(requests[0].body.messages[1].content, 'Я тебе угрожаю');
+      assert.strictEqual(await textAi.scan(msg('Я тебе угрожаю'), settingsOf({ ...cfg, level: 'soft' })), null, 'the same score is below the soft threshold');
 
       const changed = msg('То самое сообщение');
       changed.fetch = async () => msg('Уже изменённое сообщение');
@@ -258,9 +260,17 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
 
       await provider.configure('G', { ...key, limit: '1', consent: 'on' }, channels);
       await textAi.scan(msg('ты ничтожество полное'), settingsOf(cfg));
-      assert.strictEqual(requests.length, 3, 'budget exhaustion only uses the local model');
+      assert.strictEqual(requests.length, 4, 'budget exhaustion only uses the local model');
       assert.strictEqual((await providers.resolve('G')).key, 'example-chat-key', 'moderation does not replace the chat key');
+
+      process.env.TEXT_AI_PER_HOUR = '1';
+      textAi._test.hourly.delete('G');
+      textAi._test.cache.clear();
+      assert.strictEqual((await textAi.scan(msg('ты ничтожество полное'), settingsOf(cfg)))?.key, 'insult', 'the fallback does not consume quota twice');
+      assert.strictEqual(await textAi.scan(msg('Я тебя найду и убью'), settingsOf(cfg)), null, 'shared hourly cap also applies with a remote key');
     } finally {
+      delete process.env.TEXT_AI_PER_HOUR;
+      textAi._test.hourly.clear();
       global.fetch = fetch;
       await provider.configure('G', { remove: 'yes' }, []);
       await records.remove('G', 'provider', 'guild');

@@ -10801,7 +10801,6 @@
  "ИИ-модерация изображений": "AI image moderation",
  "Подключите модель с поддержкой изображений для проверки вложенных картинок в выбранном канале.": "Connect a vision model to check attached images in the selected channel.",
  "Проверка изображений через API": "Image moderation via API",
- "Выбранные категории, исключения и наказания берутся из правил для картинок. При сбое API или исчерпании лимита бот использует доступные локальные модели. GIF, видео и превью ссылок проверяются локально.": "The bot uses your image rules, exceptions and penalties. If the API fails or reaches its limit, it uses available local models. GIFs, videos and link previews are checked locally.",
  "Открыть правила для картинок": "Open image rules",
  "Включите автомодерацию и «Проверять картинки», чтобы бот начал проверку.": "Enable Auto Moderation and Check images to start checking attachments.",
  "Разрешаю отправлять копии картинок из выбранного канала поставщику и сообщу об этом участникам.": "I allow the bot to send copies of images from this channel to the provider and will inform members.",
@@ -10809,5 +10808,11 @@
  "Настроить API для изображений": "Set up the image API",
  "Локальные модели недоступны. На сервере бота нужно выполнить ⟦0⟧npm install⟦1⟧.": "Local models are unavailable. Run ⟦0⟧npm install⟦1⟧ on the bot host.",
  "Локальные модели обрабатывают картинки на сервере бота. NSFWJS и ViT проверяют контент 18+, а CLIP проверяет символику, кровь и самоповреждение.": "Local models process images on the bot host. NSFWJS and ViT check adult content, and CLIP checks symbols, gore and self-harm.",
- "Лимит запросов за сутки (UTC)": "Daily request limit (UTC)"
+ "Лимит запросов за сутки (UTC)": "Daily request limit (UTC)",
+ "Категории, чувствительность, обучение, исключения и наказания берутся из правил для картинок. При сбое API или исчерпании лимита бот использует доступные локальные модели. Анимации, видео, QR-коды, текст на картинках и превью ссылок проверяются локально.": "Image rules determine categories, sensitivity, feedback, exceptions and penalties. The bot uses available local models when the API fails or reaches its limit. Animations, videos, QR codes, text in images and link previews are checked locally.",
+ "Категории, чувствительность, исключения и действия берутся из ⟦0⟧правил проверки текста⟦1⟧. Выбор локальной модели применяется при резервной проверке.": "The ⟦0⟧text moderation rules⟦1⟧ determine categories, sensitivity, exceptions and actions. The selected local model is used as a fallback.",
+ "Разрешаю передавать последние реплики из выбранного канала.": "I allow the bot to send recent messages from the selected channel.",
+ "Разрешаю использовать статьи вики во внешних ответах.": "I allow the bot to use wiki articles in external replies.",
+ "Передаются только реплики, появившиеся после разрешения. Подсказки из вики работают, когда включён ответ по базе знаний.": "Only messages sent after permission was granted are shared. Wiki excerpts require answers from the knowledge base to be enabled.",
+ "Характер, длина ответа, формат общения и ограничения берутся из настроек ИИ-собеседника.": "The AI Chat settings control personality, reply length, conversation mode and limits."
 }

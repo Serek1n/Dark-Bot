@@ -226,14 +226,17 @@ function remember(channelId, role, text, now = Date.now(), persona = null) {
  * напомнить: завтра экзамен» in the plain character). Measured on the smart model: leaving out only the answers was not
  * enough — the old messages of the members still turned up in the answers.
  */
-function historyOf(channelId, now = Date.now(), persona = null) {
+function historyEntriesOf(channelId, now = Date.now(), persona = null) {
   let list = (memory.get(channelId) || []).filter((m) => now - m.at < CONTEXT_MIN * 60_000);
   if (persona) {
     let cut = -1;
     list.forEach((m, i) => { if (m.role === 'assistant' && m.persona && m.persona !== persona) cut = i; });
     if (cut >= 0) list = list.slice(cut + 1);
   }
-  return list.map(({ role, text }) => ({ role, text }));
+  return list;
+}
+function historyOf(channelId, now = Date.now(), persona = null) {
+  return historyEntriesOf(channelId, now, persona).map(({ role, text }) => ({ role, text }));
 }
 /** Takes a user's message back out of a channel's talk (the latest one with this text). */
 function unremember(channelId, text) {
@@ -473,7 +476,7 @@ function examplesOf(channelId, persona, history, text) {
   return list;
 }
 /** The instructions for a message's channel and character: { system, long, swear, looks, adult, lang }. */
-function promptOf(message, cfg, persona) {
+function promptOf(message, cfg, persona, external = false) {
   const channel = message.channel;
   const guildId = message.guild.id;
   const lang = require('../../i18n').langOf?.(guildId, channel.id, channel.parentId) || 'ru';
@@ -485,7 +488,7 @@ function promptOf(message, cfg, persona) {
   // «Подробнее»: more tokens and more sentences, told in the instructions too (a cap that contradicts them makes a
   // small model lose its character). Not for «хам» on the light model: measured, in 2–3 sentences it turns polite
   // («Да, это здорово! Надеюсь…») and 4 answers of 10 failed the check — short, it keeps the character
-  const long = cfg.length === 'normal' && (persona !== 'ham' || pickModel()?.key === 'smart');
+  const long = cfg.length === 'normal' && (external || persona !== 'ham' || pickModel()?.key === 'smart');
   const system = systemPrompt({ persona, swear, looks, adult, long, botName, guildName: String(message.guild.name).slice(0, 60), extra: cfg.extra, lang });
   return { system, long, swear, looks, adult, lang };
 }
@@ -529,23 +532,20 @@ async function answer(message, settings, cfg, d, text) {
   const profile = await require('../utils/records').get(guildId, 'studio');
   const active = profile && (!profile.channel || profile.channel === channel.id);
   const external = active && profile.external;
-  const generate = external
-    ? (job) => studio.generate(guildId, channel.id, message.author.id, { ...job, text })
-    : (job) => activeEngine.generate(job);
-  const { system, long, swear, looks, adult, lang } = promptOf(message, active ? { ...cfg, extra: [cfg.extra, studio.prompt(profile, message.guild.name)].filter(Boolean).join('\n') } : cfg, d.persona);
+  const { system, long, swear, looks, adult, lang } = promptOf(message, active ? { ...cfg, extra: [cfg.extra, studio.prompt(profile, message.guild.name)].filter(Boolean).join('\n') } : cfg, d.persona, external);
   // the talk before this message (in a chat channel), or the message it replies to
-  let history = historyOf(channel.id, Date.now(), d.persona);
+  let history = historyEntriesOf(channel.id, Date.now(), d.persona);
   const asked = `${nameOf(message)}: ${text || CALLED}`;
   if (history.length && history[history.length - 1].role === 'user' && history[history.length - 1].text === asked.slice(0, TEXT_MAX)) history = history.slice(0, -1);
-  if (!history.length && message.reference?.messageId) {
+  if (!external && !history.length && message.reference?.messageId) {
     // no message cache: the message it replies to is fetched (one request, only for an answer)
     const ref = channel.messages?.cache?.get(message.reference.messageId) || await message.fetchReference?.().catch(() => null);
     if (ref?.content) history = [{ role: ref.author?.id === message.client.user.id ? 'assistant' : 'user', text: stripCall(ref.content, message.client.user.id).slice(0, TEXT_MAX) }];
   }
-  const shown = examplesOf(channel.id, d.persona, history, asked);
+  const shown = external ? [] : examplesOf(channel.id, d.persona, history, asked);
   // a question the server's /wiki answers: the article goes after the message (the model answers by it, in character)
   let article = null;
-  if (cfg.wiki && text && require('../utils/features').isEnabled(settings, 'onboarding')) {
+  if (cfg.wiki && (!external || profile.shareWiki === true) && text && require('../utils/features').isEnabled(settings, 'onboarding')) {
     article = await require('./wiki').findFor(guildId, text).catch(() => null);
   }
   const note = wikiNote(article, d.persona);
@@ -586,20 +586,26 @@ async function answer(message, settings, cfg, d, text) {
   // lines of the bot's own (not the model's) stay out of the talk with their question: the model copied them into later
   // answers («Пятница, 18 декабря.» before 3 answers running, measured on the smart one) and answered the question again
   let ownLine = Boolean(out);
+  let usedWiki = !external;
   try {
     let retry = RETRY;
     for (let attempt = 0; attempt < 2 && !out; attempt++) {
-      const r = await generate({
+      const recent = attempt && retry === RETRY_REPEAT ? history.filter((h) => h.role !== 'assistant') : history;
+      const guidance = attempt ? `\n\n(${retry.trim()})` : nudgeOf(d.persona, long);
+      const maxTokens = long || article ? TOKENS.normal : TOKENS.short;
+      const r = external ? await studio.generate(guildId, channel.id, message.author.id, {
+        system, text: text || CALLED, history: recent, guidance, wiki: article ? note : null, maxTokens
+      }) : await activeEngine.generate({
         // a second try asks for the change after the message, not in the instructions: the instructions, examples and
         // talk stay the same, so the model does not read them again (chatAiProcess.mjs keeps what it has read)
         system,
         // a copy is asked again without the bot's own earlier answers: the model wrote one out again word for word, even
         // when told not to (measured on the smart one); the members' messages stay, so it still knows what was said
-        history: [...shown, ...(attempt && retry === RETRY_REPEAT ? history.filter((h) => h.role !== 'assistant') : history)], text: note.before + asked,
+        history: [...shown, ...recent.map(({ role, text }) => ({ role, text }))], text: note.before + asked,
         // not the opening of its last answers; a copy is asked again warmer (a cooler try copied once more)
         // with an article: the request to answer by it instead of the reminder of the character
-        remind: (attempt ? `\n\n(${retry.trim()})` : article ? note.after : nudgeOf(d.persona, long)) + openersOf(history),
-        maxTokens: long || article ? TOKENS.normal : TOKENS.short,
+        remind: (article && !attempt ? note.after : guidance) + openersOf(history),
+        maxTokens,
         temperature: !attempt ? 0.55 : retry === RETRY_REPEAT ? 0.75 : 0.4,
         sentences: cap, onPartial
       });
@@ -612,7 +618,10 @@ async function answer(message, settings, cfg, d, text) {
         if (own.length >= 12 && /\p{L}/u.test(own) && !repeats(own, history)) c.text = own;
         else { st.refused++; retry = RETRY_REPEAT; continue; }
       }
-      if (c.ok) out = guard.firstSentences(c.text, cap); else { st.refused++; retry = c.reason === 'bland' ? RETRY_BLAND : RETRY; }
+      if (c.ok) {
+        out = guard.firstSentences(c.text, cap);
+        usedWiki = !external || r.usedWiki;
+      } else { st.refused++; retry = c.reason === 'bland' ? RETRY_BLAND : RETRY; }
     }
   } catch (err) {
     logger.warn(`Chat AI: ${err.message}`);
@@ -633,7 +642,7 @@ async function answer(message, settings, cfg, d, text) {
   if (editTimer) { clearTimeout(editTimer); editTimer = null; }
   if (sending) await sending;
   // an answer by a /wiki article: the command under it, from the bot itself (the model forgets it)
-  const full = article && !ownLine ? `${out}\n-# 📖 Подробнее: /wiki ${article.slug}` : out;
+  const full = article && usedWiki && !ownLine ? `${out}\n-# 📖 Подробнее: /wiki ${article.slug}` : out;
   wanted = full;
   if (sent) {
     // the message is out already: the final text replaces what was shown (removed meanwhile: left alone)

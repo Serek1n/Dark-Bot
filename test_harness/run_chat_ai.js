@@ -627,6 +627,57 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     }
   });
 
+  await test('external chat honors length and wiki settings and only sends history collected after consent', async () => {
+    reset();
+    const records = require('../bot/utils/records');
+    const providers = require('../bot/modules/providers');
+    const studio = require('../bot/modules/studio');
+    const options = { external: true, channel: CH, budget: 200000 };
+    const settings = await settingsOf(G, { channels: [{ channelId: CH, persona: 'normal', mode: 'all' }], wiki: true, length: 'normal' });
+    const fetch = global.fetch;
+    const requests = [];
+    global.fetch = async (url, opts) => {
+      requests.push(JSON.parse(opts.body));
+      const answer = requests.length === 1 ? 'Сначала накопи нужный уровень.' : 'Список наград есть в панели.';
+      return Response.json({ choices: [{ message: { content: answer } }] });
+    };
+    try {
+      await providers.configure(G, 'guild', { provider: 'openai', model: 'test-chat', limit: '100000', secret: 'example-server-key' });
+      await studio.configureExternal(G, { ...options, shareHistory: true, shareWiki: true });
+      const { historySince } = await records.get(G, 'studio');
+      chat._remember(CH, 'user', 'Old private message', historySince - 10);
+      chat._remember(CH, 'user', 'Recent approved history', historySince + 1);
+      const m = msg('а как получить роль ветерана?', { user: OWNER });
+      await chat.onMessage(m, settings);
+      await drained(chat);
+      const first = requests[0];
+      assert.strictEqual(first.max_completion_tokens, chat.TOKENS.normal);
+      assert(first.messages.some((x) => x.content === 'Recent approved history'));
+      assert(!JSON.stringify(first.messages).includes('Old private message'));
+      assert(first.messages.at(-1).content.includes('Роли выдаются за уровни'));
+      assert(m.replies[0].content.includes('/wiki roles'));
+
+      mc.write(settings, 'chatai', { ...mc.read(settings, 'chatai'), wiki: false });
+      const next = msg('а как получить роль ветерана?', { user: SP_OWNER });
+      await chat.onMessage(next, settings);
+      await drained(chat);
+      assert(!requests[1].messages.at(-1).content.includes('Роли выдаются за уровни'));
+      assert(!next.replies[0].content.includes('/wiki'));
+
+      await studio.configureExternal(G, options);
+      await studio.generate(G, CH, OWNER, {
+        system: 'Instructions', text: 'Question', maxTokens: 90,
+        history: [{ role: 'user', text: 'Queued private history', at: historySince + 2 }],
+        wiki: { before: 'Queued wiki article', after: '' }
+      });
+      assert.deepStrictEqual(requests[2].messages.map((x) => x.content), ['Instructions', 'Question']);
+    } finally {
+      global.fetch = fetch;
+      await records.remove(G, 'studio', 'config');
+      await records.remove(G, 'provider', 'guild');
+    }
+  });
+
   // ---- the panel ----
   const stub = (rel, exports) => { const f = require.resolve(path.join('..', 'web', rel)); require.cache[f] = { id: f, filename: f, loaded: true, exports }; };
   stub('middleware/ensureGuildAccess.js', { ensureGuildAccess: (rq, s, n) => { rq.user = { id: rq.get('x-test-user') || OWNER }; n(); } });
@@ -693,13 +744,14 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     const studio = require('../bot/modules/studio');
     const key = { provider: 'openai', model: 'test-model', secret: 'example-panel-key', limit: '10000' };
     await studio.save(G, { persona: 'Existing studio persona' });
-    const settings = { intent: 'settings', external: 'on', channel: CH, budget: '5000' };
+    const settings = { intent: 'settings', external: 'on', channel: CH, budget: '5000', shareHistory: 'on', shareWiki: 'on' };
     assert.strictEqual((await post('/chat-ai/provider', { ...settings, channel: CH3 })).status, 400);
     assert.strictEqual((await post('/chat-ai/provider', { ...key, intent: 'key' }, SP_OWNER)).status, 403);
     assert.strictEqual((await post('/chat-ai/provider', { ...key, intent: 'key' })).status, 302);
     assert.strictEqual((await post('/chat-ai/provider', settings)).status, 302);
     const active = await records.get(G, 'studio');
     assert.deepStrictEqual([active.persona, active.external, active.channel, active.budget], ['Existing studio persona', true, CH, 5000]);
+    assert(active.historySince > 0 && active.shareWiki);
     const mod = { ...key, secret: 'example-moderation-key', channel: CH2 };
     assert.strictEqual((await post('/automod/provider', mod)).status, 400);
     assert.strictEqual((await post('/automod/provider', { ...mod, consent: 'on' }, SP_OWNER)).status, 403);
