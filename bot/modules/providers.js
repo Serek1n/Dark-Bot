@@ -4,6 +4,13 @@ const monitored = new Set(['guild', 'moderation', 'imageModeration']);
 const lastRequest = new Map();
 const dayKey = (owner) => new Date().toISOString().slice(0, 10) + ':' + owner;
 const statusKey = (guildId, owner) => guildId + ':' + owner;
+class ProviderError extends Error {
+  constructor(code, providerStatus = null) {
+    super(code);
+    this.code = code;
+    this.providerStatus = providerStatus;
+  }
+}
 const urls = {
   openai: 'https://api.openai.com/v1/chat/completions',
   openrouter: 'https://openrouter.ai/api/v1/chat/completions',
@@ -28,7 +35,8 @@ async function configure(guildId, owner, body) {
 }
 function savedProvider(cfg, owner) {
   const key = crypto.keyStatus() === 'dedicated' && crypto.isEncrypted(cfg.secret) && crypto.decrypt(cfg.secret);
-  if (!key || !Object.hasOwn(urls, cfg.provider)) throw new Error('Provider unavailable');
+  if (!key || !Object.hasOwn(urls, cfg.provider)) throw new ProviderError('credentials');
+  if (cfg.provider === 'deepseek' && /^deepseek$/i.test(cfg.model)) throw new ProviderError('deepseek-model');
   return { url: urls[cfg.provider], provider: cfg.provider, model: cfg.model, key, budget: cfg.budget, owner };
 }
 function formState(cfg) {
@@ -53,7 +61,7 @@ async function diagnostics(guildId, owner, cfg) {
 const forgetStatus = (guildId, owner) => lastRequest.delete(statusKey(guildId, owner));
 async function reserveBudget(guildId, bucket, cost, budget, transaction) {
   const spent = await records.get(guildId, 'budget', bucket, transaction) || 0;
-  if (!Number.isSafeInteger(budget) || spent + cost > budget) throw new Error('Provider limit exceeded');
+  if (!Number.isSafeInteger(budget) || spent + cost > budget) throw new ProviderError('budget');
   await records.set(guildId, 'budget', bucket, spent + cost, new Date(Date.now() + 172800000), transaction);
 }
 async function resolve(guildId, userId, t) {
@@ -74,6 +82,9 @@ async function send(cfg, messages, maxTokens) {
   const headers = { 'Content-Type': 'application/json' };
   const limit = cfg.provider === 'openai' ? 'max_completion_tokens' : 'max_tokens';
   const body = { model: cfg.model, messages, [limit]: maxTokens };
+  if (cfg.provider === 'deepseek' && (cfg.connectionTest || cfg.model === 'deepseek-v4-flash')) {
+    body.thinking = { type: 'disabled' };
+  }
   if (anthropic) {
     headers['x-api-key'] = cfg.key;
     headers['anthropic-version'] = '2023-06-01';
@@ -81,7 +92,7 @@ async function send(cfg, messages, maxTokens) {
     body.messages = messages.slice(1);
   } else if (cfg.key) headers.Authorization = 'Bearer ' + cfg.key;
   const response = await fetch(cfg.url, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15000), headers, body: JSON.stringify(body) });
-  if (!response.ok) throw Object.assign(new Error('Provider unavailable'), { providerStatus: response.status });
+  if (!response.ok) throw new ProviderError('http', response.status);
   const data = await response.json();
   const choice = data.choices?.[0];
   return {
@@ -118,4 +129,4 @@ function moderationScores(text, keys) {
   }
   return scores;
 }
-module.exports = { configure, credentials, formState, diagnostics, forgetStatus, moderationScores, reserveBudget, resolve, savedProvider, send, trackedSend, urls };
+module.exports = { ProviderError, configure, credentials, formState, diagnostics, forgetStatus, moderationScores, reserveBudget, resolve, savedProvider, send, trackedSend, urls };

@@ -1,5 +1,27 @@
 [
  {
+  "bot": "4.36.3",
+  "panel": "4.36.3",
+  "codename": "Refraction",
+  "date": "2026-12-24",
+  "botChanges": [
+   "DeepSeek V4 Flash отвечает в чате без режима размышления."
+  ],
+  "panelChanges": [
+   "Ключ ИИ-собеседника можно проверить до настройки канала. Видны причины отказа API.",
+   "В форме подключения есть пример ID модели DeepSeek."
+  ],
+  "en": {
+   "botChanges": [
+    "DeepSeek V4 Flash answers in chat with thinking mode disabled."
+   ],
+   "panelChanges": [
+    "Test the chat key before choosing a channel and see common API errors.",
+    "The connection form includes an example DeepSeek model ID."
+   ]
+  }
+ },
+ {
   "bot": "4.36.2",
   "panel": "4.36.2",
   "codename": "Refraction",

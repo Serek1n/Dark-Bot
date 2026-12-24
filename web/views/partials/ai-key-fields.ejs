@@ -14,6 +14,7 @@
   </select>
 </label>
 <label>ID модели <input name="model" value="<%= keyState.model %>" maxlength="120" required /></label>
+<% if (!keyState.providerChoices) { %><p class="hint">Для DeepSeek укажите ID модели, например deepseek-v4-flash.</p><% } %>
 <label>API-ключ <input type="password" name="secret" autocomplete="new-password" minlength="12" maxlength="512" required /></label>
 <label><%= keyState.requestLimit ? 'Лимит запросов за сутки (UTC)' : 'Лимит токенов на ключ за сутки (UTC)' %>
   <input name="limit" type="number" min="1" max="<%= keyState.requestLimit || 1000000 %>" value="<%= keyState.budget %>" required />

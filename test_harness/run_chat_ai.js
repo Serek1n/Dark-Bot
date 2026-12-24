@@ -739,7 +739,7 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
   app.use((e, rq, s, n) => s.status(500).send(String(e.stack)));
   const server = app.listen(0); const base = `http://127.0.0.1:${server.address().port}/dashboard/${G}`;
   const post = (p, body, user = OWNER) => fetch(base + p, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-test-user': user }, body: new URLSearchParams(body).toString() });
-  await test('connection probes reject ordinary members, use existing budgets and send synthetic samples', async () => {
+  await test('connection probes protect keys, charge their budgets and send synthetic samples without channel access', async () => {
     const records = require('../bot/utils/records');
     const providers = require('../bot/modules/providers');
     const studio = require('../bot/modules/studio');
@@ -760,16 +760,26 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
       return Response.json({ choices: [{ message: { content: text } }] });
     };
     try {
-      await providers.configure(G, 'guild', config);
-      await studio.configureExternal(G, { external: true, channel: CH, budget: 200000, shareHistory: true, shareWiki: true });
+      await records.remove(G, 'studio', 'config');
+      const day = new Date().toISOString().slice(0, 10);
+      const chatBudgetBefore = await records.get(G, 'budget', day);
+      const deepseek = { ...config, provider: 'deepseek', model: 'deepseek-v4-flash' };
+      await providers.configure(G, 'guild', { ...deepseek, model: 'DeepSeek' });
       await textProvider.configure(G, config, channels);
       await imageProvider.configure(G, { ...config, limit: '20' }, channels);
       assert.strictEqual((await post('/chat-ai/provider/test', {}, SP_OWNER)).status, 403);
+      const wrongModel = await post('/chat-ai/provider/test', {});
+      assert.strictEqual(wrongModel.status, 400);
+      assert((await wrongModel.text()).includes('Укажите ID модели DeepSeek'));
       assert.strictEqual(requests.length, 0);
+      await providers.configure(G, 'guild', deepseek);
       assert.strictEqual((await post('/chat-ai/provider/test', {})).status, 302);
       assert.strictEqual((await post('/automod/provider/test', {})).status, 302);
       assert.strictEqual((await post('/automod-image-api/test', {})).status, 302);
       assert.deepStrictEqual(requests[0].messages.map(({ content }) => content), ['This is a connection test. Reply with OK.', 'Connection test']);
+      assert.strictEqual(requests[0].model, 'deepseek-v4-flash');
+      assert.deepStrictEqual(requests[0].thinking, { type: 'disabled' });
+      assert.strictEqual(await records.get(G, 'budget', day), chatBudgetBefore);
       assert(requests[1].messages.at(-1).content.includes('connection test'));
       assert(requests[2].messages.at(-1).content[1].image_url.url.startsWith('data:image/jpeg;base64,'));
       const chatState = await providers.diagnostics(G, 'guild', await records.get(G, 'provider', 'guild'));
@@ -778,10 +788,16 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
       const imageState = await imageProvider.formState(G);
       assert.strictEqual(imageState.used, 1);
       assert(imageState.last.ok);
+      await studio.configureExternal(G, { external: true, channel: CH, budget: 200000 });
+      const chatReply = await studio.generate(G, CH, OWNER, { system: 'Instructions', text: 'Question', maxTokens: 90 });
+      assert.strictEqual(chatReply.text, 'OK');
+      assert.deepStrictEqual(requests[3].thinking, { type: 'disabled' });
+      assert(await records.get(G, 'budget', day) > chatBudgetBefore);
       refused = true;
       const failure = await post('/chat-ai/provider/test', {});
       assert.strictEqual(failure.status, 400);
-      assert(!(await failure.text()).includes('private provider error'));
+      const failureHtml = await failure.text();
+      assert(failureHtml.includes('HTTP 429') && !failureHtml.includes('private provider error'));
       const after = await providers.diagnostics(G, 'guild', await records.get(G, 'provider', 'guild'));
       assert(!after.last.ok && after.last.status === 429);
     } finally {

@@ -1,5 +1,20 @@
 const { rateLimit } = require('../middleware/rateLimit');
 const { requireProviderManager } = require('./aiProviderAccess');
+const { ProviderError } = require('../../bot/modules/providers');
+
+const failures = {
+  credentials: 'Сохраните читаемый API-ключ для этого сервера и повторите проверку.',
+  budget: 'Суточного лимита ключа не хватает для проверки подключения.',
+  'deepseek-model': 'Укажите ID модели DeepSeek, например deepseek-v4-flash. DeepSeek — название поставщика.',
+  empty: 'Поставщик ответил, но модель вернула пустой результат.',
+  400: 'Поставщик отклонил запрос (HTTP 400). Проверьте ID модели и её совместимость с этим разделом.',
+  401: 'Поставщик отклонил API-ключ (HTTP 401). Проверьте ключ и выбранного поставщика.',
+  402: 'Поставщик запросил оплату (HTTP 402). Проверьте баланс в аккаунте поставщика.',
+  403: 'Поставщик запретил запрос (HTTP 403). Проверьте права ключа и доступ к модели.',
+  404: 'Поставщик не нашёл модель или ресурс (HTTP 404). Проверьте ID модели.',
+  429: 'Поставщик ограничил запросы (HTTP 429). Проверьте квоту поставщика или повторите попытку позже.'
+};
+const genericFailure = 'ИИ-проверка не прошла. Проверьте сохранённый ключ, модель и остаток суточного лимита.';
 
 function probeHandlers(probe, page, anchor = '') {
   return [
@@ -8,10 +23,12 @@ function probeHandlers(probe, page, anchor = '') {
     async (req, res) => {
       try {
         if (await probe(req.params.guildId)) return res.redirect(`/dashboard/${req.params.guildId}/${page}?aitested=1${anchor}`);
-      } catch {
+      } catch (error) {
         // The provider may include credentials or submitted text in raw errors.
+        const code = error instanceof ProviderError ? (error.providerStatus ?? error.code) : null;
+        if (Object.hasOwn(failures, code)) return res.status(400).render('error', { message: failures[code] });
       }
-      return res.status(400).render('error', { message: 'ИИ-проверка не прошла. Проверьте сохранённый ключ, модель и остаток суточного лимита.' });
+      return res.status(400).render('error', { message: genericFailure });
     }
   ];
 }

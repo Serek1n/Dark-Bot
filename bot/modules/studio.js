@@ -42,16 +42,14 @@ function prompt(cfg, guildName) {
   const traits = Object.entries(cfg.traits || {}).filter(([,n]) => n !== 50).map(([k,n]) => k + ' ' + n + '/100').join(', ');
   return [cfg.persona, traits, cfg.examples, cfg.boundaries].filter(Boolean).join('\n').replaceAll('{{guildName}}', () => guildName);
 }
-async function reserveFor(guildId, channelId, userId, prepare, serverKeyOnly = false) {
+async function reserveFor(guildId, channelId, userId, prepare) {
   return db.inTransaction(async (t) => {
     const current = await records.get(guildId, 'studio', 'config', t);
     if (!current?.external || current.channel !== channelId) throw new Error('External processing disabled');
     const request = prepare(current);
     const { cost } = request;
     const day = new Date().toISOString().slice(0, 10);
-    const serverKey = serverKeyOnly ? await records.get(guildId, 'provider', 'guild', t) : null;
-    if (serverKeyOnly && !serverKey) throw new Error('Provider unavailable');
-    const provider = serverKey ? providers.savedProvider(serverKey, 'guild') : userId ? await providers.resolve(guildId, userId, t) : null;
+    const provider = userId ? await providers.resolve(guildId, userId, t) : null;
     if (provider) {
       const bucket = day + ':' + provider.owner;
       await providers.reserveBudget(guildId, bucket, cost, provider.budget, t);
@@ -88,7 +86,7 @@ async function generate(guildId, channelId, userId, job) {
   try {
     if (!userId || job.cancelled?.()) throw new Error();
     // Read channel and context consent together with the budget, even for queued replies and retries.
-    const reserved = await reserveFor(guildId, channelId, userId, (cfg) => prepareChat(cfg, job), job.serverKeyOnly);
+    const reserved = await reserveFor(guildId, channelId, userId, (cfg) => prepareChat(cfg, job));
     if (job.cancelled?.()) throw new Error();
     // History can be deleted while the reservation is being written.
     const { messages, usedWiki } = reserved.history.some((entry) => historyRemoved(job, entry))
@@ -96,7 +94,7 @@ async function generate(guildId, channelId, userId, job) {
       : reserved;
     const { provider, cost } = reserved;
     const { text, tokens, cut } = await providers.trackedSend(guildId, provider, messages, job.maxTokens, (result) => {
-      if (typeof result.text !== 'string' || (job.serverKeyOnly && !result.text.trim())) throw new Error();
+      if (typeof result.text !== 'string') throw new Error();
       return result;
     });
     counters.provider_tokens_total += Number(tokens) || cost;
@@ -107,10 +105,31 @@ async function generate(guildId, channelId, userId, job) {
   }
 }
 async function probe(guildId) {
-  const config = await records.get(guildId, 'studio');
-  return generate(guildId, config?.channel, 'guild', {
-    serverKeyOnly: true, system: 'This is a connection test. Reply with OK.', text: 'Connection test', maxTokens: 32
-  });
+  const messages = [
+    { role: 'system', content: 'This is a connection test. Reply with OK.' },
+    { role: 'user', content: 'Connection test' }
+  ];
+  const maxTokens = 32;
+  const cost = Buffer.byteLength(JSON.stringify(messages)) + maxTokens + 64;
+  try {
+    const provider = await db.inTransaction(async (t) => {
+      const saved = await records.get(guildId, 'provider', 'guild', t);
+      if (!saved) throw new providers.ProviderError('credentials');
+      const cfg = providers.savedProvider(saved, 'guild');
+      const day = new Date().toISOString().slice(0, 10);
+      await providers.reserveBudget(guildId, day + ':guild', cost, cfg.budget, t);
+      return cfg;
+    });
+    const { tokens } = await providers.trackedSend(guildId, { ...provider, connectionTest: true }, messages, maxTokens, (result) => {
+      if (typeof result.text !== 'string' || !result.text.trim()) throw new providers.ProviderError('empty');
+      return result;
+    });
+    counters.provider_tokens_total += Number(tokens) || cost;
+    return true;
+  } catch (error) {
+    counters.provider_errors_total++;
+    throw error;
+  }
 }
 async function compare(guild, userId, a, b, text) {
   const active = await records.get(guild.id, 'studio');
