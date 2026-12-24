@@ -1,5 +1,27 @@
 [
  {
+  "bot": "4.36.7",
+  "panel": "4.36.7",
+  "codename": "Refraction",
+  "date": "2026-12-24",
+  "botChanges": [
+   "На вопрос о том, как пользоваться ботом, ИИ-собеседник подсказывает команду помощи.",
+   "Если пересказ отклонён, бот подсказывает, как открыть найденную статью."
+  ],
+  "panelChanges": [
+   "Уточнено, где включить базу знаний для ИИ-собеседника."
+  ],
+  "en": {
+   "botChanges": [
+    "The AI companion suggests the help command when asked how to use the bot.",
+    "The bot tells readers how to open an article if its summary is rejected."
+   ],
+   "panelChanges": [
+    "Clarified where to enable the knowledge base for the AI companion."
+   ]
+  }
+ },
+ {
   "bot": "4.36.6",
   "panel": "4.36.6",
   "codename": "Refraction",

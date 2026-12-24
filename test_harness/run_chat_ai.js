@@ -506,6 +506,39 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     assert(!/Справка из вики/.test(calls[2].text), 'switched off');
   });
 
+  await test('bot help bypasses the model and a blocked wiki answer gives a safe article reference', async () => {
+    reset();
+    const s = await settingsOf(G, { channels: [{ channelId: CH, persona: 'normal', mode: 'mention' }] });
+    state = 'downloading';
+    const help = msg('как пользоваться ботом?', { user: OWNER, replyTo: BOT });
+    await chat.onMessage(help, s);
+    assert.match(help.replies[0].content, /\x60\/help\x60/);
+    assert.strictEqual(calls.length, 0);
+    assert.strictEqual(chat._history(CH).length, 0);
+    const uncalled = msg('как пользоваться ботом?', { user: SP_OWNER });
+    await chat.onMessage(uncalled, s);
+    assert.strictEqual(uncalled.replies.length, 0);
+    const commandLang = s.commandLang;
+    s.commandLang = 'ru';
+    const localized = msg('как пользоваться ботом?', { user: SP_OWNER, replyTo: BOT });
+    await chat.onMessage(localized, s);
+    assert.match(localized.replies[0].content, /\/помощь/);
+    state = 'ready';
+    reply = () => 'Я как искусственный интеллект не могу оценить этот вопрос.';
+    const wikiQuestion = msg('как получить роль ветерана?', { user: '300000000000000626', replyTo: BOT });
+    await chat.onMessage(wikiQuestion, s); await drained(chat);
+    assert.strictEqual(calls.length, 2);
+    assert.match(wikiQuestion.replies[0].content, /Открой `\/вики roles`/);
+    const onboarding = mc.read(s, 'onboard');
+    mc.write(s, 'onboard', { ...onboarding, wikiEnabled: false });
+    const disabledWiki = msg('как получить роль ветерана?', { user: '300000000000000627', replyTo: BOT });
+    await chat.onMessage(disabledWiki, s); await drained(chat);
+    assert(!disabledWiki.replies[0].content.includes('/вики'));
+    assert(!calls[2].text.includes('Справка из вики'));
+    mc.write(s, 'onboard', onboarding);
+    s.commandLang = commandLang;
+  });
+
   await test('warm-up: the model reads a «mention» channel\'s talk before the call; at the start it is loaded; the examples stay for the talk', async () => {
     reset();
     const warms = [];

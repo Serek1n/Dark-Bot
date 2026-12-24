@@ -391,6 +391,13 @@ const NOT_READY = {
 };
 const failNoticeAt = new Map(); // guildId -> when «не получилось ответить» was last said
 
+const BOT_HELP = [
+  /^(?:а\s+)?как\s+(?:(?:пользоваться|начать пользоваться|работать с)\s+(?:этим\s+)?ботом|(?:использовать|настроить)\s+(?:этого\s+)?бота|(?:пользоваться|использовать)\s+dark(?:[ -]?bot)?)[\s?.!]*$/iu,
+  /^how (?:do i |can i |to )use (?:this bot|the bot|dark(?:[ -]?bot)?)[\s?.!]*$/iu
+];
+
+const commandName = (settings, name) => settings?.commandLang === 'ru' ? require('../../i18n/commandNames').COMMANDS[name] : name;
+
 /**
  * Reads a message on a server with the module on: remembers it in the module's channels, answers when it should.
  * Not awaited by the caller.
@@ -407,11 +414,12 @@ async function onMessage(message, settings) {
   const channelId = message.channel.id;
   const own = (cfg.channels || []).some((c) => c.channelId === channelId || c.channelId === message.channel.parentId);
   const text = stripCall(message.content || '', botId, message);
+  const help = Boolean(d && BOT_HELP.some((pattern) => pattern.test(text)));
   if (own && text) remember(channelId, 'user', `${nameOf(message)}: ${text}`, message.createdTimestamp, null, message.id);
   const chCfg = own ? (cfg.channels || []).find((c) => c.channelId === channelId || c.channelId === message.channel.parentId) : null;
   // now and then an emoji instead of an answer (no model, no wait), never to a call
   const called = Boolean(message.mentions?.users?.has?.(botId)) || (ref?.author?.id || message.mentions?.repliedUser?.id) === botId;
-  if (cfg.reactions && chCfg && chCfg.mode !== 'mention' && text && !called && reactTo(message, text, chCfg, cfg, Boolean(d))) return;
+  if (!help && cfg.reactions && chCfg && chCfg.mode !== 'mention' && text && !called && reactTo(message, text, chCfg, cfg, Boolean(d))) return;
   if (!d) { if (chCfg && text) warmFor(message, cfg, chCfg); return; }
 
   const profile = await require('../utils/records').get(message.guild.id, 'studio');
@@ -421,7 +429,7 @@ async function onMessage(message, settings) {
   const guildId = message.guild.id;
   const st = statOf(guildId);
   // it cannot answer yet: say why, once in 10 minutes per server (in its channels too — silence there looks broken)
-  if (state !== 'ready') {
+  if (!help && state !== 'ready') {
     if (Date.now() - (downloadNoticeAt.get(guildId) || 0) > 10 * 60_000) {
       downloadNoticeAt.set(guildId, Date.now());
       await message.reply({ content: NOT_READY[state] || NOT_READY.downloading, allowedMentions: { parse: [], repliedUser: false } }).catch(() => {});
@@ -434,10 +442,21 @@ async function onMessage(message, settings) {
     if (d.why === 'mention') message.react('⏳').catch(() => {});
     return;
   }
-  if (d.why === 'channel' && queuedFor(channelId)) return; // one answer per chat channel in the queue: it reads the newest talk
+  if (!help && d.why === 'channel' && queuedFor(channelId)) return; // one answer per chat channel in the queue: it reads the newest talk
   lastAsk.set(key, now);
   if (lastAsk.size > 20000) lastAsk.delete(lastAsk.keys().next().value);
   countHour(guildId, now);
+
+  if (help) {
+    unremember(channelId, message.id);
+    if (isDeleted(message.id)) return;
+    const { t, langOf } = require('../../i18n');
+    const lang = langOf(guildId, channelId, message.channel.parentId);
+    const content = t(`Начни с \`/${commandName(settings, 'help')}\`. Там список доступных команд и подсказки для этого сервера.`, lang);
+    const sent = await message.reply({ content, allowedMentions: { parse: [], repliedUser: false } }).catch(() => null);
+    if (sent) st.answers++;
+    return;
+  }
 
   const sp = await ownerHasSp(message.guild.ownerId);
   const ok = enqueue({ sp, channelId, run: () => answer(message, settings, cfg, d, text) });
@@ -556,7 +575,7 @@ async function answer(message, settings, cfg, d, text) {
   const shown = external ? [] : examplesOf(channel.id, d.persona, history, asked);
   // a question the server's /wiki answers: the article goes after the message (the model answers by it, in character)
   let article = null;
-  if (cfg.wiki && (!external || profile.shareWiki === true) && text && require('../utils/features').isEnabled(settings, 'onboarding')) {
+  if (cfg.wiki && mc.read(settings, 'onboard').wikiEnabled && (!external || profile.shareWiki === true) && text && require('../utils/features').isEnabled(settings, 'onboarding')) {
     article = await require('./wiki').findFor(guildId, text).catch(() => null);
   }
   const note = wikiNote(article, d.persona);
@@ -651,11 +670,17 @@ async function answer(message, settings, cfg, d, text) {
     }
     return;
   } finally { clearInterval(typing); }
-  if (!out) { out = pickOne(FALLBACK[d.persona] || FALLBACK.normal); ownLine = true; }
+  const wikiCommand = article ? `/${commandName(settings, 'wiki')} ${article.slug}` : '';
+  if (!out) {
+    out = wikiCommand
+      ? require('../../i18n').t(`По этому вопросу есть статья в базе знаний. Открой \`${wikiCommand}\`.`, lang)
+      : pickOne(FALLBACK[d.persona] || FALLBACK.normal);
+    ownLine = true;
+  }
   if (editTimer) { clearTimeout(editTimer); editTimer = null; }
   if (sending) await sending;
   // an answer by a /wiki article: the command under it, from the bot itself (the model forgets it)
-  const full = article && usedWiki && !ownLine ? `${out}\n-# 📖 Подробнее: /wiki ${article.slug}` : out;
+  const full = wikiCommand && usedWiki && !ownLine ? `${out}\n-# 📖 Подробнее: ${wikiCommand}` : out;
   wanted = full;
   if (sent) {
     // the message is out already: the final text replaces what was shown (removed meanwhile: left alone)
