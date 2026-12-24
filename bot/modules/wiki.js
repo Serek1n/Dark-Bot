@@ -9,6 +9,7 @@ const db = require('../../db');
 const embeds = require('../utils/embeds');
 const mc = require('../utils/moduleConfig');
 const { withLock } = require('../utils/lock');
+const product = require('./productKnowledge');
 
 const PREFIX = 'wiki:'; // wiki:v:<article id>:<1|-1>
 const MAX_ARTICLES = 200;
@@ -57,12 +58,14 @@ async function remove(guildId, id) {
 }
 
 /** Up to 25 articles for the typed text: the title, the key and the search words; the most read first. */
-async function search(guildId, typed) {
+async function search(guildId, typed, lang = 'ru') {
   const q = String(typed || '').trim().toLowerCase();
   const all = await db.WikiArticle.findAll({ where: { guildId }, attributes: ['id', 'slug', 'title', 'tags', 'views'], order: [['views', 'DESC'], ['title', 'ASC']], limit: MAX_ARTICLES });
   const words = q.split(/\s+/).filter(Boolean);
   const hit = (a) => { const hay = `${a.title} ${a.slug} ${a.tags}`.toLowerCase(); return words.every((w) => hay.includes(w)); };
-  return all.filter((a) => !words.length || hit(a)).slice(0, 25).map((a) => ({ name: a.title.slice(0, 100), value: a.slug }));
+  const slugs = new Set(all.map((article) => article.slug));
+  const local = all.filter((a) => !words.length || hit(a)).map((a) => ({ name: a.title.slice(0, 100), value: a.slug }));
+  return [...local, ...product.search(q, lang).filter((entry) => !slugs.has(entry.value))].slice(0, 25);
 }
 
 function view(a, { voted = 0 } = {}) {
@@ -88,12 +91,21 @@ async function noteRead(guildId, userId, a, now = Date.now()) {
 async function show(interaction, slug, toAll = false) {
   const say = (t) => interaction.reply({ embeds: [embeds.error(t)], flags: MessageFlags.Ephemeral });
   if (!interaction.guild) return say('База знаний работает на сервере.');
-  const cfg = await cfgOf(interaction.guild.id);
+  const settings = await require('./leveling').getOrCreateSettings(interaction.guild.id);
+  const cfg = mc.read(settings, 'onboard');
   if (!cfg.wikiEnabled) return say('База знаний на этом сервере выключена.');
   const key = String(slug || '').trim().toLowerCase();
   const a = await db.WikiArticle.findOne({ where: { guildId: interaction.guild.id, slug: key } })
     || await db.WikiArticle.findOne({ where: { guildId: interaction.guild.id, title: String(slug || '').trim() } });
-  if (!a) return say('Такой статьи нет. Начните вводить название — бот подскажет подходящие.');
+  if (!a) {
+    const lang = String(interaction.locale || 'ru').startsWith('ru') ? 'ru' : 'en';
+    const guide = product.get(key, lang, settings.commandLang);
+    if (!guide) return say('Такой статьи нет. Начните вводить название — бот подскажет подходящие.');
+    return interaction.reply({
+      embeds: [new EmbedBuilder().setColor(0x9a93ff).setTitle(guide.title).setDescription(guide.body.slice(0, 4000))],
+      allowedMentions: { parse: [] }, ...(toAll ? {} : { flags: MessageFlags.Ephemeral })
+    });
+  }
   const voted = await noteRead(interaction.guild.id, interaction.user.id, a);
   return interaction.reply({ ...view(a, { voted: toAll ? 0 : voted }), ...(toAll ? {} : { flags: MessageFlags.Ephemeral }) });
 }

@@ -539,6 +539,26 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     s.commandLang = commandLang;
   });
 
+  await test('product guides answer real support questions without calling the model', async () => {
+    reset();
+    const s = await settingsOf(G2, { channels: [{ channelId: CH3, persona: 'normal', mode: 'mention' }] });
+    const send = async (text, user) => {
+      const m = msg(text, { ch: CH3, guildId: G2, user, replyTo: BOT });
+      await chat.onMessage(m, s); await drained(chat);
+      return m.replies[0]?.content;
+    };
+    state = 'downloading';
+    const webhooks = await send('как пользоваться вебхуками?', OWNER);
+    assert.match(webhooks, /\/webhook create/);
+    assert.match(webhooks, /\/wiki dark-webhooks/);
+    assert.match(await send('как работает /webhook create?', SP_OWNER), /Имя вебхука/);
+    assert.strictEqual(calls.length, 0);
+    const product = require('../bot/modules/productKnowledge');
+    assert.strictEqual(product.findFor('как дела?'), null);
+    assert.strictEqual(product.get('dark-cmd-platform'), null);
+    assert.match(product.findFor('how do I set up server logs?', 'en').body, /choose a forum/i);
+  });
+
   await test('warm-up: the model reads a «mention» channel\'s talk before the call; at the start it is loaded; the examples stay for the talk', async () => {
     reset();
     const warms = [];

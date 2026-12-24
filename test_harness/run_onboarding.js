@@ -144,8 +144,10 @@ const text = (p) => JSON.stringify(p && p.embeds ? p.embeds.map((e) => (e.toJSON
     await wiki.save(G, { slug: 'правила', title: 'Правила', body: 'Без рекламы.', tags: 'реклама' }, ADMIN);
     await assert.rejects(() => wiki.save(G, { slug: 'роли', title: 'Ещё', body: 'Ещё' }, ADMIN), /уже занят/);
     assert.deepStrictEqual((await wiki.search(G, 'цвет')).map((x) => x.value), ['роли']);
-    assert.deepStrictEqual((await wiki.search(G, 'рекл')).map((x) => x.value), ['правила']);
-    assert.strictEqual((await wiki.search(G, '')).length, 2);
+    assert.strictEqual((await wiki.search(G, 'рекл'))[0].value, 'правила');
+    const browse = await wiki.search(G, '');
+    assert.strictEqual(browse.length, 25);
+    assert(browse.some(({ value }) => value === 'dark-webhooks'));
   });
 
   const slash = async (userId, slug, toAll = false) => {
@@ -168,6 +170,27 @@ const text = (p) => JSON.stringify(p && p.embeds ? p.embeds.map((e) => (e.toJSON
     await setCfg({ wikiEnabled: false });
     r = await slash(U[0], 'роли'); assert(/выключена/.test(r.t));
     await setCfg({ wikiEnabled: true });
+  });
+
+  await test('/wiki: built-in guides work without database rows and server articles take precedence', async () => {
+    const found = await wiki.search(G, 'webhook', 'en');
+    assert(found.some(({ name, value }) => value === 'dark-webhooks' && name === 'Using webhooks'));
+    assert(found.some(({ value }) => value === 'dark-cmd-webhook'));
+    const product = require('../bot/modules/productKnowledge');
+    const registered = require('../bot/handlers/loadCommands').loadCommands();
+    for (const [name, command] of registered) {
+      const { type = 1 } = command.data.toJSON();
+      if (type !== 1 || name === 'platform') continue;
+      assert(product.get('dark-cmd-' + name)?.body, name);
+    }
+    const before = await db.WikiRead.count();
+    const guide = await slash(U[0], 'dark-webhooks');
+    assert(guide.p.flags && !guide.p.components && /\/webhook create/.test(guide.t));
+    assert.strictEqual(await db.WikiRead.count(), before);
+    const custom = await wiki.save(G, { slug: 'dark-webhooks', title: 'Вебхуки этого сервера', body: 'Вебхуки настраивает команда сервера.' }, ADMIN);
+    const local = await slash(U[0], 'dark-webhooks');
+    assert(local.p.components?.length && /Вебхуки этого сервера/.test(local.t));
+    await wiki.remove(G, custom.id);
   });
 
   await test('votes: counted once a member, a changed vote moves; «Не помогло» offers a ticket when tickets are set up', async () => {

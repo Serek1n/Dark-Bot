@@ -26,6 +26,8 @@ const path = require('path');
 const mc = require('../utils/moduleConfig');
 const logger = require('../utils/logger');
 const guard = require('../utils/chatGuard');
+const product = require('./productKnowledge');
+const { t, langOf } = require('../../i18n');
 
 const MODELS = {
   lite: {
@@ -397,6 +399,7 @@ const BOT_HELP = [
 ];
 
 const commandName = (settings, name) => settings?.commandLang === 'ru' ? require('../../i18n/commandNames').COMMANDS[name] : name;
+const wikiEnabled = (settings, cfg) => cfg.wiki && mc.read(settings, 'onboard').wikiEnabled && require('../utils/features').isEnabled(settings, 'onboarding');
 
 /**
  * Reads a message on a server with the module on: remembers it in the module's channels, answers when it should.
@@ -415,21 +418,25 @@ async function onMessage(message, settings) {
   const own = (cfg.channels || []).some((c) => c.channelId === channelId || c.channelId === message.channel.parentId);
   const text = stripCall(message.content || '', botId, message);
   const help = Boolean(d && BOT_HELP.some((pattern) => pattern.test(text)));
+  const guildId = message.guild.id;
+  const lang = langOf(guildId, channelId, message.channel.parentId);
+  const guide = d && !help && wikiEnabled(settings, cfg) && !guard.isPolitics(text)
+    ? product.findFor(text, lang, settings.commandLang)
+    : null;
   if (own && text) remember(channelId, 'user', `${nameOf(message)}: ${text}`, message.createdTimestamp, null, message.id);
   const chCfg = own ? (cfg.channels || []).find((c) => c.channelId === channelId || c.channelId === message.channel.parentId) : null;
   // now and then an emoji instead of an answer (no model, no wait), never to a call
   const called = Boolean(message.mentions?.users?.has?.(botId)) || (ref?.author?.id || message.mentions?.repliedUser?.id) === botId;
-  if (!help && cfg.reactions && chCfg && chCfg.mode !== 'mention' && text && !called && reactTo(message, text, chCfg, cfg, Boolean(d))) return;
+  if (!help && !guide && cfg.reactions && chCfg && chCfg.mode !== 'mention' && text && !called && reactTo(message, text, chCfg, cfg, Boolean(d))) return;
   if (!d) { if (chCfg && text) warmFor(message, cfg, chCfg); return; }
 
-  const profile = await require('../utils/records').get(message.guild.id, 'studio');
+  const profile = await require('../utils/records').get(guildId, 'studio');
   const external = profile?.external && profile.channel === channelId;
   const state = external && pickModel() ? 'ready' : activeEngine.ready();
   if (state === 'off') return; // the bot's owner turned it off on purpose
-  const guildId = message.guild.id;
   const st = statOf(guildId);
   // it cannot answer yet: say why, once in 10 minutes per server (in its channels too — silence there looks broken)
-  if (!help && state !== 'ready') {
+  if (!help && !guide && state !== 'ready') {
     if (Date.now() - (downloadNoticeAt.get(guildId) || 0) > 10 * 60_000) {
       downloadNoticeAt.set(guildId, Date.now());
       await message.reply({ content: NOT_READY[state] || NOT_READY.downloading, allowedMentions: { parse: [], repliedUser: false } }).catch(() => {});
@@ -442,24 +449,27 @@ async function onMessage(message, settings) {
     if (d.why === 'mention') message.react('⏳').catch(() => {});
     return;
   }
-  if (!help && d.why === 'channel' && queuedFor(channelId)) return; // one answer per chat channel in the queue: it reads the newest talk
+  if (!help && !guide && d.why === 'channel' && queuedFor(channelId)) return; // one answer per chat channel in the queue: it reads the newest talk
   lastAsk.set(key, now);
   if (lastAsk.size > 20000) lastAsk.delete(lastAsk.keys().next().value);
   countHour(guildId, now);
 
-  if (help) {
+  const article = guide && state === 'ready' && (!external || profile.shareWiki === true)
+    ? await require('./wiki').findFor(guildId, text).catch(() => null)
+    : undefined;
+  if (help || (guide && !article)) {
     unremember(channelId, message.id);
     if (isDeleted(message.id)) return;
-    const { t, langOf } = require('../../i18n');
-    const lang = langOf(guildId, channelId, message.channel.parentId);
-    const content = t(`Начни с \`/${commandName(settings, 'help')}\`. Там список доступных команд и подсказки для этого сервера.`, lang);
+    const content = guide
+      ? `${guide.body.slice(0, 1750)}\n-# ${t('Справка Dark-Bot', lang)} · /${commandName(settings, 'wiki')} ${guide.slug}`
+      : t(`Начни с \`/${commandName(settings, 'help')}\`. Там список доступных команд и подсказки для этого сервера.`, lang);
     const sent = await message.reply({ content, allowedMentions: { parse: [], repliedUser: false } }).catch(() => null);
     if (sent) st.answers++;
     return;
   }
 
   const sp = await ownerHasSp(message.guild.ownerId);
-  const ok = enqueue({ sp, channelId, run: () => answer(message, settings, cfg, d, text) });
+  const ok = enqueue({ sp, channelId, run: () => answer(message, settings, cfg, d, text, article) });
   if (!ok) { st.busy++; if (d.why === 'mention') message.react('⏳').catch(() => {}); }
 }
 
@@ -551,7 +561,7 @@ async function warmAtStart() {
   return true;
 }
 
-async function answer(message, settings, cfg, d, text) {
+async function answer(message, settings, cfg, d, text, article) {
   const channel = message.channel;
   // removed meanwhile (automod, the author): no answer to a message that is gone
   if (isDeleted(message.id)) return;
@@ -574,10 +584,9 @@ async function answer(message, settings, cfg, d, text) {
   }
   const shown = external ? [] : examplesOf(channel.id, d.persona, history, asked);
   // a question the server's /wiki answers: the article goes after the message (the model answers by it, in character)
-  let article = null;
-  if (cfg.wiki && mc.read(settings, 'onboard').wikiEnabled && (!external || profile.shareWiki === true) && text && require('../utils/features').isEnabled(settings, 'onboarding')) {
-    article = await require('./wiki').findFor(guildId, text).catch(() => null);
-  }
+  if (wikiEnabled(settings, cfg) && (!external || profile.shareWiki === true) && text) {
+    if (article === undefined) article = await require('./wiki').findFor(guildId, text).catch(() => null);
+  } else article = null;
   const note = wikiNote(article, d.persona);
   const cap = d.persona === 'ham' ? (long || article ? 3 : 2) : (long || article ? 5 : 3);
 

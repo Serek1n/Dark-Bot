@@ -1,5 +1,27 @@
 [
  {
+  "bot": "4.36.8",
+  "panel": "4.36.8",
+  "codename": "Refraction",
+  "date": "2026-12-24",
+  "botChanges": [
+   "Встроенная база знаний Dark-Bot доступна в чате и через /wiki.",
+   "Справочник по slash-командам строится по их актуальным описаниям."
+  ],
+  "panelChanges": [
+   "В настройках базы знаний есть подсказка о встроенной справке."
+  ],
+  "en": {
+   "botChanges": [
+    "Dark-Bot built-in help is available in chat and through /wiki.",
+    "Slash command help uses the current command definitions."
+   ],
+   "panelChanges": [
+    "Knowledge base settings explain where to find built-in help."
+   ]
+  }
+ },
+ {
   "bot": "4.36.7",
   "panel": "4.36.7",
   "codename": "Refraction",

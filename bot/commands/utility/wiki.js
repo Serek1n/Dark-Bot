@@ -13,7 +13,8 @@ module.exports = {
 
   async autocomplete(interaction) {
     if (!interaction.guild) return interaction.respond([]);
-    return interaction.respond(await wiki.search(interaction.guild.id, interaction.options.getFocused()).catch(() => []));
+    const lang = String(interaction.locale || 'ru').startsWith('ru') ? 'ru' : 'en';
+    return interaction.respond(await wiki.search(interaction.guild.id, interaction.options.getFocused(), lang).catch(() => []));
   },
 
   async execute(interaction) {
