@@ -136,6 +136,30 @@ a.hh-chip:hover { color: var(--paper); border-color: var(--field-border); }
 .hh-chip.bad { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, var(--hairline)); }
 .hh-chip.bad i { background: var(--danger); }
 
+.home-giveaways {
+  display: grid;
+  grid-template-areas: "head join" "prizes prizes";
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: clamp(12px, 2vw, 18px);
+  border: 1px solid color-mix(in srgb, var(--ember) 28%, var(--hairline));
+  border-radius: var(--r-16);
+  background: linear-gradient(120deg, var(--ember-tint), transparent 60%), var(--panel);
+}
+.home-giveaways-head { grid-area: head; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.home-giveaways-head h2 { margin: 0; font-size: var(--fs-18); line-height: 1.25; }
+.home-giveaways-icon { display: grid; place-items: center; flex: 0 0 34px; height: 34px; border-radius: var(--r-8); color: var(--ember); background: var(--ember-tint); }
+.home-giveaways-list { grid-area: prizes; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.home-giveaways-list li { display: grid; align-content: start; gap: 3px; min-width: 0; padding: 8px 10px; border: 1px solid var(--hairline-soft); border-radius: var(--r-8); background: var(--panel-raised); overflow-wrap: anywhere; }
+.home-giveaways-list strong { font-size: var(--fs-14); font-weight: 600; color: var(--paper); }
+.home-giveaways-list li > span { font-size: var(--fs-12); color: var(--fog); }
+.home-giveaways-join { grid-area: join; justify-content: center; min-height: 44px; text-decoration: none; }
+@media (max-width: 560px) {
+  .home-giveaways { grid-template-areas: "head" "prizes" "join"; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+}
+
 .hp-back { display: none; color: var(--fog); text-decoration: none; font-size: var(--fs-14); margin: 0 0 10px 2px; }
 .hp-attn h2 { display: flex; align-items: center; gap: 8px; }
 .hp-attn-n { font-size: var(--fs-12); font-weight: 600; padding: 1px 8px; border-radius: var(--r-pill); background: var(--ember-tint); color: var(--ember); }

@@ -6,7 +6,6 @@
   <div class="guild-picker z-1">
     <h1>Выберите сервер</h1>
     <p class="subtitle">Серверы, где вы управляете сервером или где владелец открыл вам доступ к панели.</p>
-    <%- include('partials/platform-giveaways') %>
     <% if (locals.platformQueue) { %><p class="picker-platform"><%- include('partials/platform-link', { cls: 'btn btn-secondary' }) %></p><% } %>
     <% if (!guilds.length) { %>
       <%- include('partials/empty-state', { text: 'Нет серверов, где вы управляете сервером или где вам открыли доступ к панели.', compact: true }) %>

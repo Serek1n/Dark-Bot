@@ -47,7 +47,7 @@ const express = require('express');
     discord.down = true; const html = await page(); discord.down = false;
     assert(names(html).length === 4 && !html.includes('Error'), 'fallback');
   });
-  await test('official giveaways appear across the panel only while active in the configured channel', async () => {
+  await test('official giveaways appear only in the overview and the join button opens the official Discord', async () => {
     const active = await db.Giveaway.create({ guildId: E, channelId: B, messageId: A, hostId: D, prize: 'Набор & подарок', endsAt: new Date(Date.now() + 60000) });
     const sample = { guildId: E, channelId: B, messageId: A, hostId: D, endsAt: active.endsAt };
     await db.Giveaway.bulkCreate([
@@ -57,22 +57,28 @@ const express = require('express');
       { ...sample, ended: true, prize: 'Closed giveaway' },
       { ...sample, endsAt: new Date(Date.now() - 60000), prize: 'Expired giveaway' }
     ]);
-    const heading = 'Розыгрыши на сервере Dark-Bot';
-    assert(!(await page()).includes(heading), 'off without the source');
+    const heading = 'Розыгрыши Dark-Bot';
+    const overview = () => page('/' + A);
+    assert(!(await overview()).includes(heading), 'off without the source');
+    const previousInvite = process.env.SUPPORT_DISCORD;
     process.env.PANEL_GIVEAWAY_GUILD_ID = E;
     process.env.PANEL_GIVEAWAY_CHANNEL_ID = B;
     try {
-      for (const suffix of ['', '/' + A]) {
-        const html = await page(suffix);
-        assert(html.includes(heading) && html.includes('Набор &amp; подарок'), 'the active giveaway and escaped prize on ' + suffix);
-        assert(html.includes(`https://discord.com/channels/${E}/${B}/${A}`), 'direct link to the original Discord message');
-        assert(!/Wrong guild|Wrong channel|Unposted giveaway|Closed giveaway|Expired giveaway/.test(html), 'no other giveaways');
-      }
+      process.env.SUPPORT_DISCORD = 'https://discord.gg/example';
+      assert(!(await page()).includes(heading), 'the server picker has no announcement');
+      const html = await overview();
+      assert(html.includes(heading) && html.includes('Набор &amp; подарок'), 'the active giveaway and escaped prize');
+      assert(/class="btn home-giveaways-join" href="https:\/\/discord\.gg\/example"[^>]*>Участвовать<\/a>/.test(html), 'the join button opens the invite');
+      assert(!/Wrong guild|Wrong channel|Unposted giveaway|Closed giveaway|Expired giveaway/.test(html), 'no other giveaways');
+      process.env.SUPPORT_DISCORD = 'https://example.com/invite';
+      assert((await overview()).includes(`class="btn home-giveaways-join" href="https://discord.com/channels/${E}/${B}"`), 'an invalid invite falls back to the Discord channel');
       await active.update({ ended: true });
-      assert(!(await page()).includes(heading), 'the notice disappears as soon as the giveaway is closed');
+      assert(!(await overview()).includes(heading), 'the notice disappears as soon as the giveaway is closed');
     } finally {
       delete process.env.PANEL_GIVEAWAY_GUILD_ID;
       delete process.env.PANEL_GIVEAWAY_CHANNEL_ID;
+      if (previousInvite === undefined) delete process.env.SUPPORT_DISCORD;
+      else process.env.SUPPORT_DISCORD = previousInvite;
     }
   });
   await test('the invite link carries the bot\'s own permission list, not Administrator; panel and README use the same value', async () => {

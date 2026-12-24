@@ -1,5 +1,23 @@
 [
  {
+  "bot": "4.34.1",
+  "panel": "4.34.1",
+  "codename": "Refraction",
+  "date": "2026-12-24",
+  "botChanges": [],
+  "panelChanges": [
+   "Карточка розыгрышей стала компактнее и получила кнопку «Участвовать».",
+   "Уведомление о розыгрышах убрано со страницы выбора сервера."
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "The compact giveaway card now has an Enter button.",
+    "Giveaway announcements have been removed from the server picker."
+   ]
+  }
+ },
+ {
   "bot": "4.34.0",
   "panel": "4.34.0",
   "codename": "Refraction",

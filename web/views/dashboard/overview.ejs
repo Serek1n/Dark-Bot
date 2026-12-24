@@ -23,7 +23,7 @@
           </div>
         </div>
       </div>
-      <%- include('../partials/platform-giveaways') %>
+      <%- include('../partials/platform-giveaways', { M }) %>
       <div class="home-split home-dash">
         <% if (sel) { const st = stats[sel.key] || []; const cmds = (sel.commands || []).filter((c) => !/[A-Z]/.test(c)); %>
         <section class="home-pane" aria-live="polite">

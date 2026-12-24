@@ -1,10 +1,17 @@
-<% if (locals.giveaways?.length) { %>
-  <section class="card" aria-labelledby="platform-giveaways-title">
-    <h2 id="platform-giveaways-title">Розыгрыши на сервере Dark-Bot</h2>
-    <% for (const giveaway of giveaways) { %>
-      <p><a href="<%= giveaway.url %>" target="_blank" rel="noopener"><%= giveaway.prize %></a><br />
-        <span class="muted">До <time datetime="<%= giveaway.endsAt.toISOString() %>"><%= fmtDate(giveaway.endsAt, 'short', 'UTC') %> UTC</time></span>
-      </p>
-    <% } %>
+<% if (locals.giveaways) { %>
+  <section class="home-giveaways" aria-labelledby="platform-giveaways-title">
+    <header class="home-giveaways-head">
+      <span class="home-giveaways-icon" aria-hidden="true"><%- M.icon('giveaways', 20) %></span>
+      <h2 id="platform-giveaways-title">Розыгрыши Dark-Bot</h2>
+    </header>
+    <ul class="home-giveaways-list">
+      <% for (const giveaway of giveaways.items) { %>
+        <li>
+          <strong><%= giveaway.prize %></strong>
+          <span>До <time datetime="<%= giveaway.endsAt.toISOString() %>"><%= fmtDate(giveaway.endsAt, 'short', 'UTC') %> UTC</time></span>
+        </li>
+      <% } %>
+    </ul>
+    <a class="btn home-giveaways-join" href="<%= giveaways.url %>" target="_blank" rel="noopener">Участвовать</a>
   </section>
 <% } %>

@@ -6,6 +6,7 @@ const { GuildSettings, MemberProfile, Warning, ModLog, CustomCommand, Alert, Giv
 const { refreshUserGuilds } = require('../../utils/userGuilds');
 const { inviteUrl } = require('../../../bot/utils/invite');
 const { hasManageAccess, getSettings } = require('../../utils/common');
+const { discordInvite } = require('../../utils/support');
 
 const router = express.Router();
 
@@ -13,7 +14,7 @@ async function announcedGiveaways() {
   const guildId = process.env.PANEL_GIVEAWAY_GUILD_ID?.trim();
   const channelId = process.env.PANEL_GIVEAWAY_CHANNEL_ID?.trim();
   const snowflake = /^\d{15,25}$/;
-  if (!snowflake.test(guildId || '') || !snowflake.test(channelId || '')) return [];
+  if (!snowflake.test(guildId || '') || !snowflake.test(channelId || '')) return null;
   try {
     const rows = await Giveaway.findAll({
       where: { guildId, channelId, ended: false, endsAt: { [Op.gt]: new Date() }, messageId: { [Op.ne]: null } },
@@ -21,20 +22,18 @@ async function announcedGiveaways() {
       order: [['endsAt', 'ASC'], ['id', 'ASC']],
       limit: 3
     });
-    return rows.filter(({ messageId }) => snowflake.test(messageId)).map(({ prize, endsAt, messageId }) => ({
-      prize, endsAt, url: `https://discord.com/channels/${guildId}/${channelId}/${messageId}`
-    }));
+    const items = rows.filter(({ messageId }) => snowflake.test(messageId)).map(({ prize, endsAt }) => ({ prize, endsAt }));
+    if (!items.length) return null;
+    return { items, url: discordInvite() || `https://discord.com/channels/${guildId}/${channelId}` };
   } catch (err) {
     require('../../../bot/utils/logger').warn(`Panel giveaway lookup failed: ${err.name}`);
-    return [];
+    return null;
   }
 }
 
 // ---- Guild picker ----
 router.get('/', async (req, res) => {
-  const [botGuilds, userGuilds, giveaways] = await Promise.all([
-    getBotGuilds(), refreshUserGuilds(req, { force: true }), announcedGiveaways()
-  ]);
+  const [botGuilds, userGuilds] = await Promise.all([getBotGuilds(), refreshUserGuilds(req, { force: true })]);
   // «Права доступа»: a server is also listed where the person or one of his roles was given scopes; a server in the
   // strict mode lists a «Manage Server» member only if he was given scopes too (owners and administrators always)
   const { PanelRoleAccess } = require('../../../db');
@@ -65,7 +64,7 @@ router.get('/', async (req, res) => {
   }
   // Servers with the bot first, then the rest, each alphabetically.
   guilds.sort((a, b) => Number(b.botPresent) - Number(a.botPresent) || a.name.localeCompare(b.name));
-  res.render('guilds', { guilds, giveaways });
+  res.render('guilds', { guilds });
 });
 
 
