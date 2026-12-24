@@ -81,6 +81,7 @@ async function erase(userId, client = null) {
   const id = String(userId); const done = {};
   const { inTransaction } = db();
   await db().GuildRecord.destroy({ where: { kind: 'provider', key: id } });
+  if (/^\d+$/.test(id)) await db().GuildRecord.destroy({ where: { kind: 'provider_usage', key: { [Op.startsWith]: `${id}:` } } });
   // linked accounts: the servers' roles for them are taken too (when the bot is in this process)
   const linked = (await db().LinkedAccount.findAll({ where: { userId: id }, attributes: ['provider'], raw: true })).map((r) => r.provider);
   // reviews go through the catalog, so the community's rating stays right

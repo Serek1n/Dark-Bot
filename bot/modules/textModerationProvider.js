@@ -47,11 +47,7 @@ async function classify(guildId, channelId, text, keys) {
       await providers.reserveBudget(guildId, day + ':' + OWNER, cost, provider.budget, t);
       return provider;
     });
-    const { scores, tokens } = await providers.trackedSend(guildId, cfg, messages, MAX_TOKENS, (result) => ({
-      scores: providers.moderationScores(result.text, keys), tokens: result.tokens
-    }));
-    counters.provider_tokens_total += Number(tokens) || cost;
-    return scores;
+    return await providers.trackedSend(guildId, cfg, messages, MAX_TOKENS, (result) => providers.moderationScores(result.text, keys));
   } catch {
     counters.provider_errors_total++;
     throw new Error('Moderation provider unavailable or budget exhausted');

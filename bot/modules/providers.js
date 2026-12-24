@@ -1,8 +1,11 @@
 const records = require('../utils/records');
 const crypto = require('../../db/crypto');
+const { inTransaction } = require('../../db');
+const { counters } = require('./operations');
+const logger = require('../utils/logger');
 const monitored = new Set(['guild', 'moderation', 'imageModeration']);
 const lastRequest = new Map();
-const dayKey = (owner) => new Date().toISOString().slice(0, 10) + ':' + owner;
+const usageKey = (owner, provider, day) => `${owner}:${provider}:${day}`;
 const statusKey = (guildId, owner) => guildId + ':' + owner;
 class ProviderError extends Error {
   constructor(code, providerStatus = null) {
@@ -51,10 +54,15 @@ function formState(cfg) {
   };
 }
 async function diagnostics(guildId, owner, cfg) {
-  const usage = cfg ? await records.get(guildId, 'budget', dayKey(owner)) : 0;
+  const day = new Date().toISOString().slice(0, 10);
+  const [budgetUsed, usage] = cfg ? await Promise.all([
+    records.get(guildId, 'budget', `${day}:${owner}`),
+    records.get(guildId, 'provider_usage', usageKey(owner, cfg.provider, day))
+  ]) : [];
   const last = lastRequest.get(statusKey(guildId, owner));
   return {
-    used: Number(usage) || 0,
+    used: Number(budgetUsed) || 0,
+    usage,
     last: last && cfg && last.provider === cfg.provider && last.model === cfg.model ? last : null
   };
 }
@@ -77,6 +85,17 @@ async function resolve(guildId, userId, t) {
   if ((!key && !local) || !process.env.CHAT_PROVIDER_MODEL) throw new Error('Provider unavailable');
   return { url, model: process.env.CHAT_PROVIDER_MODEL, key, owner: 'host', budget: Number(process.env.CHAT_PROVIDER_LIMIT) || 0 };
 }
+const isTokenCount = (value) => Number.isSafeInteger(value) && value >= 0;
+function reportedTokens(usage, anthropic) {
+  if (!usage) return null;
+  if (!anthropic && isTokenCount(usage.total_tokens)) return usage.total_tokens;
+  const counts = anthropic
+    ? [usage.input_tokens, usage.output_tokens, usage.cache_creation_input_tokens ?? 0, usage.cache_read_input_tokens ?? 0]
+    : [usage.prompt_tokens, usage.completion_tokens];
+  if (!counts.every(isTokenCount)) return null;
+  const total = counts.reduce((sum, count) => sum + count, 0);
+  return isTokenCount(total) ? total : null;
+}
 async function send(cfg, messages, maxTokens) {
   const anthropic = cfg.provider === 'anthropic';
   const headers = { 'Content-Type': 'application/json' };
@@ -97,12 +116,29 @@ async function send(cfg, messages, maxTokens) {
   const choice = data.choices?.[0];
   return {
     text: anthropic ? data.content?.find((part) => part.type === 'text')?.text : choice?.message?.content,
-    tokens: anthropic ? (data.usage?.input_tokens || 0) + (data.usage?.output_tokens || 0) : data.usage?.total_tokens,
+    tokens: reportedTokens(data.usage, anthropic),
     cut: anthropic ? data.stop_reason === 'max_tokens' : choice?.finish_reason === 'length'
   };
 }
 
+async function recordUsage(guildId, cfg, day, tokens) {
+  counters.provider_tokens_total += tokens ?? 0;
+  if (cfg.owner === 'host') return;
+  const key = usageKey(cfg.owner, cfg.provider, day);
+  await inTransaction(async (t) => {
+    if (!monitored.has(cfg.owner) && !await records.get(guildId, 'provider', cfg.owner, t)) return;
+    const usage = await records.get(guildId, 'provider_usage', key, t) || { tokens: 0, reported: 0, unreported: 0 };
+    if (tokens === null) usage.unreported++;
+    else {
+      usage.tokens += tokens;
+      usage.reported++;
+    }
+    await records.set(guildId, 'provider_usage', key, usage, new Date(Date.now() + 172800000), t);
+  });
+}
+
 async function trackedSend(guildId, cfg, messages, maxTokens, validate) {
+  const day = new Date().toISOString().slice(0, 10);
   const record = (ok, status = null) => {
     if (!monitored.has(cfg.owner)) return;
     const key = statusKey(guildId, cfg.owner);
@@ -112,6 +148,7 @@ async function trackedSend(guildId, cfg, messages, maxTokens, validate) {
   };
   try {
     const result = await send(cfg, messages, maxTokens);
+    await recordUsage(guildId, cfg, day, result.tokens).catch(() => logger.warn('Could not save AI provider usage'));
     const output = validate(result);
     record(true);
     return output;

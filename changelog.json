@@ -1,5 +1,27 @@
 [
  {
+  "bot": "4.36.4",
+  "panel": "4.36.4",
+  "codename": "Refraction",
+  "date": "2026-12-24",
+  "botChanges": [
+   "Фактические токены записываются по статистике из ответа API."
+  ],
+  "panelChanges": [
+   "Токены по данным API показаны отдельно от лимита бота.",
+   "Ответы без статистики токенов отмечаются отдельно."
+  ],
+  "en": {
+   "botChanges": [
+    "Record actual tokens from API response usage."
+   ],
+   "panelChanges": [
+    "API-reported tokens are shown separately from the bot budget.",
+    "Responses without token data are counted separately."
+   ]
+  }
+ },
+ {
   "bot": "4.36.3",
   "panel": "4.36.3",
   "codename": "Refraction",

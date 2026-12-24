@@ -92,12 +92,11 @@ async function generate(guildId, channelId, userId, job) {
     const { messages, usedWiki } = reserved.history.some((entry) => historyRemoved(job, entry))
       ? prepareChat(reserved.current, { ...job, history: reserved.history })
       : reserved;
-    const { provider, cost } = reserved;
-    const { text, tokens, cut } = await providers.trackedSend(guildId, provider, messages, job.maxTokens, (result) => {
+    const { provider } = reserved;
+    const { text, cut } = await providers.trackedSend(guildId, provider, messages, job.maxTokens, (result) => {
       if (typeof result.text !== 'string') throw new Error();
       return result;
     });
-    counters.provider_tokens_total += Number(tokens) || cost;
     return { text: text.slice(0, 4000), usedWiki, cut, ms: Date.now() - started };
   } catch {
     counters.provider_errors_total++;
@@ -120,11 +119,9 @@ async function probe(guildId) {
       await providers.reserveBudget(guildId, day + ':guild', cost, cfg.budget, t);
       return cfg;
     });
-    const { tokens } = await providers.trackedSend(guildId, { ...provider, connectionTest: true }, messages, maxTokens, (result) => {
+    await providers.trackedSend(guildId, { ...provider, connectionTest: true }, messages, maxTokens, (result) => {
       if (typeof result.text !== 'string' || !result.text.trim()) throw new providers.ProviderError('empty');
-      return result;
     });
-    counters.provider_tokens_total += Number(tokens) || cost;
     return true;
   } catch (error) {
     counters.provider_errors_total++;

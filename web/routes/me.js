@@ -42,7 +42,8 @@ router.get('/', signedIn, async (req, res) => {
     title: 'Мои данные', counts, NAMES, ERASE: ud().ERASE, KEPT: ud().KEPT, dmOn: !prefs.dmOff, prefs, links,
     providers: id().KINDS.map((key) => ({ key, title: id().PROVIDERS[key].title, ready: id().configured(key) })),
     done: String(req.query.done || ''), error: req.query.err ? String(req.query.err).slice(0, 300) : null,
-    personalProviderGuild, personalProvider: aiProviders.formState(personalProvider)
+    personalProviderGuild,
+    personalProvider: { ...aiProviders.formState(personalProvider), ...await aiProviders.diagnostics(personalProviderGuild, req.user.id, personalProvider) }
   });
 });
 

@@ -80,11 +80,7 @@ async function classify(guildId, channelId, buf, keys) {
       ].join('\n') },
       { role: 'user', content: [{ type: 'text', text: 'Classify this image.' }, image] }
     ];
-    const { scores, tokens } = await providers.trackedSend(guildId, cfg, messages, 128, (result) => ({
-      scores: providers.moderationScores(result.text, keys), tokens: result.tokens
-    }));
-    counters.provider_tokens_total += Number(tokens) || 0;
-    return scores;
+    return await providers.trackedSend(guildId, cfg, messages, 128, (result) => providers.moderationScores(result.text, keys));
   } catch {
     counters.provider_errors_total++;
     return null;

@@ -757,7 +757,8 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
       if (refused) return new Response('private provider error', { status: 429 });
       const prompt = request.messages[0].content;
       const text = prompt.includes('attached image') ? '{"sexual":0}' : prompt.includes('targeted insults') ? '{"insult":0,"threat":0}' : 'OK';
-      return Response.json({ choices: [{ message: { content: text } }] });
+      const usage = String(url).includes('deepseek.com') ? { total_tokens: 47 } : undefined;
+      return Response.json({ choices: [{ message: { content: text } }], usage });
     };
     try {
       await records.remove(G, 'studio', 'config');
@@ -784,15 +785,20 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
       assert(requests[2].messages.at(-1).content[1].image_url.url.startsWith('data:image/jpeg;base64,'));
       const chatState = await providers.diagnostics(G, 'guild', await records.get(G, 'provider', 'guild'));
       assert(chatState.used > 0 && chatState.last.ok);
+      assert.deepStrictEqual(chatState.usage, { tokens: 47, reported: 1, unreported: 0 });
       assert((await textProvider.formState(G)).last.ok);
       const imageState = await imageProvider.formState(G);
       assert.strictEqual(imageState.used, 1);
       assert(imageState.last.ok);
+      assert.deepStrictEqual(imageState.usage, { tokens: 0, reported: 0, unreported: 1 });
       await studio.configureExternal(G, { external: true, channel: CH, budget: 200000 });
       const chatReply = await studio.generate(G, CH, OWNER, { system: 'Instructions', text: 'Question', maxTokens: 90 });
       assert.strictEqual(chatReply.text, 'OK');
       assert.deepStrictEqual(requests[3].thinking, { type: 'disabled' });
       assert(await records.get(G, 'budget', day) > chatBudgetBefore);
+      const page = await fetch(base + '/chat-ai', { headers: { 'accept-language': 'en' } });
+      assert.strictEqual(page.status, 200);
+      assert.match(await page.text(), /Tokens reported by the API today \(UTC\)<\/th><td>\s*94\s*<\/td>/);
       refused = true;
       const failure = await post('/chat-ai/provider/test', {});
       assert.strictEqual(failure.status, 400);
@@ -800,6 +806,7 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
       assert(failureHtml.includes('HTTP 429') && !failureHtml.includes('private provider error'));
       const after = await providers.diagnostics(G, 'guild', await records.get(G, 'provider', 'guild'));
       assert(!after.last.ok && after.last.status === 429);
+      assert.deepStrictEqual(after.usage, { tokens: 94, reported: 2, unreported: 0 });
     } finally {
       global.fetch = originalFetch;
       await providers.configure(G, 'guild', { remove: 'yes' });

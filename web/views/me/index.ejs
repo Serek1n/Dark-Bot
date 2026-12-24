@@ -91,6 +91,7 @@
         <button type="submit" class="btn" <%= personalProvider.canSave ? '' : 'disabled' %>>Сохранить ключ</button>
         <button type="submit" name="remove" value="yes" class="btn btn-secondary" formnovalidate>Удалить ключ</button>
       </div>
+      <%- include('../partials/ai-provider-status', { keyState: personalProvider, testUrl: null }) %>
     </form>
     <%- include('../partials/site-footer') %>
   </main>
