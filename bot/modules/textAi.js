@@ -1,5 +1,5 @@
-// «Автомодерация» → «Оскорбления и угрозы (ИИ)»: a small text model reads messages on the bot's own server — free, no
-// keys, the text never leaves the server and is not kept. Templates catch swear words; this catches what has none:
+// «Автомодерация» → «Оскорбления и угрозы (ИИ)»: reads messages locally by default. A server owner can enable an
+// external provider in one channel. Templates catch swear words; this catches what has none:
 // «ты ничтожество и никому не нужен», «я тебя найду». rubert-tiny-toxicity (cointegrated, MIT; the int8 ONNX build of
 // onnx-community, ~12 MB, downloaded on first use into data/models and checked by SHA-256, TEXT_AI_URL for a mirror),
 // trained on Russian; English it reads worse. ~1 ms a message natively; its own thread (bot/utils/modelThread.js).
@@ -205,12 +205,28 @@ function verdict(cfg, scores) {
   return worst;
 }
 
-/** Is it on for this server (and can it work)? The config or null. */
-function activeFor(settings) {
-  if (!settings?.automodEnabled) return null;
+function enabledConfig(settings) {
+  if (!settings?.automodEnabled || !allowed()) return null;
   const cfg = mc.read(settings, 'textai');
-  if (!cfg.enabled || (!cfg.insult && !cfg.threat)) return null;
-  return usable() ? cfg : null;
+  return cfg.enabled && (cfg.insult || cfg.threat) ? cfg : null;
+}
+
+/** Is the local model available for this server? */
+function activeFor(settings) {
+  const cfg = enabledConfig(settings);
+  return cfg && usable() ? cfg : null;
+}
+
+async function externalVerdict(provider, message, cfg) {
+  const text = cleanText(message.content).slice(0, CHUNK * MAX_CHUNKS);
+  if ((text.match(/\p{L}/gu) || []).length < MIN_LETTERS) return null;
+  if (running >= limits().queue) throw new Error('Moderation queue full');
+  running++;
+  try {
+    const labels = await provider.classify(message.guild.id, message.channelId, text, cfg.level);
+    const key = ['threat', 'insult'].find((name) => cfg[name] && labels[name]);
+    return key ? { key, reason: CATEGORIES[key].reason, score: null } : null;
+  } finally { running--; }
 }
 
 /**
@@ -220,20 +236,34 @@ function activeFor(settings) {
 async function scan(message, settings) {
   try {
     if (!message?.guild || message.author?.bot) return null;
-    const cfg = activeFor(settings);
+    const cfg = enabledConfig(settings);
     if (!cfg) return null;
     const automod = require('./automod');
     if (automod.isExempt(settings, message) || automod.skipsRule(automod.rulesOf(settings).toxic, message)) return null;
+    const provider = require('./textModerationProvider');
+    let v;
     let scores;
-    try { scores = await scoresOf(message.content, message.guild.id, await modelFor(message.guild, cfg)); } catch (err) {
-      state.lastError = err.message;
-      logger.warn(`Text AI: ${err.message}`);
-      return null;
+    const reviewedText = message.content;
+    if (await provider.enabledIn(message.guild.id, message.channelId).catch(() => false)) {
+      try { v = await externalVerdict(provider, message, cfg); } catch { /* use the local classifier */ }
     }
-    const v = scores && verdict(cfg, scores);
+    if (v === undefined) {
+      if (!usable()) return null;
+      try { scores = await scoresOf(message.content, message.guild.id, await modelFor(message.guild, cfg)); } catch (err) {
+        state.lastError = err.message;
+        logger.warn(`Text AI: ${err.message}`);
+        return null;
+      }
+      v = scores && verdict(cfg, scores);
+    }
     if (!v) return null;
+    if (v.score === null && cfg.mode === 'delete') {
+      const current = await message.fetch().catch(() => null);
+      if (!current || current.content !== reviewedText) return null;
+      message = current;
+    }
     state.flagged++;
-    const why = `${v.reason} (ИИ, ${Math.round(v.score * 100)}%)`;
+    const why = v.score === null ? `${v.reason} (внешний ИИ)` : `${v.reason} (ИИ, ${Math.round(v.score * 100)}%)`;
     require('./operations').signal(message, 'text', why);
     if (cfg.mode !== 'delete' && await require('./operations').observe(message.guild.id, 'toxic', cfg.mode + ' · ' + why, message.author.id)) return { ...v, mode: 'observe' };
     if (cfg.mode === 'delete') {
@@ -242,7 +272,7 @@ async function scan(message, settings) {
       const r = await require('./verdicts').open(message.guild, settings, {
         targetId: message.author.id, createdBy: message.client?.user?.id || '0', source: 'ai_text', reason: why,
         evidence: String(message.content || '').slice(0, 1000), channelId: message.channelId, messageId: message.id, score: v.score,
-        category: v.key, part: scores.parts?.[v.key] || null
+        category: v.key, part: scores?.parts?.[v.key] || null
       });
       if (!r.ok && r.why === 'nochannel') await logLine(message, why); // no channel for cards: at least a line in the log
     } else {

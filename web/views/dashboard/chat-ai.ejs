@@ -8,7 +8,7 @@
       <div class="page-header">
         <%- include('../partials/module-head') %>
         <h1>ИИ-собеседник</h1>
-        <p class="page-intro">Бот болтает в чате как участник сервера. Два характера: <b>обычный</b> — дружелюбный и по делу, и <b>нейрохам</b> — дерзкий, с сарказмом подкалывает собеседника. Нейросеть работает на сервере бота: бесплатно, без ключей, сообщения никуда не отправляются.</p>
+        <p class="page-intro">Бот болтает в чате как участник сервера. Два характера: <b>обычный</b> — дружелюбный и по делу, и <b>нейрохам</b> — дерзкий, с сарказмом подкалывает собеседника. По умолчанию используется локальная модель.</p>
       </div>
       <% const g = '/dashboard/' + guild.id;
          const text = channels.filter((c) => c.type === 0 || c.type === 5);
@@ -34,6 +34,36 @@
             <div class="stat-box"><div class="value"><%= today.refused %></div><div class="label">Ответов отброшено проверкой</div></div>
             <div class="stat-box"><div class="value"><%= today.busy %></div><div class="label">Пропущено из-за очереди</div></div>
           </div>
+        <% } %>
+      </section>
+
+      <section class="card set-section" id="chat-provider">
+        <h2>Внешний API для разговора</h2>
+        <p class="set-lead">Участники могут <a href="/me?aiGuild=<%= guild.id %>#personal-ai">подключить личный API-ключ</a> для своих запросов в разрешённом канале.</p>
+        <% if (externalChat.enabled) { %><p class="hint">Внешняя обработка разрешена для <%= text.find(c => c.id === externalChat.channel)?.name || externalChat.channel %>.</p><% } %>
+        <% if (chatProvider) { %>
+          <form method="post" action="<%= g %>/chat-ai/provider" class="form-stack" data-no-guard>
+            <input type="hidden" name="intent" value="settings" />
+            <label>Канал для внешнего ИИ
+              <select name="channel">
+                <option value="">Выберите канал</option>
+                <% for (const c of text) { %><option value="<%= c.id %>" <%= externalChat.channel === c.id ? 'selected' : '' %>>#<%= c.name %></option><% } %>
+              </select>
+            </label>
+            <label>Общий лимит токенов за сутки (UTC) <input type="number" name="budget" value="<%= externalChat.budget %>" min="1" max="1000000" required /></label>
+            <label class="checkbox-row"><input type="checkbox" name="external" <%= externalChat.enabled ? 'checked' : '' %> /> Разрешаю отправлять текст запроса и инструкции модели в выбранном канале.</label>
+            <p class="hint">Сообщите участникам об обработке текста. Сначала используется личный ключ автора, затем ключ сервера, затем API, настроенный владельцем бота.</p>
+            <button type="submit" class="btn">Сохранить настройки внешнего ИИ</button>
+          </form>
+          <form method="post" action="<%= g %>/chat-ai/provider" class="form-stack mt-24" autocomplete="off" data-no-guard>
+            <input type="hidden" name="intent" value="key" />
+            <h3>API-ключ сервера</h3>
+            <%- include('../partials/ai-key-fields', { keyState: chatProvider }) %>
+            <div class="row">
+              <button type="submit" class="btn" <%= chatProvider.canSave ? '' : 'disabled' %>>Сохранить ключ</button>
+              <% if (chatProvider.configured) { %><button type="submit" name="remove" value="yes" class="btn btn-secondary" formnovalidate>Удалить ключ</button><% } %>
+            </div>
+          </form>
         <% } %>
       </section>
 

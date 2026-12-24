@@ -1,6 +1,7 @@
 const records = require('../utils/records');
 const db = require('../../db');
 const { counters } = require('./operations');
+const providers = require('./providers');
 const { randomUUID } = require('node:crypto');
 
 const axes = ['Warmth','Politeness','Humour','Energy','Directness','Empathy','Creativity','Brevity'];
@@ -20,6 +21,12 @@ async function save(guildId, input) {
     await records.set(guildId, 'studio', 'config', value, null, t);
   });
 }
+async function configureExternal(guildId, { external, channel, budget }) {
+  await db.inTransaction(async (t) => {
+    const current = await records.get(guildId, 'studio', 'config', t) || profile({});
+    await records.set(guildId, 'studio', 'config', { ...current, external, channel, budget }, null, t);
+  });
+}
 function prompt(cfg, guildName) {
   const traits = Object.entries(cfg.traits || {}).filter(([,n]) => n !== 50).map(([k,n]) => k + ' ' + n + '/100').join(', ');
   return [cfg.persona, traits, cfg.examples, cfg.boundaries].filter(Boolean).join('\n').replaceAll('{{guildName}}', () => guildName);
@@ -29,12 +36,10 @@ async function reserve(guildId, channelId, cost, userId) {
     const current = await records.get(guildId, 'studio', 'config', t);
     if (!current?.external || current.channel !== channelId) throw new Error('External processing disabled');
     const day = new Date().toISOString().slice(0, 10);
-    const provider = userId ? await require('./providers').resolve(guildId, userId, t) : null;
+    const provider = userId ? await providers.resolve(guildId, userId, t) : null;
     if (provider) {
       const bucket = day + ':' + provider.owner;
-      const spent = await records.get(guildId, 'budget', bucket, t) || 0;
-      if (spent + cost > provider.budget) throw new Error('Provider limit exceeded');
-      await records.set(guildId, 'budget', bucket, spent + cost, new Date(Date.now() + 172800000), t);
+      await providers.reserveBudget(guildId, bucket, cost, provider.budget, t);
     }
     const used = await records.get(guildId, 'budget', day, t) || 0;
     if (cost + used > current.budget) throw new Error('Daily budget exceeded');
@@ -49,7 +54,7 @@ async function generate(guildId, channelId, userId, job) {
     const cost = Buffer.byteLength(JSON.stringify(messages)) + job.maxTokens + 64;
     if (!userId) throw new Error();
     const provider = await reserve(guildId, channelId, cost, userId);
-    const { text, tokens } = await require('./providers').send(provider, messages, job.maxTokens);
+    const { text, tokens } = await providers.send(provider, messages, job.maxTokens);
     if (typeof text !== 'string') throw new Error();
     counters.provider_tokens_total += Number(tokens) || cost;
     return { text: text.slice(0, 4000) };
@@ -71,4 +76,4 @@ async function compare(guild, userId, a, b, text) {
   }
   return answers;
 }
-module.exports = { compare, axes, profile, save, prompt, generate, reserve };
+module.exports = { compare, axes, profile, save, configureExternal, prompt, generate, reserve };

@@ -3,6 +3,8 @@
 const express = require('express');
 const { signedIn } = require('../middleware/ensureAuth');
 const { rateLimit } = require('../middleware/rateLimit');
+const records = require('../../bot/utils/records');
+const aiProviders = require('../../bot/modules/providers');
 
 const router = express.Router();
 const ud = () => require('../../bot/modules/userData');
@@ -32,11 +34,15 @@ const NAMES = {
 };
 
 router.get('/', signedIn, async (req, res) => {
+  const personalProviderGuild = typeof req.query.aiGuild === 'string' && /^\d{15,25}$/.test(req.query.aiGuild) ? req.query.aiGuild : '';
   const [counts, prefs, links] = await Promise.all([ud().summary(req.user.id), ud().prefsOf(req.user.id), id().listOf(req.user.id)]);
+  const personalProvider = personalProviderGuild ? await records.get(personalProviderGuild, 'provider', req.user.id) : null;
+  if (personalProviderGuild) res.set('Cache-Control', 'no-store');
   res.render('me/index', {
     title: 'Мои данные', counts, NAMES, ERASE: ud().ERASE, KEPT: ud().KEPT, dmOn: !prefs.dmOff, prefs, links,
     providers: id().KINDS.map((key) => ({ key, title: id().PROVIDERS[key].title, ready: id().configured(key) })),
-    done: String(req.query.done || ''), error: req.query.err ? String(req.query.err).slice(0, 300) : null
+    done: String(req.query.done || ''), error: req.query.err ? String(req.query.err).slice(0, 300) : null,
+    personalProviderGuild, personalProvider: aiProviders.formState(personalProvider)
   });
 });
 
@@ -44,9 +50,12 @@ router.post('/provider', signedIn, limit, express.urlencoded({ extended: false }
   const guildId = req.body.guildId;
   if (typeof guildId !== 'string' || !/^\d{15,25}$/.test(guildId)) return res.sendStatus(400);
   if (req.body.remove !== 'yes' && !await client()?.guilds.cache.get(guildId)?.members.fetch(req.user.id).catch(() => null)) return res.sendStatus(403);
-  try { await require('../../bot/modules/providers').configure(guildId, req.user.id, req.body); }
-  catch (err) { if (err instanceof RangeError) return res.sendStatus(400); throw err; }
-  res.redirect('/me?done=prefs');
+  try { await aiProviders.configure(guildId, req.user.id, req.body); }
+  catch (err) {
+    if (err instanceof RangeError) return res.status(400).render('error', { message: 'Проверьте поставщика, ключ, модель, суточный лимит и настройку DATA_KEY.' });
+    throw err;
+  }
+  res.redirect(`/me?done=prefs&aiGuild=${guildId}#personal-ai`);
 });
 
 router.get('/export', signedIn, limit, async (req, res) => {

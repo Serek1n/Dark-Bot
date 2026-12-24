@@ -97,9 +97,12 @@ fs.mkdirSync('./data', { recursive: true });
     assert(g.check('u1', t + 10001) === 'ok', 'a new window');
   });
 
-  await test('the interaction handler applies the limit before any work', () => {
+  await test('ordinary commands go through the interaction limit; consent withdrawal runs before it', () => {
     const src = fs.readFileSync('bot/events/interactionCreate.js', 'utf8');
-    assert(src.indexOf("interactionGuard').check") > 0 && src.indexOf("interactionGuard').check") < src.indexOf('isChatInputCommand()'), 'first');
+    const withdraw = src.indexOf("getString('action') === 'withdraw'");
+    const limit = src.indexOf("interactionGuard').check");
+    const dispatch = src.indexOf('if (interaction.isChatInputCommand() || interaction.isContextMenuCommand())');
+    assert(withdraw >= 0 && withdraw < limit && limit < dispatch, 'withdrawal, limit, ordinary dispatch');
   });
 
   await test('catalog views and clicks are written in one batch, not on every request', async () => {

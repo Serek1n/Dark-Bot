@@ -1,5 +1,31 @@
 [
  {
+  "bot": "4.31.0",
+  "panel": "4.31.0",
+  "codename": "Refraction",
+  "date": "2026-12-24",
+  "botChanges": [
+   "В разрешённом канале ИИ-собеседник учитывает личный ключ автора и суточные лимиты.",
+   "Внешний ИИ проверяет текст на оскорбления и угрозы. При сбое доступна локальная проверка."
+  ],
+  "panelChanges": [
+   "В «ИИ-собеседнике» можно подключить серверный ключ, а в «Моих данных» — личный.",
+   "В автомодерации можно выбрать канал, поставщика, модель и отдельный лимит.",
+   "Ключи шифруются. Для сохранения нужен отдельный DATA_KEY."
+  ],
+  "en": {
+   "botChanges": [
+    "In the selected channel, AI Chat uses personal keys and respects daily limits.",
+    "External AI checks insults and threats. The local model can take over if it fails."
+   ],
+   "panelChanges": [
+    "Connect a server key in AI Chat or a personal key in My Data.",
+    "Choose a channel, provider, model and separate limit in Auto Moderation.",
+    "Keys are encrypted. Saving them requires a dedicated DATA_KEY."
+   ]
+  }
+ },
+ {
   "bot": "4.30.0",
   "panel": "4.30.0",
   "codename": "Monolith",

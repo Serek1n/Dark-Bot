@@ -5,6 +5,7 @@ const { getSettings } = require('../../utils/common');
 const db = require('../../../db');
 const records = require('../../../bot/utils/records');
 const studio = require('../../../bot/modules/studio');
+const providers = require('../../../bot/modules/providers');
 const signatures = require('../../../bot/modules/attestations');
 const mc = require('../../../bot/utils/moduleConfig');
 const categories = ['messages', 'members', 'punishments', 'voice', 'files', 'server', 'roles', 'channels'];
@@ -19,15 +20,16 @@ async function owner(req, res, next) {
 router.get(base, ensureGuildAccess, owner, async (req, res) => {
   const { guildId } = req.params;
   const recent = (kind) => db.GuildRecord.findAll({ where: { guildId, kind }, limit: 30, order: [['createdAt', 'DESC']] });
-  const [settings, channels, roles, archive, profile, observation, decisions, versions, supply, metrics] = await Promise.all([
+  const [settings, channels, roles, archive, profile, observation, decisions, versions, supply, metrics, chatProvider] = await Promise.all([
     getSettings(guildId), getGuildChannels(guildId), getGuildRoles(guildId), records.get(guildId, 'archive'),
     records.get(guildId, 'studio'), records.get(guildId, 'observation'), recent('decision'), recent('persona'),
-    db.EconomySupply.findAll({ where: { guildId }, order: [['day', 'DESC']], limit: 30 }), records.get('0', 'runtime')
+    db.EconomySupply.findAll({ where: { guildId }, order: [['day', 'DESC']], limit: 30 }), records.get('0', 'runtime'),
+    records.get(guildId, 'provider', 'guild')
   ]);
   const activity = await records.get(guildId, 'activity');
   const template = profile && signatures.enabled() ? signatures.sign('studio', studio.profile({ ...profile, external: false, channel: '', budget: 0 })) : '';
   res.render('dashboard/operations', { active: 'features', axes: studio.axes, activity, template, settings, channels, roles, categories, mc,
-    archive: archive || {}, profile: profile || {}, observation, decisions, versions, supply, metrics });
+    archive: archive || {}, profile: profile || {}, observation, decisions, versions, supply, metrics, chatProvider: providers.formState(chatProvider) });
 });
 router.post(base, ensureGuildAccess, owner, async (req, res) => {
   const { guildId } = req.params;
@@ -41,7 +43,7 @@ router.post(base, ensureGuildAccess, owner, async (req, res) => {
       catch (err) { return res.sendStatus(err instanceof RangeError ? 400 : 503); }
     }
     case 'provider':
-      try { await require('../../../bot/modules/providers').configure(guildId, 'guild', b); }
+      try { await providers.configure(guildId, 'guild', b); }
       catch (err) { if (err instanceof RangeError) return res.sendStatus(400); throw err; }
       break;
     case 'activity':

@@ -7,24 +7,46 @@ const urls = {
   gemini: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
   anthropic: 'https://api.anthropic.com/v1/messages'
 };
-async function configure(guildId, owner, body) {
-  if (body.remove === 'yes') return records.remove(guildId, 'provider', owner);
-  if (!Object.hasOwn(urls, body.provider) || typeof body.secret !== 'string' || crypto.isEncrypted(body.secret) ||
-      !/^[!-~]{12,512}$/.test(body.secret) || !/^[\w.:/-]{1,120}$/.test(body.model || '') ||
+function credentials(body) {
+  if (typeof body.provider !== 'string' || !Object.hasOwn(urls, body.provider) || typeof body.secret !== 'string' || crypto.isEncrypted(body.secret) ||
+      !/^[!-~]{12,512}$/.test(body.secret) || typeof body.model !== 'string' || !/^[\w.:/-]{1,120}$/.test(body.model) ||
       crypto.keyStatus() !== 'dedicated') throw new RangeError();
   const budget = Number(body.limit);
   if (!Number.isSafeInteger(budget) || budget <= 0 || budget > 1000000) throw new RangeError();
   const secret = crypto.encrypt(body.secret);
   if (!crypto.isEncrypted(secret)) throw new RangeError();
-  await records.set(guildId, 'provider', owner, { provider: body.provider, model: body.model, secret, budget });
+  return { provider: body.provider, model: body.model, secret, budget };
+}
+async function configure(guildId, owner, body) {
+  if (body.remove === 'yes') return records.remove(guildId, 'provider', owner);
+  await records.set(guildId, 'provider', owner, credentials(body));
+}
+function savedProvider(cfg, owner) {
+  const key = crypto.keyStatus() === 'dedicated' && crypto.isEncrypted(cfg.secret) && crypto.decrypt(cfg.secret);
+  if (!key || !Object.hasOwn(urls, cfg.provider)) throw new Error('Provider unavailable');
+  return { url: urls[cfg.provider], provider: cfg.provider, model: cfg.model, key, budget: cfg.budget, owner };
+}
+function formState(cfg) {
+  const canSave = crypto.keyStatus() === 'dedicated';
+  return {
+    canSave,
+    configured: Boolean(cfg),
+    readable: Boolean(canSave && crypto.isEncrypted(cfg?.secret) && crypto.decrypt(cfg.secret)),
+    provider: cfg?.provider || 'openai',
+    model: cfg?.model || '',
+    budget: cfg?.budget || 10000
+  };
+}
+async function reserveBudget(guildId, bucket, cost, budget, transaction) {
+  const spent = await records.get(guildId, 'budget', bucket, transaction) || 0;
+  if (!Number.isSafeInteger(budget) || spent + cost > budget) throw new Error('Provider limit exceeded');
+  await records.set(guildId, 'budget', bucket, spent + cost, new Date(Date.now() + 172800000), transaction);
 }
 async function resolve(guildId, userId, t) {
   for (const owner of [userId, 'guild'].filter(Boolean)) {
     const cfg = await records.get(guildId, 'provider', owner, t);
     if (!cfg) continue;
-    const key = crypto.isEncrypted(cfg.secret) && crypto.decrypt(cfg.secret);
-    if (!key || !Object.hasOwn(urls, cfg.provider)) throw new Error('Provider unavailable');
-    return { url: urls[cfg.provider], provider: cfg.provider, model: cfg.model, key, budget: cfg.budget, owner };
+    return savedProvider(cfg, owner);
   }
   const url = new URL(process.env.CHAT_PROVIDER_URL);
   const local = ['127.0.0.1','localhost'].includes(url.hostname);
@@ -48,4 +70,4 @@ async function send(cfg, messages, maxTokens) {
   const data = await response.json();
   return { text: anthropic ? data.content?.[0]?.text : data.choices?.[0]?.message?.content, tokens: data.usage?.total_tokens };
 }
-module.exports = { configure, resolve, send, urls };
+module.exports = { configure, credentials, formState, reserveBudget, resolve, savedProvider, send, urls };

@@ -82,8 +82,17 @@
         </form>
       </div>
     </div>
-      <%- include('../partials/site-footer') %>
-    <%- include('../partials/provider', { personal: true }) %>
+    <form id="personal-ai" class="card form-stack" method="post" action="/me/provider" autocomplete="off" data-no-guard>
+      <h2>Личный API-ключ для разговора</h2>
+      <p class="hint">Бот использует ваш ключ только для ваших запросов на указанном сервере, если его владелец разрешил внешний ИИ в этом канале.</p>
+      <label>ID сервера Discord <input name="guildId" value="<%= personalProviderGuild %>" required pattern="[0-9]{15,25}" /></label>
+      <%- include('../partials/ai-key-fields', { keyState: personalProvider }) %>
+      <div class="row">
+        <button type="submit" class="btn" <%= personalProvider.canSave ? '' : 'disabled' %>>Сохранить ключ</button>
+        <button type="submit" name="remove" value="yes" class="btn btn-secondary" formnovalidate>Удалить ключ</button>
+      </div>
+    </form>
+    <%- include('../partials/site-footer') %>
   </main>
 </body>
 </html>

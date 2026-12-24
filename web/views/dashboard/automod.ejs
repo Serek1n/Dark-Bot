@@ -141,7 +141,8 @@
         <div class="card" id="textai">
           <h2>Оскорбления и угрозы (ИИ)<span class="sub">Нейросеть читает текст сообщений</span></h2>
           <% const ts = textAiStatus; %>
-          <p class="set-help">Фильтр мата ловит бранные слова, а эта нейросеть — оскорбления и угрозы без них: «ты ничтожество», «я тебя найду». Работает на сервере бота: бесплатно, без ключей, текст никуда не отправляется и не сохраняется. Лучше всего понимает русский язык.<% if (!ts.allowed) { %> Проверку текста владелец бота отключил.<% } else if (!ts.installed) { %> Не установлено: владельцу бота нужно выполнить <code>npm install</code>.<% } else if (ts.ready) { %> Модель готова<%= ts.checked ? `: проверено сообщений — ${ts.checked}, отмечено — ${ts.flagged}` : '' %>.<% } else if (ts.downloading) { %> Модель скачивается…<% } else if (ts.lastError) { %> <%= ts.lastError %>.<% } else { %> Модель (~12 МБ) скачается, когда вы включите проверку.<% } %></p>
+          <p class="set-help">Фильтр мата ловит бранные слова, а эта нейросеть — оскорбления и угрозы без них: «ты ничтожество», «я тебя найду». По умолчанию используется локальная модель. Лучше всего понимает русский язык.<% if (!ts.allowed) { %> Проверку текста владелец бота отключил.<% } else if (!ts.installed) { %> Не установлено: владельцу бота нужно выполнить <code>npm install</code>.<% } else if (ts.ready) { %> Модель готова<%= ts.checked ? `: проверено сообщений — ${ts.checked}, отмечено — ${ts.flagged}` : '' %>.<% } else if (ts.downloading) { %> Модель скачивается…<% } else if (ts.lastError) { %> <%= ts.lastError %>.<% } else { %> Модель (~12 МБ) скачается, когда вы включите проверку.<% } %></p>
+          <% if (locals.textProvider) { %><p><a href="#text-provider">Настроить внешний API для проверки текста</a></p><% } %>
           <div class="rules">
             <label class="rule">
               <span class="rule-text"><b>Проверять текст</b><span>Нейросеть читает сообщения, которые прошли остальные правила. Что делать с отмеченным — выберите ниже.</span></span>
@@ -396,6 +397,25 @@
 
         <button class="btn self-start" type="submit" data-save>Сохранить</button>
       </form>
+
+      <% if (locals.textProvider) { %>
+        <form method="post" action="/dashboard/<%= guild.id %>/automod/provider" class="form-stack card set-section" id="text-provider" autocomplete="off" data-no-guard>
+          <h2>Внешний API для проверки текста</h2>
+          <p class="set-help">Включите «Проверять текст» выше. В выбранном канале бот отправляет поставщику текст сообщения для проверки оскорблений и угроз. При сбое API или исчерпании лимита бот использует локальную модель, если она готова.</p>
+          <label>Канал для проверки через API
+            <select name="channel" required>
+              <option value="">Выберите канал</option>
+              <% for (const c of channels.filter(c => c.type === 0)) { %><option value="<%= c.id %>" <%= textProvider.channel === c.id ? 'selected' : '' %>>#<%= c.name %></option><% } %>
+            </select>
+          </label>
+          <%- include('../partials/ai-key-fields', { keyState: textProvider }) %>
+          <label class="checkbox-row"><input type="checkbox" name="consent" required /> Разрешаю внешнюю проверку текста в выбранном канале и сообщу об этом участникам.</label>
+          <div class="row">
+            <button type="submit" class="btn" <%= textProvider.canSave ? '' : 'disabled' %>>Сохранить ключ</button>
+            <% if (textProvider.configured) { %><button type="submit" name="remove" value="yes" class="btn btn-secondary" formnovalidate>Удалить ключ</button><% } %>
+          </div>
+        </form>
+      <% } %>
 
       <div class="card" id="custom">
         <h2>Свои категории картинок<span class="sub"><%= customs.length %> из <%= customMax %></span></h2>

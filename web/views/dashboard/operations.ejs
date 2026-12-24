@@ -8,7 +8,7 @@
 <% const en = locals.lang === 'en'; const label = (ru, english) => en ? english : ru;
 const textChannels = channels.filter(c => c.type === 0); %>
 <h1>Monolith · <%= guild.name %></h1>
-<%- include('../partials/provider', { personal: false }) %>
+<%- include('../partials/provider', { keyState: chatProvider }) %>
 <section class="card">
 <h2><%= label('Состояние бота','Bot status') %></h2>
 <% for (const [k,v] of Object.entries(metrics || {})) { %><p><code><%= k %></code> · <%= v %></p><% } %>

@@ -4,6 +4,9 @@ const express = require('express');
 const { ensureGuildAccess } = require('../../middleware/ensureGuildAccess');
 const { getGuild, getGuildChannels } = require('../../discordApi');
 const { saved, getSettings } = require('../../utils/common');
+const records = require('../../../bot/utils/records');
+const providers = require('../../../bot/modules/providers');
+const studio = require('../../../bot/modules/studio');
 
 const router = express.Router();
 const mc = () => require('../../../bot/utils/moduleConfig');
@@ -15,10 +18,44 @@ router.get('/:guildId/chat-ai', ensureGuildAccess, async (req, res) => {
   const [guild, settings, channels] = await Promise.all([getGuild(guildId), getSettings(guildId), getGuildChannels(guildId)]);
   const on = require('../../../bot/utils/features').isEnabled(settings, 'chatAi');
   if (on) chat().prepare(); // the model is fetched now, not with the first message
+  const providerOwner = Boolean(guild?.owner_id && guild.owner_id === req.user?.id);
+  const [profile, provider] = await Promise.all([
+    records.get(guildId, 'studio'),
+    providerOwner ? records.get(guildId, 'provider', 'guild') : null
+  ]);
+  if (providerOwner) res.set('Cache-Control', 'no-store');
   res.render('dashboard/chat-ai', {
     guild, settings, channels, active: 'chat-ai', cfg: mc().read(settings, 'chatai'), on, status: chat().status(), today: chat().todayOf(guildId),
+    chatProvider: providerOwner ? providers.formState(provider) : null,
+    externalChat: { enabled: Boolean(profile?.external), channel: profile?.channel || '', budget: profile?.budget || 10000 },
     errors: req.query.err ? String(req.query.err).split(',') : []
   });
+});
+
+router.post('/:guildId/chat-ai/provider', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const guild = await getGuild(guildId);
+  if (!guild?.owner_id || guild.owner_id !== req.user?.id) return res.sendStatus(403);
+  const back = () => res.redirect(saved(guildId, 'chat-ai') + '#chat-provider');
+  if (req.body.intent === 'key') {
+    try { await providers.configure(guildId, 'guild', req.body); }
+    catch (err) {
+      if (!(err instanceof RangeError)) throw err;
+      return res.status(400).render('error', { message: 'Проверьте поставщика, ключ, модель, суточный лимит и настройку DATA_KEY.' });
+    }
+    return back();
+  }
+  if (req.body.intent !== 'settings') return res.sendStatus(400);
+  const external = req.body.external === 'on';
+  const channel = req.body.channel || '';
+  const budget = Number(req.body.budget);
+  const channels = await getGuildChannels(guildId);
+  if ((external || channel) && !channels.some((c) => (c.type === 0 || c.type === 5) && c.id === channel) ||
+      !Number.isSafeInteger(budget) || budget < 1 || budget > 1000000) {
+    return res.status(400).render('error', { message: 'Выберите текстовый канал и задайте суточный лимит от 1 до 1 000 000 токенов.' });
+  }
+  await studio.configureExternal(guildId, { external, channel, budget });
+  return back();
 });
 
 router.post('/:guildId/chat-ai/settings', ensureGuildAccess, async (req, res) => {

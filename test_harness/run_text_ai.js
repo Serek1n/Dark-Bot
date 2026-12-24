@@ -214,6 +214,59 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     assert.strictEqual(calls.violation.length + calls.verdict.length + calls.log.length, 0);
   });
 
+  await test('внешний API модерации использует отдельный ключ только в разрешённом канале', async () => {
+    reset();
+    process.env.DATA_KEY = 'test-text-moderation-key';
+    const provider = require('../bot/modules/textModerationProvider');
+    const providers = require('../bot/modules/providers');
+    const records = require('../bot/utils/records');
+    const channels = [{ type: 0, id: 'C1' }];
+    const key = { provider: 'openai', model: 'test-moderation', secret: 'example-moderation-key', limit: '10000', channel: 'C1' };
+    const fetch = global.fetch;
+    const requests = [];
+    let response = '{"insult":false,"threat":true}';
+    global.fetch = async (url, opts) => {
+      requests.push({ url, opts, body: JSON.parse(opts.body) });
+      return Response.json({ choices: [{ message: { content: response } }] });
+    };
+    try {
+      await assert.rejects(provider.configure('G', key, channels), RangeError);
+      await providers.configure('G', 'guild', { ...key, secret: 'example-chat-key' });
+      await provider.configure('G', { ...key, consent: 'on' }, channels);
+      assert(!JSON.stringify(await records.get('G', 'provider', 'moderation')).includes(key.secret));
+
+      await textAi.scan(msg('пример сообщения', { channelId: 'C2' }), settingsOf(cfg));
+      await textAi.scan(msg('пример сообщения', { mod: true }), settingsOf(cfg));
+      await textAi.scan(msg('пример сообщения'), settingsOf(cfg, { automodIgnoredChannels: '["C1"]' }));
+      assert.strictEqual(requests.length, 0);
+
+      const checked = await textAi.scan(msg('Я тебе угрожаю https://example.com/secret'), settingsOf(cfg));
+      assert.strictEqual(checked.key, 'threat');
+      assert.strictEqual(calls.verdict[0].score, null);
+      assert.strictEqual(requests[0].opts.headers.Authorization, 'Bearer ' + key.secret);
+      assert.strictEqual(requests[0].body.messages[1].content, 'Я тебе угрожаю');
+
+      const changed = msg('То самое сообщение');
+      changed.fetch = async () => msg('Уже изменённое сообщение');
+      assert.strictEqual(await textAi.scan(changed, settingsOf({ ...cfg, mode: 'delete' })), null);
+      assert.strictEqual(calls.violation.length, 0);
+
+      response = '{"insult":"yes","threat":42}';
+      const fallback = await textAi.scan(msg('ты ничтожество полное'), settingsOf(cfg));
+      assert.strictEqual(fallback.key, 'insult');
+      assert.strictEqual(fallback.score, 0.99);
+
+      await provider.configure('G', { ...key, limit: '1', consent: 'on' }, channels);
+      await textAi.scan(msg('ты ничтожество полное'), settingsOf(cfg));
+      assert.strictEqual(requests.length, 3, 'budget exhaustion only uses the local model');
+      assert.strictEqual((await providers.resolve('G')).key, 'example-chat-key', 'moderation does not replace the chat key');
+    } finally {
+      global.fetch = fetch;
+      await provider.configure('G', { remove: 'yes' }, []);
+      await records.remove('G', 'provider', 'guild');
+    }
+  });
+
   await test('ошибка модели — сообщение пропускается, бот не падает, ошибка видна в статусе', async () => {
     textAi._test.setClassify(async () => { throw new Error('сломалась'); });
     textAi._test.cache.clear(); reset();

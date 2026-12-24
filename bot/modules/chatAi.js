@@ -528,7 +528,8 @@ async function answer(message, settings, cfg, d, text) {
   const studio = require('./studio');
   const profile = await require('../utils/records').get(guildId, 'studio');
   const active = profile && (!profile.channel || profile.channel === channel.id);
-  const generate = active && profile.external
+  const external = active && profile.external;
+  const generate = external
     ? (job) => studio.generate(guildId, channel.id, message.author.id, { ...job, text })
     : (job) => activeEngine.generate(job);
   const { system, long, swear, looks, adult, lang } = promptOf(message, active ? { ...cfg, extra: [cfg.extra, studio.prompt(profile, message.guild.name)].filter(Boolean).join('\n') } : cfg, d.persona);
@@ -621,7 +622,10 @@ async function answer(message, settings, cfg, d, text) {
     // the model failed (it crashed, ran out of memory, took too long): a word once in 10 minutes, not silence
     if (Date.now() - (failNoticeAt.get(guildId) || 0) > 10 * 60_000) {
       failNoticeAt.set(guildId, Date.now());
-      await message.reply({ content: 'Не получилось ответить: нейросеть на сервере бота дала сбой. Владельцу бота стоит посмотреть логи.', allowedMentions: { parse: [], repliedUser: false } }).catch(() => {});
+      const content = external
+        ? 'Внешняя модель не ответила. Проверьте API-ключ, модель и суточный лимит.'
+        : 'Не получилось ответить: нейросеть на сервере бота дала сбой. Владельцу бота стоит посмотреть логи.';
+      await message.reply({ content, allowedMentions: { parse: [], repliedUser: false } }).catch(() => {});
     }
     return;
   } finally { clearInterval(typing); }

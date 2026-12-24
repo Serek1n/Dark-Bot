@@ -9,6 +9,7 @@ const imageMod = require('../../../bot/modules/imageMod');
 const imageBans = require('../../../bot/modules/imageBans');
 const imageLearn = require('../../../bot/modules/imageLearn');
 const imageCustom = require('../../../bot/modules/imageCustom');
+const textProvider = require('../../../bot/modules/textModerationProvider');
 
 const router = express.Router();
 
@@ -18,6 +19,8 @@ router.get('/:guildId/automod', ensureGuildAccess, async (req, res) => {
   const imgCfg = mc.read(settings, 'images');
   const learnJournal = await imageLearn.journal(req.params.guildId, 15);
   const learnUsers = learnJournal.length ? await getUsers([...new Set(learnJournal.map((e) => e.decidedBy).filter(Boolean))]).catch(() => ({})) : {};
+  const providerOwner = Boolean(guild?.owner_id && guild.owner_id === req.user?.id);
+  if (providerOwner) res.set('Cache-Control', 'no-store');
   res.render('dashboard/automod', {
     guild, settings, channels, roles,
     bannedWords: parseWords(settings.automodBannedWords),
@@ -27,6 +30,7 @@ router.get('/:guildId/automod', ensureGuildAccess, async (req, res) => {
     filters: FILTERS, ruleCfg: (() => { try { const v = JSON.parse(settings.automodRules || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; } })(),
     imgCfg, imgStatus: imageMod.status(),
     textAiCfg: mc.read(settings, 'textai'), textAiStatus: require('../../../bot/modules/textAi').status(),
+    textProvider: providerOwner ? await textProvider.formState(req.params.guildId) : null,
     ownerSp: await require('../../../bot/modules/supportPack').ownerHasSp(guild?.owner_id, { fresh: true }),
     customs: await imageCustom.list(req.params.guildId), customStatus: imageCustom.status(), customMax: imageCustom.MAX_PER_GUILD, customPrompts: imageCustom.MAX_PROMPTS, query: { err: req.query.err ? String(req.query.err) : '' },
     textAiAccuracy: await require('../../../bot/modules/verdicts').aiAccuracy(req.params.guildId),
@@ -36,6 +40,20 @@ router.get('/:guildId/automod', ensureGuildAccess, async (req, res) => {
     banned, allowed, bannedMax: imageBans.MAX_PER_GUILD,
     active: 'automod'
   });
+});
+
+router.post('/:guildId/automod/provider', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const guild = await getGuild(guildId);
+  if (!guild?.owner_id || guild.owner_id !== req.user?.id) return res.sendStatus(403);
+  try {
+    const channels = req.body.remove === 'yes' ? [] : await getGuildChannels(guildId);
+    await textProvider.configure(guildId, req.body, channels);
+  } catch (err) {
+    if (!(err instanceof RangeError)) throw err;
+    return res.status(400).render('error', { message: 'Проверьте канал, согласие на обработку, поставщика, ключ, модель, лимит и настройку DATA_KEY.' });
+  }
+  res.redirect(saved(guildId, 'automod') + '#text-provider');
 });
 
 router.post('/:guildId/automod', ensureGuildAccess, async (req, res) => {

@@ -1,11 +1,9 @@
-<form class="card form-stack" method="post" action="<%= personal ? '/me/provider' : '/dashboard/' + guild.id + '/operations' %>" autocomplete="off" data-no-guard>
+<form class="card form-stack" method="post" action="/dashboard/<%= guild.id %>/operations" autocomplete="off" data-no-guard>
   <input type="hidden" name="action" value="provider">
-  <h2>AI · <%= personal ? 'Personal' : 'Server' %></h2>
-  <% if (personal) { %><label>Discord Server ID<input name="guildId" required pattern="[0-9]{15,25}"></label><% } %>
-  <label>API<select name="provider"><% for(const p of ['openai','anthropic','gemini','openrouter','deepseek']) { %><option><%= p %></option><% } %></select></label>
-  <label>Model ID<input name="model" maxlength="120"></label>
-  <label>API key<input type="password" name="secret" autocomplete="new-password" maxlength="512"></label>
-  <label>Tokens / 24 h (UTC)<input type="number" min="1" max="1000000" name="limit" value="10000"></label>
-  <button type="submit"><%= locals.lang === 'en' ? 'Save' : 'Сохранить' %></button>
-  <button type="submit" name="remove" value="yes"><%= locals.lang === 'en' ? 'Delete' : 'Удалить' %></button>
+  <h2>API-ключ сервера</h2>
+  <%- include('./ai-key-fields', { keyState }) %>
+  <div class="row">
+    <button type="submit" class="btn" <%= keyState.canSave ? '' : 'disabled' %>>Сохранить ключ</button>
+    <% if (keyState.configured) { %><button type="submit" name="remove" value="yes" class="btn btn-secondary" formnovalidate>Удалить ключ</button><% } %>
+  </div>
 </form>

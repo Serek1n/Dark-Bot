@@ -585,17 +585,66 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     assert(guard.check('а'.repeat(3000), {}).text.length <= 1900);
   });
 
+  await test('external chat uses the author key in the selected channel and sends only the current request', async () => {
+    reset();
+    process.env.DATA_KEY = 'test-chat-provider-key';
+    const records = require('../bot/utils/records');
+    const providers = require('../bot/modules/providers');
+    const studio = require('../bot/modules/studio');
+    const m = msg('Подскажи, во что поиграть');
+    const key = { provider: 'openai', model: 'test-chat', limit: '10000' };
+    const settings = await settingsOf(G, { channels: [CH, CH2].map((channelId) => ({ channelId, persona: 'normal', mode: 'all' })) });
+    const fetch = global.fetch;
+    const requests = [];
+    global.fetch = async (url, opts) => {
+      requests.push({ url, opts, body: JSON.parse(opts.body) });
+      return Response.json({ choices: [{ message: { content: 'Попробуй настольную игру с друзьями.' } }] });
+    };
+    try {
+      await providers.configure(G, 'guild', { ...key, secret: 'example-server-key' });
+      await providers.configure(G, m.author.id, { ...key, secret: 'example-personal-key' });
+      await studio.configureExternal(G, { external: true, channel: CH, budget: 20000 });
+      chat._remember(CH, 'user', 'Private channel history');
+      state = 'downloading';
+      await chat.onMessage(m, settings);
+      await drained(chat);
+      assert.strictEqual(requests.length, 1);
+      assert.strictEqual(requests[0].opts.headers.Authorization, 'Bearer example-personal-key');
+      assert.deepStrictEqual(requests[0].body.messages.map((x) => x.role), ['system', 'user']);
+      assert.strictEqual(requests[0].body.messages[1].content, m.content);
+      assert(!requests[0].opts.body.includes('Private channel history'));
+      assert.strictEqual(m.replies.length, 1);
+      state = 'ready';
+      await chat.onMessage(msg('Посоветуй игру', { ch: CH2, user: OWNER }), settings);
+      await drained(chat);
+      assert.strictEqual(requests.length, 1);
+      assert.strictEqual(calls.length, 1);
+    } finally {
+      global.fetch = fetch;
+      await records.remove(G, 'studio', 'config');
+      await records.remove(G, 'provider', 'guild');
+      await records.remove(G, 'provider', m.author.id);
+    }
+  });
+
   // ---- the panel ----
   const stub = (rel, exports) => { const f = require.resolve(path.join('..', 'web', rel)); require.cache[f] = { id: f, filename: f, loaded: true, exports }; };
-  stub('middleware/ensureGuildAccess.js', { ensureGuildAccess: (rq, s, n) => { rq.user = { id: OWNER }; n(); } });
-  stub('discordApi.js', { getGuild: async (id) => ({ id, name: 'T', icon: null }), getGuildChannels: async () => [{ id: CH, name: 'болталка', type: 0 }, { id: CH2, name: 'флуд', type: 0 }], getGuildRoles: async () => [] });
+  stub('middleware/ensureGuildAccess.js', { ensureGuildAccess: (rq, s, n) => { rq.user = { id: rq.get('x-test-user') || OWNER }; n(); } });
+  stub('discordApi.js', { getGuild: async (id) => ({ id, name: 'T', icon: null, owner_id: OWNER }), getGuildChannels: async () => [{ id: CH, name: 'болталка', type: 0 }, { id: CH2, name: 'флуд', type: 0 }], getGuildRoles: async () => [] });
   require('../web/modules');
   const express = require('express');
   const app = express(); app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views')); app.use(express.urlencoded({ extended: true }));
   app.use((rq, s, n) => { s.locals.t = (x) => x; n(); });
-  app.use('/dashboard', require('../web/routes/dashboard/chatAi')); app.use((e, rq, s, n) => s.status(500).send(String(e.stack)));
+  app.use('/dashboard', require('../web/routes/dashboard/chatAi'), require('../web/routes/dashboard/automod'));
+  app.use('/me', (rq, s, n) => {
+    rq.user = { id: rq.get('x-test-user') || SP_OWNER, username: 'test' };
+    s.locals.user = rq.user;
+    rq.isAuthenticated = () => true;
+    n();
+  }, require('../web/routes/me'));
+  app.use((e, rq, s, n) => s.status(500).send(String(e.stack)));
   const server = app.listen(0); const base = `http://127.0.0.1:${server.address().port}/dashboard/${G}`;
-  const post = (p, body) => fetch(base + p, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body).toString() });
+  const post = (p, body, user = OWNER) => fetch(base + p, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-test-user': user }, body: new URLSearchParams(body).toString() });
 
   await test('panel: the page, saving channels and limits, a wrong number refused, a channel twice kept once, «Забыть»', async () => {
     reset();
@@ -637,6 +686,58 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     assert.deepStrictEqual(acc.scopeFor('GET', '/chat-ai'), ['settings.core']);
     assert.deepStrictEqual(acc.scopeFor('POST', '/chat-ai/forget'), ['settings.core']);
     const st = await M.BY_KEY.get('chatAi').stats(G); assert.strictEqual(st[0].label, 'ответов сегодня');
+  });
+
+  await test('panel: only the server owner connects separate chat and moderation keys, with no secrets in HTML', async () => {
+    const records = require('../bot/utils/records');
+    const studio = require('../bot/modules/studio');
+    const key = { provider: 'openai', model: 'test-model', secret: 'example-panel-key', limit: '10000' };
+    await studio.save(G, { persona: 'Existing studio persona' });
+    const settings = { intent: 'settings', external: 'on', channel: CH, budget: '5000' };
+    assert.strictEqual((await post('/chat-ai/provider', { ...settings, channel: CH3 })).status, 400);
+    assert.strictEqual((await post('/chat-ai/provider', { ...key, intent: 'key' }, SP_OWNER)).status, 403);
+    assert.strictEqual((await post('/chat-ai/provider', { ...key, intent: 'key' })).status, 302);
+    assert.strictEqual((await post('/chat-ai/provider', settings)).status, 302);
+    const active = await records.get(G, 'studio');
+    assert.deepStrictEqual([active.persona, active.external, active.channel, active.budget], ['Existing studio persona', true, CH, 5000]);
+    const mod = { ...key, secret: 'example-moderation-key', channel: CH2 };
+    assert.strictEqual((await post('/automod/provider', mod)).status, 400);
+    assert.strictEqual((await post('/automod/provider', { ...mod, consent: 'on' }, SP_OWNER)).status, 403);
+    assert.strictEqual((await post('/automod/provider', { ...mod, consent: 'on' })).status, 302);
+    for (const [page, banner] of [['/chat-ai', 'Внешний API для разговора'], ['/automod', 'Внешний API для проверки текста']]) {
+      const res = await fetch(base + page);
+      const html = await res.text();
+      assert.strictEqual(res.status, 200, html.slice(0, 1000));
+      assert(html.includes(banner) && !html.includes(key.secret) && !html.includes(mod.secret) && !html.includes('enc:v1:'));
+    }
+    assert.strictEqual((await post('/automod/provider', { remove: 'yes' })).status, 302);
+    assert.strictEqual(await records.get(G, 'provider', 'moderation'), null);
+    assert((await records.get(G, 'provider', 'guild')).secret.startsWith('enc:v1:'));
+  });
+
+  await test('personal key: a member can connect and remove only their own key', async () => {
+    const bridge = require('../web/botBridge');
+    const records = require('../bot/utils/records');
+    const key = { guildId: G, provider: 'openai', model: 'personal-model', secret: 'example-member-key', limit: '10000' };
+    const url = new URL('/me/provider', base);
+    const change = (data, user) => fetch(url, {
+      method: 'POST', redirect: 'manual', headers: { 'x-test-user': user }, body: new URLSearchParams(data)
+    });
+    const memberCheck = { fetch: async (id) => id === SP_OWNER ? { id } : null };
+    bridge.setClient({ guilds: { cache: new Map([[G, { members: memberCheck }]]) } });
+    try {
+      assert.strictEqual((await change(key, SP_OWNER)).status, 302);
+      assert.strictEqual((await change(key, OWNER)).status, 403);
+      const state = await records.get(G, 'provider', SP_OWNER);
+      assert.strictEqual(state.model, key.model);
+      assert(state.secret.startsWith('enc:v1:') && !state.secret.includes(key.secret));
+      const html = await (await fetch(new URL(`/me?aiGuild=${G}`, base))).text();
+      assert(html.includes('personal-model') && !html.includes(state.secret) && !html.includes(key.secret));
+      assert.strictEqual((await change({ guildId: G, remove: 'yes' }, OWNER)).status, 302);
+      assert(await records.get(G, 'provider', SP_OWNER));
+      assert.strictEqual((await change({ guildId: G, remove: 'yes' }, SP_OWNER)).status, 302);
+      assert.strictEqual(await records.get(G, 'provider', SP_OWNER), null);
+    } finally { bridge.setClient(null); }
   });
 
   server.close();

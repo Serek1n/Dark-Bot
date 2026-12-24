@@ -202,7 +202,7 @@ const text = (p) => JSON.stringify(p && p.embeds ? p.embeds.map((e) => (e.toJSON
     const cc = require('../bot/modules/customCommands');
     assert(cc.EVENT_TRIGGERS['onboarding.passed'] && bus.EVENTS['onboarding.passed']);
     const cmd = require('../bot/commands/utility/wiki.js').data.toJSON();
-    assert.deepStrictEqual(cmd.options.map((o) => o.name), ['article', 'public']);
+    assert.deepStrictEqual(cmd.options.map((o) => o.name), ['article', 'search', 'public']);
     assert(cmd.options[0].autocomplete);
   });
 
