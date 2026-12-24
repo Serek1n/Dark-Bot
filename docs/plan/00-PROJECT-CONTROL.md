@@ -10,8 +10,10 @@ last_reviewed: 2026-12-23
 
 # DARK-BOT: главный файл плана `[ANALYTICS | PURE-PROJECT | DRAFT]`
 
-План ведётся по стандарту `docs/standards/UPPA-MD.md`. Описание готового продукта — по `docs/standards/UDS-SDP.md`.
-Сами стандарты лежат в оригинале и не переводятся.
+В каталоге стандартов хранятся оригиналы [UPPA-MD 2.0.0](../standards/UPPA-MD.md) для планирования и
+[UDS-SDP 2.0.0](../standards/UDS-SDP.md) для описания продукта.
+Этот план и его автоматическая проверка используют
+[предыдущую редакцию UPPA-MD](https://github.com/Serek1n/Dark-Bot/blob/74819391f341e2f5ebcbd21ca2ba91d928c5c2ee/docs/standards/UPPA-MD.md).
 
 ## 1. Правила ведения плана
 

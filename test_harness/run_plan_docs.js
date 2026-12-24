@@ -1,4 +1,4 @@
-// Plan files in docs/plan follow docs/standards/UPPA-MD.md: a header with modification tags,
+// The existing plan in docs/plan uses the earlier UPPA-MD format: a header with modification tags,
 // no open placeholders once `draft` is gone, at most three heading levels for `general-outlines`,
 // every work package names the requirements it closes, and the text itself is in Russian.
 const fs = require('fs'); const path = require('path'); const assert = require('assert');
@@ -53,8 +53,12 @@ function check(name, text) {
 const results = []; let failed = 0;
 function test(name, fn) { try { fn(); results.push(`✅ ${name}`); } catch (e) { failed++; results.push(`❌ ${name}\n   ${String(e.message || e).split('\n').slice(0, 6).join(' | ')}`); } }
 
-test('both standards are kept in docs/standards', () => {
-  for (const f of ['UPPA-MD.md', 'UDS-SDP.md']) assert(fs.statSync(path.join(ROOT, 'docs', 'standards', f)).size > 1000, f);
+test('both standards in docs/standards declare version 2.0.0', () => {
+  for (const name of ['UPPA-MD', 'UDS-SDP']) {
+    const text = fs.readFileSync(path.join(ROOT, 'docs', 'standards', name + '.md'), 'utf8');
+    assert(text.length > 1000 && text.split('\n')[0].includes(name), name);
+    assert(/^\*\*Version:\*\* 2\.0\.0\s*$/m.test(text), name);
+  }
 });
 
 test('docs/plan has the control file and the decision ledger', () => {

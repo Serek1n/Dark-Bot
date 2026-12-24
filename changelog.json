@@ -1,5 +1,21 @@
 [
  {
+  "bot": "4.33.1",
+  "panel": "4.33.1",
+  "codename": "Refraction",
+  "date": "2026-12-24",
+  "botChanges": [
+   "Стандарты планирования и описания продукта обновлены до 2.0.0."
+  ],
+  "panelChanges": [],
+  "en": {
+   "botChanges": [
+    "The planning and product documentation standards are now version 2.0.0."
+   ],
+   "panelChanges": []
+  }
+ },
+ {
   "bot": "4.33.0",
   "panel": "4.33.0",
   "codename": "Refraction",
