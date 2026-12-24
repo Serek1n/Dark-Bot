@@ -555,6 +555,9 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     assert.strictEqual(calls.length, 0);
     const product = require('../bot/modules/productKnowledge');
     assert.strictEqual(product.findFor('как дела?'), null);
+    assert.strictEqual(product.findFor('вебхук не отправляется')?.slug, 'dark-webhooks');
+    assert.strictEqual(product.search('Мне нужно настроить webhook')[0]?.value, 'dark-webhooks');
+    assert.strictEqual(product.findFor('как поставить музыку в очередь?')?.slug, 'dark-music');
     assert.strictEqual(product.get('dark-cmd-platform'), null);
     assert.match(product.findFor('how do I set up server logs?', 'en').body, /choose a forum/i);
   });
@@ -862,6 +865,12 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
       assert.strictEqual(failure.status, 400);
       const failureHtml = await failure.text();
       assert(failureHtml.includes('HTTP 429') && !failureHtml.includes('private provider error'));
+      for (const route of ['/automod/provider/test', '/automod-image-api/test']) {
+        const rejected = await post(route, {});
+        const html = await rejected.text();
+        assert.strictEqual(rejected.status, 400);
+        assert(html.includes('HTTP 429') && !html.includes('private provider error'));
+      }
       const after = await providers.diagnostics(G, 'guild', await records.get(G, 'provider', 'guild'));
       assert(!after.last.ok && after.last.status === 429);
       assert.strictEqual(after.used, keyBudgetBefore + 94);

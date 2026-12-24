@@ -1,5 +1,25 @@
 [
  {
+  "bot": "4.36.9",
+  "panel": "4.36.9",
+  "codename": "Refraction",
+  "date": "2026-12-24",
+  "botChanges": [
+   "Справка распознаёт больше вопросов о вебхуках и музыкальной очереди."
+  ],
+  "panelChanges": [
+   "Тесты ИИ API объясняют причину сбоя поставщика и исчерпания лимита."
+  ],
+  "en": {
+   "botChanges": [
+    "Help recognizes more webhook and music queue questions."
+   ],
+   "panelChanges": [
+    "AI API tests explain provider errors and exhausted budgets."
+   ]
+  }
+ },
+ {
   "bot": "4.36.8",
   "panel": "4.36.8",
   "codename": "Refraction",

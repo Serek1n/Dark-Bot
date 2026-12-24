@@ -83,7 +83,7 @@ async function diagnostics(guildId, owner, cfg) {
 const forgetStatus = (guildId, owner) => lastRequest.delete(statusKey(guildId, owner));
 async function reserveBudget(guildId, bucket, cost, budget, transaction) {
   const spent = await records.get(guildId, 'budget', bucket, transaction) || 0;
-  if (!Number.isSafeInteger(budget) || spent + cost > budget) throw new ProviderError('budget');
+  if (!Number.isSafeInteger(budget) || spent + cost > budget) throw new ProviderError('request-budget');
   await records.set(guildId, 'budget', bucket, spent + cost, new Date(Date.now() + 172800000), transaction);
 }
 async function reserveTokens(guildId, limits, cost, transaction) {
@@ -150,9 +150,11 @@ async function send(cfg, messages, maxTokens) {
     body.system = messages[0].content;
     body.messages = messages.slice(1);
   } else if (cfg.key) headers.Authorization = 'Bearer ' + cfg.key;
-  const response = await fetch(cfg.url, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15000), headers, body: JSON.stringify(body) });
+  const response = await fetch(cfg.url, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15000), headers, body: JSON.stringify(body) })
+    .catch((error) => { throw new ProviderError(error.name === 'TimeoutError' ? 'timeout' : 'network'); });
   if (!response.ok) throw new ProviderError('http', response.status);
-  const data = await response.json();
+  const data = await response.json().catch((error) => { throw new ProviderError(error.name === 'TimeoutError' ? 'timeout' : 'response'); });
+  if (!data || typeof data !== 'object') throw new ProviderError('response');
   const choice = data.choices?.[0];
   return {
     text: anthropic ? data.content?.find((part) => part.type === 'text')?.text : choice?.message?.content,
@@ -203,11 +205,13 @@ async function trackedSend(guildId, cfg, messages, maxTokens, validate, reservat
   }
 }
 function moderationScores(text, keys) {
-  if (typeof text !== 'string' || text.length > 512) throw new Error('Invalid classification');
-  const scores = JSON.parse(text.trim().replace(/^\x60{3}(?:json)?\s+([\s\S]*?)\s+\x60{3}$/i, '$1'));
+  if (typeof text !== 'string' || text.length > 512) throw new ProviderError('classification');
+  let scores;
+  try { scores = JSON.parse(text.trim().replace(/^\x60{3}(?:json)?\s+([\s\S]*?)\s+\x60{3}$/i, '$1')); }
+  catch { throw new ProviderError('classification'); }
   if (!scores || Object.keys(scores).length !== keys.length ||
       !keys.every((key) => Object.hasOwn(scores, key) && Number.isFinite(scores[key]) && scores[key] >= 0 && scores[key] <= 1)) {
-    throw new Error('Invalid classification');
+    throw new ProviderError('classification');
   }
   return scores;
 }

@@ -55,8 +55,11 @@ async function jpeg(buf) {
   return (await canvas.encode('jpeg', 80)).toString('base64');
 }
 
-async function classify(guildId, channelId, buf, keys) {
-  if (inFlight >= MAX_IN_FLIGHT) return null;
+async function classify(guildId, channelId, buf, keys, { diagnostic = false } = {}) {
+  if (inFlight >= MAX_IN_FLIGHT) {
+    if (diagnostic) throw new providers.ProviderError('busy');
+    return null;
+  }
   inFlight++;
   try {
     const data = await jpeg(buf);
@@ -81,20 +84,21 @@ async function classify(guildId, channelId, buf, keys) {
       { role: 'user', content: [{ type: 'text', text: 'Classify this image.' }, image] }
     ];
     return await providers.trackedSend(guildId, cfg, messages, 128, (result) => providers.moderationScores(result.text, keys));
-  } catch {
+  } catch (error) {
     counters.provider_errors_total++;
+    if (diagnostic) throw error;
     return null;
   } finally { inFlight--; }
 }
 
 async function probe(guildId) {
   const cfg = await get(guildId);
-  if (!cfg?.channel) return null;
+  if (!cfg?.channel) throw new providers.ProviderError('credentials');
   const sample = createCanvas(32, 32);
   const ctx = sample.getContext('2d');
   ctx.fillStyle = '#5276a5';
   ctx.fillRect(0, 0, 32, 32);
-  return classify(guildId, cfg.channel, await sample.encode('png'), ['sexual']);
+  return classify(guildId, cfg.channel, await sample.encode('png'), ['sexual'], { diagnostic: true });
 }
 
 module.exports = { configure, formState, enabledIn, classify, probe };

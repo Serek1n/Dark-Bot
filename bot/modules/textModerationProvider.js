@@ -47,15 +47,16 @@ async function classify(guildId, channelId, text, keys) {
       return { provider, reservation };
     });
     return await providers.trackedSend(guildId, provider, messages, MAX_TOKENS, (result) => providers.moderationScores(result.text, keys), reservation);
-  } catch {
+  } catch (error) {
     counters.provider_errors_total++;
+    if (error instanceof providers.ProviderError) throw error;
     throw new Error('Moderation provider unavailable or budget exhausted');
   }
 }
 
 async function probe(guildId) {
   const cfg = await get(guildId);
-  if (!cfg?.channel) throw new Error('Moderation provider unavailable');
+  if (!cfg?.channel) throw new providers.ProviderError('credentials');
   return classify(guildId, cfg.channel, 'Hello, this is a connection test.', ['insult', 'threat']);
 }
 

@@ -2,6 +2,7 @@ const articles = require('../../knowledge/dark-bot.json');
 const { russianBase } = require('../../i18n/commandNames');
 const { toEnglish } = require('../../i18n');
 const question = /\?|^(?:а\s+)?(?:как|где|что|почему|зачем|когда|можно|какие|какой|подскажи\p{L}*|how|what|where|why|can|which)(?!\p{L})/iu;
+const troubleshooting = /(?:^|[^\p{L}])(?:не\s+(?:работает|отправляется|появляется|приходит|открывается)|(?:мне\s+)?нужно\s+настроить|does(?:n't| not)\s+(?:work|send)|not\s+(?:working|sending))(?!\p{L})/iu;
 const normalize = (text) => String(text ?? '').toLowerCase().replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 const catalog = articles.map((article) => ({
@@ -61,7 +62,7 @@ function commandNamed(name) {
 
 function findFor(text, lang = 'ru', commandLang = 'auto') {
   const source = String(text || '').trim();
-  if (!question.test(source)) return null;
+  if (!question.test(source) && !troubleshooting.test(source)) return null;
   const slash = /(?:^|[\s`])\/([\p{L}\p{N}_-]+)(?:\s+([\p{L}\p{N}_-]+))?/u.exec(source.toLowerCase());
   if (slash) {
     const command = commandNamed(slash[1]);

@@ -28,15 +28,17 @@
       "web hook",
       "добавить вебхук",
       "создать вебхук",
-      "отправить вебхук"
+      "отправить вебхук",
+      "сообщения от имени бота",
+      "сообщение от имени бота"
     ],
     "ru": {
       "title": "Как пользоваться вебхуками",
-      "body": "У участника и Dark-Bot должно быть право «Управлять вебхуками». Выполни `/webhook create`, укажи канал и имя. Ссылку увидишь только ты. Через `/webhook list` можно найти ID вебхуков, созданных Dark-Bot, а через `/webhook send` — выбрать вебхук по ID и опубликовать сообщение. `/webhook panel` размещает кнопки управления в канале. Не публикуй URL вебхука: по нему можно отправлять сообщения."
+      "body": "У участника и Dark-Bot должно быть право «Управлять вебхуками». Выполни `/webhook create`, укажи канал и имя. Ссылку увидишь только ты. Через `/webhook list` можно найти ID вебхуков, созданных Dark-Bot, а через `/webhook send` — выбрать вебхук по ID и опубликовать сообщение. `/webhook panel` размещает кнопки управления в канале. Не публикуй URL вебхука: по нему можно отправлять сообщения. Если сообщение не отправляется, проверь доступ бота к каналу, право управления вебхуками и ID в списке."
     },
     "en": {
       "title": "Using webhooks",
-      "body": "You and Dark-Bot need Manage Webhooks permission. Run `/webhook create` and select a channel and name. The URL is shown privately. Use `/webhook list` to find an ID and `/webhook send` to post as that webhook. `/webhook panel` places management buttons in a channel. Keep webhook URLs private; they authorize posting."
+      "body": "You and Dark-Bot need Manage Webhooks permission. Run `/webhook create` and select a channel and name. The URL is shown privately. Use `/webhook list` to find an ID and `/webhook send` to post as that webhook. `/webhook panel` places management buttons in a channel. Keep webhook URLs private; they authorize posting. If a message does not send, check the bot’s channel access, Manage Webhooks permission, and the ID in the list."
     }
   },
   {
@@ -545,7 +547,11 @@
       "playlist",
       "play audio",
       "очередь музыки",
-      "music queue"
+      "music queue",
+      "поставить музык",
+      "музыку в очередь",
+      "очередь воспроизведения",
+      "queue music"
     ],
     "ru": {
       "title": "Музыка, очередь и плейлисты",
