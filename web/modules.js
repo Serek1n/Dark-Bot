@@ -86,7 +86,7 @@ const LAYOUT = [
       const [warns, actions] = await Promise.all([Warning.count({ where: { guildId: g, revokedAt: null } }), ModLog.count(where(g))]);
       return [{ value: warns, label: 'предупреждений' }, { value: actions, label: 'действий модераторов' }];
     } },
-  { key: 'automod', group: 'moderation', pages: ['automod'], keywords: 'спам ссылки фильтр слова капс' },
+  { key: 'automod', group: 'moderation', pages: ['automod', 'automod-image-api'], keywords: 'спам ссылки фильтр слова капс изображения ии api' },
   { key: 'appeals', group: 'moderation', pages: ['moderation-appeals'], keywords: 'обжалование снять бан разбан',
     stats: async (g) => { const { Appeal } = db(); return [{ value: await Appeal.count(where(g, { status: { [Op.in]: ['new', 'review'] } })), label: 'ждут решения' }]; } },
   { key: 'tickets', group: 'moderation', title: 'Жалобы и тикеты', desc: 'Жалобы на сообщения и участников и приватные обращения к команде сервера: /ticket, «Report message»',
@@ -192,6 +192,7 @@ const PAGE_TITLES = { overview: 'Главная', features: 'Модули', chan
 // The tabs of a module with several pages (its header shows them; the search finds each).
 const PAGE_LABELS = { webhooks: 'Отправка', 'webhooks-inbound': 'Входящие', 'webhooks-outbound': 'Исходящие', 'api-keys': 'API-ключи', 'leveling-kudos': 'Благодарности', onboarding: 'Тур новичка', 'onboarding-wiki': 'База знаний', groups: 'Сбор и очереди', 'groups-tournaments': 'Турниры', 'groups-meet': 'Встречи и задачи', 'custom-commands': 'Правила', 'custom-code': 'Код', leveling: 'Начисление', 'leveling-rewards': 'Награды и роли', 'channel-boosts': 'Множители', 'leveling-notify': 'Уведомления и топ', leaderboard: 'Лидерборд', 'leveling-data': 'Данные и участники', welcome: 'Сообщения', 'welcome-rejoin': 'Автороль и возврат', 'welcome-links': 'Привязанные аккаунты',
   moderation: 'Обзор', 'moderation-punishments': 'Наказания', 'moderation-warnings': 'Предупреждения', 'moderation-auto': 'Автонаказания', 'moderation-verdicts': 'Вердикты',
+  automod: 'Правила', 'automod-image-api': 'API для изображений',
   'moderation-reports': 'Жалобы', tickets: 'Тикеты', 'tickets-list': 'Обращения', 'moderation-log': 'Журнал', 'moderation-cluster': 'Кластер', 'moderation-settings': 'Настройки',
   'temp-voice': 'Обзор', 'temp-voice-rooms': 'Создание комнат', 'temp-voice-panel': 'Панель управления', 'temp-voice-access': 'Права доступа',
   'temp-voice-roles': 'Голосовые роли', 'temp-voice-auto': 'Автоматизация', 'temp-voice-stats': 'Статистика', 'temp-voice-spaces': 'Пространства и уборка', 'temp-voice-sessions': 'Группы, фокус и сцены', 'temp-voice-settings': 'Настройки',

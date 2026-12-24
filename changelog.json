@@ -1,5 +1,29 @@
 [
  {
+  "bot": "4.32.0",
+  "panel": "4.32.0",
+  "codename": "Refraction",
+  "date": "2026-12-24",
+  "botChanges": [
+   "Внешний ИИ проверяет вложенные статичные картинки в разрешённом канале.",
+   "При ошибке API или достижении лимита работают доступные локальные модели."
+  ],
+  "panelChanges": [
+   "В автомодерации появилась отдельная вкладка «API для изображений».",
+   "Для изображений можно задать свой ключ, модель, канал и дневной лимит запросов."
+  ],
+  "en": {
+   "botChanges": [
+    "External AI checks still image attachments in the channel you select.",
+    "The bot uses available local models when the API fails or reaches its limit."
+   ],
+   "panelChanges": [
+    "Auto Moderation has a dedicated Image API tab.",
+    "Set a separate key, model, channel and daily request limit for image checks."
+   ]
+  }
+ },
+ {
   "bot": "4.31.0",
   "panel": "4.31.0",
   "codename": "Refraction",

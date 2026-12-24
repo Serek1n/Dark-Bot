@@ -84,9 +84,70 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
       channel: { nsfw: false, send: async (t) => { log.notices.push(t); return { delete: async () => {} }; } },
       delete: async () => { log.deleted = true; }, ...extra
     };
+    m.fetch ||= async () => m;
     return { m, log };
   };
   const settingsWith = (cfg, extra = {}) => { const s = { automodEnabled: true, automodAction: 'delete', automodMuteMinutes: 10, automodRules: '{}', ...extra }; mc.write(s, 'images', { enabled: true, qr: false, ...cfg }) /* QR codes: run_image_qr.js */; return s; };
+
+  await test('image API uses its own key, sends only JPEG attachments from the opted-in channel, and falls back at its limit', async () => {
+    process.env.DATA_KEY = 'test-image-moderation-key';
+    const external = require('../bot/modules/imageModerationProvider');
+    const records = require('../bot/utils/records');
+    const channel = '800000000000000031';
+    const channels = [{ type: 0, id: channel }];
+    const key = { provider: 'openai', model: 'test-vision', secret: 'example-image-key', limit: '2', channel };
+    const fetch = global.fetch;
+    const requests = [];
+    global.fetch = async (url, opts) => {
+      requests.push({ url, opts, body: JSON.parse(opts.body) });
+      if (url.startsWith('https://api.anthropic.com/')) return Response.json({ content: [{ type: 'text', text: '{"sexual":false}' }] });
+      return Response.json({ choices: [{ message: { content: '{"sexual":true}' } }] });
+    };
+    const settings = settingsWith({ violence: false, selfHarm: false });
+    try {
+      await assert.rejects(external.configure(G, key, channels), RangeError);
+      await assert.rejects(external.configure(G, { ...key, consent: 'on', provider: 'deepseek' }, channels), RangeError);
+      await external.configure(G, { ...key, consent: 'on' }, channels);
+      assert(!JSON.stringify(await records.get(G, 'provider', 'imageModeration')).includes(key.secret));
+      await imageMod.scan(message(['green']).m, settings);
+      await imageMod.scan(message(['green'], { channelId: channel, channel: { nsfw: true } }).m, settings);
+      const recentPreview = message([], { channelId: channel, embeds: [{ image: { proxyURL: 'https://media.discordapp.net/green.png' } }] });
+      await imageMod.scan(recentPreview.m, settingsWith({ links: true, violence: false, selfHarm: false }));
+      await imageMod.scan(message(['green'], { channelId: channel }).m, { ...settings, automodIgnoredChannels: JSON.stringify([channel]) });
+      assert.strictEqual(requests.length, 0, 'outside scope, age-restricted, preview and ignored channel stay local');
+
+      const rejected = message(['green'], { channelId: channel, content: 'Do not send this message text' });
+      const result = await imageMod.scan(rejected.m, settings);
+      assert.strictEqual(result?.key, 'sexual');
+      assert.strictEqual(result?.score, null);
+      assert(rejected.log.deleted, 'enforced the image rule');
+      assert.strictEqual(requests[0].opts.headers.Authorization, 'Bearer ' + key.secret);
+      const data = requests[0].body.messages[1].content[1].image_url.url;
+      assert(data.startsWith('data:image/jpeg;base64,'));
+      assert(!requests[0].opts.body.includes(rejected.m.content));
+      assert(!requests[0].opts.body.includes('discordapp'));
+      assert.strictEqual(requests[0].opts.redirect, 'error');
+
+      const changed = message(['green'], { channelId: channel });
+      changed.m.fetch = async () => ({ ...changed.m, attachments: new Map() });
+      assert.strictEqual(await imageMod.scan(changed.m, settings), null);
+      assert.strictEqual(changed.log.deleted, false, 'removed attachments cannot trigger a late deletion');
+
+      const fallback = message(['red'], { channelId: channel });
+      assert.strictEqual((await imageMod.scan(fallback.m, settings))?.key, 'sexual');
+      assert(fallback.log.deleted, 'the local classifier still works after the limit');
+      assert.strictEqual(requests.length, 2);
+
+      await external.configure(G, { ...key, provider: 'anthropic', consent: 'on', limit: '3' }, channels);
+      assert.strictEqual(await imageMod.scan(message(['red'], { channelId: channel }).m, settings), null, 'a successful negative classification is used');
+      const request = requests[2];
+      assert.strictEqual(request.opts.headers['x-api-key'], key.secret);
+      assert.strictEqual(request.body.messages[0].content[1].source.media_type, 'image/jpeg');
+    } finally {
+      global.fetch = fetch;
+      await external.configure(G, { remove: 'yes' }, []);
+    }
+  });
 
   await test('the verdict: each category by the sensitivity; 18+ allowed in an age-restricted channel; switched-off categories ignored', async () => {
     const cfg = mc.read({}, 'images');
@@ -748,7 +809,8 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
       assert.strictEqual(page.status, 200, html.slice(0, 300));
       assert(/id="images"/.test(html) && /Проверять картинки/.test(html) && /name="img_level"/.test(html), 'the block');
       assert(/rule_images_action/.test(html), 'the rule in «Особое наказание»');
-      assert(/Нейросети работают на сервере бота/.test(html) && /никуда не отправляется/.test(html) && /Модель CLIP готова/.test(html), 'the built-in networks are explained');
+      assert(/Локальные модели обрабатывают картинки на сервере бота/.test(html) && /Модель CLIP готова/.test(html), 'the built-in networks are explained');
+      assert(html.includes('/automod-image-api'), 'links to the separate image API page');
       assert(!/OpenAI|OPENAI/.test(html), 'no word of OpenAI');
       assert(/Быстрый режим включён/.test(html), 'the native runtime is shown');
       assert(/name="img_violence"/.test(html) && /name="img_selfHarm"/.test(html), 'gore and self-harm switches');

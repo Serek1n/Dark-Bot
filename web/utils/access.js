@@ -114,7 +114,7 @@ const RULES = [
   R(WRITE, /^\/moderation-verdicts\/\d+\/cancel$/, 'moderation.act'),
   R(WRITE, /^\/moderation-case\//, 'moderation.act'),
   R(WRITE, /^\/moderation(-punishments|-warnings|\/|$)/, 'moderation.act'),
-  R(ANY, /^\/automod(\/|$)/, 'settings.core'), // and its pictures: «Обучение», banned and allowed pictures
+  R(ANY, /^\/automod(?:-image-api)?(?:\/|$)/, 'settings.core'), // including the image API and learning
   R(READ, /^\/logs$/, 'logs.view'),
   R(WRITE, /^\/logs$/, 'settings.core'),
   // «ИИ-собеседник»: what the bot says in the chat — server settings

@@ -704,12 +704,26 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     assert.strictEqual((await post('/automod/provider', mod)).status, 400);
     assert.strictEqual((await post('/automod/provider', { ...mod, consent: 'on' }, SP_OWNER)).status, 403);
     assert.strictEqual((await post('/automod/provider', { ...mod, consent: 'on' })).status, 302);
-    for (const [page, banner] of [['/chat-ai', 'Внешний API для разговора'], ['/automod', 'Внешний API для проверки текста']]) {
+    const imagePath = '/automod-image-api';
+    const image = { ...key, secret: 'example-vision-panel-key', channel: CH2, limit: '100', consent: 'on', model: 'test-vision' };
+    assert.strictEqual((await post(imagePath, image, SP_OWNER)).status, 403);
+    assert.strictEqual((await post(imagePath, { ...image, limit: '1001' })).status, 400);
+    assert.strictEqual((await post(imagePath, image)).status, 302);
+    for (const [page, banner] of [['/chat-ai', 'Внешний API для разговора'], ['/automod', 'Внешний API для проверки текста'], [imagePath, 'ИИ-модерация изображений']]) {
       const res = await fetch(base + page);
       const html = await res.text();
       assert.strictEqual(res.status, 200, html.slice(0, 1000));
-      assert(html.includes(banner) && !html.includes(key.secret) && !html.includes(mod.secret) && !html.includes('enc:v1:'));
+      assert(html.includes(banner) && !html.includes(key.secret) && !html.includes(mod.secret) && !html.includes(image.secret) && !html.includes('enc:v1:'));
+      assert.strictEqual(html.includes('test-vision'), page === imagePath, 'vision settings only on their dedicated page');
     }
+    assert.strictEqual(require('../web/modules').moduleOfPage('automod-image-api').key, 'automod');
+    assert.deepStrictEqual(require('../web/utils/access').scopeFor('GET', imagePath), ['settings.core']);
+    const vision = await records.get(G, 'provider', 'imageModeration');
+    assert.strictEqual(vision.budget, 100);
+    assert(vision.secret.startsWith('enc:v1:'));
+    assert.strictEqual((await post(imagePath, { remove: 'yes' })).status, 302);
+    assert.strictEqual(await records.get(G, 'provider', 'imageModeration'), null);
+    assert(await records.get(G, 'provider', 'moderation'), 'text moderation remains configured');
     assert.strictEqual((await post('/automod/provider', { remove: 'yes' })).status, 302);
     assert.strictEqual(await records.get(G, 'provider', 'moderation'), null);
     assert((await records.get(G, 'provider', 'guild')).secret.startsWith('enc:v1:'));

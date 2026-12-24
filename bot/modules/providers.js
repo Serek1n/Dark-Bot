@@ -55,10 +55,11 @@ async function resolve(guildId, userId, t) {
   if ((!key && !local) || !process.env.CHAT_PROVIDER_MODEL) throw new Error('Provider unavailable');
   return { url, model: process.env.CHAT_PROVIDER_MODEL, key, owner: 'host', budget: Number(process.env.CHAT_PROVIDER_LIMIT) || 0 };
 }
-async function send(cfg, messages, maxTokens) {
+async function send(cfg, messages, maxTokens, { vision = false } = {}) {
   const anthropic = cfg.provider === 'anthropic';
   const headers = { 'Content-Type': 'application/json' };
-  const body = { model: cfg.model, messages, max_tokens: maxTokens };
+  const limit = vision && cfg.provider === 'openai' ? 'max_completion_tokens' : 'max_tokens';
+  const body = { model: cfg.model, messages, [limit]: maxTokens };
   if (anthropic) {
     headers['x-api-key'] = cfg.key;
     headers['anthropic-version'] = '2023-06-01';

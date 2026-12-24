@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: guild.name + ' — ИИ-модерация изображений' }) %></head>
+<body>
+  <div class="app-layout with-nav">
+    <%- include('../partials/sidebar') %>
+    <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
+      <div class="page-header">
+        <%- include('../partials/module-head') %>
+        <h1>ИИ-модерация изображений</h1>
+        <p class="page-intro">Подключите модель с поддержкой изображений для проверки вложенных картинок в выбранном канале.</p>
+      </div>
+      <section class="card set-section">
+        <h2>Проверка изображений через API</h2>
+        <p class="set-help">Выбранные категории, исключения и наказания берутся из правил для картинок. При сбое API или исчерпании лимита бот использует доступные локальные модели. GIF, видео и превью ссылок проверяются локально.</p>
+        <a href="/dashboard/<%= guild.id %>/automod#images">Открыть правила для картинок</a>
+        <% if (!imageChecksOn) { %>
+          <p class="hint">Включите автомодерацию и «Проверять картинки», чтобы бот начал проверку.</p>
+        <% } %>
+        <% if (imageProvider) { %>
+          <form method="post" class="form-stack mt-24" autocomplete="off" data-no-guard>
+            <label>Канал для проверки через API
+              <select name="channel" required>
+                <option value="">Выберите канал</option>
+                <% for (const c of channels.filter(c => c.type === 0)) { %><option value="<%= c.id %>" <%= imageProvider.channel === c.id ? 'selected' : '' %>>#<%= c.name %></option><% } %>
+              </select>
+            </label>
+            <%- include('../partials/ai-key-fields', { keyState: imageProvider }) %>
+            <label class="checkbox-row"><input type="checkbox" name="consent" required /> Разрешаю отправлять копии картинок из выбранного канала поставщику и сообщу об этом участникам.</label>
+            <div class="row">
+              <button type="submit" class="btn" <%= imageProvider.canSave ? '' : 'disabled' %>>Сохранить ключ</button>
+              <% if (imageProvider.configured) { %><button type="submit" name="remove" value="yes" class="btn btn-secondary" formnovalidate>Удалить ключ</button><% } %>
+            </div>
+          </form>
+        <% } else { %>
+          <p class="hint">API-ключом для изображений управляет владелец сервера.</p>
+        <% } %>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

@@ -10,6 +10,7 @@ const imageBans = require('../../../bot/modules/imageBans');
 const imageLearn = require('../../../bot/modules/imageLearn');
 const imageCustom = require('../../../bot/modules/imageCustom');
 const textProvider = require('../../../bot/modules/textModerationProvider');
+const imageProvider = require('../../../bot/modules/imageModerationProvider');
 
 const router = express.Router();
 
@@ -54,6 +55,31 @@ router.post('/:guildId/automod/provider', ensureGuildAccess, async (req, res) =>
     return res.status(400).render('error', { message: 'Проверьте канал, согласие на обработку, поставщика, ключ, модель, лимит и настройку DATA_KEY.' });
   }
   res.redirect(saved(guildId, 'automod') + '#text-provider');
+});
+
+router.get('/:guildId/automod-image-api', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const [guild, settings, channels] = await Promise.all([getGuild(guildId), getSettings(guildId), getGuildChannels(guildId)]);
+  const owner = Boolean(guild?.owner_id && guild.owner_id === req.user?.id);
+  res.render('dashboard/automod-image-api', {
+    guild, settings, channels, active: 'automod-image-api',
+    imageChecksOn: settings.automodEnabled && mc.read(settings, 'images').enabled,
+    imageProvider: owner ? await imageProvider.formState(guildId) : null
+  });
+});
+
+router.post('/:guildId/automod-image-api', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const guild = await getGuild(guildId);
+  if (!guild?.owner_id || guild.owner_id !== req.user?.id) return res.sendStatus(403);
+  try {
+    const channels = req.body.remove === 'yes' ? [] : await getGuildChannels(guildId);
+    await imageProvider.configure(guildId, req.body, channels);
+  } catch (err) {
+    if (!(err instanceof RangeError)) throw err;
+    return res.status(400).render('error', { message: 'Проверьте канал, согласие на обработку, поставщика, ключ, модель, лимит и настройку DATA_KEY.' });
+  }
+  res.redirect(saved(guildId, 'automod-image-api'));
 });
 
 router.post('/:guildId/automod', ensureGuildAccess, async (req, res) => {

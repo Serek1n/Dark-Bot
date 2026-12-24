@@ -171,7 +171,7 @@ function picturesOf(message, { attachments = true, embeds = false, videos = fals
       const url = st.url || `https://media.discordapp.net/stickers/${st.id}.png`;
       if (okHost(url)) out.push({ url, size: 0 });
     }
-    for (const a of message.attachments?.values?.() || []) {
+    for (const [id, a] of message.attachments?.entries?.() || []) {
       const isVideo = /^video\//.test(a.contentType || '') || VIDEO_EXT.test(a.name || '');
       if (isVideo) {
         if (!videos || (a.size && a.size > limits().videoBytes)) continue;
@@ -184,7 +184,7 @@ function picturesOf(message, { attachments = true, embeds = false, videos = fals
       const url = a.proxyURL || a.url;
       if (!okHost(url)) continue;
       const small = smallerUrl(a, url);
-      out.push(small ? { url: small, size: a.size || 0, full: url } : { url, size: a.size || 0 });
+      out.push(small ? { url: small, size: a.size || 0, full: url, attachmentId: id } : { url, size: a.size || 0, attachmentId: id });
     }
   }
   if (emoji) {
@@ -369,7 +369,7 @@ async function pictureText(buf) {
 }
 
 /** Is the check on for this server (and can it work at all)? */
-function activeFor(settings) {
+function activeFor(settings, external = false) {
   if (!settings?.automodEnabled) return null;
   const cfg = mc.read(settings, 'images');
   if (!cfg.enabled) return null;
@@ -378,7 +378,7 @@ function activeFor(settings) {
   const text = Boolean(cfg.text) && textRulesOn(settings) && ocrUsable();
   const qr = Boolean(cfg.qr) && qrUsable();
   const custom = Boolean(cfg.custom) && clipUsable(); // the server's own categories (imageCustom.js)
-  return main || clip || text || qr || custom ? { ...cfg, _main: main, _clip: clip, _text: text, _qr: qr, _custom: custom } : null;
+  return main || clip || text || qr || custom || external ? { ...cfg, _main: main, _clip: clip, _text: text, _qr: qr, _custom: custom } : null;
 }
 
 /** Does the server ban pictures by hand («Ban picture»)? Needs automod on, as the removal goes through it. */
@@ -400,7 +400,10 @@ async function allowsFor(guildId) {
 async function scan(message, settings, { attachments = true, embeds = null } = {}) {
   try {
     if (!message?.guild || message.author?.bot) return null;
-    const cfg = activeFor(settings);
+    const external = require('./imageModerationProvider');
+    const canUseExternal = attachments && message.attachments?.size && settings?.automodEnabled &&
+      mc.read(settings, 'images').enabled && await external.enabledIn(message.guild.id, message.channelId).catch(() => false);
+    const cfg = activeFor(settings, canUseExternal);
     const bans = await bansFor(settings, message.guild.id);
     if (!cfg && !bans) return null;
     const automod = require('./automod');
@@ -413,6 +416,8 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
     const pics = picturesOf(message, { attachments, embeds: embeds ?? (bans || Boolean(cfg?.links)), videos: Boolean(cfg), emoji: Boolean(cfg) && attachments });
     if (!pics.length) return null;
     const nsfwChannel = Boolean(message.channel?.nsfw || message.channel?.parent?.nsfw);
+    const externalKeys = canUseExternal ? Object.keys(CATEGORIES).filter((key) => cfg[key] &&
+      !(NSFW_KEYS.includes(key) && nsfwChannel && cfg.allowNsfwChannels)) : [];
     if (cfg) cfg.calib = await learn.offsets(message.guild.id).catch(() => ({})); // the moderators' answers move the thresholds
     if (cfg?._main) cfg._vit = await require('./imageVit').modelFor(message.guild, cfg).catch(() => 'base'); // the extended 18+ model with Support Pack
     if (cfg?._clip) cfg._clipM = await require('./imageClip').modelFor(message.guild, cfg).catch(() => 'base'); // and the extended CLIP
@@ -422,7 +427,7 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
     let read = 0; // pictures whose text was read: the slowest part, so at most TEXT_PER_MESSAGE of them
     let qrRead = 0; // pictures looked at for QR codes, at most QR_PER_MESSAGE
     /** One picture or one frame of a moving one, by the AI: the verdict (the message is already removed) or null. */
-    const byAi = async (buf, where, slow = false) => {
+    const byAi = async (buf, where, slow = false, attachmentId = null) => {
       const embOf = () => require('./imageClip').embeddingOf(buf).catch(() => null);
       let emb = memory.length ? await embOf() : null;
       const like = learn.nearest(memory, emb);
@@ -438,7 +443,23 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
       const reading = cfg._text && read < TEXT_PER_MESSAGE ? (read++, pictureText(buf).catch((err) => { noteError(explain(err)); return ''; })) : null;
       // QR codes, read in their own thread at the same time: what they hold goes through the link rules (imageQr.js)
       const qrs = cfg._qr && qrRead < QR_PER_MESSAGE ? (qrRead++, require('./imageQr').read(buf).catch((err) => { noteError(explain(err)); return []; })) : null;
-      if (cfg._main || cfg._clip) {
+      const labels = attachmentId && externalKeys.length
+        ? await external.classify(message.guild.id, message.channelId, buf, externalKeys, cfg.level)
+        : null;
+      if (labels) {
+        state.checked++;
+        state.lastOk = Date.now();
+        state.lastError = null;
+        const key = externalKeys.find((name) => labels[name]);
+        if (key) {
+          const current = await message.fetch().catch(() => null);
+          if (!current?.attachments?.has(attachmentId) || automod.isExempt(settings, current)) return null;
+          state.flagged++;
+          const { reason } = CATEGORIES[key];
+          await automod.handleViolation(settings, current, `${reason} (внешний ИИ)`, 'images');
+          return { key, reason, score: null };
+        }
+      } else if (cfg._main || cfg._clip) {
         let scores = null;
         const nsfwOn = NSFW_KEYS.filter((k) => cfg[k] && !(nsfwChannel && cfg.allowNsfwChannels));
         const nsfwMin = nsfwOn.length ? Math.min(...nsfwOn.map((k) => thresholdFor(cfg, k))) : undefined;
@@ -511,11 +532,14 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
       }
       if (!cfg || (isPreview && !cfg.links)) continue; // the AI looks at link previews only with «links» on
       // a GIF, an animated PNG, a video: several frames over the whole clip, each a picture of its own
-      const frames = await require('./imageFrames').framesOf(buf);
+      const frameReader = require('./imageFrames');
+      const frames = await frameReader.framesOf(buf);
       const moving = p.video || frames.length > 1;
+      const attachmentId = externalKeys.length && p.attachmentId && !moving && frameReader.kindOf(buf) === 'still'
+        ? p.attachmentId : null;
       for (const f of frames) {
         const where = [p.emoji ? 'эмодзи' : '', moving ? `кадр ${f.frame + 1}${f.t ? ` (${String(f.t).replace('.', ',')} с)` : ''}` : ''].filter(Boolean).join(', ');
-        const v = await byAi(f.buf, where, moving);
+        const v = await byAi(f.buf, where, moving, attachmentId);
         if (v) return v;
       }
     }
