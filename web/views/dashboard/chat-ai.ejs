@@ -49,7 +49,7 @@
                 <% for (const c of text) { %><option value="<%= c.id %>" <%= externalChat.channel === c.id ? 'selected' : '' %>>#<%= c.name %></option><% } %>
               </select>
             </label>
-            <label>Общий суточный лимит бота в расчётных единицах (UTC) <input type="number" name="budget" value="<%= externalChat.budget %>" min="1" max="1000000" required /></label>
+            <label>Общий суточный лимит токенов (UTC) <input type="number" name="budget" value="<%= externalChat.budget %>" min="1" max="1000000" required /></label>
             <label class="checkbox-row"><span class="cr-text">Разрешаю отправлять текст запроса и инструкции модели в выбранном канале.</span><input type="checkbox" name="external" <%= externalChat.enabled ? 'checked' : '' %> /></label>
             <label class="checkbox-row"><span class="cr-text">Разрешаю передавать последние реплики из выбранного канала.</span><input type="checkbox" name="shareHistory" <%= externalChat.shareHistory ? 'checked' : '' %> /></label>
             <label class="checkbox-row"><span class="cr-text">Разрешаю использовать статьи вики во внешних ответах.</span><input type="checkbox" name="shareWiki" <%= externalChat.shareWiki ? 'checked' : '' %> /></label>

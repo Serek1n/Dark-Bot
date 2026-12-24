@@ -57,7 +57,7 @@ router.post('/:guildId/chat-ai/provider', ensureGuildAccess, requireProviderMana
   const channels = await getGuildChannels(guildId);
   if ((external || channel) && !channels.some((c) => (c.type === 0 || c.type === 5) && c.id === channel) ||
       !Number.isSafeInteger(budget) || budget < 1 || budget > 1000000) {
-    return res.status(400).render('error', { message: 'Выберите текстовый канал и задайте суточный лимит от 1 до 1 000 000 расчётных единиц.' });
+    return res.status(400).render('error', { message: 'Выберите текстовый канал и задайте суточный лимит от 1 до 1 000 000 токенов.' });
   }
   await studio.configureExternal(guildId, {
     external, channel, budget, shareHistory: req.body.shareHistory === 'on', shareWiki: req.body.shareWiki === 'on'

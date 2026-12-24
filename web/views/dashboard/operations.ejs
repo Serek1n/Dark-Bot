@@ -46,7 +46,7 @@ const textChannels = channels.filter(c => c.type === 0); %>
 <label><%= label('Границы','Boundaries') %><textarea name="boundaries" maxlength="800"><%= profile.boundaries %></textarea></label>
 <label><%= label('Канал','Channel') %><select name="channel"><option value="">—</option><% for(const c of textChannels) { %><option value="<%= c.id %>" <%= profile.channel === c.id ? 'selected' : '' %>>#<%= c.name %></option><% } %></select></label>
 <label><input name="external" type="checkbox" <%= profile.external ? 'checked' : '' %>><%= label('Разрешаю передачу текста запроса и инструкций внешней модели только в выбранном канале','I allow external processing of requests and instructions in the selected channel only') %></label>
-<label>Суточный лимит бота в расчётных единицах <input type="number" name="budget" min="0" max="1000000" value="<%= profile.budget || 0 %>"></label>
+<label>Суточный лимит токенов внешнего ИИ <input type="number" name="budget" min="0" max="1000000" value="<%= profile.budget || 0 %>"></label>
 <pre data-studio-preview="<%= guild.name %>"></pre>
 <button name="action" value="studio"><%= label('Сохранить','Save') %></button>
 </form>

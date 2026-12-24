@@ -38,16 +38,15 @@ async function classify(guildId, channelId, text, keys) {
     { role: 'user', content: text }
   ];
   const cost = Buffer.byteLength(JSON.stringify(messages)) + MAX_TOKENS + 64;
-  const day = new Date().toISOString().slice(0, 10);
   try {
-    const cfg = await db.inTransaction(async (t) => {
+    const { provider, reservation } = await db.inTransaction(async (t) => {
       const current = await get(guildId, t);
       if (!current || current.channel !== channelId) throw new Error('External processing disabled');
       const provider = providers.savedProvider(current, OWNER);
-      await providers.reserveBudget(guildId, day + ':' + OWNER, cost, provider.budget, t);
-      return provider;
+      const reservation = await providers.reserveTokens(guildId, [[OWNER, provider.budget]], cost, t);
+      return { provider, reservation };
     });
-    return await providers.trackedSend(guildId, cfg, messages, MAX_TOKENS, (result) => providers.moderationScores(result.text, keys));
+    return await providers.trackedSend(guildId, provider, messages, MAX_TOKENS, (result) => providers.moderationScores(result.text, keys), reservation);
   } catch {
     counters.provider_errors_total++;
     throw new Error('Moderation provider unavailable or budget exhausted');

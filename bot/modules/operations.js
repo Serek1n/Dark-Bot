@@ -36,7 +36,7 @@ function start(client) {
       lag.reset();
       await records.set('0', 'runtime', 'config', sample, new Date(Date.now() + 30000));
       if (++ticks % 60 === 0) {
-        await records.prune(['echo', 'invites', 'decision', 'budget', 'provider_usage', 'consent', 'editor']);
+        await records.prune(['echo', 'invites', 'decision', 'budget', 'token_budget', 'provider_usage', 'consent', 'editor']);
         await require('./archive').cleanup();
       }
     } catch (e) { require('../utils/logger').warn('Metrics: ' + e.message); }

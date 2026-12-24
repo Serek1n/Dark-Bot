@@ -1,5 +1,25 @@
 [
  {
+  "bot": "4.36.5",
+  "panel": "4.36.5",
+  "codename": "Refraction",
+  "date": "2026-12-24",
+  "botChanges": [
+   "Суточные лимиты текстового ИИ учитывают фактические токены API."
+  ],
+  "panelChanges": [
+   "Панель показывает лимиты текстового ИИ в токенах."
+  ],
+  "en": {
+   "botChanges": [
+    "Daily text AI limits use actual tokens reported by the API."
+   ],
+   "panelChanges": [
+    "The panel displays text AI limits in tokens."
+   ]
+  }
+ },
+ {
   "bot": "4.36.4",
   "panel": "4.36.4",
   "codename": "Refraction",

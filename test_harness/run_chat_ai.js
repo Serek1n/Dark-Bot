@@ -689,7 +689,7 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
       const set = records.set;
       records.set = async (...args) => {
         await set(...args);
-        if (args[1] === 'budget') delayed.removed = true;
+        if (args[1] === 'token_budget') delayed.removed = true;
       };
       try {
         await studio.generate(G, CH, OWNER, {
@@ -763,7 +763,9 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     try {
       await records.remove(G, 'studio', 'config');
       const day = new Date().toISOString().slice(0, 10);
-      const chatBudgetBefore = await records.get(G, 'budget', day);
+      const chatBucket = `${day}:chat`;
+      const chatBudgetBefore = await records.get(G, 'token_budget', chatBucket) || 0;
+      const keyBudgetBefore = await records.get(G, 'token_budget', `${day}:guild`) || 0;
       const deepseek = { ...config, provider: 'deepseek', model: 'deepseek-v4-flash' };
       await providers.configure(G, 'guild', { ...deepseek, model: 'DeepSeek' });
       await textProvider.configure(G, config, channels);
@@ -780,13 +782,16 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
       assert.deepStrictEqual(requests[0].messages.map(({ content }) => content), ['This is a connection test. Reply with OK.', 'Connection test']);
       assert.strictEqual(requests[0].model, 'deepseek-v4-flash');
       assert.deepStrictEqual(requests[0].thinking, { type: 'disabled' });
-      assert.strictEqual(await records.get(G, 'budget', day), chatBudgetBefore);
+      assert.strictEqual(await records.get(G, 'token_budget', chatBucket) || 0, chatBudgetBefore);
       assert(requests[1].messages.at(-1).content.includes('connection test'));
       assert(requests[2].messages.at(-1).content[1].image_url.url.startsWith('data:image/jpeg;base64,'));
       const chatState = await providers.diagnostics(G, 'guild', await records.get(G, 'provider', 'guild'));
-      assert(chatState.used > 0 && chatState.last.ok);
+      assert.strictEqual(chatState.used, keyBudgetBefore + 47);
+      assert(chatState.last.ok);
       assert.deepStrictEqual(chatState.usage, { tokens: 47, reported: 1, unreported: 0 });
-      assert((await textProvider.formState(G)).last.ok);
+      const textState = await textProvider.formState(G);
+      assert(textState.last.ok && textState.used > 0);
+      assert.strictEqual(textState.usage.reported, 0);
       const imageState = await imageProvider.formState(G);
       assert.strictEqual(imageState.used, 1);
       assert(imageState.last.ok);
@@ -795,7 +800,7 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
       const chatReply = await studio.generate(G, CH, OWNER, { system: 'Instructions', text: 'Question', maxTokens: 90 });
       assert.strictEqual(chatReply.text, 'OK');
       assert.deepStrictEqual(requests[3].thinking, { type: 'disabled' });
-      assert(await records.get(G, 'budget', day) > chatBudgetBefore);
+      assert.strictEqual(await records.get(G, 'token_budget', chatBucket), chatBudgetBefore + 47);
       const page = await fetch(base + '/chat-ai', { headers: { 'accept-language': 'en' } });
       assert.strictEqual(page.status, 200);
       assert.match(await page.text(), /Tokens reported by the API today \(UTC\)<\/th><td>\s*94\s*<\/td>/);
@@ -806,6 +811,7 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
       assert(failureHtml.includes('HTTP 429') && !failureHtml.includes('private provider error'));
       const after = await providers.diagnostics(G, 'guild', await records.get(G, 'provider', 'guild'));
       assert(!after.last.ok && after.last.status === 429);
+      assert.strictEqual(after.used, keyBudgetBefore + 94);
       assert.deepStrictEqual(after.usage, { tokens: 94, reported: 2, unreported: 0 });
     } finally {
       global.fetch = originalFetch;

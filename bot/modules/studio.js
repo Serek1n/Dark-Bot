@@ -48,16 +48,11 @@ async function reserveFor(guildId, channelId, userId, prepare) {
     if (!current?.external || current.channel !== channelId) throw new Error('External processing disabled');
     const request = prepare(current);
     const { cost } = request;
-    const day = new Date().toISOString().slice(0, 10);
     const provider = userId ? await providers.resolve(guildId, userId, t) : null;
-    if (provider) {
-      const bucket = day + ':' + provider.owner;
-      await providers.reserveBudget(guildId, bucket, cost, provider.budget, t);
-    }
-    const used = await records.get(guildId, 'budget', day, t) || 0;
-    if (cost + used > current.budget) throw new Error('Daily budget exceeded');
-    await records.set(guildId, 'budget', day, cost + used, new Date(Date.now() + 172800000), t);
-    return { ...request, provider, current };
+    const limits = [['chat', current.budget]];
+    if (provider) limits.push([provider.owner, provider.budget]);
+    const reservation = await providers.reserveTokens(guildId, limits, cost, t);
+    return { ...request, provider, current, reservation };
   });
 }
 async function reserve(guildId, channelId, cost, userId) {
@@ -87,7 +82,10 @@ async function generate(guildId, channelId, userId, job) {
     if (!userId || job.cancelled?.()) throw new Error();
     // Read channel and context consent together with the budget, even for queued replies and retries.
     const reserved = await reserveFor(guildId, channelId, userId, (cfg) => prepareChat(cfg, job));
-    if (job.cancelled?.()) throw new Error();
+    if (job.cancelled?.()) {
+      await providers.settleTokens(guildId, reserved.reservation, 0);
+      throw new Error();
+    }
     // History can be deleted while the reservation is being written.
     const { messages, usedWiki } = reserved.history.some((entry) => historyRemoved(job, entry))
       ? prepareChat(reserved.current, { ...job, history: reserved.history })
@@ -96,7 +94,7 @@ async function generate(guildId, channelId, userId, job) {
     const { text, cut } = await providers.trackedSend(guildId, provider, messages, job.maxTokens, (result) => {
       if (typeof result.text !== 'string') throw new Error();
       return result;
-    });
+    }, reserved.reservation);
     return { text: text.slice(0, 4000), usedWiki, cut, ms: Date.now() - started };
   } catch {
     counters.provider_errors_total++;
@@ -111,17 +109,16 @@ async function probe(guildId) {
   const maxTokens = 32;
   const cost = Buffer.byteLength(JSON.stringify(messages)) + maxTokens + 64;
   try {
-    const provider = await db.inTransaction(async (t) => {
+    const { provider, reservation } = await db.inTransaction(async (t) => {
       const saved = await records.get(guildId, 'provider', 'guild', t);
       if (!saved) throw new providers.ProviderError('credentials');
-      const cfg = providers.savedProvider(saved, 'guild');
-      const day = new Date().toISOString().slice(0, 10);
-      await providers.reserveBudget(guildId, day + ':guild', cost, cfg.budget, t);
-      return cfg;
+      const provider = providers.savedProvider(saved, 'guild');
+      const reservation = await providers.reserveTokens(guildId, [['guild', provider.budget]], cost, t);
+      return { provider, reservation };
     });
     await providers.trackedSend(guildId, { ...provider, connectionTest: true }, messages, maxTokens, (result) => {
       if (typeof result.text !== 'string' || !result.text.trim()) throw new providers.ProviderError('empty');
-    });
+    }, reservation);
     return true;
   } catch (error) {
     counters.provider_errors_total++;

@@ -8,7 +8,7 @@
           <% if (keyState.usage?.reported) { %><%= fmtNum(keyState.usage.tokens) %><% } else { %>Пока нет данных API<% } %>
           <% if (keyState.usage?.unreported) { %><br><span class="hint">Ответов без данных о токенах</span> <%= fmtNum(keyState.usage.unreported) %><% } %>
         </td></tr>
-        <tr><th scope="row">Использовано из лимита бота за сутки (UTC)</th><td><%= fmtNum(keyState.used) %> / <%= fmtNum(keyState.budget) %> · <%= keyState.requestLimit ? 'запросы' : 'расчётные единицы' %></td></tr>
+        <tr><th scope="row">Использовано из лимита бота за сутки (UTC)</th><td><%= fmtNum(keyState.used) %> / <%= fmtNum(keyState.budget) %> · <%= keyState.requestLimit ? 'запросы' : 'токены' %></td></tr>
         <% if (testUrl) { %>
         <tr><th scope="row">Последняя попытка через этот ключ</th><td>
           <% if (keyState.last) { %>
@@ -20,7 +20,7 @@
     </table>
   </div>
   <p class="hint">Счётчик токенов учитывает ответы выбранного поставщика для этого раздела на этом сервере.</p>
-  <% if (!keyState.requestLimit) { %><p class="hint">Для лимита бота размер запроса учитывается заранее в расчётных единицах.</p><% } %>
+  <% if (!keyState.requestLimit) { %><p class="hint">Бот резервирует токены перед запросом. По ответу API резерв заменяется фактическим расходом. Без данных API резерв остаётся в лимите.</p><% } %>
   <% if (testUrl && keyState.readable) { %>
     <form method="post" class="form-stack" action="<%= testUrl %>" data-no-guard>
       <p class="hint">Проверка отправит тестовые данные поставщику и учтётся в лимите ключа.</p>
