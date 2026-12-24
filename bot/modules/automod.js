@@ -8,6 +8,7 @@ const { containsProfanity, isZalgo } = require('../utils/profanity');
 const fold = require('../utils/textFold');
 const { containsExtremist } = require('../utils/extremist');
 const { containsPolitics } = require('../utils/politics');
+const { errorKey, isGone } = require('../utils/discordErrors');
 
 const INVITE_REGEX = /(discord\.gg|discord(app)?\.com\/invite)\/[a-zA-Z0-9-]+/i;
 const URL_REGEX = /(?:https?:\/\/|www\.)([^\s/<>]+)/gi;
@@ -309,23 +310,40 @@ async function logModAction(guildId, userId, moderatorId, action, reason) {
  * the author is only noted, warned (which can escalate by the warning thresholds) or muted.
  */
 const lastLogged = new Map(); // guildId:userId -> when the last case of a deleted message was written
+const lastDeleteError = new Map(); // channelId -> when a deletion failure was last logged
+const DELETE_ERROR_INTERVAL = 60_000;
+
 async function handleViolation(settings, message, reason, ruleKey = null) {
   const guild = message.guild;
   const author = message.author;
   require('./operations').signal(message, ruleKey || 'rule', reason);
   if (await require('./operations').observe(guild.id, ruleKey, punishmentFor(settings, ruleKey).action + ' · ' + reason, author.id)) return;
   const botId = message.client.user.id;
-  await message.delete().catch(() => {});
+  let deletionFailed = false;
+  try {
+    await message.delete();
+  } catch (err) {
+    deletionFailed = !isGone(err);
+    const channelId = message.channelId;
+    const failedAt = Date.now();
+    if (deletionFailed && failedAt - (lastDeleteError.get(channelId) || 0) >= DELETE_ERROR_INTERVAL) {
+      if (lastDeleteError.size >= 5000) lastDeleteError.clear();
+      lastDeleteError.set(channelId, failedAt);
+      const code = err?.rawError?.code ?? err?.code;
+      logger.warn(`Automod delete failed: guild=${guild.id} channel=${channelId} message=${message.id} kind=${errorKey(err)} code=${typeof code === 'number' ? code : '-'}`);
+    }
+  }
 
   const { action, minutes } = punishmentFor(settings, ruleKey);
   const key = `${guild.id}:${author.id}`;
   const now = Date.now();
   const cooling = action !== 'delete' && now - (lastPunished.get(key) || 0) < ACTION_COOLDOWN;
+  const caseReason = deletionFailed ? `${reason} · сообщение не удалено` : reason;
   let note = null;
 
   if (action === 'warn' && !cooling) {
     lastPunished.set(key, now);
-    const { count, escalation } = await mod.warnMember(guild, author, { moderatorId: botId, reason: `Автомодерация: ${reason}` });
+    const { count, escalation } = await mod.warnMember(guild, author, { moderatorId: botId, reason: `Автомодерация: ${caseReason}` });
     note = `предупреждение (${count})`;
     if (escalation?.status === 'applied') note += `, ${mod.punishmentName(escalation.action, escalation.ms)}`;
   } else if (action === 'mute' && !cooling) {
@@ -334,24 +352,26 @@ async function handleViolation(settings, message, reason, ruleKey = null) {
     const ms = Math.min(Math.max(minutes, 1) * MINUTE, MAX_TIMEOUT);
     try {
       if (!member) throw new Error('участника нет на сервере');
-      await mod.muteMember(guild, member, ms, { moderatorId: botId, reason: `Автомодерация: ${reason}` });
+      await mod.muteMember(guild, member, ms, { moderatorId: botId, reason: `Автомодерация: ${caseReason}` });
       note = mod.punishmentName('mute', ms);
     } catch (err) {
       logger.warn(`Automod mute failed in ${guild.id}: ${err.message}`);
       // the case says the mute did NOT happen, and why
-      await recordAndAnnounce(guild, { userId: author.id, moderatorId: botId, action: 'automod', reason: `${reason} · ${mod.punishmentName('mute', ms)} не выдан: ${err.message}`.slice(0, 900) });
+      await recordAndAnnounce(guild, { userId: author.id, moderatorId: botId, action: 'automod', reason: `${caseReason} · ${mod.punishmentName('mute', ms)} не выдан: ${err.message}`.slice(0, 900) });
     }
   } else if (now - (lastLogged.get(key) || 0) >= ACTION_COOLDOWN) {
-    // a case for a deleted message — but not one per message: a spammer within the pause makes one case, not dozens
+    // At most one case during the pause for a burst of violations without a separate punishment.
     if (lastLogged.size > 5000) lastLogged.clear();
     lastLogged.set(key, now);
-    await recordAndAnnounce(guild, { userId: author.id, moderatorId: botId, action: 'automod', reason });
+    await recordAndAnnounce(guild, { userId: author.id, moderatorId: botId, action: 'automod', reason: caseReason });
   }
 
   // A short notice in the channel, which removes itself.
-  const sent = await message.channel
-    .send(`⚠️ <@${author.id}>, сообщение удалено: ${reason}${note ? `. Выдано: ${note}` : ''}.`)
-    .catch(() => null);
+  const detail = note ? `. Выдано: ${note}` : '';
+  const notice = deletionFailed
+    ? `⚠️ <@${author.id}>, не удалось удалить сообщение: ${reason}${detail}.`
+    : `⚠️ <@${author.id}>, сообщение удалено: ${reason}${detail}.`;
+  const sent = await message.channel.send(notice).catch(() => null);
   const timer = setTimeout(() => sent?.delete?.().catch(() => {}), 7000);
   timer.unref?.();
 }

@@ -1,5 +1,21 @@
 [
  {
+  "bot": "4.34.3",
+  "panel": "4.34.3",
+  "codename": "Refraction",
+  "date": "2026-12-24",
+  "botChanges": [
+   "Автомодерация сообщает об ошибках удаления и пишет код отказа Discord в журнал."
+  ],
+  "panelChanges": [],
+  "en": {
+   "botChanges": [
+    "Automod reports failed deletions and logs the Discord error code."
+   ],
+   "panelChanges": []
+  }
+ },
+ {
   "bot": "4.34.2",
   "panel": "4.34.2",
   "codename": "Refraction",

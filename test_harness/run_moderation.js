@@ -372,6 +372,42 @@ const { makeUser, makeInteraction } = require('./mock');
     assert(notices[0].includes('предупреждение (1)') && world.timeouts.length === 0, notices[0]);
     await setS({ automodAction: 'delete', modWarnThresholds: '[]' });
   });
+  await test('automod detects uppercase banned words and reports refused deletions without losing warnings', async () => {
+    reset();
+    notices.length = 0;
+    mk('WORD');
+    await setS({ automodAction: 'warn', automodBannedWords: '["стас"]', automodEnabled: true });
+    const s = await GuildSettings.findByPk('G1');
+    const message = msg('СТАС', 'WORD', {
+      id: 'BANNED', channelId: 'NO_DELETE',
+      delete: async () => { throw Object.assign(new Error('Missing Permissions'), { code: 50013 }); }
+    });
+    const violation = await automod.evaluate(s, message);
+    assert(violation?.key === 'words', JSON.stringify(violation));
+    const logger = require('../bot/utils/logger');
+    const warn = logger.warn;
+    const logged = [];
+    logger.warn = (line) => logged.push(line);
+    try {
+      await automod.handleViolation(s, message, violation.reason, violation.key);
+      await automod.handleViolation(s, { ...message, id: 'BANNED2' }, violation.reason, violation.key);
+      assert(logged.length === 1 && logged[0].includes('channel=NO_DELETE') && logged[0].includes('kind=perm code=50013'), logged.join('\n'));
+      assert(notices[0].includes('не удалось удалить сообщение') && notices[0].includes('предупреждение (1)'), notices[0]);
+      assert(!notices[1].includes('Выдано'), 'the second warning is throttled');
+      const warning = await Warning.findOne({ where: { guildId: 'G1', userId: 'WORD' } });
+      assert(warning?.reason.includes('сообщение не удалено'), 'the warning has the deletion outcome');
+      const translated = require('../i18n').toEnglish(notices[0], true);
+      assert(translated.includes('I could not delete your message') && !/[А-Яа-яЁё]/.test(translated), translated);
+      await automod.handleViolation(s, msg('СТАС', 'WORD', {
+        channelId: 'ALREADY_GONE',
+        delete: async () => { throw Object.assign(new Error('Unknown Message'), { code: 10008 }); }
+      }), violation.reason, violation.key);
+      assert(logged.length === 1 && notices[2].includes('сообщение удалено:'), 'an already absent message is not a failure');
+    } finally {
+      logger.warn = warn;
+      await setS({ automodAction: 'delete', automodBannedWords: '[]' });
+    }
+  });
   await test('automod action "mute": timeout for the set minutes; if it fails the violation is still recorded', async () => {
     reset(); deleted = 0; notices.length = 0; mk('AM'); await setS({ automodAction: 'mute', automodMuteMinutes: 15 });
     const s = await GuildSettings.findByPk('G1');
