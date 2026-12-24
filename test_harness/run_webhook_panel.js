@@ -8,7 +8,7 @@ const stub = (rel, exports) => { const f = require.resolve(path.join('..', 'web'
 const calls = []; let hooks = [];
 const botApi = {
   get: async (u) => { calls.push(['GET', u]); if (u.endsWith('/webhooks')) return { data: hooks }; if (u === '/users/@me') return { data: { id: 'BOTAPP', avatar: null } }; throw new Error('unexpected ' + u); },
-  post: async (u, body) => { calls.push(['POST', u, body]); if (botApi.failWith) throw botApi.failWith; const h = { id: 'NEW' + calls.length, name: body.name, channel_id: u.split('/')[2], application_id: 'BOTAPP', token: 'tk' }; hooks.push(h); return { data: h }; },
+  post: async (u, body) => { calls.push(['POST', u, body]); if (botApi.failWith) throw botApi.failWith; if (u.endsWith('/messages')) return { data: { id: 'PANEL' } }; const h = { id: 'NEW' + calls.length, name: body.name, channel_id: u.split('/')[2], application_id: 'BOTAPP', token: 'tk' }; hooks.push(h); return { data: h }; },
   delete: async (u) => { calls.push(['DELETE', u]); hooks = hooks.filter((h) => !u.endsWith('/' + h.id)); return {}; }
 };
 stub('middleware/ensureAuth.js', { ensureAuth: (q, s, n) => n() });
@@ -51,10 +51,23 @@ const express = require('express');
     assert(!html.includes('Чужой') && !html.includes('tok3') && !html.includes('Без токена'), 'others hidden');
     assert(html.includes('новости') && !html.includes('категория'), 'only channels that can have webhooks');
   });
+  await test('publishing a webhook panel uses the destination channel language', async () => {
+    const i18n = require('../i18n');
+    i18n.setGuildLang(G, 'ru');
+    i18n.setChannelLangs(G, { [CH]: 'en' });
+    try {
+      const res = await post('/panel', { channelId: CH });
+      assert(loc(res).includes('wpanel=1'), loc(res));
+      const request = calls.find(([method, url]) => method === 'POST' && url === `/channels/${CH}/messages`);
+      const description = request?.[2].embeds[0].description;
+      assert(description?.includes('Treat a webhook link like a password') && !i18n.CYR.test(description), description);
+    } finally { i18n.setChannelLangs(G, {}); }
+  });
   await test('create: webhook is made in the chosen channel with the entered name', async () => {
     const r = await post('', { channelId: CH, name: '  Анонсы  ' });
     assert(loc(r).includes('created=1'), loc(r));
-    const c = calls.find((x) => x[0] === 'POST'); assert(c[1] === `/channels/${CH}/webhooks` && c[2].name === 'Анонсы', JSON.stringify(c));
+    const c = calls.find(([method, url]) => method === 'POST' && url === `/channels/${CH}/webhooks`);
+    assert(c?.[2].name === 'Анонсы', JSON.stringify(c));
   });
   await test('create: bad input is refused and nothing is sent to Discord (empty name, non-webhook channel, unknown channel)', async () => {
     const n = calls.filter((x) => x[0] === 'POST').length;

@@ -31,12 +31,12 @@ const BUTTONS = [
 
 /** The message with the buttons that is posted into a channel. */
 function panelPayload() {
-  const embed = embeds.baseEmbed().setTitle('Управление вебхуками').setDescription(
-    'Вебхук позволяет публиковать сообщения в канал от любого имени и с любой аватаркой. Здесь можно создавать вебхуки, получать их ссылки и писать через них. Управлять могут только те, у кого есть право «Управлять вебхуками».\n\n' +
-    `${BUTTONS.map(([, emoji, label, hint]) => `${emoji} **${label}** — ${hint}`).join('\n')}\n\n` +
-    'Ссылка вебхука — как пароль: по ней может писать любой. Поэтому все ответы видны только вам.\n\n' +
+  const embed = embeds.baseEmbed().setTitle('Управление вебхуками').setDescription([
+    'Вебхук позволяет публиковать сообщения в канал от любого имени и с любой аватаркой. Здесь можно создавать вебхуки, получать их ссылки и писать через них. Управлять могут только те, у кого есть право «Управлять вебхуками».',
+    BUTTONS.map(([, emoji, label, hint]) => `${emoji} **${label}** — ${hint}`).join('\n'),
+    'Ссылка вебхука — как пароль: по ней может писать любой. Поэтому все ответы видны только вам.',
     '**Чтобы воспользоваться функциями интерфейса, нажмите на кнопки ниже.**'
-  );
+  ].join('\n\n'));
   // Buttons without names, only icons: what each one does is written in the message above.
   const row = new ActionRowBuilder().addComponents(BUTTONS.map(([id, emoji]) => new ButtonBuilder()
     .setCustomId(`${PREFIX}${id}`).setEmoji(emoji).setStyle(id === 'delete' ? ButtonStyle.Danger : ButtonStyle.Secondary)));
@@ -51,11 +51,16 @@ async function ownWebhooks(guild, settings) {
 
 /** The framed message (same look as the control panel) shown to the person who just created a webhook. */
 function createdEmbed(hook, channelId) {
-  return embeds.baseEmbed().setTitle('Вебхук создан').setDescription(
-    `Вебхук **${hook.name}** создан в <#${channelId}>.\n\n` +
-    `🔗 **Ссылка** — никому не показывайте, по ней можно писать в канал:\n||${hook.url}||\n\n` +
-    `🆔 **ID:** \`${hook.id}\`\n\n` +
-    '**Чтобы написать через вебхук, нажмите ✉️ в панели или используйте `/webhook send`.**');
+  const link = [
+    '🔗 **Ссылка** — никому не показывайте, по ней можно писать в канал:',
+    `||${hook.url}||`
+  ].join('\n');
+  return embeds.baseEmbed().setTitle('Вебхук создан').setDescription([
+    `Вебхук **${hook.name}** создан в <#${channelId}>.`,
+    link,
+    `🆔 **ID:** \`${hook.id}\``,
+    '**Чтобы написать через вебхук, нажмите ✉️ в панели или используйте `/webhook send`.**'
+  ].join('\n\n'));
 }
 
 /** The embed with the webhooks and their links. */

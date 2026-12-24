@@ -48,6 +48,19 @@ const axios = require('axios');
     const text = p.embeds[0].toJSON().description; for (const [, emoji, label, hint] of wp.BUTTONS) assert(text.includes(`${emoji} **${label}** — ${hint}`), 'explained: ' + label);
     assert(new Set(wp.BUTTONS.map((b) => b[1])).size === 5, 'different icons');
   });
+  await test('webhook panel and creation notice use complete translations and keep the original link', async () => {
+    const { translatePayload, CYR } = require('../i18n');
+    const panel = wp.panelPayload();
+    const ru = translatePayload(panel, 'ru').embeds[0].toJSON();
+    const en = translatePayload(panel, 'en').embeds[0];
+    assert(ru.title === 'Управление вебхуками' && ru.description.startsWith('Вебхук позволяет'), 'Russian panel');
+    assert(en.title === 'Webhook management' && !CYR.test(en.description), en.description);
+    assert(en.description.includes('Manage Webhooks permission') && en.description.includes('Treat a webhook link like a password'), 'both explanations translated');
+    const webhook = hook('3', BOT, 'Test');
+    const created = translatePayload({ embeds: [wp.createdEmbed(webhook, '123456789012345678')] }, 'en').embeds[0];
+    assert(created.title === 'Webhook created' && !CYR.test(created.description), created.description);
+    assert(created.description.includes(`||${webhook.url}||`) && created.description.includes('**Test**') && created.description.includes('<#123456789012345678>'), 'link, name and channel preserved');
+  });
   await test('list button: only own webhooks, no log webhook, private reply', async () => {
     const o = await press('wh:list'); const t = said(o);
     assert(t.includes('webhooks/1/tok') && !t.includes('webhooks/2/') && !t.includes('webhooks/LOG/') && t.includes('"flags":64'), t);

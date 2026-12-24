@@ -1,5 +1,25 @@
 [
  {
+  "bot": "4.34.2",
+  "panel": "4.34.2",
+  "codename": "Refraction",
+  "date": "2026-12-24",
+  "botChanges": [
+   "Исправлено смешение языков в панели вебхуков и в ответе о создании вебхука."
+  ],
+  "panelChanges": [
+   "При публикации панели вебхуков учитывается язык канала Discord."
+  ],
+  "en": {
+   "botChanges": [
+    "Fixed mixed languages in the webhook panel and webhook creation reply."
+   ],
+   "panelChanges": [
+    "Publishing the webhook panel now respects the Discord channel language."
+   ]
+  }
+ },
+ {
   "bot": "4.34.1",
   "panel": "4.34.1",
   "codename": "Refraction",

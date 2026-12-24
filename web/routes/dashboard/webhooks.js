@@ -5,8 +5,7 @@ const { GuildSettings } = require('../../../db');
 const { snowflake, saved, getSettings } = require('../../utils/common');
 
 const router = express.Router();
-// what the bot posts goes out in the server's language
-const i18nOut = (body, guildId) => require('../../../i18n').translatePayload(body, require('../../../i18n').langOf(guildId));
+const { translatePayload, langOf } = require('../../../i18n');
 
 // ---- Webhooks ----
 const webhooks = require('../../webhooks');
@@ -68,11 +67,13 @@ router.post('/:guildId/webhooks/panel', webhookLimit, ensureGuildAccess, needWeb
   const guildId = req.params.guildId;
   const channelId = snowflake(req.body.channelId);
   const channels = await getGuildChannels(guildId);
-  if (!channelId || !channels.some((c) => c.id === channelId && [0, 5].includes(c.type))) return res.redirect(saved(guildId, 'webhooks', 'invalid'));
+  const channel = channelId && channels.find((c) => c.id === channelId && [0, 5].includes(c.type));
+  if (!channel) return res.redirect(saved(guildId, 'webhooks', 'invalid'));
   const settings = await getSettings(guildId);
   const payload = require('../../../bot/modules/webhookPanel').panelPayload();
   try {
-    await require('../../../services/panelMessages').postPanel(settings, channelId, payload, { channel: 'webhookPanelChannelId', message: 'webhookPanelMessageId' }, (b) => i18nOut(b, guildId));
+    const lang = langOf(guildId, channelId, channel.parent_id);
+    await require('../../../services/panelMessages').postPanel(settings, channelId, payload, { channel: 'webhookPanelChannelId', message: 'webhookPanelMessageId' }, (body) => translatePayload(body, lang));
     res.redirect(saved(guildId, 'webhooks', 'wpanel'));
   } catch (err) {
     res.redirect(webhookPage(guildId, 'whfail', webhooks.explainKey(err) === 'perm' ? 'panelperm' : 'panel'));
