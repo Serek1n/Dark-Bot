@@ -11,7 +11,7 @@ const ERROR_CODES = [
   'achlimit', 'ach_already', 'warn_already', 'invalid', 'nobot', 'revokefail', 'badterm', 'running', 'nomessage', 'rolenotallowed', 'noperm', 'isbot',
   'notmember', 'toomany', 'badchannel', 'badlogin', 'tr_treasury', 'tr_nobody', 'tr_small', 'tr_channel', 'tr_post', 'tr_two',
   'tr_closed', 'goal_max', 'goal_channel', 'notplaying', 'offline', 'baduser', 'lognoforum', 'logperm', 'ssperm', 'ssmax', 'ssfail',
-  'msgfail', 'msgpast', 'msgnoright', 'whfail', 'logfail', 'error'
+  'msgfail', 'msgpast', 'msgnoright', 'whfail', 'logfail', 'gwnone', 'error'
 ];
 const FIELD_TEXT = 'Проверьте это поле';
 const isFetch = (req) => String(req.get('x-requested-with') || '').toLowerCase() === 'fetch' && req.method !== 'GET' && req.method !== 'HEAD';

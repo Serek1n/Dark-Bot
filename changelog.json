@@ -1,5 +1,29 @@
 [
  {
+  "bot": "4.35.0",
+  "panel": "4.35.0",
+  "codename": "Refraction",
+  "date": "2026-12-24",
+  "botChanges": [
+   "В списке розыгрышей появились ссылки и число участников.",
+   "Команды завершения и перевыбора подсказывают номер розыгрыша."
+  ],
+  "panelChanges": [
+   "Розыгрыш с ручным или автоматическим призом можно запустить с сайта.",
+   "Для активных и завершённых розыгрышей есть отдельные списки."
+  ],
+  "en": {
+   "botChanges": [
+    "The giveaway list shows Discord links and entrant counts.",
+    "The end and reroll commands suggest eligible giveaway IDs."
+   ],
+   "panelChanges": [
+    "Start a giveaway with a manual or automatic prize from the dashboard.",
+    "Active giveaways and completed giveaways have separate lists."
+   ]
+  }
+ },
+ {
   "bot": "4.34.3",
   "panel": "4.34.3",
   "codename": "Refraction",

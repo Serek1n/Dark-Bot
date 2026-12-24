@@ -124,7 +124,78 @@ const G = '777000000000000001';
     await press('H', true); assert(replies.at(-1).includes('Вы участвуете') && (await db.GiveawayEntry.count({ where: { giveawayId: g.id } })) === 1);
     await press('H', true); assert(replies.at(-1).includes('вышли') && (await db.GiveawayEntry.count({ where: { giveawayId: g.id } })) === 0);
     const i = makeInteraction({ subcommand: 'list', guild, member: host() }); await cmd.execute(i);
-    const list = JSON.stringify(i._replies); assert(list.includes('Кружка') && !list.includes('Кружка 🎁'));
+    const list = JSON.stringify(i._replies);
+    assert(list.includes('Кружка') && !list.includes('Кружка 🎁') && list.includes(gw.messageLink(g)) && list.includes('Участников: 0'));
+    let choices;
+    await cmd.autocomplete({
+      guildId: G, member: host(), options: { getSubcommand: () => 'end', getFocused: () => String(g.id) },
+      respond: async (items) => { choices = items; }
+    });
+    assert(choices.some(({ name, value }) => name.includes(g.prize) && value === g.id), 'the active giveaway is suggested by number');
+  });
+
+  await test('a rejected Discord post leaves no phantom giveaway', async () => {
+    const broken = { id: 'BROKEN', send: async () => { throw new Error('test Discord failure'); } };
+    const before = await db.Giveaway.count({ where: { guildId: G } });
+    await assert.rejects(gw.publishGiveaway({ guild, user: { id: 'HOST' } }, { channel: broken, prize: 'Невидимый', durationMs: 60000, winners: 1 }), /test Discord failure/);
+    assert.strictEqual(await db.Giveaway.count({ where: { guildId: G } }), before);
+  });
+
+  await test('the web panel publishes a giveaway with the same options and keeps actions scoped to the organiser', async () => {
+    const path = require('node:path');
+    const express = require('express');
+    const channelId = '800000000000000001';
+    const prizeRoleId = '800000000000000002';
+    guild.channels.cache.set(channelId, { ...channel, id: channelId, type: 0 });
+    roles.set(prizeRoleId, role(prizeRoleId, 2));
+    const fetchMember = guild.members.fetch;
+    guild.members.fetch = async (input) => typeof input === 'string' ? fetchMember(input) : (input.user === 'HOST' ? host() : null);
+    const stub = (source, exports) => {
+      const id = require.resolve(path.join('..', 'web', source));
+      require.cache[id] = { id, filename: id, loaded: true, exports };
+    };
+    stub('middleware/ensureGuildAccess', { ensureGuildAccess(req, res, next) {
+      req.user = { id: 'HOST' };
+      req.guildAccess = { manageable: req.get('x-viewer') !== 'delegate' };
+      next();
+    } });
+    const listed = [{ id: channelId, type: 0, name: 'новости' }];
+    stub('discordApi', { getGuild: async () => ({ id: G, name: 'Розыгрыши' }), getGuildChannels: async () => listed, getGuildRoles: async () => [...roles.values()], getUsers: async () => ({}) });
+    const bridge = require('../web/botBridge');
+    bridge.setClient(client);
+    const app = express();
+    app.set('view engine', 'ejs');
+    app.set('views', path.join(__dirname, '..', 'web', 'views'));
+    app.locals.t = (value) => value;
+    require('../web/modules');
+    app.use(express.urlencoded({ extended: false }));
+    app.use('/dashboard', require('../web/routes/dashboard/giveaways'));
+    const server = app.listen(0);
+    const url = `http://127.0.0.1:${server.address().port}/dashboard/${G}/giveaways`;
+    const post = (body, viewer = 'admin') => fetch(url + '/start', {
+      method: 'POST', redirect: 'manual', headers: { 'x-viewer': viewer },
+      body: new URLSearchParams({ channelId, prize: 'Запуск с сайта', duration: '1h', winners: '2', ...body })
+    });
+    try {
+      const html = await (await fetch(url)).text();
+      assert(html.includes('Запустить розыгрыш') && html.includes('Активные розыгрыши') && html.includes('Завершённые розыгрыши'), html.slice(0, 1000));
+      assert(!((await (await fetch(url, { headers: { 'x-viewer': 'delegate' } })).text()).includes('Запустить розыгрыш')));
+      assert.strictEqual((await post({}, 'delegate')).status, 403);
+      assert.strictEqual((await post({ channelId: '800000000000000099' })).status, 400);
+      const invalid = await post({ reward: 'coins', amount: '0' });
+      assert.strictEqual(invalid.status, 400);
+      assert((await invalid.text()).includes('Запуск с сайта'), 'invalid form keeps what the organiser entered');
+      const response = await post({ requiredRoleId: prizeRoleId, reward: 'role', rewardRoleId: prizeRoleId, rewardTime: '7d' });
+      assert.strictEqual(response.status, 302);
+      const g = await db.Giveaway.findOne({ where: { prize: 'Запуск с сайта' } });
+      assert(g?.messageId && g.hostId === 'HOST' && g.winnersCount === 2 && g.rewardRoleId === prizeRoleId && g.rewardSeconds === 604800 && g.requiredRoleId === prizeRoleId);
+      assert(response.headers.get('location').endsWith(`#giveaway-${g.id}`));
+      assert((await (await fetch(url)).text()).includes(gw.messageLink(g)), 'overview links to the Discord message');
+    } finally {
+      bridge.setClient(null);
+      guild.members.fetch = fetchMember;
+      server.close();
+    }
   });
 
   console.log(results.join('\n')); console.log(`\nИтого: ${results.length - failed}/${results.length} прошли успешно`);

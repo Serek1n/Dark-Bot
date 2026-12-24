@@ -1,0 +1,62 @@
+<details class="card gw-create" <%= message || !groups[0].rows.length ? 'open' : '' %>>
+  <summary>Запустить розыгрыш</summary>
+  <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/giveaways/start" data-no-guard>
+    <% if (message) { %><p class="callout" role="alert"><%= t(message) %></p><% } %>
+    <div class="gw-fields">
+      <div class="fld">
+        <label for="gw-channel">Канал публикации</label>
+        <select id="gw-channel" name="channelId" required>
+          <option value="">Выберите канал</option>
+          <% for (const channel of publishChannels) { %><option value="<%= channel.id %>" <%= form.channelId === channel.id ? 'selected' : '' %>>#<%= channel.name %></option><% } %>
+        </select>
+      </div>
+      <div class="fld">
+        <label for="gw-prize">Название приза</label>
+        <input id="gw-prize" name="prize" maxlength="200" value="<%= form.prize || '' %>" />
+        <small class="muted">Если приз выдаёт бот, название можно оставить пустым.</small>
+      </div>
+      <div class="fld">
+        <label for="gw-duration">Длительность</label>
+        <input id="gw-duration" name="duration" maxlength="40" value="<%= form.duration || '1h' %>" placeholder="30m, 2h, 1d" required />
+        <small class="muted">От 10 секунд до 60 дней.</small>
+      </div>
+      <div class="fld">
+        <label for="gw-winners">Число победителей</label>
+        <input id="gw-winners" type="number" name="winners" min="1" max="<%= maxWinners %>" value="<%= form.winners || 1 %>" required />
+      </div>
+      <div class="fld">
+        <label for="gw-required-role">Роль для участия</label>
+        <select id="gw-required-role" name="requiredRoleId">
+          <option value="">Любой участник сервера</option>
+          <% for (const role of roles) { %><option value="<%= role.id %>" <%= form.requiredRoleId === role.id ? 'selected' : '' %>><%= role.name %></option><% } %>
+        </select>
+      </div>
+      <div class="fld">
+        <label for="gw-reward">Выдача приза</label>
+        <select id="gw-reward" name="reward">
+          <option value="">Выдам вручную</option>
+          <option value="coins" <%= form.reward === 'coins' ? 'selected' : '' %>>Монеты</option>
+          <option value="crystals" <%= form.reward === 'crystals' ? 'selected' : '' %>>Кристаллы</option>
+          <option value="role" <%= form.reward === 'role' ? 'selected' : '' %>>Роль</option>
+        </select>
+      </div>
+      <div class="fld" data-depends="reward &amp; reward!=role">
+        <label for="gw-amount">Количество на победителя</label>
+        <input id="gw-amount" type="number" name="amount" min="1" max="<%= maxAmount %>" value="<%= form.amount || '' %>" />
+      </div>
+      <div class="fld" data-depends="reward=role">
+        <label for="gw-reward-role">Роль-приз</label>
+        <select id="gw-reward-role" name="rewardRoleId">
+          <option value="">Выберите роль</option>
+          <% for (const role of roles.filter((r) => !r.managed)) { %><option value="<%= role.id %>" <%= form.rewardRoleId === role.id ? 'selected' : '' %>><%= role.name %></option><% } %>
+        </select>
+      </div>
+      <div class="fld" data-depends="reward=role">
+        <label for="gw-reward-time">Срок роли-приза</label>
+        <input id="gw-reward-time" name="rewardTime" maxlength="40" value="<%= form.rewardTime || '' %>" placeholder="Например, 7d" />
+        <small class="muted">Пустое поле оставляет роль навсегда.</small>
+      </div>
+    </div>
+    <button class="btn self-start" type="submit">Опубликовать в Discord</button>
+  </form>
+</details>

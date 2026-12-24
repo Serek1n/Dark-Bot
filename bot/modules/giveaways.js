@@ -12,8 +12,10 @@ const { getOrCreateSettings } = require('./leveling');
 const { canSelfGive } = require('../utils/safeRole');
 const { formatTerm } = require('../utils/duration');
 const { fmtNum } = require('../../shared/time');
+const { Op } = require('sequelize');
 
 const PREFIX = 'gw:';
+const MAX_ACTIVE = 10;
 const fmt = (n) => fmtNum(Math.trunc(Number(n) || 0)).replace(/\s/g, ' ');
 const parseIds = (text) => { try { const v = JSON.parse(text || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
 
@@ -178,11 +180,41 @@ async function startGiveaway(interaction, { prize, durationMs, winners, roleId, 
     rewardSource: reward?.source || null
   });
   const settings = reward ? await getOrCreateSettings(interaction.guild.id).catch(() => ({})) : {};
-  const message = await target.send({ embeds: [giveawayEmbed(giveaway, { settings })], components: [joinRow(giveaway)], allowedMentions: { parse: [] } });
-  giveaway.messageId = message.id;
-  await giveaway.save();
+  let message;
+  try {
+    message = await target.send({ embeds: [giveawayEmbed(giveaway, { settings })], components: [joinRow(giveaway)], allowedMentions: { parse: [] } });
+    await giveaway.update({ messageId: message.id });
+  } catch (err) {
+    await message?.delete?.().catch((cleanupError) => logger.warn(`Giveaway ${giveaway.id} message cleanup failed: ${cleanupError.name}`));
+    await giveaway.destroy().catch((cleanupError) => logger.warn(`Giveaway ${giveaway.id} cleanup failed: ${cleanupError.name}`));
+    throw err;
+  }
   pokeScheduler('giveaways'); // wake the scheduler: this one may end sooner than anything it was waiting for
   return giveaway;
+}
+
+function publishGiveaway(interaction, options) {
+  const guildId = interaction.guild.id;
+  return withLock(`giveaway:create:${guildId}`, async () => {
+    const active = await Giveaway.count({ where: { guildId, ended: false, endsAt: { [Op.gt]: new Date() } } });
+    return active >= MAX_ACTIVE ? null : startGiveaway(interaction, options);
+  });
+}
+
+function messageLink(giveaway) {
+  if (!giveaway.messageId) return null;
+  return 'https://discord.com/channels/' + [giveaway.guildId, giveaway.channelId, giveaway.messageId].map(encodeURIComponent).join('/');
+}
+
+async function entryCounts(giveaways) {
+  if (!giveaways.length) return new Map();
+  const rows = await GiveawayEntry.findAll({
+    where: { giveawayId: giveaways.map(({ id }) => id) },
+    attributes: ['giveawayId', [GiveawayEntry.sequelize.fn('COUNT', '*'), 'n']],
+    group: ['giveawayId'],
+    raw: true
+  });
+  return new Map(rows.map((row) => [row.giveawayId, Number(row.n)]));
 }
 
 /** Ends a giveaway (or re-draws winners of an ended one) and announces the result. Safe to call twice. */
@@ -298,7 +330,6 @@ function startGiveawayScheduler(client) {
 /** At start: giveaways that ended within the last day but whose prizes were not (all) given, because the process
  *  stopped between "ended" and the prizes. grantRewards skips whoever already has his prize. */
 async function settleUnpaid(client) {
-  const { Op } = require('sequelize');
   const rows = await Giveaway.findAll({ where: { ended: true, rewardType: { [Op.ne]: null }, endsAt: { [Op.gte]: new Date(Date.now() - 24 * 3600 * 1000) } }, limit: 100 });
   for (const g of rows) {
     const winners = parseIds(g.winners); const paid = new Set(parseIds(g.rewarded));
@@ -310,4 +341,4 @@ async function settleUnpaid(client) {
   }
 }
 
-module.exports = { settleUnpaid, refundUnwon, reclaimForReroll, startGiveaway, finishGiveaway, giveawayEmbed, joinRow, grantRewards, rewardText, pickWinners, isGiveawayButton, handleGiveawayButton, startGiveawayScheduler, tick, parseWinners };
+module.exports = { settleUnpaid, refundUnwon, reclaimForReroll, startGiveaway, publishGiveaway, finishGiveaway, giveawayEmbed, joinRow, grantRewards, rewardText, pickWinners, isGiveawayButton, handleGiveawayButton, startGiveawayScheduler, tick, parseWinners, messageLink, entryCounts, MAX_ACTIVE };
