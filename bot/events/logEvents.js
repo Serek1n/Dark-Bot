@@ -141,7 +141,12 @@ on('messageDelete', async (message) => {
   await L.log(guildId, 'messages', async (base) => {
     // The audit log has an entry only when somebody else deleted the message (one entry covers several deletions).
     const entry = authorId ? await A.find(message.guild, AE.MessageDelete, (e) => e.targetId === authorId && (!e.extra?.channel || e.extra.channel.id === message.channelId), { wait: 800, tries: 1, consume: false }) : null;
-    const snapshot = cfg.archive && await require('../../db').GuildRecord.findOne({ where: { guildId, kind: 'snapshot', 'value.original': message.id } });
+    const snapshot = cfg.archive && await require('../../db').GuildRecord.findOne({
+      where: { guildId, kind: 'snapshot', 'value.original': message.id }
+    }).catch((err) => {
+      logger.warn(`Log snapshot unreadable (${guildId}): ${err.name}`);
+      return null;
+    });
     return base(COLORS.delete)
       .setDescription(snapshot?.value?.url || null)
       .setTitle('Сообщение удалено')

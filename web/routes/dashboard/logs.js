@@ -5,6 +5,7 @@ const { getGuildChannels, getGuild, getGuildRoles, botApi } = require('../../dis
 const { CATEGORIES, KEYS: LOG_KEYS } = require('../../../bot/utils/logCategories');
 const { setupLogForum } = require('../../utils/logForum');
 const { parseJson, snowflake, getSettings } = require('../../utils/common');
+const logger = require('../../../bot/utils/logger');
 
 const router = express.Router();
 
@@ -38,7 +39,6 @@ async function saveConfig(settings, body, guildId) {
   settings.logIgnoreChannels = JSON.stringify([...new Set(list(body.logIgnoreChannels))].filter((id) => chIds.has(id)).slice(0, 100));
   settings.logIgnoreRoles = JSON.stringify([...new Set(list(body.logIgnoreRoles))].filter((id) => roleIds.has(id) && id !== guildId).slice(0, 100));
   settings.logIgnoreBots = body.logIgnoreBots === 'on';
-  settingsChanged(guildId, 'logs');
 }
 
 router.post('/:guildId/logs', ensureGuildAccess, async (req, res) => {
@@ -54,6 +54,7 @@ router.post('/:guildId/logs', ensureGuildAccess, async (req, res) => {
     settings.logWebhookToken = null;
     settings.logThreads = '{}';
     await settings.save();
+    settingsChanged(guildId, 'logs');
     return back('logoff');
   }
 
@@ -61,25 +62,28 @@ router.post('/:guildId/logs', ensureGuildAccess, async (req, res) => {
   // its topics and the webhook. A form without an action (older pages) does both, as it used to.
   const action = String(req.body.action || '');
   if (action !== 'connect' && action !== 'setup') await saveConfig(settings, req.body, guildId);
-  if (action === 'save') { await settings.save(); return back('saved'); }
+  const save = async () => {
+    await settings.save();
+    settingsChanged(guildId, 'logs');
+  };
+  if (action === 'save') { await save(); return back('saved'); }
 
   const forumId = snowflake(req.body.logForumChannelId);
   if (!forumId) {
-    await settings.save();
+    await save();
     return back('saved');
   }
   // Only a forum of this very server: the bot would otherwise retag and post into someone else's forum.
   const forums = (await getGuildChannels(guildId)).filter((c) => c.type === 15);
   if (!forums.some((c) => c.id === forumId)) {
-    await settings.save();
-    return back(forumId === settings.logForumChannelId ? 'saved' : 'lognoforum');
+    await save();
+    return back('lognoforum');
   }
   const sameForum = forumId === settings.logForumChannelId;
-  if (sameForum && action !== 'setup' && settings.logWebhookId) {
-    await settings.save();
+  if (!action && sameForum && settings.logWebhookId && settings.logWebhookToken) {
+    await save();
     return back('saved');
   }
-
   try {
     const result = await setupLogForum(botApi, forumId, {
       webhookId: sameForum ? settings.logWebhookId : null,
@@ -92,11 +96,11 @@ router.post('/:guildId/logs', ensureGuildAccess, async (req, res) => {
     settings.logWebhookId = result.webhookId;
     settings.logWebhookToken = result.webhookToken;
     settings.logThreads = JSON.stringify(result.threads);
-    await settings.save();
-    settingsChanged(guildId, 'logs'); // the bot starts using the new forum right away
+    await save();
     return back(result.created.length ? 'logready' : 'saved');
   } catch (err) {
-    await settings.save();
+    logger.warn(`Log forum setup failed (${guildId}, ${forumId}): ${err.code || err.name}`);
+    await save();
     return back(err.code === 'notforum' ? 'lognoforum' : err.code === 'perm' ? 'logperm' : 'logfail');
   }
 });

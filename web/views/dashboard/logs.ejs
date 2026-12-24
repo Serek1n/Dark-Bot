@@ -12,12 +12,14 @@
       </div>
 
       <% const forumNow = forums.find(c => c.id === settings.logForumChannelId);
+         const forumReady = forumNow && settings.logWebhookId && settings.logWebhookToken && categories.some(c => threads[c.key] && !disabled.has(c.key));
+         const moduleOff = settings.logsEnabled === false;
          const onCount = categories.filter(c => !disabled.has(c.key)).length;
          const cats = {}; channels.filter(c => c.type === 4).forEach(c => { cats[c.id] = c; });
          const catOf = (c) => (cats[c.parent_id] || {}).name || 'Без категории';
          const logChannels = channels.filter(c => [0, 2, 5, 13, 15].includes(c.type)).sort((x, y) => ((cats[x.parent_id] || {}).position ?? -1) - ((cats[y.parent_id] || {}).position ?? -1) || (x.position || 0) - (y.position || 0)); %>
-      <div class="log-status <%= forumNow ? 'on' : 'off' %>">
-        <div class="ls-item"><span class="ls-dot"></span><div><b><%= forumNow ? 'Логи пишутся' : 'Логи не подключены' %></b><small><%= forumNow ? 'в форум #' + forumNow.name : 'подключите форум ниже' %></small></div></div>
+      <div class="log-status <%= forumReady && !moduleOff ? 'on' : 'off' %>">
+        <div class="ls-item"><span class="ls-dot"></span><div><b><%= moduleOff ? 'Модуль отключён' : forumReady ? 'Форум логов настроен' : 'Логи не подключены' %></b><small><%= forumNow ? '#' + forumNow.name : 'подключите форум ниже' %></small></div></div>
         <div class="ls-item"><b><%= onCount %> из <%= categories.length %></b><small>видов событий записывается</small></div>
         <div class="ls-item"><b><%= ignoreChannels.length + ignoreRoles.length + (settings.logIgnoreBots ? 1 : 0) %></b><small>исключений в «Что не записывать»</small></div>
       </div>
@@ -28,7 +30,7 @@
         <div class="log-conn <%= forumNow ? 'on' : 'off' %>">
           <span class="ls-dot" aria-hidden="true"></span>
           <div><b><%= forumNow ? 'Подключено: #' + forumNow.name : forumGone ? 'Форум логов удалён' : 'Не подключено' %></b>
-            <small><%= forumNow ? 'Бот пишет записи в темы этого форума.' : forumGone ? 'Логи не пишутся. Подключите другой форум или отключите логи.' : 'Выберите форум и нажмите «Подключить форум»: бот создаст теги, темы и вебхук.' %></small></div>
+            <small><%= forumNow ? 'Проверьте, включены ли модуль и нужные категории. Чтобы восстановить вебхук и темы, подключите этот форум повторно.' : forumGone ? 'Логи не пишутся. Подключите другой форум или отключите логи.' : 'Выберите форум и нажмите «Подключить форум»: бот создаст теги, темы и вебхук.' %></small></div>
         </div>
         <form method="post" class="form-stack log-conn-form" data-no-guard>
           <input type="hidden" name="action" value="connect" />
@@ -41,7 +43,7 @@
               <% }) %>
           </select>
           </div>
-          <button class="btn<%= forumNow ? ' btn-secondary' : '' %>" type="submit"><%= forumNow ? 'Сменить форум' : 'Подключить форум' %></button>
+          <button class="btn<%= forumNow ? ' btn-secondary' : '' %>" type="submit">Подключить форум</button>
         </form>
         <% if (!forums.length) { %>
           <p class="hint">На сервере нет форумов. Создайте канал типа «Форум» (лучше закрытый для обычных участников) и обновите страницу.</p>

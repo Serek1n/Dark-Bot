@@ -32,12 +32,17 @@ async function getConfig(guildId) {
       where: { guildId },
       attributes: ['logsEnabled', 'logForumChannelId', 'logWebhookId', 'logWebhookToken', 'logThreads', 'logDisabled', 'logIgnoreChannels', 'logIgnoreRoles', 'logIgnoreBots']
     });
-    const archive = s?.logsEnabled !== false && s && await require('../utils/records').get(guildId, 'archive');
-    if (s?.logsEnabled !== false && (archive || (s?.logForumChannelId && s.logWebhookId && s.logWebhookToken))) { // module off: nothing is written
+    const archive = s && s.logsEnabled !== false && await require('../utils/records').get(guildId, 'archive').catch((err) => {
+      logger.warn(`Log archive config unreadable (${guildId}): ${err.name}`);
+      return null;
+    });
+    const forumReady = Boolean(s?.logForumChannelId && s.logWebhookId && s.logWebhookToken);
+    if (s && s.logsEnabled !== false && (archive || forumReady)) {
       const threads = parseJson(s.logThreads, {});
       cfg = {
         webhookId: s.logWebhookId,
         token: s.logWebhookToken,
+        forumReady,
         threads,
         archive,
         threadIds: new Set([...Object.values(threads), ...Object.values(archive || {}).filter((v) => typeof v === 'string')]),
@@ -74,7 +79,7 @@ function skipped(cfg, { channel, channelId, parentId, member, isBot } = {}) {
 /** True when logs of this category are being collected for the guild. */
 async function isOn(guildId, key) {
   const cfg = await getConfig(guildId);
-  return Boolean(cfg && (cfg.threads[key] || cfg.archive?.[key]) && !cfg.disabled.has(key));
+  return Boolean(cfg && ((cfg.forumReady && cfg.threads[key]) || cfg.archive?.[key]) && !cfg.disabled.has(key));
 }
 
 function clientFor(cfg) {
@@ -96,8 +101,11 @@ function clientFor(cfg) {
 async function sendLog(guildId, key, embed, { components = null } = {}) {
   const cfg = await getConfig(guildId);
   if (!cfg || cfg.disabled.has(key)) return false;
-  const copy = cfg.archive?.[key] && await require('./archive').mirror(guildId, cfg.archive[key], embed).catch((err) => logger.warn(err.message));
-  if (!cfg.threads[key] || !cfg.token) return Boolean(copy);
+  const copy = cfg.archive?.[key] && await require('./archive').mirror(guildId, cfg.archive[key], embed).catch((err) => {
+    logger.warn(`Log archive send failed (${guildId}, ${key}): ${err.code || err.name}`);
+    return null;
+  });
+  if (!cfg.forumReady || !cfg.threads[key]) return Boolean(copy);
   if (copy?.url) embed = { title: embed.data?.title || key, description: copy.url };
   try {
     await clientFor(cfg).send({
@@ -112,8 +120,8 @@ async function sendLog(guildId, key, embed, { components = null } = {}) {
   } catch (err) {
     // 10015 = the webhook was deleted, 10003 = the thread was deleted: the panel's button rebuilds them.
     if (err?.code === 10015 || err?.code === 10003) invalidate(guildId);
-    logger.warn(`Log send failed (${key}): ${err?.message || err}`);
-    return false;
+    logger.warn(`Log send failed (${guildId}, ${key}): ${err?.code || err?.status || err?.name || 'unknown'}`);
+    return Boolean(copy);
   }
 }
 

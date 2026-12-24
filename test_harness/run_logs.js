@@ -97,6 +97,17 @@ WebhookClient.prototype.send = capture;
     state.forumType = 0; let err = await setupLogForum(botApi, FORUM, {}).catch((e) => e); assert(err.code === 'notforum', 'not a forum'); state.forumType = 15;
     state.tags = []; state.deny = true; err = await setupLogForum(botApi, FORUM, {}).catch((e) => e); assert(err.code === 'perm', 'perm ' + err.code); state.deny = false;
   });
+  await test('setup: an unreadable saved token is replaced, but a Discord outage does not create duplicates', async () => {
+    const repaired = await setupLogForum(botApi, FORUM, { ...saved, webhookToken: null });
+    assert(repaired.webhookId !== saved.webhookId && repaired.webhookToken && !repaired.created.length, 'only a new webhook is needed');
+    const before = state.webhooks.size;
+    const getWebhook = hookFake.get;
+    hookFake.get = async () => { throw Object.assign(new Error('Discord unavailable'), { response: { status: 503 } }); };
+    try {
+      const error = await setupLogForum(botApi, FORUM, repaired).catch((err) => err);
+      assert(error.code === 'fail' && state.webhooks.size === before, 'a transient error leaves existing setup intact');
+    } finally { hookFake.get = getWebhook; }
+  });
 
   const app = express(); app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views')); app.use(express.urlencoded({ extended: true }));
   app.use('/dashboard', require('../web/routes/dashboard')); app.use((e, q, s, n) => s.status(500).send(String(e.stack)));
@@ -130,9 +141,12 @@ WebhookClient.prototype.send = capture;
     let s = await settings();
     assert(r.headers.get('location').includes('saved') && !state.log.length && s.logForumChannelId === FORUM, 'save: no Discord calls, forum kept ' + JSON.stringify(state.log));
     assert(JSON.parse(s.logDisabled).length === 7, 'save stored the switches');
+    const oldWebhookId = s.logWebhookId;
+    state.webhooks.delete(oldWebhookId);
     r = await post({ action: 'connect', logForumChannelId: FORUM });
     s = await settings();
     assert(JSON.parse(s.logDisabled).length === 7, 'connect did not touch the switches ' + s.logDisabled);
+    assert(s.logWebhookId !== oldWebhookId && state.webhooks.has(s.logWebhookId), 'reconnecting repairs a deleted webhook');
     await post({ action: 'save', ...allOn });
     const html = await (await fetch(base + '/logs')).text();
     assert(html.includes('Подключено: #logs-forum') && html.includes('value="connect"') && html.includes('value="save"'), 'two forms');
@@ -289,6 +303,23 @@ WebhookClient.prototype.send = capture;
     WebhookClient.prototype.send = async () => { throw Object.assign(new Error('Unknown Webhook'), { code: 10015 }); };
     const ok = await S.sendLog(G, 'members', require('../bot/utils/embeds').info('x')); assert(ok === false, 'no throw, false');
     await h('guildMemberAdd')(member()); // must not throw
+  });
+  await test('the forum still receives logs when the optional archive cannot be read', async () => {
+    const records = require('../bot/utils/records');
+    const get = records.get;
+    records.get = async (...args) => {
+      if (args[1] === 'archive') throw new Error('archive database unavailable');
+      return get(...args);
+    };
+    try {
+      WebhookClient.prototype.send = capture;
+      S.invalidate(G); clear();
+      assert(await S.sendLog(G, 'members', require('../bot/utils/embeds').info('forum')), 'forum delivery succeeds');
+      assert(to('members').length === 1, 'sent to the members thread');
+    } finally {
+      records.get = get;
+      S.invalidate(G);
+    }
   });
   await test('webhook avatar: created with the bot avatar, old webhooks get it too, posts carry avatar_url; without an avatar the bundled icon is used', async () => {
     const png = 'data:image/png;base64,' + Buffer.from('fakepng').toString('base64');

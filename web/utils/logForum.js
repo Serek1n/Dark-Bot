@@ -73,11 +73,14 @@ async function setupLogForum(botApi, forumId, saved = {}) {
     let webhookId = saved.webhookId;
     let webhookToken = saved.webhookToken;
     if (webhookId && webhookToken) {
-      const ok = await hook.get(`/webhooks/${webhookId}/${webhookToken}`).then((r) => r.data.channel_id === forumId).catch(() => false);
+      const ok = await hook.get(`/webhooks/${webhookId}/${webhookToken}`).then((r) => r.data.channel_id === forumId).catch((err) => {
+        if ([401, 404].includes(err?.response?.status) || [10015, 50027].includes(err?.response?.data?.code)) return false;
+        throw err; // a transient API failure is not proof that the webhook is gone
+      });
       if (!ok) webhookId = webhookToken = null;
       else if (avatar.dataUri) await hook.patch(`/webhooks/${webhookId}/${webhookToken}`, { avatar: avatar.dataUri }).catch(() => {}); // old webhooks get the avatar too
     }
-    if (!webhookId) {
+    if (!webhookId || !webhookToken) {
       const { data } = await botApi.post(`/channels/${forumId}/webhooks`, { name: 'Dark · Логи', ...(avatar.dataUri ? { avatar: avatar.dataUri } : {}) });
       webhookId = data.id;
       webhookToken = data.token;
@@ -90,9 +93,12 @@ async function setupLogForum(botApi, forumId, saved = {}) {
     for (const c of CATEGORIES) {
       const existing = oldThreads[c.key];
       if (existing) {
-        const t = await botApi.get(`/channels/${existing}`).then((r) => r.data).catch(() => null);
+        const t = await botApi.get(`/channels/${existing}`).then((r) => r.data).catch((err) => {
+          if (err?.response?.status === 404) return null;
+          throw err;
+        });
         if (t && t.parent_id === forumId) {
-          if (t.thread_metadata?.archived) await botApi.patch(`/channels/${existing}`, { archived: false }).catch(() => {});
+          if (t.thread_metadata?.archived) await botApi.patch(`/channels/${existing}`, { archived: false });
           threads[c.key] = existing;
           continue;
         }
