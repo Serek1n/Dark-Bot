@@ -34,7 +34,7 @@
           </form>
           <%- include('../partials/ai-provider-status', { keyState: imageProvider, external: imageChecksOn && Boolean(imageProvider.channel), testUrl: '/dashboard/' + guild.id + '/automod-image-api/test' }) %>
         <% } else { %>
-          <p class="hint">API-ключом для изображений управляет владелец сервера.</p>
+          <p class="hint">Подключать ИИ API может владелец или администратор этого сервера Discord.</p>
         <% } %>
       </section>
     </main>

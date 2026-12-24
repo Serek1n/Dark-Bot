@@ -1,5 +1,21 @@
 [
  {
+  "bot": "4.36.1",
+  "panel": "4.36.1",
+  "codename": "Refraction",
+  "date": "2026-12-24",
+  "botChanges": [],
+  "panelChanges": [
+   "Администраторы Discord могут подключать и проверять ИИ-ключи своего сервера."
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "Discord administrators can connect and test their own server’s AI keys."
+   ]
+  }
+ },
+ {
   "bot": "4.36.0",
   "panel": "4.36.0",
   "codename": "Refraction",

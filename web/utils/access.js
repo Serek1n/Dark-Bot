@@ -185,20 +185,20 @@ const parseScopes = (v) => { try { const a = typeof v === 'string' ? JSON.parse(
 const TTL = 45_000;
 const memberCache = new Map(); // `${guild}:${user}` → { at, member: { roles, owner, admin, manage, top } | null }
 const ADMINISTRATOR = 1n << 3n; const MANAGE_GUILD = 1n << 5n;
-async function memberInfo(guildId, userId) {
+async function memberInfo(guildId, userId, { fresh = false } = {}) {
   const k = `${guildId}:${userId}`;
   const hit = memberCache.get(k);
-  if (hit && Date.now() - hit.at < TTL) return hit.member;
+  if (!fresh && hit && Date.now() - hit.at < TTL) return hit.member;
   let info = null;
   const g = require('../botBridge').getClient?.()?.guilds?.cache?.get(guildId);
   if (g) {
-    const m = await g.members.fetch(userId).catch(() => null);
+    const m = await g.members.fetch(fresh ? { user: userId, force: true } : userId).catch(() => null);
     if (m) info = { roles: [...m.roles.cache.keys()].filter((r) => r !== guildId), owner: g.ownerId === userId, admin: m.permissions.has('Administrator'), manage: m.permissions.has('ManageGuild'), top: m.roles.highest?.position ?? 0 };
   } else {
     try { // the panel without the bot's process: Discord over REST
       const api = require('../discordApi');
       const { data } = await api.botApi.get(`/guilds/${guildId}/members/${userId}`);
-      const roles = await api.getGuildRoles(guildId).catch(() => []);
+      const roles = fresh ? (await api.botApi.get(`/guilds/${guildId}/roles`)).data : await api.getGuildRoles(guildId).catch(() => []);
       const byId = new Map(roles.map((r) => [r.id, r]));
       let perms = 0n; for (const id of [guildId, ...data.roles]) { try { perms |= BigInt(byId.get(id)?.permissions || 0); } catch { /* none */ } }
       info = { roles: data.roles, owner: false, admin: Boolean(perms & ADMINISTRATOR), manage: Boolean(perms & MANAGE_GUILD), top: Math.max(0, ...data.roles.map((r) => byId.get(r)?.position || 0)) };

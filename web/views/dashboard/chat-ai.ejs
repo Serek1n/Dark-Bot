@@ -61,6 +61,7 @@
           <form method="post" action="<%= g %>/chat-ai/provider" class="form-stack mt-24" autocomplete="off" data-no-guard>
             <input type="hidden" name="intent" value="key" />
             <h3>API-ключ сервера</h3>
+            <p class="hint">Этот ключ используется только на выбранном сервере.</p>
             <%- include('../partials/ai-key-fields', { keyState: chatProvider }) %>
             <div class="row">
               <button type="submit" class="btn" <%= chatProvider.canSave ? '' : 'disabled' %>>Сохранить ключ</button>
@@ -68,6 +69,8 @@
             </div>
           </form>
           <%- include('../partials/ai-provider-status', { keyState: chatProvider, external: on && externalChat.enabled, testUrl: g + '/chat-ai/provider/test' }) %>
+        <% } else { %>
+          <p class="hint">Подключать ИИ API может владелец или администратор этого сервера Discord.</p>
         <% } %>
       </section>
 

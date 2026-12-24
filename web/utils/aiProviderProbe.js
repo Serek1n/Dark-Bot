@@ -1,15 +1,9 @@
-const { getGuild } = require('../discordApi');
 const { rateLimit } = require('../middleware/rateLimit');
-
-async function onlyOwner(req, res, next) {
-  const guild = await getGuild(req.params.guildId);
-  if (!guild?.owner_id || guild.owner_id !== req.user?.id) return res.sendStatus(403);
-  return next();
-}
+const { requireProviderManager } = require('./aiProviderAccess');
 
 function probeHandlers(probe, page, anchor = '') {
   return [
-    onlyOwner,
+    requireProviderManager,
     rateLimit({ windowMs: 60_000, max: 3, key: (req) => req.params.guildId }),
     async (req, res) => {
       try {

@@ -13,6 +13,7 @@ const imageCustom = require('../../../bot/modules/imageCustom');
 const textProvider = require('../../../bot/modules/textModerationProvider');
 const imageProvider = require('../../../bot/modules/imageModerationProvider');
 const { probeHandlers } = require('../../utils/aiProviderProbe');
+const { canManageProviders, requireProviderManager } = require('../../utils/aiProviderAccess');
 
 const router = express.Router();
 
@@ -72,8 +73,8 @@ router.get('/:guildId/automod', ensureGuildAccess, async (req, res) => {
   const imgCfg = mc.read(settings, 'images');
   const learnJournal = await imageLearn.journal(req.params.guildId, 15);
   const learnUsers = learnJournal.length ? await getUsers([...new Set(learnJournal.map((e) => e.decidedBy).filter(Boolean))]).catch(() => ({})) : {};
-  const providerOwner = Boolean(guild?.owner_id && guild.owner_id === req.user?.id);
-  if (providerOwner) res.set('Cache-Control', 'no-store');
+  const canManage = await canManageProviders(req, guild);
+  if (canManage) res.set('Cache-Control', 'no-store');
   res.render('dashboard/automod', {
     guild, settings, channels, roles,
     bannedWords: parseWords(settings.automodBannedWords),
@@ -83,7 +84,7 @@ router.get('/:guildId/automod', ensureGuildAccess, async (req, res) => {
     filters: FILTERS, ruleCfg: (() => { try { const v = JSON.parse(settings.automodRules || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; } })(),
     imgCfg, imgStatus: imageMod.status(),
     textAiCfg: mc.read(settings, 'textai'), textAiStatus: require('../../../bot/modules/textAi').status(),
-    textProvider: providerOwner ? await textProvider.formState(req.params.guildId) : null,
+    textProvider: canManage ? await textProvider.formState(req.params.guildId) : null,
     ownerSp: await require('../../../bot/modules/supportPack').ownerHasSp(guild?.owner_id, { fresh: true }),
     customs: await imageCustom.list(req.params.guildId), customStatus: imageCustom.status(), customMax: imageCustom.MAX_PER_GUILD, customPrompts: imageCustom.MAX_PROMPTS, query: { err: req.query.err ? String(req.query.err) : '' },
     textAiAccuracy: await require('../../../bot/modules/verdicts').aiAccuracy(req.params.guildId),
@@ -95,10 +96,8 @@ router.get('/:guildId/automod', ensureGuildAccess, async (req, res) => {
   });
 });
 
-router.post('/:guildId/automod/provider', ensureGuildAccess, async (req, res) => {
+router.post('/:guildId/automod/provider', ensureGuildAccess, requireProviderManager, async (req, res) => {
   const { guildId } = req.params;
-  const guild = await getGuild(guildId);
-  if (!guild?.owner_id || guild.owner_id !== req.user?.id) return res.sendStatus(403);
   try {
     const channels = req.body.remove === 'yes' ? [] : await getGuildChannels(guildId);
     await textProvider.configure(guildId, req.body, channels);
@@ -114,18 +113,17 @@ router.post('/:guildId/automod-image-api/test', ensureGuildAccess, ...probeHandl
 router.get('/:guildId/automod-image-api', ensureGuildAccess, async (req, res) => {
   const { guildId } = req.params;
   const [guild, settings, channels] = await Promise.all([getGuild(guildId), getSettings(guildId), getGuildChannels(guildId)]);
-  const owner = Boolean(guild?.owner_id && guild.owner_id === req.user?.id);
+  const canManage = await canManageProviders(req, guild);
+  if (canManage) res.set('Cache-Control', 'no-store');
   res.render('dashboard/automod-image-api', {
     guild, settings, channels, active: 'automod-image-api',
     imageChecksOn: settings.automodEnabled && mc.read(settings, 'images').enabled,
-    imageProvider: owner ? await imageProvider.formState(guildId) : null
+    imageProvider: canManage ? await imageProvider.formState(guildId) : null
   });
 });
 
-router.post('/:guildId/automod-image-api', ensureGuildAccess, async (req, res) => {
+router.post('/:guildId/automod-image-api', ensureGuildAccess, requireProviderManager, async (req, res) => {
   const { guildId } = req.params;
-  const guild = await getGuild(guildId);
-  if (!guild?.owner_id || guild.owner_id !== req.user?.id) return res.sendStatus(403);
   try {
     const channels = req.body.remove === 'yes' ? [] : await getGuildChannels(guildId);
     await imageProvider.configure(guildId, req.body, channels);

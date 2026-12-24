@@ -714,8 +714,17 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
 
   // ---- the panel ----
   const stub = (rel, exports) => { const f = require.resolve(path.join('..', 'web', rel)); require.cache[f] = { id: f, filename: f, loaded: true, exports }; };
-  stub('middleware/ensureGuildAccess.js', { ensureGuildAccess: (rq, s, n) => { rq.user = { id: rq.get('x-test-user') || OWNER }; n(); } });
-  stub('discordApi.js', { getGuild: async (id) => ({ id, name: 'T', icon: null, owner_id: OWNER }), getGuildChannels: async () => [{ id: CH, name: 'болталка', type: 0 }, { id: CH2, name: 'тест-&copy;', type: 0 }], getGuildRoles: async () => [] });
+  stub('middleware/ensureGuildAccess.js', { ensureGuildAccess: (rq, s, n) => {
+    rq.user = { id: rq.get('x-test-user') || OWNER };
+    if (rq.get('x-test-platform')) rq.guildAccess = { manageable: true, viaOwnerOverride: true };
+    n();
+  } });
+  stub('discordApi.js', {
+    getGuild: async (id) => ({ id, name: 'T', icon: null, owner_id: id === G2 ? SP_OWNER : OWNER }),
+    getGuildChannels: async (id) => id === G2 ? [{ id: CH3, name: 'другой-сервер', type: 0 }]
+      : [{ id: CH, name: 'болталка', type: 0 }, { id: CH2, name: 'тест-&copy;', type: 0 }],
+    getGuildRoles: async () => []
+  });
   require('../web/modules');
   const express = require('express');
   const app = express(); app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views')); app.use(express.urlencoded({ extended: true }));
@@ -730,7 +739,7 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
   app.use((e, rq, s, n) => s.status(500).send(String(e.stack)));
   const server = app.listen(0); const base = `http://127.0.0.1:${server.address().port}/dashboard/${G}`;
   const post = (p, body, user = OWNER) => fetch(base + p, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-test-user': user }, body: new URLSearchParams(body).toString() });
-  await test('connection probes are owner-only, use existing budgets and send synthetic samples', async () => {
+  await test('connection probes reject ordinary members, use existing budgets and send synthetic samples', async () => {
     const records = require('../bot/utils/records');
     const providers = require('../bot/modules/providers');
     const studio = require('../bot/modules/studio');
@@ -827,7 +836,7 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     const st = await M.BY_KEY.get('chatAi').stats(G); assert.strictEqual(st[0].label, 'ответов сегодня');
   });
 
-  await test('panel: only the server owner connects separate chat and moderation keys, with no secrets in HTML', async () => {
+  await test('panel: the server owner connects separate chat and moderation keys, with no secrets in HTML', async () => {
     const records = require('../bot/utils/records');
     const studio = require('../bot/modules/studio');
     const key = { provider: 'openai', model: 'test-model', secret: 'example-panel-key', limit: '10000' };
@@ -869,6 +878,63 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     assert((await records.get(G, 'provider', 'guild')).secret.startsWith('enc:v1:'));
   });
 
+  await test('server administrators manage independent keys, and platform access alone cannot change or test them', async () => {
+    const bridge = require('../web/botBridge');
+    const records = require('../bot/utils/records');
+    const access = require('../web/utils/access');
+    const { savedProvider } = require('../bot/modules/providers');
+    const server = `http://127.0.0.1:${new URL(base).port}/dashboard/${G2}`;
+    const override = { 'x-test-user': OWNER, 'x-test-platform': 'yes' };
+    const member = (admin) => ({ roles: { cache: new Map() }, permissions: { has: (permission) => permission === 'Administrator' ? admin : true } });
+    const old = await records.get(G, 'provider', 'guild');
+    const key = { provider: 'openai', model: 'second-server-model', secret: 'example-second-server-key', limit: '10000' };
+    const send = (page, body) => fetch(server + page, { method: 'POST', redirect: 'manual', headers: override, body: new URLSearchParams(body) });
+    const originalFetch = global.fetch;
+    let admin = false;
+    let probeKey;
+    let checkedFresh = false;
+    bridge.setClient({ guilds: { cache: new Map([[G2, {
+      ownerId: SP_OWNER,
+      members: { fetch: async (query) => {
+        checkedFresh ||= query.force === true;
+        return (query.user || query) === OWNER ? member(admin) : null;
+      } }
+    }]]) } });
+    try {
+      assert.strictEqual((await send('/chat-ai/provider', { ...key, intent: 'key' })).status, 403);
+      assert.strictEqual((await send('/chat-ai/provider/test', {})).status, 403);
+      admin = true;
+      assert.strictEqual((await send('/chat-ai/provider', { ...key, intent: 'key' })).status, 302);
+      assert(checkedFresh, 'a privileged write checked the Discord member afresh');
+      assert.strictEqual((await send('/chat-ai/provider', { intent: 'settings', external: 'on', channel: CH, budget: '5000' })).status, 400, 'another guild’s channel is rejected');
+      assert.strictEqual((await send('/chat-ai/provider', { intent: 'settings', external: 'on', channel: CH3, budget: '5000' })).status, 302);
+      assert.strictEqual((await send('/automod/provider', { ...key, model: 'second-text-model', channel: CH3, consent: 'on' })).status, 302);
+      assert.strictEqual((await send('/automod-image-api', { ...key, model: 'second-image-model', channel: CH3, limit: '100', consent: 'on' })).status, 302);
+      for (const [page, model] of [['/chat-ai', key.model], ['/automod', 'second-text-model'], ['/automod-image-api', 'second-image-model']]) {
+        const html = await (await fetch(server + page, { headers: override })).text();
+        assert(html.includes(model) && !html.includes(key.secret) && !html.includes('enc:v1:'), page);
+      }
+      global.fetch = async (url, opts) => {
+        if (String(url).startsWith('http://127.0.0.1:')) return originalFetch(url, opts);
+        probeKey = opts.headers.Authorization;
+        return Response.json({ choices: [{ message: { content: 'OK' } }] });
+      };
+      assert.strictEqual((await send('/chat-ai/provider/test', {})).status, 302);
+      assert.strictEqual(probeKey, 'Bearer ' + key.secret);
+      assert.deepStrictEqual(await records.get(G, 'provider', 'guild'), old);
+      assert.strictEqual(savedProvider(await records.get(G2, 'provider', 'guild'), 'guild').key, key.secret);
+      admin = false;
+      assert.strictEqual((await send('/automod-image-api', { remove: 'yes' })).status, 403, 'role revocation denies a fresh write');
+      assert(!(await (await fetch(server + '/chat-ai', { headers: override })).text()).includes(key.model));
+    } finally {
+      global.fetch = originalFetch;
+      bridge.setClient(null);
+      access.forgetGuild(G2);
+      for (const type of ['guild', 'moderation', 'imageModeration']) await records.remove(G2, 'provider', type);
+      await records.remove(G2, 'studio', 'config');
+    }
+  });
+
   await test('personal key: a member can connect and remove only their own key', async () => {
     const bridge = require('../web/botBridge');
     const records = require('../bot/utils/records');
@@ -883,6 +949,7 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
       assert.strictEqual((await change(key, SP_OWNER)).status, 302);
       assert.strictEqual((await change(key, OWNER)).status, 403);
       const state = await records.get(G, 'provider', SP_OWNER);
+      assert.strictEqual(await records.get(G2, 'provider', SP_OWNER), null, 'personal keys are scoped to one Discord server');
       assert.strictEqual(state.model, key.model);
       assert(state.secret.startsWith('enc:v1:') && !state.secret.includes(key.secret));
       const html = await (await fetch(new URL(`/me?aiGuild=${G}`, base))).text();

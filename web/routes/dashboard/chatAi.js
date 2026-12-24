@@ -8,6 +8,7 @@ const records = require('../../../bot/utils/records');
 const providers = require('../../../bot/modules/providers');
 const studio = require('../../../bot/modules/studio');
 const { probeHandlers } = require('../../utils/aiProviderProbe');
+const { canManageProviders, requireProviderManager } = require('../../utils/aiProviderAccess');
 
 const router = express.Router();
 const mc = () => require('../../../bot/utils/moduleConfig');
@@ -19,15 +20,15 @@ router.get('/:guildId/chat-ai', ensureGuildAccess, async (req, res) => {
   const [guild, settings, channels] = await Promise.all([getGuild(guildId), getSettings(guildId), getGuildChannels(guildId)]);
   const on = require('../../../bot/utils/features').isEnabled(settings, 'chatAi');
   if (on) chat().prepare(); // the model is fetched now, not with the first message
-  const providerOwner = Boolean(guild?.owner_id && guild.owner_id === req.user?.id);
+  const canManage = await canManageProviders(req, guild);
   const [profile, provider] = await Promise.all([
     records.get(guildId, 'studio'),
-    providerOwner ? records.get(guildId, 'provider', 'guild') : null
+    canManage ? records.get(guildId, 'provider', 'guild') : null
   ]);
-  if (providerOwner) res.set('Cache-Control', 'no-store');
+  if (canManage) res.set('Cache-Control', 'no-store');
   res.render('dashboard/chat-ai', {
     guild, settings, channels, active: 'chat-ai', cfg: mc().read(settings, 'chatai'), on, status: chat().status(), today: chat().todayOf(guildId),
-    chatProvider: providerOwner ? { ...providers.formState(provider), ...await providers.diagnostics(guildId, 'guild', provider) } : null,
+    chatProvider: canManage ? { ...providers.formState(provider), ...await providers.diagnostics(guildId, 'guild', provider) } : null,
     externalChat: {
       enabled: Boolean(profile?.external), channel: profile?.channel || '', budget: profile?.budget || 10000,
       shareHistory: Boolean(profile?.historySince), shareWiki: profile?.shareWiki === true
@@ -38,10 +39,8 @@ router.get('/:guildId/chat-ai', ensureGuildAccess, async (req, res) => {
 
 router.post('/:guildId/chat-ai/provider/test', ensureGuildAccess, ...probeHandlers(studio.probe, 'chat-ai', '#chat-provider'));
 
-router.post('/:guildId/chat-ai/provider', ensureGuildAccess, async (req, res) => {
+router.post('/:guildId/chat-ai/provider', ensureGuildAccess, requireProviderManager, async (req, res) => {
   const { guildId } = req.params;
-  const guild = await getGuild(guildId);
-  if (!guild?.owner_id || guild.owner_id !== req.user?.id) return res.sendStatus(403);
   const back = () => res.redirect(saved(guildId, 'chat-ai') + '#chat-provider');
   if (req.body.intent === 'key') {
     try { await providers.configure(guildId, 'guild', req.body); }
