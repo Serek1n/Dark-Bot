@@ -238,29 +238,39 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
 
   await test('the queue: one answer at a time, full → ⏳ and «busy», Support Pack servers first, one place per chat channel', async () => {
     reset();
-    delay = 30;
     const s = await settingsOf(G, { channels: [{ channelId: CH, persona: 'normal', mode: 'all' }], mentions: 'normal', cooldown: 3, perHour: 300 });
     const s2 = await settingsOf(G2, { channels: [], mentions: 'normal', cooldown: 3, perHour: 300 });
-    // the chat channel: while one answer waits in the queue, more messages there do not add answers
-    const a = msg('первое'); await chat.onMessage(a, s);
-    const b = msg('второе', { user: '300000000000000002' }); await chat.onMessage(b, s);
-    const c = msg('третье', { user: '300000000000000003' }); await chat.onMessage(c, s);
-    assert.strictEqual(chat._queue.length, 1, 'running one, one waiting for the channel');
-    // calls on other channels fill the queue
-    const many = [];
-    for (let i = 0; i < chat.QUEUE_MAX + 2; i++) { const x = msg(`<@${BOT}> вопрос ${i}`, { ch: '85000000000000010' + i, mention: true, user: '3000000000000001' + String(i).padStart(2, '0') }); many.push(x); await chat.onMessage(x, s); }
-    assert.strictEqual(chat._queue.length, chat.QUEUE_MAX);
-    assert(many.slice(-2).every((x) => x.reactions.includes('⏳')), 'no room: ⏳');
-    assert(chat.todayOf(G).busy >= 2);
-    await drained(chat);
-    // Support Pack goes before the waiting ones of the others
-    delay = 40; calls.length = 0;
-    await chat.onMessage(msg(`<@${BOT}> обычный 1`, { ch: CH3, mention: true, user: '300000000000000201' }), s);
-    await chat.onMessage(msg(`<@${BOT}> обычный 2`, { ch: CH3, mention: true, user: '300000000000000202' }), s);
-    await chat.onMessage(msg(`<@${BOT}> обычный 3`, { ch: CH3, mention: true, user: '300000000000000203' }), s);
-    await chat.onMessage(msg(`<@${BOT}> с поддержкой`, { ch: '850000000000000021', guildId: G2, mention: true, user: '300000000000000204' }), s2);
-    await drained(chat);
-    assert.deepStrictEqual(calls.map((j) => j.text.split(': ')[1]), ['обычный 1', 'с поддержкой', 'обычный 2', 'обычный 3']);
+    let release;
+    const hold = () => new Promise((resolve) => { release = resolve; });
+    let gate = hold();
+    chat._setEngine({ ...fake, async generate(job) { await gate; return fake.generate(job); } });
+    try {
+      // The running reply stays blocked while the test fills the queue.
+      const a = msg('первое'); await chat.onMessage(a, s);
+      const b = msg('второе', { user: '300000000000000002' }); await chat.onMessage(b, s);
+      const c = msg('третье', { user: '300000000000000003' }); await chat.onMessage(c, s);
+      assert.strictEqual(chat._queue.length, 1, 'running one, one waiting for the channel');
+      const many = [];
+      for (let i = 0; i < chat.QUEUE_MAX + 2; i++) { const x = msg(`<@${BOT}> вопрос ${i}`, { ch: '85000000000000010' + i, mention: true, user: '3000000000000001' + String(i).padStart(2, '0') }); many.push(x); await chat.onMessage(x, s); }
+      assert.strictEqual(chat._queue.length, chat.QUEUE_MAX);
+      assert(many.slice(-2).every((x) => x.reactions.includes('⏳')), 'no room: ⏳');
+      assert(chat.todayOf(G).busy >= 2);
+      release();
+      await drained(chat);
+      // Support Pack goes before the waiting ones of the others.
+      gate = hold(); calls.length = 0;
+      await chat.onMessage(msg(`<@${BOT}> обычный 1`, { ch: CH3, mention: true, user: '300000000000000201' }), s);
+      await chat.onMessage(msg(`<@${BOT}> обычный 2`, { ch: CH3, mention: true, user: '300000000000000202' }), s);
+      await chat.onMessage(msg(`<@${BOT}> обычный 3`, { ch: CH3, mention: true, user: '300000000000000203' }), s);
+      await chat.onMessage(msg(`<@${BOT}> с поддержкой`, { ch: '850000000000000021', guildId: G2, mention: true, user: '300000000000000204' }), s2);
+      release();
+      await drained(chat);
+      assert.deepStrictEqual(calls.map((j) => j.text.split(': ')[1]), ['обычный 1', 'с поддержкой', 'обычный 2', 'обычный 3']);
+    } finally {
+      release();
+      await drained(chat);
+      chat._setEngine(fake);
+    }
   });
 
   await test('a message removed before its turn gets no answer; an engine error is said once and the queue goes on', async () => {
@@ -720,6 +730,59 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
   app.use((e, rq, s, n) => s.status(500).send(String(e.stack)));
   const server = app.listen(0); const base = `http://127.0.0.1:${server.address().port}/dashboard/${G}`;
   const post = (p, body, user = OWNER) => fetch(base + p, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-test-user': user }, body: new URLSearchParams(body).toString() });
+  await test('connection probes are owner-only, use existing budgets and send synthetic samples', async () => {
+    const records = require('../bot/utils/records');
+    const providers = require('../bot/modules/providers');
+    const studio = require('../bot/modules/studio');
+    const textProvider = require('../bot/modules/textModerationProvider');
+    const imageProvider = require('../bot/modules/imageModerationProvider');
+    const channels = [{ id: CH, type: 0 }];
+    const config = { provider: 'openai', model: 'test-probe', secret: 'example-probe-key', limit: '100000', channel: CH, consent: 'on' };
+    const originalFetch = global.fetch;
+    const requests = [];
+    let refused = false;
+    global.fetch = async (url, opts) => {
+      if (String(url).startsWith('http://127.0.0.1:')) return originalFetch(url, opts);
+      const request = JSON.parse(opts.body);
+      requests.push(request);
+      if (refused) return new Response('private provider error', { status: 429 });
+      const prompt = request.messages[0].content;
+      const text = prompt.includes('attached image') ? '{"sexual":0}' : prompt.includes('targeted insults') ? '{"insult":0,"threat":0}' : 'OK';
+      return Response.json({ choices: [{ message: { content: text } }] });
+    };
+    try {
+      await providers.configure(G, 'guild', config);
+      await studio.configureExternal(G, { external: true, channel: CH, budget: 200000, shareHistory: true, shareWiki: true });
+      await textProvider.configure(G, config, channels);
+      await imageProvider.configure(G, { ...config, limit: '20' }, channels);
+      assert.strictEqual((await post('/chat-ai/provider/test', {}, SP_OWNER)).status, 403);
+      assert.strictEqual(requests.length, 0);
+      assert.strictEqual((await post('/chat-ai/provider/test', {})).status, 302);
+      assert.strictEqual((await post('/automod/provider/test', {})).status, 302);
+      assert.strictEqual((await post('/automod-image-api/test', {})).status, 302);
+      assert.deepStrictEqual(requests[0].messages.map(({ content }) => content), ['This is a connection test. Reply with OK.', 'Connection test']);
+      assert(requests[1].messages.at(-1).content.includes('connection test'));
+      assert(requests[2].messages.at(-1).content[1].image_url.url.startsWith('data:image/jpeg;base64,'));
+      const chatState = await providers.diagnostics(G, 'guild', await records.get(G, 'provider', 'guild'));
+      assert(chatState.used > 0 && chatState.last.ok);
+      assert((await textProvider.formState(G)).last.ok);
+      const imageState = await imageProvider.formState(G);
+      assert.strictEqual(imageState.used, 1);
+      assert(imageState.last.ok);
+      refused = true;
+      const failure = await post('/chat-ai/provider/test', {});
+      assert.strictEqual(failure.status, 400);
+      assert(!(await failure.text()).includes('private provider error'));
+      const after = await providers.diagnostics(G, 'guild', await records.get(G, 'provider', 'guild'));
+      assert(!after.last.ok && after.last.status === 429);
+    } finally {
+      global.fetch = originalFetch;
+      await providers.configure(G, 'guild', { remove: 'yes' });
+      await textProvider.configure(G, { remove: 'yes' }, []);
+      await imageProvider.configure(G, { remove: 'yes' }, []);
+      await records.remove(G, 'studio', 'config');
+    }
+  });
 
   await test('panel: the page, saving channels and limits, a wrong number refused, a channel twice kept once, «Забыть»', async () => {
     reset();

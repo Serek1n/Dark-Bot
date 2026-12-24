@@ -20,18 +20,23 @@ const get = (guildId, transaction) => records.get(guildId, 'provider', OWNER, tr
 let inFlight = 0;
 
 async function configure(guildId, body, channels) {
-  if (body.remove === 'yes') return records.remove(guildId, 'provider', OWNER);
+  if (body.remove === 'yes') {
+    await records.remove(guildId, 'provider', OWNER);
+    providers.forgetStatus(guildId, OWNER);
+    return;
+  }
   if (body.consent !== 'on' || !channels.some((c) => c.type === 0 && c.id === body.channel) ||
       !PROVIDERS.some(([id]) => id === body.provider)) throw new RangeError();
   const key = providers.credentials(body);
   if (key.budget > MAX_REQUESTS) throw new RangeError();
   await records.set(guildId, 'provider', OWNER, { ...key, channel: body.channel });
+  providers.forgetStatus(guildId, OWNER);
 }
 
 async function formState(guildId) {
   const cfg = await get(guildId);
   return {
-    ...providers.formState(cfg), channel: cfg?.channel || '', budget: cfg?.budget || 100,
+    ...providers.formState(cfg), ...await providers.diagnostics(guildId, OWNER, cfg), channel: cfg?.channel || '', budget: cfg?.budget || 100,
     providerChoices: PROVIDERS, requestLimit: MAX_REQUESTS
   };
 }
@@ -75,8 +80,9 @@ async function classify(guildId, channelId, buf, keys) {
       ].join('\n') },
       { role: 'user', content: [{ type: 'text', text: 'Classify this image.' }, image] }
     ];
-    const { text, tokens } = await providers.send(cfg, messages, 128);
-    const scores = providers.moderationScores(text, keys);
+    const { scores, tokens } = await providers.trackedSend(guildId, cfg, messages, 128, (result) => ({
+      scores: providers.moderationScores(result.text, keys), tokens: result.tokens
+    }));
     counters.provider_tokens_total += Number(tokens) || 0;
     return scores;
   } catch {
@@ -85,4 +91,14 @@ async function classify(guildId, channelId, buf, keys) {
   } finally { inFlight--; }
 }
 
-module.exports = { configure, formState, enabledIn, classify };
+async function probe(guildId) {
+  const cfg = await get(guildId);
+  if (!cfg?.channel) return null;
+  const sample = createCanvas(32, 32);
+  const ctx = sample.getContext('2d');
+  ctx.fillStyle = '#5276a5';
+  ctx.fillRect(0, 0, 32, 32);
+  return classify(guildId, cfg.channel, await sample.encode('png'), ['sexual']);
+}
+
+module.exports = { configure, formState, enabledIn, classify, probe };

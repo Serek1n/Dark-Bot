@@ -33,7 +33,7 @@ const botApi = {
 };
 const stub = (rel, exports) => { const f = require.resolve(path.join('..', 'web', rel)); require.cache[f] = { id: f, filename: f, loaded: true, exports }; };
 stub('middleware/ensureAuth.js', { ensureAuth: (q, s, n) => n() });
-stub('middleware/ensureGuildAccess.js', { ensureGuildAccess: (q, s, n) => n() });
+stub('middleware/ensureGuildAccess.js', { ensureGuildAccess: (q, s, n) => { q.access = { full: true }; n(); } });
 stub('discordApi.js', { getBotGuildIds: async () => [], getGuildChannels: async () => [{ id: FORUM, name: 'logs-forum', type: 15 }, { id: '1', name: 'general', type: 0 }], getGuildRoles: async () => [], getGuild: async (id) => ({ id, name: 'T', icon: null }), getUsers: async () => ({}), botApi });
 const express = require('express');
 
@@ -109,7 +109,7 @@ WebhookClient.prototype.send = capture;
     } finally { hookFake.get = getWebhook; }
   });
 
-  const app = express(); app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views')); app.use(express.urlencoded({ extended: true }));
+  const app = express(); app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views')); app.locals.t = (value) => value; app.use(express.urlencoded({ extended: true }));
   app.use('/dashboard', require('../web/routes/dashboard')); app.use((e, q, s, n) => s.status(500).send(String(e.stack)));
   axios.create = realCreate;
   const server = app.listen(0); const base = `http://127.0.0.1:${server.address().port}/dashboard/${G}`;
@@ -150,6 +150,26 @@ WebhookClient.prototype.send = capture;
     await post({ action: 'save', ...allOn });
     const html = await (await fetch(base + '/logs')).text();
     assert(html.includes('Подключено: #logs-forum') && html.includes('value="connect"') && html.includes('value="save"'), 'two forms');
+  });
+  await test('forum test sends a single sample and the panel shows the last delivery and a later refusal', async () => {
+    const send = (category) => fetch(base + '/logs/test', { method: 'POST', redirect: 'manual', body: new URLSearchParams({ category }) });
+    const oldSend = WebhookClient.prototype.send;
+    clear();
+    try {
+      const current = await settings();
+      const threads = JSON.parse(current.logThreads);
+      assert((await send('invalid')).status === 400 && !sent.length, 'only configured category keys are accepted');
+      const res = await send('messages');
+      assert(res.headers.get('location')?.includes('logtested=1') && sent.length === 1 && sent[0].thread === threads.messages, 'one forum sample');
+      let html = await (await fetch(base + '/logs')).text();
+      assert(html.includes('Доставлено') && html.includes('Отправить тест'), 'delivery shown in panel');
+      WebhookClient.prototype.send = async () => { throw Object.assign(new Error('test secret'), { code: 10015 }); };
+      assert((await send('messages')).status === 400, 'deleted webhook is reported');
+      const status = S.deliveryStatus(G, current.logWebhookId, threads).messages;
+      assert(status?.error === 'webhook' && status.lastSuccess, 'failure keeps the last successful delivery');
+      html = await (await fetch(base + '/logs')).text();
+      assert(html.includes('Вебхук удалён') && !html.includes('test secret'), 'only the safe cause is shown');
+    } finally { WebhookClient.prototype.send = oldSend; clear(); }
   });
   await test('route: not a forum / no rights / switching off are answered clearly', async () => {
     state.forumType = 0; let r = await post({ logForumChannelId: '900000000000000009', ...allOn }); // a different id -> a new setup attempt

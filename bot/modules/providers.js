@@ -1,5 +1,9 @@
 const records = require('../utils/records');
 const crypto = require('../../db/crypto');
+const monitored = new Set(['guild', 'moderation', 'imageModeration']);
+const lastRequest = new Map();
+const dayKey = (owner) => new Date().toISOString().slice(0, 10) + ':' + owner;
+const statusKey = (guildId, owner) => guildId + ':' + owner;
 const urls = {
   openai: 'https://api.openai.com/v1/chat/completions',
   openrouter: 'https://openrouter.ai/api/v1/chat/completions',
@@ -18,8 +22,9 @@ function credentials(body) {
   return { provider: body.provider, model: body.model, secret, budget };
 }
 async function configure(guildId, owner, body) {
-  if (body.remove === 'yes') return records.remove(guildId, 'provider', owner);
-  await records.set(guildId, 'provider', owner, credentials(body));
+  if (body.remove === 'yes') await records.remove(guildId, 'provider', owner);
+  else await records.set(guildId, 'provider', owner, credentials(body));
+  forgetStatus(guildId, owner);
 }
 function savedProvider(cfg, owner) {
   const key = crypto.keyStatus() === 'dedicated' && crypto.isEncrypted(cfg.secret) && crypto.decrypt(cfg.secret);
@@ -37,6 +42,15 @@ function formState(cfg) {
     budget: cfg?.budget || 10000
   };
 }
+async function diagnostics(guildId, owner, cfg) {
+  const usage = cfg ? await records.get(guildId, 'budget', dayKey(owner)) : 0;
+  const last = lastRequest.get(statusKey(guildId, owner));
+  return {
+    used: Number(usage) || 0,
+    last: last && cfg && last.provider === cfg.provider && last.model === cfg.model ? last : null
+  };
+}
+const forgetStatus = (guildId, owner) => lastRequest.delete(statusKey(guildId, owner));
 async function reserveBudget(guildId, bucket, cost, budget, transaction) {
   const spent = await records.get(guildId, 'budget', bucket, transaction) || 0;
   if (!Number.isSafeInteger(budget) || spent + cost > budget) throw new Error('Provider limit exceeded');
@@ -67,7 +81,7 @@ async function send(cfg, messages, maxTokens) {
     body.messages = messages.slice(1);
   } else if (cfg.key) headers.Authorization = 'Bearer ' + cfg.key;
   const response = await fetch(cfg.url, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15000), headers, body: JSON.stringify(body) });
-  if (!response.ok) throw new Error('Provider unavailable');
+  if (!response.ok) throw Object.assign(new Error('Provider unavailable'), { providerStatus: response.status });
   const data = await response.json();
   const choice = data.choices?.[0];
   return {
@@ -75,6 +89,25 @@ async function send(cfg, messages, maxTokens) {
     tokens: anthropic ? (data.usage?.input_tokens || 0) + (data.usage?.output_tokens || 0) : data.usage?.total_tokens,
     cut: anthropic ? data.stop_reason === 'max_tokens' : choice?.finish_reason === 'length'
   };
+}
+
+async function trackedSend(guildId, cfg, messages, maxTokens, validate) {
+  const record = (ok, status = null) => {
+    if (!monitored.has(cfg.owner)) return;
+    const key = statusKey(guildId, cfg.owner);
+    lastRequest.delete(key);
+    lastRequest.set(key, { provider: cfg.provider, model: cfg.model, at: Date.now(), ok, status });
+    if (lastRequest.size > 1500) lastRequest.delete(lastRequest.keys().next().value);
+  };
+  try {
+    const result = await send(cfg, messages, maxTokens);
+    const output = validate(result);
+    record(true);
+    return output;
+  } catch (err) {
+    record(false, Number.isInteger(err?.providerStatus) ? err.providerStatus : null);
+    throw err;
+  }
 }
 function moderationScores(text, keys) {
   if (typeof text !== 'string' || text.length > 512) throw new Error('Invalid classification');
@@ -85,4 +118,4 @@ function moderationScores(text, keys) {
   }
   return scores;
 }
-module.exports = { configure, credentials, formState, moderationScores, reserveBudget, resolve, savedProvider, send, urls };
+module.exports = { configure, credentials, formState, diagnostics, forgetStatus, moderationScores, reserveBudget, resolve, savedProvider, send, trackedSend, urls };

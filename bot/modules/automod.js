@@ -148,13 +148,15 @@ function checkDuplicates(settings, guildId, userId, content) {
 }
 
 /** Channels and roles the automod does not look at. */
-function isExempt(settings, message) {
-  if (message.member?.permissions?.has('ManageMessages')) return true; // mods are not checked
-  if (message.channelId && json(settings.automodIgnoredChannels).includes(message.channelId)) return true;
+function exemptionOf(settings, message) {
+  if (message.member?.permissions?.has('ManageMessages')) return 'moderator';
+  if (message.channelId && json(settings.automodIgnoredChannels).includes(message.channelId)) return 'channel';
   const ignored = json(settings.automodIgnoredRoles);
   const roles = message.member?.roles?.cache;
-  return Boolean(ignored.length && roles && ignored.some((id) => roles.has(id)));
+  return ignored.some((id) => roles?.has(id)) ? 'role' : null;
 }
+
+const isExempt = (settings, message) => Boolean(exemptionOf(settings, message));
 
 // The rules in the order they are checked. Each can have its own punishment and its own exceptions (settings.automodRules).
 const FILTERS = [
@@ -251,6 +253,22 @@ function evaluateText(settings, message, text) {
 }
 async function evaluateMessage(settings, message) {
   return (await evaluate(settings, message))?.reason || null;
+}
+
+async function diagnoseText(settings, { content, channelId, roleIds, moderator }) {
+  if (!settings.automodEnabled) return { state: 'off' };
+  const message = {
+    content, channelId,
+    member: { permissions: { has: () => moderator }, roles: { cache: new Set(roleIds) } }
+  };
+  const exemption = exemptionOf(settings, message);
+  if (exemption) return { state: exemption };
+  // Edits use the same text rules but never touch the spam and repetition counters.
+  const violation = await evaluate(settings, message, { edited: true });
+  if (violation) return { state: 'matched', ...violation, ...punishmentFor(settings, violation.key) };
+  const rules = rulesOf(settings);
+  const skipped = FILTERS.filter((f) => !RATE_FILTERS.includes(f.key) && skipsRule(rules[f.key], message) && f.test(settings, content, message));
+  return { state: skipped.length ? 'skipped' : 'clear', skipped: skipped.map((f) => f.title) };
 }
 
 /** What to do for this rule: its own punishment, or the common one. */
@@ -376,4 +394,4 @@ async function handleViolation(settings, message, reason, ruleKey = null) {
   timer.unref?.();
 }
 
-module.exports = { extraText, evaluate, evaluateText, evaluateMessage, handleViolation, logModAction, punishmentFor, nameVerdict, checkMemberName, isExempt, skipsRule, rulesOf, FILTERS, ACTIONS };
+module.exports = { extraText, evaluate, evaluateText, evaluateMessage, diagnoseText, handleViolation, logModAction, punishmentFor, nameVerdict, checkMemberName, isExempt, skipsRule, rulesOf, FILTERS, ACTIONS };

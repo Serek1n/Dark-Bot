@@ -1,0 +1,22 @@
+<% if (keyState.configured) { %>
+  <div class="table-wrap">
+    <table class="data-table">
+      <tbody>
+        <tr><th scope="row">Модель API</th><td><code><%= keyState.model %></code></td></tr>
+        <tr><th scope="row">Режим обработки</th><td><%= external ? t('Внешний API разрешён') : t('Внешний API выключен') %></td></tr>
+        <tr><th scope="row">Израсходовано из лимита ключа (UTC)</th><td><%= fmtNum(keyState.used) %> / <%= fmtNum(keyState.budget) %> · <%= keyState.requestLimit ? t('запросы') : t('расчётные единицы') %></td></tr>
+        <tr><th scope="row">Последняя попытка через этот ключ</th><td>
+          <% if (keyState.last) { %>
+            <%= fmtDate(keyState.last.at, 'short') %> · <%= keyState.last.ok ? t('API ответил') : t('Ошибка API') %><% if (keyState.last.status) { %> (HTTP <%= keyState.last.status %>)<% } %>
+          <% } else { %>Нет данных с запуска бота<% } %>
+        </td></tr>
+      </tbody>
+    </table>
+  </div>
+  <% if (keyState.readable) { %>
+    <form method="post" class="form-stack" action="<%= testUrl %>" data-no-guard>
+      <p class="hint">Проверка отправит тестовые данные поставщику и учтётся в лимите ключа.</p>
+      <button type="submit" class="btn btn-secondary self-start">Проверить подключение</button>
+    </form>
+  <% } %>
+<% } %>

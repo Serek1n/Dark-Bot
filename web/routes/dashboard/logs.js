@@ -6,13 +6,30 @@ const { CATEGORIES, KEYS: LOG_KEYS } = require('../../../bot/utils/logCategories
 const { setupLogForum } = require('../../utils/logForum');
 const { parseJson, snowflake, getSettings } = require('../../utils/common');
 const logger = require('../../../bot/utils/logger');
+const serverLog = require('../../../bot/modules/serverLog');
+const { baseEmbed } = require('../../../bot/utils/embeds');
+const { rateLimit } = require('../../middleware/rateLimit');
+const { langOf, translatePayload } = require('../../../i18n');
 
 const router = express.Router();
+const testLimit = rateLimit({ windowMs: 60_000, max: 6, key: (req) => req.params.guildId });
+const SEND_ERRORS = {
+  unconfigured: 'Форум, вебхук или тема для этой категории не настроены.',
+  disabled: 'Эта категория логов отключена.',
+  webhook: 'Вебхук удалён или его ключ больше не действует.',
+  thread: 'Тема логов не найдена в Discord.',
+  archived: 'Тема логов находится в архиве.',
+  perm: 'Discord отказал в доступе. Проверьте права бота и вебхука.',
+  timeout: 'Discord не ответил вовремя.',
+  ratelimit: 'Discord ограничил частоту отправки.',
+  discord: 'Discord не принял сообщение.'
+};
 
 // ---- Logs: the "Логи" forum (one post per kind of event, filled through a webhook) ----
 
 router.get('/:guildId/logs', ensureGuildAccess, async (req, res) => {
   const [guild, settings, channels, roles] = await Promise.all([getGuild(req.params.guildId), getSettings(req.params.guildId), getGuildChannels(req.params.guildId), getGuildRoles(req.params.guildId).catch(() => [])]);
+  const threads = parseJson(settings.logThreads, {});
   res.render('dashboard/logs', {
     guild,
     settings,
@@ -22,10 +39,26 @@ router.get('/:guildId/logs', ensureGuildAccess, async (req, res) => {
     ignoreRoles: parseJson(settings.logIgnoreRoles, []),
     forums: channels.filter((c) => c.type === 15),
     categories: CATEGORIES,
-    threads: parseJson(settings.logThreads, {}),
+    threads,
     disabled: new Set(parseJson(settings.logDisabled, [])),
+    deliveries: serverLog.deliveryStatus(req.params.guildId, settings.logWebhookId, threads),
+    sendErrors: SEND_ERRORS,
+    canTest: Boolean(req.access?.full || req.access?.scopes?.has('settings.core')),
     active: 'logs'
   });
+});
+
+router.post('/:guildId/logs/test', ensureGuildAccess, testLimit, async (req, res) => {
+  const { guildId } = req.params;
+  const key = req.body?.category;
+  if (!LOG_KEYS.includes(key)) return res.status(400).render('error', { message: 'Выберите категорию логов.' });
+  const settings = await getSettings(guildId);
+  const thread = parseJson(settings.logThreads, {})[key];
+  const embed = baseEmbed().setTitle('Тестовая запись логов').setDescription('Проверка доставки из веб-панели Dark-Bot.');
+  const localized = translatePayload({ embeds: [embed] }, langOf(guildId, thread, settings.logForumChannelId)).embeds[0];
+  const result = await serverLog.testForum(guildId, key, localized);
+  if (!result.ok) return res.status(400).render('error', { message: SEND_ERRORS[result.error] || SEND_ERRORS.discord });
+  return res.redirect(`/dashboard/${guildId}/logs?logtested=1#delivery`);
 });
 
 /** What is written and what is left out: the categories, channels, roles and bots (nothing in Discord changes). */

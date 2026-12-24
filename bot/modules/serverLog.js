@@ -13,6 +13,8 @@ const configs = new Map(); // guildId -> { at, cfg }
 const pendingConfigs = new Map(); // guildId -> the shared read in progress
 const clients = new Map(); // webhookId:token -> WebhookClient, in the order of use
 const MAX_CLIENTS = 500;
+const forumDeliveries = new Map();
+const { KEYS: LOG_KEYS } = require('../utils/logCategories');
 
 function parseJson(text, fallback) {
   try {
@@ -111,6 +113,64 @@ function clientFor(cfg) {
   return c;
 }
 
+function deliveryStatus(guildId, webhookId, threads) {
+  const entries = forumDeliveries.get(guildId);
+  return Object.fromEntries([...entries || []].filter(([key, value]) => value.webhookId === webhookId && value.threadId === threads[key]));
+}
+
+function rememberDelivery(guildId, key, cfg, ok, error = null) {
+  const entries = forumDeliveries.get(guildId) || new Map();
+  const previous = entries.get(key);
+  const threadId = cfg.threads[key];
+  const same = previous?.webhookId === cfg.webhookId && previous?.threadId === threadId;
+  const at = Date.now();
+  entries.set(key, {
+    webhookId: cfg.webhookId, threadId, at, ok, error,
+    lastSuccess: ok ? at : same ? previous.lastSuccess : null,
+    lastFailure: ok ? (same ? previous.lastFailure : null) : { at, error }
+  });
+  forumDeliveries.delete(guildId);
+  forumDeliveries.set(guildId, entries);
+  if (forumDeliveries.size > 1000) forumDeliveries.delete(forumDeliveries.keys().next().value);
+}
+
+function forumError(err) {
+  const code = err?.rawError?.code ?? err?.code;
+  if (code === 10015 || code === 50027) return 'webhook';
+  if (code === 10003) return 'thread';
+  if (code === 50083) return 'archived';
+  return require('../utils/discordErrors').errorKey(err);
+}
+
+async function deliverForum(guildId, key, cfg, embed, components = null) {
+  try {
+    await clientFor(cfg).send({
+      threadId: cfg.threads[key],
+      username: 'Dark · Логи',
+      ...(avatarUrl ? { avatarURL: avatarUrl } : {}),
+      embeds: [embed],
+      ...(components ? { components } : {}),
+      allowedMentions: { parse: [] }
+    });
+    rememberDelivery(guildId, key, cfg, true);
+    return { ok: true };
+  } catch (err) {
+    const error = forumError(err);
+    rememberDelivery(guildId, key, cfg, false, error);
+    if (error === 'webhook' || error === 'thread') invalidate(guildId);
+    logger.warn(`Log send failed (${guildId}, ${key}): ${error}`);
+    return { ok: false, error };
+  }
+}
+
+async function testForum(guildId, key, embed) {
+  if (!LOG_KEYS.includes(key)) return { ok: false, error: 'unconfigured' };
+  const cfg = await getConfig(guildId);
+  if (!cfg?.forumReady || !cfg.threads[key]) return { ok: false, error: 'unconfigured' };
+  if (cfg.disabled.has(key)) return { ok: false, error: 'disabled' };
+  return deliverForum(guildId, key, cfg, embed);
+}
+
 /** Posts an embed into the category thread. Never throws: logging must not break the bot. */
 async function sendLog(guildId, key, embed, { components = null } = {}) {
   const cfg = await getConfig(guildId);
@@ -121,22 +181,7 @@ async function sendLog(guildId, key, embed, { components = null } = {}) {
   });
   if (!cfg.forumReady || !cfg.threads[key]) return Boolean(copy);
   if (copy?.url) embed = { title: embed.data?.title || key, description: copy.url };
-  try {
-    await clientFor(cfg).send({
-      threadId: cfg.threads[key],
-      username: 'Dark · Логи',
-      ...(avatarUrl ? { avatarURL: avatarUrl } : {}),
-      embeds: [embed],
-      ...(components ? { components } : {}), // buttons: the webhook is the bot's own, so Discord sends their presses to it
-      allowedMentions: { parse: [] }
-    });
-    return true;
-  } catch (err) {
-    // 10015 = the webhook was deleted, 10003 = the thread was deleted: the panel's button rebuilds them.
-    if (err?.code === 10015 || err?.code === 10003) invalidate(guildId);
-    logger.warn(`Log send failed (${guildId}, ${key}): ${err?.code || err?.status || err?.name || 'unknown'}`);
-    return Boolean(copy);
-  }
+  return (await deliverForum(guildId, key, cfg, embed, components)).ok || Boolean(copy);
 }
 
 /** Builds the embed lazily: nothing is computed for guilds without this category. */
@@ -177,4 +222,4 @@ function markReported(guildId, userId, action) {
 }
 const wasReported = (guildId, userId, action) => Date.now() - (reported.get(`${guildId}:${userId}:${action}`) || 0) < 15_000;
 
-module.exports = { setAvatar, getConfig, invalidate, skipped, isOn, sendLog, log, remember, recall, forget, markReported, wasReported, clientFor, MAX_CLIENTS, _clientCount: () => clients.size };
+module.exports = { setAvatar, getConfig, invalidate, skipped, isOn, sendLog, testForum, deliveryStatus, log, remember, recall, forget, markReported, wasReported, clientFor, MAX_CLIENTS, _clientCount: () => clients.size };

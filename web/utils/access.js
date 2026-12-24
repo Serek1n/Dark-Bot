@@ -116,7 +116,7 @@ const RULES = [
   R(WRITE, /^\/moderation(-punishments|-warnings|\/|$)/, 'moderation.act'),
   R(ANY, /^\/automod(?:-image-api)?(?:\/|$)/, 'settings.core'), // including the image API and learning
   R(READ, /^\/logs$/, 'logs.view'),
-  R(WRITE, /^\/logs$/, 'settings.core'),
+  R(WRITE, /^\/logs(?:\/test)?$/, 'settings.core'),
   // «ИИ-собеседник»: what the bot says in the chat — server settings
   R(ANY, /^\/chat-ai(\/|$)/, 'settings.core'),
   // the newcomer tour gives roles — server settings; the knowledge base is also the ticket team's

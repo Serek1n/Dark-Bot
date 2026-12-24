@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: guild.name + ' — Автомодерация' }) %></head>
+<body>
+  <div class="app-layout with-nav">
+    <%- include('../partials/sidebar') %>
+    <main class="content" id="main" tabindex="-1">
+      <div class="page-header">
+        <a href="/dashboard/<%= guild.id %>/automod">Автомодерация</a>
+        <h1>Проверить правила</h1>
+        <p class="page-intro">Проверьте текст по сохранённым правилам. Сообщение и наказание не отправляются.</p>
+      </div>
+      <form class="card form-stack" method="post" data-no-guard data-classic>
+        <% if (message) { %><p class="callout" role="alert"><%= t(message) %></p><% } %>
+        <label for="check-content">Текст сообщения</label>
+        <textarea id="check-content" name="content" maxlength="4000" rows="4" required><%= form.content %></textarea>
+        <div class="fld-pair">
+          <div class="fld">
+            <label for="check-channel">Канал</label>
+            <select id="check-channel" name="channelId" required>
+              <option value="">Выберите канал</option>
+              <% for (const channel of sources) { %><option value="<%= channel.id %>" <%= form.channelId === channel.id ? 'selected' : '' %>>#<%= channel.name %></option><% } %>
+            </select>
+          </div>
+          <div class="fld">
+            <label for="check-roles">Роли участника</label>
+            <select id="check-roles" name="roleIds" multiple>
+              <% for (const role of roles) { %><option value="<%= role.id %>" <%= form.roleIds.includes(role.id) ? 'selected' : '' %>><%= role.name %></option><% } %>
+            </select>
+          </div>
+        </div>
+        <label class="checkbox-row"><span class="cr-text">У участника есть право «Управлять сообщениями»</span><input type="checkbox" name="moderator" <%= form.moderator ? 'checked' : '' %> /></label>
+        <p class="hint">Проверяется одно сообщение. Спам, повторы, вложения и ИИ в этой проверке не учитываются.</p>
+        <button type="submit" class="btn self-start">Проверить</button>
+      </form>
+      <% if (result) { %>
+        <section class="card" role="status">
+          <h2>Результат проверки</h2>
+          <% if (matched) { %>
+            <p><strong><%= t(matched.title) %></strong> · <%= t(result.reason) %></p>
+            <% if (result.action === 'warn') { %><p>Удалить сообщение и выдать предупреждение.</p>
+            <% } else if (result.action === 'mute') { %><p>Удалить сообщение и выдать тайм-аут на <%= result.minutes %> мин.</p>
+            <% } else { %><p>Удалить сообщение.</p><% } %>
+            <% if (!missing) { %><p class="hint">Права бота в канале не удалось проверить.</p>
+            <% } else if (missing.length) { %><p><%= t('Боту не хватает прав: {0}').replace('{0}', permissionNames.list(missing)) %></p>
+            <% } else { %><p class="hint">У бота есть необходимые права. Для тайм-аута также важна роль самого участника.</p><% } %>
+          <% } else if (result.state === 'off') { %><p>Автомодерация выключена.</p>
+          <% } else if (result.state === 'moderator') { %><p>Участники с правом «Управлять сообщениями» исключены из проверки.</p>
+          <% } else if (result.state === 'channel') { %><p>Канал есть в общих исключениях.</p>
+          <% } else if (result.state === 'role') { %><p>Одна из ролей есть в общих исключениях.</p>
+          <% } else if (result.state === 'skipped') { %><p>Сработали исключения этих правил.</p><ul><% for (const title of result.skipped) { %><li><%= t(title) %></li><% } %></ul>
+          <% } else { %><p>Текстовые правила не нашли нарушения.</p><% } %>
+        </section>
+      <% } %>
+    </main>
+  </div>
+</body>
+</html>

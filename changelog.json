@@ -1,5 +1,25 @@
 [
  {
+  "bot": "4.36.0",
+  "panel": "4.36.0",
+  "codename": "Refraction",
+  "date": "2026-12-24",
+  "botChanges": [],
+  "panelChanges": [
+   "Проверка автомодерации показывает сработавшее правило, исключения и права.",
+   "Логи показывают результат доставки и отправляют тест в выбранную тему.",
+   "Панель показывает расход лимита ИИ и проверяет подключение на тестовых данных."
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "The automod test shows matched rules, exemptions, and bot permissions.",
+    "Check forum log delivery and send a test to a selected thread.",
+    "Check AI connections with test data and see how much of the budget was used."
+   ]
+  }
+ },
+ {
   "bot": "4.35.0",
   "panel": "4.35.0",
   "codename": "Refraction",

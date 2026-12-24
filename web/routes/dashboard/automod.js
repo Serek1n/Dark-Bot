@@ -1,9 +1,10 @@
 const express = require('express');
+const { PermissionFlagsBits } = require('discord.js');
 const { ensureGuildAccess } = require('../../middleware/ensureGuildAccess');
 const { getGuildChannels, getGuildRoles, getGuild, getUsers } = require('../../discordApi');
 const { clampInt, parseWords, snowflake, saved, getSettings } = require('../../utils/common');
 
-const { FILTERS, ACTIONS } = require('../../../bot/modules/automod');
+const { FILTERS, ACTIONS, diagnoseText } = require('../../../bot/modules/automod');
 const mc = require('../../../bot/utils/moduleConfig');
 const imageMod = require('../../../bot/modules/imageMod');
 const imageBans = require('../../../bot/modules/imageBans');
@@ -11,8 +12,59 @@ const imageLearn = require('../../../bot/modules/imageLearn');
 const imageCustom = require('../../../bot/modules/imageCustom');
 const textProvider = require('../../../bot/modules/textModerationProvider');
 const imageProvider = require('../../../bot/modules/imageModerationProvider');
+const { probeHandlers } = require('../../utils/aiProviderProbe');
 
 const router = express.Router();
+
+async function checkRules(req, res) {
+  const { guildId } = req.params;
+  const [guild, settings, channels, roles] = await Promise.all([
+    getGuild(guildId), getSettings(guildId), getGuildChannels(guildId), getGuildRoles(guildId)
+  ]);
+  const sources = channels.filter((channel) => [0, 5, 10, 11, 12].includes(channel.type));
+  const form = { content: '', channelId: null, roleIds: [], moderator: false };
+  let result = null;
+  let message = '';
+  let missing = null;
+  if (req.method === 'POST') {
+    const body = req.body || {};
+    const submittedRoles = [].concat(body.roleIds || []);
+    form.content = typeof body.content === 'string' ? body.content.slice(0, 4000) : '';
+    form.channelId = snowflake(body.channelId);
+    form.roleIds = [...new Set(submittedRoles.map(snowflake).filter(Boolean))].slice(0, 25);
+    form.moderator = body.moderator === 'on';
+    const channel = sources.find((c) => c.id === form.channelId);
+    if (!form.content.trim() || !channel || (body.content?.length || 0) > 4000 || submittedRoles.length > 25 ||
+        submittedRoles.some((id) => !roles.some((role) => role.id === id))) {
+      message = 'Укажите текст сообщения, канал и роли этого сервера.';
+      res.status(400);
+    } else {
+      const live = require('../../botBridge').getClient()?.guilds?.cache?.get(guildId);
+      const effectiveRoles = [live?.roles?.everyone, ...form.roleIds.map((id) => live?.roles?.cache?.get(id))];
+      const moderator = form.moderator || effectiveRoles.some((role) => role?.permissions?.has(PermissionFlagsBits.ManageMessages));
+      result = await diagnoseText(settings, { ...form, moderator });
+      if (result.state === 'matched') {
+        const actual = live?.channels?.cache?.get(form.channelId);
+        const member = live?.members?.me;
+        const have = member && actual?.permissionsFor?.(member);
+        const permissions = ['ViewChannel', 'ManageMessages'];
+        if (result.action === 'mute') permissions.push('ModerateMembers');
+        if (have && member) missing = permissions.filter((permission) => {
+          const current = permission === 'ModerateMembers' ? member.permissions : have;
+          return !current?.has(PermissionFlagsBits[permission]);
+        });
+      }
+    }
+  }
+  res.set('Cache-Control', 'no-store');
+  return res.render('dashboard/automod-check', {
+    guild, settings, active: 'automod', form, result, message, sources, roles, missing,
+    matched: FILTERS.find((filter) => filter.key === result?.key),
+    permissionNames: require('../../../bot/utils/permissionNames')
+  });
+}
+router.get('/:guildId/automod/check', ensureGuildAccess, checkRules);
+router.post('/:guildId/automod/check', ensureGuildAccess, checkRules);
 
 // ---- Automod ----
 router.get('/:guildId/automod', ensureGuildAccess, async (req, res) => {
@@ -56,6 +108,8 @@ router.post('/:guildId/automod/provider', ensureGuildAccess, async (req, res) =>
   }
   res.redirect(saved(guildId, 'automod') + '#text-provider');
 });
+router.post('/:guildId/automod/provider/test', ensureGuildAccess, ...probeHandlers(textProvider.probe, 'automod', '#text-provider'));
+router.post('/:guildId/automod-image-api/test', ensureGuildAccess, ...probeHandlers(imageProvider.probe, 'automod-image-api'));
 
 router.get('/:guildId/automod-image-api', ensureGuildAccess, async (req, res) => {
   const { guildId } = req.params;

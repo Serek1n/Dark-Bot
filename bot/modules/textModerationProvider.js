@@ -8,14 +8,19 @@ const get = (guildId, transaction) => records.get(guildId, 'provider', OWNER, tr
 const MAX_TOKENS = 128;
 
 async function configure(guildId, body, channels) {
-  if (body.remove === 'yes') return records.remove(guildId, 'provider', OWNER);
+  if (body.remove === 'yes') {
+    await records.remove(guildId, 'provider', OWNER);
+    providers.forgetStatus(guildId, OWNER);
+    return;
+  }
   if (body.consent !== 'on' || !channels.some((c) => c.type === 0 && c.id === body.channel)) throw new RangeError();
   await records.set(guildId, 'provider', OWNER, { ...providers.credentials(body), channel: body.channel });
+  providers.forgetStatus(guildId, OWNER);
 }
 
 async function formState(guildId) {
   const cfg = await get(guildId);
-  return { ...providers.formState(cfg), channel: cfg?.channel || '' };
+  return { ...providers.formState(cfg), ...await providers.diagnostics(guildId, OWNER, cfg), channel: cfg?.channel || '' };
 }
 
 const enabledIn = async (guildId, channelId) => Boolean(channelId && (await get(guildId))?.channel === channelId);
@@ -42,9 +47,10 @@ async function classify(guildId, channelId, text, keys) {
       await providers.reserveBudget(guildId, day + ':' + OWNER, cost, provider.budget, t);
       return provider;
     });
-    const result = await providers.send(cfg, messages, MAX_TOKENS);
-    const scores = providers.moderationScores(result.text, keys);
-    counters.provider_tokens_total += Number(result.tokens) || cost;
+    const { scores, tokens } = await providers.trackedSend(guildId, cfg, messages, MAX_TOKENS, (result) => ({
+      scores: providers.moderationScores(result.text, keys), tokens: result.tokens
+    }));
+    counters.provider_tokens_total += Number(tokens) || cost;
     return scores;
   } catch {
     counters.provider_errors_total++;
@@ -52,4 +58,10 @@ async function classify(guildId, channelId, text, keys) {
   }
 }
 
-module.exports = { configure, formState, enabledIn, classify };
+async function probe(guildId) {
+  const cfg = await get(guildId);
+  if (!cfg?.channel) throw new Error('Moderation provider unavailable');
+  return classify(guildId, cfg.channel, 'Hello, this is a connection test.', ['insult', 'threat']);
+}
+
+module.exports = { configure, formState, enabledIn, classify, probe };

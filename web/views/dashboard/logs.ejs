@@ -59,6 +59,45 @@
         <% } %>
       </section>
 
+      <% if (forumNow) { %>
+        <section class="card logs-card" id="delivery">
+          <h2>Доставка в форум</h2>
+          <p class="hint">Показаны попытки доставки с последнего запуска бота.</p>
+          <% if (canTest && forumReady && !moduleOff) { %>
+            <form method="post" class="form-stack log-conn-form" action="/dashboard/<%= guild.id %>/logs/test" data-no-guard>
+              <div class="fld fld-inline">
+                <label for="log-test-category">Тема для проверки</label>
+                <select id="log-test-category" name="category" required>
+                  <% for (const cat of categories.filter((c) => threads[c.key] && !disabled.has(c.key))) { %><option value="<%= cat.key %>"><%= t(cat.thread) %></option><% } %>
+                </select>
+              </div>
+              <button type="submit" class="btn btn-secondary">Отправить тест</button>
+            </form>
+          <% } %>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th scope="col">Тема</th><th scope="col">Последняя доставка</th><th scope="col">Последняя попытка</th></tr></thead>
+              <tbody>
+              <% for (const cat of categories.filter((c) => threads[c.key])) { const status = deliveries[cat.key]; %>
+                <tr>
+                  <th scope="row"><%= t(cat.thread) %></th>
+                  <td><%= status?.lastSuccess ? fmtDate(status.lastSuccess, 'short') : '—' %></td>
+                  <td>
+                    <% if (!status) { %>Нет данных<% } else { %>
+                      <%= fmtDate(status.at, 'short') %> · <%= status.ok ? t('Доставлено') : t(sendErrors[status.error] || sendErrors.discord) %>
+                      <% if (status.ok && status.lastFailure) { %>
+                        <br /><small class="muted"><%= t('Последний сбой') %> · <%= fmtDate(status.lastFailure.at, 'short') %> · <%= t(sendErrors[status.lastFailure.error] || sendErrors.discord) %></small>
+                      <% } %>
+                    <% } %>
+                  </td>
+                </tr>
+              <% } %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      <% } %>
+
       <form method="post" class="form-stack card logs-card">
         <input type="hidden" name="action" value="save" />
         <h2>Что записывать</h2>

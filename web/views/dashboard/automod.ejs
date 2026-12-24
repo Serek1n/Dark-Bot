@@ -7,6 +7,7 @@
     <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
       <div class="page-header">
         <%- include('../partials/module-head') %>
+        <p><a class="btn btn-secondary" href="/dashboard/<%= guild.id %>/automod/check">Проверить правила</a></p>
         <h1>Автомодерация</h1>
         <p class="page-intro">Бот проверяет каждое сообщение. Если оно нарушает включённое правило, оно удаляется, а автору при желании выдаётся предупреждение или мут.</p>
       </div>
@@ -417,6 +418,7 @@
             <% if (textProvider.configured) { %><button type="submit" name="remove" value="yes" class="btn btn-secondary" formnovalidate>Удалить ключ</button><% } %>
           </div>
         </form>
+        <%- include('../partials/ai-provider-status', { keyState: textProvider, external: settings.automodEnabled && textAiCfg.enabled && Boolean(textProvider.channel), testUrl: '/dashboard/' + guild.id + '/automod/provider/test' }) %>
       <% } %>
 
       <div class="card" id="custom">

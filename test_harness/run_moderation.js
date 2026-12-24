@@ -344,6 +344,21 @@ const { makeUser, makeInteraction } = require('./mock');
     const hits = []; for (let i = 0; i < 8; i++) hits.push(!!(await automod.evaluateMessage(s, msg('s' + i, 'SP'))));
     assert(hits.join() === 'false,false,false,true,false,false,false,true', hits.join());
   });
+  await test('the rule preview reports exact exceptions without changing the live spam counter', async () => {
+    const s = { ...base, automodBannedWords: '["стас"]', automodIgnoredChannels: '["IGNORE"]',
+      automodIgnoredRoles: '["GLOBAL"]', automodRules: '{"words":{"roles":["RULE"],"action":"mute","mute":20}}',
+      automodAntiSpam: true, automodSpamMessages: 2 };
+    const form = { content: 'СТАС', channelId: 'C1', roleIds: [], moderator: false };
+    assert((await automod.diagnoseText(s, form)).minutes === 20, 'uses the rule action');
+    assert((await automod.diagnoseText(s, { ...form, roleIds: ['RULE'] })).state === 'skipped', 'rule exception');
+    assert((await automod.diagnoseText(s, { ...form, roleIds: ['GLOBAL'] })).state === 'role', 'global role exception');
+    assert((await automod.diagnoseText(s, { ...form, channelId: 'IGNORE' })).state === 'channel', 'channel exception');
+    assert((await automod.diagnoseText(s, { ...form, moderator: true })).state === 'moderator', 'moderator exception');
+    for (let i = 0; i < 5; i++) {
+      assert((await automod.diagnoseText(s, { ...form, content: 'пример' })).state === 'clear', 'the preview is stateless');
+    }
+    assert(!(await automod.evaluate(s, msg('пример', 'preview-user'))), 'the next real message is still the first');
+  });
   await test('automod exceptions: ignored channel, ignored role, moderators', async () => {
     const s = { ...base, automodBannedWords: JSON.stringify(['плохо']), automodIgnoredChannels: JSON.stringify(['C-OK']), automodIgnoredRoles: JSON.stringify(['R-OK']) };
     assert(await automod.evaluateMessage(s, msg('плохо')), 'normal channel is checked');
@@ -421,6 +436,7 @@ const { makeUser, makeInteraction } = require('./mock');
   // ================= the panel =================
   const app = express();
   app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views'));
+  app.locals.t = (value) => value;
   app.use(express.urlencoded({ extended: true }));
   app.use('/dashboard', require('../web/routes/dashboard'));
   app.use((err, req, res, next) => res.status(500).send(String(err.stack)));
@@ -428,6 +444,20 @@ const { makeUser, makeInteraction } = require('./mock');
   const base2 = `http://127.0.0.1:${server.address().port}/dashboard/G1`;
   const post = (p, body) => fetch(base2 + p, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body).toString() });
   const S = () => GuildSettings.findByPk('G1');
+  await test('panel rule preview renders the planned action and refuses a channel outside the server', async () => {
+    const original = await S();
+    const values = { automodEnabled: original.automodEnabled, automodBannedWords: original.automodBannedWords, automodRules: original.automodRules };
+    try {
+      await setS({ automodEnabled: true, automodBannedWords: '["стас"]', automodRules: '{"words":{"action":"warn"}}' });
+      const before = await Warning.count({ where: { guildId: 'G1' } });
+      const content = 'СТАС';
+      const r = await post('/automod/check', { content, channelId: '123456789012345678' });
+      const html = await r.text();
+      assert(r.status === 200 && html.includes('Удалить сообщение и выдать предупреждение.') && html.includes(content), html.slice(0, 1000));
+      assert((await post('/automod/check', { content, channelId: '999999999999999999' })).status === 400, 'outside channel rejected');
+      assert((await Warning.count({ where: { guildId: 'G1' } })) === before, 'a preview does not warn anyone');
+    } finally { await setS(values); }
+  });
   await test('panel: moderation page shows case numbers, terms and the warning rules', async () => {
     const r = await fetch(base2 + '/moderation-log'); const html = await r.text();
     assert(r.status === 200 && html.includes('>№</th>') && /#\d+/.test(html), html.slice(0, 300));
