@@ -31,12 +31,20 @@ const value = (v) => {
 /** The state of every tracked section now: { mod: {...}, automod: {...}, … }. */
 async function snapshot(guildId) {
   const { GuildSettings, PanelRoleAccess } = db();
-  const row = await GuildSettings.findByPk(guildId, { raw: true });
-  const out = {};
-  for (const key of Object.keys(SECTIONS)) {
-    out[key] = Object.fromEntries(colsOf(key).map((c) => [c, value(row ? row[c] : null)]));
-  }
-  const rules = await PanelRoleAccess.findAll({ where: { guildId }, order: [['targetType', 'ASC'], ['targetId', 'ASC']], raw: true }).catch(() => []);
+  const sections = Object.keys(SECTIONS).map((key) => [key, colsOf(key)]);
+  const attributes = [...new Set(sections.flatMap(([, cols]) => cols))];
+  const [row, rules] = await Promise.all([
+    GuildSettings.findByPk(guildId, { attributes, raw: true }),
+    PanelRoleAccess.findAll({
+      where: { guildId },
+      attributes: ['targetType', 'targetId', 'scopes', 'presetId', 'syncWithPreset'],
+      order: [['targetType', 'ASC'], ['targetId', 'ASC']],
+      raw: true
+    }).catch(() => [])
+  ]);
+  const out = Object.fromEntries(sections.map(([key, cols]) => [
+    key, Object.fromEntries(cols.map((c) => [c, value(row ? row[c] : null)]))
+  ]));
   out.access.rules = rules.map((r) => ({ targetType: r.targetType, targetId: r.targetId, scopes: value(r.scopes), presetId: r.presetId || null, syncWithPreset: Boolean(r.syncWithPreset) }));
   return out;
 }

@@ -369,9 +369,12 @@ async function pictureText(buf) {
 }
 
 /** Is the check on for this server (and can it work at all)? */
-function activeFor(settings, external = false) {
+function activeFor(settings) {
   if (!settings?.automodEnabled) return null;
-  const cfg = mc.read(settings, 'images');
+  return activeConfig(settings, mc.read(settings, 'images'));
+}
+
+function activeConfig(settings, cfg, external = false) {
   if (!cfg.enabled) return null;
   const main = localAvailable() && NSFW_KEYS.some((k) => cfg[k]);
   const clip = CLIP_KEYS.some((k) => cfg[k]) && clipUsable();
@@ -399,19 +402,27 @@ async function allowsFor(guildId) {
  */
 async function scan(message, settings, { attachments = true, embeds = null } = {}) {
   try {
-    if (!message?.guild || message.author?.bot) return null;
-    const external = require('./imageModerationProvider');
-    const canUseExternal = attachments && message.attachments?.size && settings?.automodEnabled &&
-      mc.read(settings, 'images').enabled && await external.enabledIn(message.guild.id, message.channelId).catch(() => false);
-    const cfg = activeFor(settings, canUseExternal);
-    const bans = await bansFor(settings, message.guild.id);
-    if (!cfg && !bans) return null;
+    if (!message?.guild || message.author?.bot || !settings?.automodEnabled) return null;
     const automod = require('./automod');
     const learn = require('./imageLearn');
+    const imageSettings = mc.read(settings, 'images');
     // the AI learning channel: members teach the AI there — no warnings, no punishments, the AI's opinion as a question
-    if (learn.inLearnChannel(cfg || mc.read(settings, 'images'), message)) return cfg && cfg.learn !== false ? learnScan(message, cfg, learn) : null;
+    if (learn.inLearnChannel(imageSettings, message)) {
+      const local = activeConfig(settings, imageSettings);
+      return local && local.learn !== false ? learnScan(message, local, learn) : null;
+    }
     if (automod.isExempt(settings, message)) return null;
     if (automod.skipsRule(automod.rulesOf(settings).images, message)) return null;
+    const external = require('./imageModerationProvider');
+    const guildId = message.guild.id;
+    const [canUseExternal, bans] = await Promise.all([
+      attachments && message.attachments?.size && imageSettings.enabled
+        ? external.enabledIn(guildId, message.channelId).catch(() => false)
+        : false,
+      bansFor(settings, guildId)
+    ]);
+    const cfg = activeConfig(settings, imageSettings, canUseExternal);
+    if (!cfg && !bans) return null;
     // banned pictures are also looked for in link previews: memes travel as links (Tenor, Imgur) as often as files
     const pics = picturesOf(message, { attachments, embeds: embeds ?? (bans || Boolean(cfg?.links)), videos: Boolean(cfg), emoji: Boolean(cfg) && attachments });
     if (!pics.length) return null;

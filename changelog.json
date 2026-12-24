@@ -1,5 +1,33 @@
 [
  {
+  "bot": "4.33.2",
+  "panel": "4.33.2",
+  "codename": "Refraction",
+  "date": "2026-12-24",
+  "botChanges": [
+   "Удалённые реплики и ответы исключаются из истории ИИ-собеседника.",
+   "Логи повторяют чтение настроек после сбоя БД и объединяют одновременные запросы.",
+   "Автомодерация картинок проверяет исключения до обращения к базе."
+  ],
+  "panelChanges": [
+   "Исправлены названия каналов и выравнивание согласий на обработку через API.",
+   "Журнал настроек читает только поля для сравнения и восстановления.",
+   "Защита форм сверяет схему, домен и порт. Личные данные не кэшируются."
+  ],
+  "en": {
+   "botChanges": [
+    "Deleted messages and replies are removed from AI conversation history.",
+    "Server logs retry configuration reads after a database error and share pending reads.",
+    "Image moderation checks exemptions before querying the database."
+   ],
+   "panelChanges": [
+    "Fixed channel names and aligned external processing consent labels.",
+    "Configuration history reads only the fields used for comparison and restore.",
+    "Form protection checks the full origin. Personal pages disable caching."
+   ]
+  }
+ },
+ {
   "bot": "4.33.1",
   "panel": "4.33.1",
   "codename": "Refraction",

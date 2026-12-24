@@ -26,7 +26,7 @@
               </select>
             </label>
             <%- include('../partials/ai-key-fields', { keyState: imageProvider }) %>
-            <label class="checkbox-row"><input type="checkbox" name="consent" required /> Разрешаю отправлять копии картинок из выбранного канала поставщику и сообщу об этом участникам.</label>
+            <label class="checkbox-row"><span class="cr-text">Разрешаю отправлять копии картинок из выбранного канала поставщику и сообщу об этом участникам.</span><input type="checkbox" name="consent" required /></label>
             <div class="row">
               <button type="submit" class="btn" <%= imageProvider.canSave ? '' : 'disabled' %>>Сохранить ключ</button>
               <% if (imageProvider.configured) { %><button type="submit" name="remove" value="yes" class="btn btn-secondary" formnovalidate>Удалить ключ</button><% } %>

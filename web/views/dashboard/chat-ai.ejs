@@ -13,7 +13,6 @@
       <% const g = '/dashboard/' + guild.id;
          const text = channels.filter((c) => c.type === 0 || c.type === 5);
          const st = status; const m = st.model;
-         const chOpt = (cur) => '<option value="">Выберите канал</option>' + text.map((c) => '<option value="' + c.id + '"' + (cur === c.id ? ' selected' : '') + '>#' + c.name.replace(/</g, '&lt;') + '</option>').join('');
          const gone = (id) => id && !text.some((c) => c.id === id); %>
 
       <section class="card set-section">
@@ -51,9 +50,9 @@
               </select>
             </label>
             <label>Общий лимит токенов за сутки (UTC) <input type="number" name="budget" value="<%= externalChat.budget %>" min="1" max="1000000" required /></label>
-            <label class="checkbox-row"><input type="checkbox" name="external" <%= externalChat.enabled ? 'checked' : '' %> /> Разрешаю отправлять текст запроса и инструкции модели в выбранном канале.</label>
-            <label class="checkbox-row"><input type="checkbox" name="shareHistory" <%= externalChat.shareHistory ? 'checked' : '' %> /> Разрешаю передавать последние реплики из выбранного канала.</label>
-            <label class="checkbox-row"><input type="checkbox" name="shareWiki" <%= externalChat.shareWiki ? 'checked' : '' %> /> Разрешаю использовать статьи вики во внешних ответах.</label>
+            <label class="checkbox-row"><span class="cr-text">Разрешаю отправлять текст запроса и инструкции модели в выбранном канале.</span><input type="checkbox" name="external" <%= externalChat.enabled ? 'checked' : '' %> /></label>
+            <label class="checkbox-row"><span class="cr-text">Разрешаю передавать последние реплики из выбранного канала.</span><input type="checkbox" name="shareHistory" <%= externalChat.shareHistory ? 'checked' : '' %> /></label>
+            <label class="checkbox-row"><span class="cr-text">Разрешаю использовать статьи вики во внешних ответах.</span><input type="checkbox" name="shareWiki" <%= externalChat.shareWiki ? 'checked' : '' %> /></label>
             <p class="hint">Передаются только реплики, появившиеся после разрешения. Подсказки из вики работают, когда включён ответ по базе знаний.</p>
             <p class="hint">Характер, длина ответа, формат общения и ограничения берутся из настроек ИИ-собеседника.</p>
             <p class="hint">Сообщите участникам об обработке текста. Сначала используется личный ключ автора, затем ключ сервера, затем API, настроенный владельцем бота.</p>
@@ -80,7 +79,16 @@
           <details class="cv-card" data-cv-item<%= c.isNew ? ' open' : '' %>>
             <summary><b><% if (c.isNew) { %>Новый канал<% } else { const ch = text.find((x) => x.id === c.channelId); %><%= ch ? '#' + ch.name : 'Канал удалён' %> · <%= c.persona === 'ham' ? 'нейрохам' : 'обычный' %><% } %></b></summary>
             <div class="cv-card-tools" data-cv-tools-slot></div>
-            <div class="fld"><label for="<%= p %>channelId">Канал</label><select id="<%= p %>channelId" name="<%= p %>channelId"><%- chOpt(c.channelId) %></select><% if (!c.isNew && gone(c.channelId)) { %><p class="set-help">Канал удалён или бот его не видит.</p><% } %></div>
+            <div class="fld">
+              <label for="<%= p %>channelId">Канал</label>
+              <select id="<%= p %>channelId" name="<%= p %>channelId">
+                <option value="">Выберите канал</option>
+                <% for (const channel of text) { %>
+                  <option value="<%= channel.id %>" <%= c.channelId === channel.id ? 'selected' : '' %>>#<%= channel.name %></option>
+                <% } %>
+              </select>
+              <% if (!c.isNew && gone(c.channelId)) { %><p class="set-help">Канал удалён или бот его не видит.</p><% } %>
+            </div>
             <div class="fld"><label for="<%= p %>persona">Характер</label><select id="<%= p %>persona" name="<%= p %>persona">
               <option value="normal" <%= c.persona !== 'ham' ? 'selected' : '' %>>Обычный собеседник</option>
               <option value="ham" <%= c.persona === 'ham' ? 'selected' : '' %>>Нейрохам</option>

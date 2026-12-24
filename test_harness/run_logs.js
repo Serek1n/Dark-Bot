@@ -321,6 +321,34 @@ WebhookClient.prototype.send = capture;
       S.invalidate(G);
     }
   });
+  await test('log settings share concurrent reads, reload after invalidation and recover from a database error', async () => {
+    const findOne = db.GuildSettings.findOne;
+    let queries = 0;
+    let finish;
+    db.GuildSettings.findOne = async () => {
+      queries++;
+      if (queries === 1) return new Promise((resolve) => { finish = resolve; });
+      if (queries === 3) throw new Error('test database unavailable');
+      return { logsEnabled: true, logForumChannelId: 'updated-forum', logWebhookId: 'webhook', logWebhookToken: 'test-token' };
+    };
+    S.invalidate(G);
+    try {
+      const first = S.getConfig(G);
+      const second = S.getConfig(G);
+      assert(queries === 1, 'concurrent requests use one read');
+      S.invalidate(G);
+      const updated = await S.getConfig(G);
+      finish({ logsEnabled: false });
+      assert(await first === updated && await second === updated, 'pending callers receive the new configuration');
+      assert(updated.forumId === 'updated-forum' && queries === 2, 'the obsolete read cannot overwrite the cache');
+      S.invalidate(G);
+      assert(await S.getConfig(G) === null, 'a read error does not break logging');
+      assert((await S.getConfig(G))?.forumId === 'updated-forum' && queries === 4, 'the next event retries the read');
+    } finally {
+      db.GuildSettings.findOne = findOne;
+      S.invalidate(G);
+    }
+  });
   await test('webhook avatar: created with the bot avatar, old webhooks get it too, posts carry avatar_url; without an avatar the bundled icon is used', async () => {
     const png = 'data:image/png;base64,' + Buffer.from('fakepng').toString('base64');
     state.tags = []; state.threads.clear(); state.webhooks.clear();

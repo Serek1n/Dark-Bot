@@ -210,11 +210,12 @@ const OFFTOPIC = {
 const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
 
 // ---- memory of the channels (in memory only) ----
-const memory = new Map(); // channelId -> [{ role, text, at, persona? }] (persona: of the bot's own answers)
-function remember(channelId, role, text, now = Date.now(), persona = null) {
-  if (!text) return;
-  const list = (memory.get(channelId) || []).filter((m) => now - m.at < CONTEXT_MIN * 60_000);
-  list.push({ role, text: String(text).slice(0, TEXT_MAX), at: now, ...(persona ? { persona } : {}) });
+const memory = new Map(); // channelId -> [{ id, role, text, at, persona? }]
+function remember(channelId, role, text, now = Date.now(), persona = null, id = null) {
+  const cutoff = Date.now() - CONTEXT_MIN * 60_000;
+  if (!text || now <= cutoff || isDeleted(id)) return;
+  const list = (memory.get(channelId) || []).filter((m) => m.at > cutoff);
+  list.push({ id, role, text: String(text).slice(0, TEXT_MAX), at: now, ...(persona ? { persona } : {}) });
   while (list.length > CONTEXT_MAX) list.shift();
   memory.delete(channelId); memory.set(channelId, list); // the latest channel goes to the end
   while (memory.size > CONTEXT_CHANNELS) memory.delete(memory.keys().next().value);
@@ -238,14 +239,22 @@ function historyEntriesOf(channelId, now = Date.now(), persona = null) {
 function historyOf(channelId, now = Date.now(), persona = null) {
   return historyEntriesOf(channelId, now, persona).map(({ role, text }) => ({ role, text }));
 }
-/** Takes a user's message back out of a channel's talk (the latest one with this text). */
-function unremember(channelId, text) {
+/** Takes the identified message out of the channel's talk and any queued snapshot. */
+function unremember(channelId, id) {
   const list = memory.get(channelId);
   if (!list) return;
-  for (let i = list.length - 1; i >= 0; i--) if (list[i].role === 'user' && list[i].text === String(text).slice(0, TEXT_MAX)) { list.splice(i, 1); return; }
+  const index = list.findIndex((entry) => entry.id === id);
+  if (index >= 0) {
+    list[index].removed = true;
+    list.splice(index, 1);
+    if (!list.length) memory.delete(channelId);
+  }
 }
 /** Forgets a channel's talk (a moderator's «Забыть разговор»). */
-function forget(channelId) { memory.delete(channelId); }
+function forget(channelId) {
+  for (const entry of memory.get(channelId) || []) entry.removed = true;
+  memory.delete(channelId);
+}
 
 // ---- limits and statistics (in memory) ----
 const lastAsk = new Map(); // `${guildId}:${userId}` -> time of the last answer
@@ -323,9 +332,10 @@ function repeats(text, history) {
 // ---- messages removed while waiting (the bot keeps no message cache: bot/index.js, MessageManager: 0) ----
 const deleted = new Map(); // messageId -> when it was removed
 const DELETED_KEEP = 2 * JOB_MS * (QUEUE_MAX + 1); // longer than any message waits in the queue
-/** A message was removed (bot/events/chatAiEvents.js): no answer to it if it still waits in the queue. */
-function noteDeleted(id, now = Date.now()) {
+/** Forgets the message and cancels any queued reply to it. */
+function noteDeleted(id, channelId, now = Date.now()) {
   if (!id) return;
+  if (channelId) unremember(channelId, id);
   deleted.set(id, now);
   for (const [k, at] of deleted) { if (now - at < DELETED_KEEP && deleted.size <= 5000) break; deleted.delete(k); }
 }
@@ -397,7 +407,7 @@ async function onMessage(message, settings) {
   const channelId = message.channel.id;
   const own = (cfg.channels || []).some((c) => c.channelId === channelId || c.channelId === message.channel.parentId);
   const text = stripCall(message.content || '', botId, message);
-  if (own && text) remember(channelId, 'user', `${nameOf(message)}: ${text}`);
+  if (own && text) remember(channelId, 'user', `${nameOf(message)}: ${text}`, message.createdTimestamp, null, message.id);
   const chCfg = own ? (cfg.channels || []).find((c) => c.channelId === channelId || c.channelId === message.channel.parentId) : null;
   // now and then an emoji instead of an answer (no model, no wait), never to a call
   const called = Boolean(message.mentions?.users?.has?.(botId)) || (ref?.author?.id || message.mentions?.repliedUser?.id) === botId;
@@ -530,13 +540,14 @@ async function answer(message, settings, cfg, d, text) {
   const st = statOf(guildId);
   const studio = require('./studio');
   const profile = await require('../utils/records').get(guildId, 'studio');
+  if (isDeleted(message.id)) return;
   const active = profile && (!profile.channel || profile.channel === channel.id);
   const external = active && profile.external;
   const { system, long, swear, looks, adult, lang } = promptOf(message, active ? { ...cfg, extra: [cfg.extra, studio.prompt(profile, message.guild.name)].filter(Boolean).join('\n') } : cfg, d.persona, external);
   // the talk before this message (in a chat channel), or the message it replies to
   let history = historyEntriesOf(channel.id, Date.now(), d.persona);
   const asked = `${nameOf(message)}: ${text || CALLED}`;
-  if (history.length && history[history.length - 1].role === 'user' && history[history.length - 1].text === asked.slice(0, TEXT_MAX)) history = history.slice(0, -1);
+  history = history.filter((entry) => entry.id !== message.id);
   if (!external && !history.length && message.reference?.messageId) {
     // no message cache: the message it replies to is fetched (one request, only for an answer)
     const ref = channel.messages?.cache?.get(message.reference.messageId) || await message.fetchReference?.().catch(() => null);
@@ -590,11 +601,13 @@ async function answer(message, settings, cfg, d, text) {
   try {
     let retry = RETRY;
     for (let attempt = 0; attempt < 2 && !out; attempt++) {
-      const recent = attempt && retry === RETRY_REPEAT ? history.filter((h) => h.role !== 'assistant') : history;
+      if (isDeleted(message.id)) return;
+      const recent = history.filter((entry) => !entry.removed && !isDeleted(entry.id) && !(attempt && retry === RETRY_REPEAT && entry.role === 'assistant'));
       const guidance = attempt ? `\n\n(${retry.trim()})` : nudgeOf(d.persona, long);
       const maxTokens = long || article ? TOKENS.normal : TOKENS.short;
       const r = external ? await studio.generate(guildId, channel.id, message.author.id, {
-        system, text: text || CALLED, history: recent, guidance, wiki: article ? note : null, maxTokens
+        system, text: text || CALLED, history: recent, guidance, wiki: article ? note : null, maxTokens,
+        cancelled: () => isDeleted(message.id), isDeleted
       }) : await activeEngine.generate({
         // a second try asks for the change after the message, not in the instructions: the instructions, examples and
         // talk stay the same, so the model does not read them again (chatAiProcess.mjs keeps what it has read)
@@ -627,7 +640,7 @@ async function answer(message, settings, cfg, d, text) {
     logger.warn(`Chat AI: ${err.message}`);
     if (editTimer) clearTimeout(editTimer);
     if (sending) await sending;
-    if (sent) return; // a part of the answer is out: it stays
+    if (sent || isDeleted(message.id)) return;
     // the model failed (it crashed, ran out of memory, took too long): a word once in 10 minutes, not silence
     if (Date.now() - (failNoticeAt.get(guildId) || 0) > 10 * 60_000) {
       failNoticeAt.set(guildId, Date.now());
@@ -655,7 +668,8 @@ async function answer(message, settings, cfg, d, text) {
   st.answers++; st.msTotal += ms;
   const own = (cfg.channels || []).some((c) => c.channelId === channel.id || c.channelId === channel.parentId);
   if (!own) return;
-  if (ownLine) unremember(channel.id, asked); else remember(channel.id, 'assistant', out, Date.now(), d.persona);
+  if (ownLine) unremember(channel.id, message.id);
+  else remember(channel.id, 'assistant', out, sent.createdTimestamp, d.persona, sent.id);
 }
 
 module.exports = { queueDepth: () => queue.length,

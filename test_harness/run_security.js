@@ -33,6 +33,8 @@ const express = require('express');
     assert(await code('POST', { origin: new URL(url).origin }) === 200, 'same origin');
     assert(await code('POST', { referer: url }) === 200, 'same-site referer');
     assert(await code('POST', { origin: 'https://panel.example.com' }) === 200, 'configured address (behind nginx)');
+    assert(await code('POST', { origin: 'http://panel.example.com' }) === 403, 'configured address requires the configured scheme');
+    assert(await code('POST', { origin: new URL(url).origin.replace('http:', 'https:') }) === 403, 'the request origin requires the same scheme');
     assert(await code('DELETE') === 403 && await code('PUT') === 403, 'other methods');
     assert(await code('GET') === 200, 'GET');
     server.close();

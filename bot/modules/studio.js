@@ -57,16 +57,18 @@ async function reserveFor(guildId, channelId, userId, prepare) {
     const used = await records.get(guildId, 'budget', day, t) || 0;
     if (cost + used > current.budget) throw new Error('Daily budget exceeded');
     await records.set(guildId, 'budget', day, cost + used, new Date(Date.now() + 172800000), t);
-    return { ...request, provider };
+    return { ...request, provider, current };
   });
 }
 async function reserve(guildId, channelId, cost, userId) {
   return (await reserveFor(guildId, channelId, userId, () => ({ cost }))).provider;
 }
 
+const historyRemoved = (job, entry) => entry.removed || job.isDeleted?.(entry.id);
+
 function prepareChat(cfg, job) {
   const history = Number.isSafeInteger(cfg.historySince) && cfg.historySince > 0
-    ? (job.history || []).filter((entry) => entry.at > cfg.historySince).slice(-8)
+    ? (job.history || []).filter((entry) => !historyRemoved(job, entry) && entry.at > cfg.historySince).slice(-8)
     : [];
   const usedWiki = cfg.shareWiki === true && Boolean(job.wiki?.before);
   const openers = require('./chatPrompts').openersOf(history);
@@ -76,15 +78,21 @@ function prepareChat(cfg, job) {
     ...history.map(({ role, text }) => ({ role, content: text })),
     { role: 'user', content: (usedWiki ? job.wiki.before : '') + job.text }
   ];
-  return { messages, usedWiki, cost: Buffer.byteLength(JSON.stringify(messages)) + job.maxTokens + 64 };
+  return { history, messages, usedWiki, cost: Buffer.byteLength(JSON.stringify(messages)) + job.maxTokens + 64 };
 }
 
 async function generate(guildId, channelId, userId, job) {
   const started = Date.now();
   try {
-    if (!userId) throw new Error();
+    if (!userId || job.cancelled?.()) throw new Error();
     // Read channel and context consent together with the budget, even for queued replies and retries.
-    const { provider, messages, cost, usedWiki } = await reserveFor(guildId, channelId, userId, (cfg) => prepareChat(cfg, job));
+    const reserved = await reserveFor(guildId, channelId, userId, (cfg) => prepareChat(cfg, job));
+    if (job.cancelled?.()) throw new Error();
+    // History can be deleted while the reservation is being written.
+    const { messages, usedWiki } = reserved.history.some((entry) => historyRemoved(job, entry))
+      ? prepareChat(reserved.current, { ...job, history: reserved.history })
+      : reserved;
+    const { provider, cost } = reserved;
     const { text, tokens, cut } = await providers.send(provider, messages, job.maxTokens);
     if (typeof text !== 'string') throw new Error();
     counters.provider_tokens_total += Number(tokens) || cost;

@@ -10,6 +10,7 @@ const logger = require('../utils/logger');
 
 const CONFIG_TTL = 30_000; // the panel runs in another process, so changes arrive within this time
 const configs = new Map(); // guildId -> { at, cfg }
+const pendingConfigs = new Map(); // guildId -> the shared read in progress
 const clients = new Map(); // webhookId:token -> WebhookClient, in the order of use
 const MAX_CLIENTS = 500;
 
@@ -26,42 +27,55 @@ function parseJson(text, fallback) {
 async function getConfig(guildId) {
   const hit = configs.get(guildId);
   if (hit && Date.now() - hit.at < CONFIG_TTL) return hit.cfg;
-  let cfg = null;
-  try {
-    const s = await GuildSettings.findOne({
-      where: { guildId },
-      attributes: ['logsEnabled', 'logForumChannelId', 'logWebhookId', 'logWebhookToken', 'logThreads', 'logDisabled', 'logIgnoreChannels', 'logIgnoreRoles', 'logIgnoreBots']
-    });
-    const archive = s && s.logsEnabled !== false && await require('../utils/records').get(guildId, 'archive').catch((err) => {
-      logger.warn(`Log archive config unreadable (${guildId}): ${err.name}`);
-      return null;
-    });
-    const forumReady = Boolean(s?.logForumChannelId && s.logWebhookId && s.logWebhookToken);
-    if (s && s.logsEnabled !== false && (archive || forumReady)) {
-      const threads = parseJson(s.logThreads, {});
-      cfg = {
-        webhookId: s.logWebhookId,
-        token: s.logWebhookToken,
-        forumReady,
-        threads,
-        archive,
-        threadIds: new Set([...Object.values(threads), ...Object.values(archive || {}).filter((v) => typeof v === 'string')]),
-        forumId: s.logForumChannelId,
-        disabled: new Set(parseJson(s.logDisabled, [])),
-        ignoreChannels: new Set(parseJson(s.logIgnoreChannels, [])),
-        ignoreRoles: new Set(parseJson(s.logIgnoreRoles, [])),
-        ignoreBots: Boolean(s.logIgnoreBots)
-      };
-    }
-  } catch (err) {
+  const pending = pendingConfigs.get(guildId);
+  if (pending) return pending;
+  const load = readConfig(guildId).then((cfg) => {
+    if (pendingConfigs.get(guildId) !== load) return getConfig(guildId);
+    pendingConfigs.delete(guildId);
+    configs.set(guildId, { at: Date.now(), cfg });
+    if (configs.size > 1000) configs.delete(configs.keys().next().value);
+    return cfg;
+  }, (err) => {
+    if (pendingConfigs.get(guildId) === load) pendingConfigs.delete(guildId);
     logger.error('Log config error:', err);
-  }
-  configs.set(guildId, { at: Date.now(), cfg });
-  if (configs.size > 1000) configs.delete(configs.keys().next().value);
-  return cfg;
+    return null;
+  });
+  pendingConfigs.set(guildId, load);
+  return load;
 }
 
-const invalidate = (guildId) => configs.delete(guildId);
+async function readConfig(guildId) {
+  const s = await GuildSettings.findOne({
+    where: { guildId },
+    attributes: ['logsEnabled', 'logForumChannelId', 'logWebhookId', 'logWebhookToken', 'logThreads', 'logDisabled', 'logIgnoreChannels', 'logIgnoreRoles', 'logIgnoreBots']
+  });
+  if (!s || s.logsEnabled === false) return null;
+  const archive = await require('../utils/records').get(guildId, 'archive').catch((err) => {
+    logger.warn(`Log archive config unreadable (${guildId}): ${err.name}`);
+    return null;
+  });
+  const forumReady = Boolean(s.logForumChannelId && s.logWebhookId && s.logWebhookToken);
+  if (!archive && !forumReady) return null;
+  const threads = parseJson(s.logThreads, {});
+  return {
+    webhookId: s.logWebhookId,
+    token: s.logWebhookToken,
+    forumReady,
+    threads,
+    archive,
+    threadIds: new Set([...Object.values(threads), ...Object.values(archive || {}).filter((v) => typeof v === 'string')]),
+    forumId: s.logForumChannelId,
+    disabled: new Set(parseJson(s.logDisabled, [])),
+    ignoreChannels: new Set(parseJson(s.logIgnoreChannels, [])),
+    ignoreRoles: new Set(parseJson(s.logIgnoreRoles, [])),
+    ignoreBots: Boolean(s.logIgnoreBots)
+  };
+}
+
+const invalidate = (guildId) => {
+  configs.delete(guildId);
+  pendingConfigs.delete(guildId);
+};
 
 /**
  * True when an event must be left out of the logs by the server's "Что не записывать" settings:

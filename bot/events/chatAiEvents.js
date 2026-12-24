@@ -3,6 +3,8 @@
 const chat = () => require('../modules/chatAi');
 
 module.exports = [
-  { name: 'messageDelete', execute(message) { if (message?.guildId) chat().noteDeleted(message.id); } },
-  { name: 'messageDeleteBulk', execute(messages) { for (const id of messages?.keys?.() || []) chat().noteDeleted(id); } }
+  { name: 'messageDelete', execute(message) { if (message?.guildId) chat().noteDeleted(message.id, message.channelId); } },
+  { name: 'messageDeleteBulk', execute(messages, channel) {
+    for (const message of messages?.values?.() || []) chat().noteDeleted(message.id, message.channelId || channel?.id);
+  } }
 ];

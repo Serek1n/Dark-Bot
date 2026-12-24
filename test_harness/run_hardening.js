@@ -53,6 +53,10 @@ stub('discordApi.js', { getBotGuildIds: async () => new Set(), getBotGuilds: asy
     assert((d.headers.get('cache-control') || '').includes('no-store'), 'dashboard: ' + d.headers.get('cache-control'));
     const a = await fetch(base + '/auth/login', { redirect: 'manual' });
     assert((a.headers.get('cache-control') || '').includes('no-store'), 'auth');
+    for (const path of ['/me', '/wallet', '/Me']) {
+      const page = await fetch(base + path, { redirect: 'manual' });
+      assert((page.headers.get('cache-control') || '').includes('no-store'), path);
+    }
     const root = await fetch(base + '/'); assert(!(root.headers.get('cache-control') || '').includes('no-store'), 'root');
   });
   await test('sign-in carries a random state that is checked on return', async () => {

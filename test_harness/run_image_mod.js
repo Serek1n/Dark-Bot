@@ -210,7 +210,14 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
       [message(['blue']).m, settingsWith({}, { automodEnabled: false })],
       [message(['blue'], { author: { id: 'B', bot: true } }).m, settingsWith({})]
     ];
-    for (const [m, s] of cases) assert.strictEqual(await imageMod.scan(m, s), null);
+    const external = require('../bot/modules/imageModerationProvider');
+    const enabledIn = external.enabledIn;
+    let queries = 0;
+    external.enabledIn = async (...args) => { queries++; return enabledIn(...args); };
+    try {
+      for (const [m, s] of cases) assert.strictEqual(await imageMod.scan(m, s), null);
+      assert.strictEqual(queries, 0, 'excluded messages skip the provider lookup');
+    } finally { external.enabledIn = enabledIn; }
     assert.strictEqual(looks.length, before, 'nothing was looked at');
     assert.strictEqual(downloaded.filter((u) => /blue/.test(u)).length, 0, 'nothing was even downloaded');
   });

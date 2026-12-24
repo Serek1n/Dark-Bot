@@ -29,11 +29,11 @@ function msg(content, { ch = CH, guildId = G, user = '300000000000000001', menti
   const c = channel(ch, guildId);
   const users = new Map(); if (mention) users.set(BOT, { id: BOT, username: 'Dark' });
   const m = {
-    id: String(900000000000000000n + BigInt(++seq)), content, guild: guilds[guildId], channel: c, channelId: ch,
+    id: String(900000000000000000n + BigInt(++seq)), content, guild: guilds[guildId], guildId, channel: c, channelId: ch,
     author: { id: user, username: 'user' + user.slice(-2), bot: false }, member: { displayName: 'Вася' + user.slice(-2) },
     mentions: { users, repliedUser: replyTo ? { id: replyTo } : null }, reference: replyTo ? { messageId: 'ref' } : null,
     client: { user: { id: BOT, username: 'Dark' } }, replies: [], reactions: [], edits: [],
-    reply: async (p) => { m.replies.push(p); return { id: 'r' + seq, content: p.content, edit: async (e) => { m.edits.push(e); } }; },
+    reply: async (p) => { m.replies.push(p); return { id: 'r' + m.id, content: p.content, edit: async (e) => { m.edits.push(e); } }; },
     react: async (e) => { m.reactions.push(e); }
   };
   // no c.messages.cache.set: the bot keeps no message cache (bot/index.js, MessageManager: 0) — the module must answer
@@ -633,7 +633,7 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     const providers = require('../bot/modules/providers');
     const studio = require('../bot/modules/studio');
     const options = { external: true, channel: CH, budget: 200000 };
-    const settings = await settingsOf(G, { channels: [{ channelId: CH, persona: 'normal', mode: 'all' }], wiki: true, length: 'normal' });
+    const settings = await settingsOf(G, { channels: [{ channelId: CH, persona: 'normal', mode: 'mention' }], wiki: true, length: 'normal' });
     const fetch = global.fetch;
     const requests = [];
     global.fetch = async (url, opts) => {
@@ -645,24 +645,48 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
       await providers.configure(G, 'guild', { provider: 'openai', model: 'test-chat', limit: '100000', secret: 'example-server-key' });
       await studio.configureExternal(G, { ...options, shareHistory: true, shareWiki: true });
       const { historySince } = await records.get(G, 'studio');
-      chat._remember(CH, 'user', 'Old private message', historySince - 10);
-      chat._remember(CH, 'user', 'Recent approved history', historySince + 1);
-      const m = msg('а как получить роль ветерана?', { user: OWNER });
+      const old = msg('Old private message');
+      old.createdTimestamp = historySince - 10;
+      const recent = msg('Recent approved history');
+      const removed = msg('Deleted private message');
+      for (const entry of [recent, removed]) entry.createdTimestamp = historySince + 1;
+      for (const entry of [old, recent, removed]) await chat.onMessage(entry, settings);
+      const events = require('../bot/events/chatAiEvents');
+      events[0].execute(removed);
+      const m = msg('<@' + BOT + '> а как получить роль ветерана?', { user: OWNER, mention: true });
       await chat.onMessage(m, settings);
       await drained(chat);
       const first = requests[0];
       assert.strictEqual(first.max_completion_tokens, chat.TOKENS.normal);
-      assert(first.messages.some((x) => x.content === 'Recent approved history'));
+      assert(first.messages.some((x) => x.content.includes('Recent approved history')));
       assert(!JSON.stringify(first.messages).includes('Old private message'));
+      assert(!JSON.stringify(first.messages).includes('Deleted private message'));
       assert(first.messages.at(-1).content.includes('Роли выдаются за уровни'));
       assert(m.replies[0].content.includes('/wiki roles'));
 
       mc.write(settings, 'chatai', { ...mc.read(settings, 'chatai'), wiki: false });
-      const next = msg('а как получить роль ветерана?', { user: SP_OWNER });
+      const deletedReply = { id: 'r' + m.id, channelId: CH };
+      events[1].execute(new Map([[recent.id, recent], [deletedReply.id, deletedReply]]));
+      const next = msg('<@' + BOT + '> а как получить роль ветерана?', { user: SP_OWNER, mention: true });
       await chat.onMessage(next, settings);
       await drained(chat);
       assert(!requests[1].messages.at(-1).content.includes('Роли выдаются за уровни'));
+      assert(!JSON.stringify(requests[1].messages).includes('Recent approved history'));
+      assert(!JSON.stringify(requests[1].messages).includes('Сначала накопи нужный уровень.'));
       assert(!next.replies[0].content.includes('/wiki'));
+
+      const delayed = { role: 'user', text: 'History removed during reservation', at: historySince + 2 };
+      const set = records.set;
+      records.set = async (...args) => {
+        await set(...args);
+        if (args[1] === 'budget') delayed.removed = true;
+      };
+      try {
+        await studio.generate(G, CH, OWNER, {
+          system: 'Instructions', text: 'Question', maxTokens: 90, history: [delayed]
+        });
+        assert.deepStrictEqual(requests[2].messages.map((x) => x.content), ['Instructions', 'Question']);
+      } finally { records.set = set; }
 
       await studio.configureExternal(G, options);
       await studio.generate(G, CH, OWNER, {
@@ -670,7 +694,7 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
         history: [{ role: 'user', text: 'Queued private history', at: historySince + 2 }],
         wiki: { before: 'Queued wiki article', after: '' }
       });
-      assert.deepStrictEqual(requests[2].messages.map((x) => x.content), ['Instructions', 'Question']);
+      assert.deepStrictEqual(requests[3].messages.map((x) => x.content), ['Instructions', 'Question']);
     } finally {
       global.fetch = fetch;
       await records.remove(G, 'studio', 'config');
@@ -681,7 +705,7 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
   // ---- the panel ----
   const stub = (rel, exports) => { const f = require.resolve(path.join('..', 'web', rel)); require.cache[f] = { id: f, filename: f, loaded: true, exports }; };
   stub('middleware/ensureGuildAccess.js', { ensureGuildAccess: (rq, s, n) => { rq.user = { id: rq.get('x-test-user') || OWNER }; n(); } });
-  stub('discordApi.js', { getGuild: async (id) => ({ id, name: 'T', icon: null, owner_id: OWNER }), getGuildChannels: async () => [{ id: CH, name: 'болталка', type: 0 }, { id: CH2, name: 'флуд', type: 0 }], getGuildRoles: async () => [] });
+  stub('discordApi.js', { getGuild: async (id) => ({ id, name: 'T', icon: null, owner_id: OWNER }), getGuildChannels: async () => [{ id: CH, name: 'болталка', type: 0 }, { id: CH2, name: 'тест-&copy;', type: 0 }], getGuildRoles: async () => [] });
   require('../web/modules');
   const express = require('express');
   const app = express(); app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views')); app.use(express.urlencoded({ extended: true }));
@@ -704,6 +728,7 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     assert.strictEqual(res.status, 200, html.slice(0, 600));
     assert(/бот пока нигде не разговаривает/.test(html), 'no channels: said plainly');
     assert(/ИИ-собеседник/.test(html) && /Каналы для общения/.test(html) && /Забыть разговор/.test(html) && /data-confirm=/.test(html));
+    assert(html.includes('>#тест-&amp;copy;<'), 'the channel picker preserves the literal channel name');
     res = await post('/chat-ai/settings', { _fields: 'channels', channels_0_channelId: CH, channels_0_persona: 'ham', channels_0_mode: 'all', channels_1_channelId: CH, channels_1_persona: 'normal', channels_1_mode: 'mention', channels_2_channelId: CH2, channels_2_persona: 'normal', channels_2_mode: 'mention' });
     assert.strictEqual(res.status, 302);
     let cfg = mc.read(await getOrCreateSettings(G), 'chatai');

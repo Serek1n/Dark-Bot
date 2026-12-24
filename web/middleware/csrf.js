@@ -6,12 +6,13 @@ function csrfGuard(req, res, next) {
   const source = req.get('origin') || req.get('referer');
   if (source) {
     try {
-      const from = new URL(source);
-      const host = String(req.get('host') || '');
-      const ownHost = (() => { try { return new URL(process.env.WEB_BASE_URL).host; } catch (_) { return null; } })();
-      // Host and port must both match (another service on this machine, e.g. :8080, is a different site). Behind nginx that
-      // strips the port from Host, the address in WEB_BASE_URL is the one accepted.
-      if (from.host === host || (ownHost && from.host === ownHost)) return next();
+      const { protocol, origin } = new URL(source);
+      if (protocol === 'http:' || protocol === 'https:') {
+        const requestOrigin = new URL(`${req.protocol}://${req.get('host')}`).origin;
+        const panelOrigin = URL.parse(process.env.WEB_BASE_URL || '')?.origin;
+        // The configured address also covers a reverse proxy that rewrites the host or port.
+        if (origin === requestOrigin || origin === panelOrigin) return next();
+      }
     } catch (_) { /* unreadable address: refuse below */ }
   }
   return res.status(403).render('error', { message: 'Запрос отклонён: он не похож на отправленный с этого сайта. Обновите страницу и повторите.' });

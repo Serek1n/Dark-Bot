@@ -411,7 +411,7 @@
             </select>
           </label>
           <%- include('../partials/ai-key-fields', { keyState: textProvider }) %>
-          <label class="checkbox-row"><input type="checkbox" name="consent" required /> Разрешаю внешнюю проверку текста в выбранном канале и сообщу об этом участникам.</label>
+          <label class="checkbox-row"><span class="cr-text">Разрешаю внешнюю проверку текста в выбранном канале и сообщу об этом участникам.</span><input type="checkbox" name="consent" required /></label>
           <div class="row">
             <button type="submit" class="btn" <%= textProvider.canSave ? '' : 'disabled' %>>Сохранить ключ</button>
             <% if (textProvider.configured) { %><button type="submit" name="remove" value="yes" class="btn btn-secondary" formnovalidate>Удалить ключ</button><% } %>
