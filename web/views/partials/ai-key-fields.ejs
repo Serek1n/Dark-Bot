@@ -6,15 +6,32 @@
 <% if (!keyState.canSave) { %>
   <p class="hint">Чтобы сохранить API-ключ, попросите владельца бота настроить DATA_KEY.</p>
 <% } %>
-<label>Поставщик ИИ
-  <select name="provider" required>
-    <% for (const [id, name] of keyState.providerChoices || [['openai', 'OpenAI'], ['anthropic', 'Anthropic'], ['gemini', 'Gemini'], ['openrouter', 'OpenRouter'], ['deepseek', 'DeepSeek']]) { %>
-      <option value="<%= id %>" <%= keyState.provider === id ? 'selected' : '' %>><%= name %></option>
-    <% } %>
-  </select>
-</label>
-<label>ID модели <input name="model" value="<%= keyState.model %>" maxlength="120" required /></label>
-<% if (!keyState.providerChoices) { %><p class="hint">Для DeepSeek укажите ID модели, например deepseek-v4-flash.</p><% } %>
+<% const choices = keyState.providerChoices || [['openai', 'OpenAI'], ['anthropic', 'Anthropic'], ['gemini', 'Gemini'], ['openrouter', 'OpenRouter'], ['deepseek', 'DeepSeek']]; %>
+<div class="form-stack" data-ai-model-picker>
+  <label>Поставщик ИИ
+    <select name="provider" data-ai-model-provider required>
+      <% for (const [id, name] of choices) { %>
+        <option value="<%= id %>" <%= keyState.provider === id ? 'selected' : '' %>><%= name %></option>
+      <% } %>
+    </select>
+  </label>
+  <div data-ai-model-presets hidden>
+    <label>Модель ИИ
+      <select aria-label="Модель ИИ" data-ai-model-choice disabled required>
+        <option value="">Выберите модель</option>
+        <% for (const [provider] of choices) { %>
+          <% for (const model of keyState.modelChoices?.[provider] || []) { %>
+            <option value="<%= model %>" data-provider="<%= provider %>"><%= model %></option>
+          <% } %>
+        <% } %>
+        <option value="@custom">Другая модель</option>
+      </select>
+    </label>
+  </div>
+  <div data-ai-model-custom>
+    <label>ID модели <input name="model" value="<%= keyState.model %>" maxlength="120" required /></label>
+  </div>
+</div>
 <label>API-ключ <input type="password" name="secret" autocomplete="new-password" minlength="12" maxlength="512" required /></label>
 <label><%= keyState.requestLimit ? 'Лимит запросов за сутки (UTC)' : 'Суточный лимит токенов для ключа (UTC)' %>
   <input name="limit" type="number" min="1" max="<%= keyState.requestLimit || 1000000 %>" value="<%= keyState.budget %>" required />

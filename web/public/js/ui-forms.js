@@ -1,6 +1,54 @@
 // Forms of the panel: template help, fields by type, embed editors, saving without a reload (data-api), dependent
 // fields, presets, limits and terms, message previews, imports, template variables and the access pages.
 
+document.querySelectorAll('[data-ai-model-picker]').forEach((picker) => {
+  const provider = picker.querySelector('[data-ai-model-provider]');
+  const presets = picker.querySelector('[data-ai-model-presets]');
+  const choice = picker.querySelector('[data-ai-model-choice]');
+  const custom = picker.querySelector('[data-ai-model-custom]');
+  const model = custom.querySelector('input');
+  const options = Array.from(choice.querySelectorAll('[data-provider]'));
+  const initialProvider = provider.value;
+  const initialModel = model.value;
+  const drafts = new Map([[initialProvider, initialModel]]);
+  let activeProvider = initialProvider;
+
+  function syncFields() {
+    const manual = choice.value === '@custom';
+    custom.hidden = !manual;
+    model.disabled = !manual;
+    if (manual) choice.removeAttribute('name');
+    else choice.name = 'model';
+  }
+
+  function showModels() {
+    activeProvider = provider.value;
+    const draft = drafts.get(activeProvider) || '';
+    for (const option of options) {
+      option.hidden = option.dataset.provider !== activeProvider;
+      option.disabled = option.hidden;
+    }
+    const isPreset = options.some((option) => !option.disabled && option.value === draft);
+    model.value = isPreset ? '' : draft;
+    choice.value = !draft || isPreset ? draft : '@custom';
+    syncFields();
+  }
+
+  provider.addEventListener('change', () => {
+    drafts.set(activeProvider, model.disabled ? choice.value : model.value);
+    showModels();
+  });
+  choice.addEventListener('change', syncFields);
+  provider.form.addEventListener('reset', () => setTimeout(() => {
+    drafts.clear();
+    drafts.set(initialProvider, initialModel);
+    showModels();
+  }, 0));
+  showModels();
+  choice.disabled = false;
+  presets.hidden = false;
+});
+
 // Templates, fields by type and embed editors, once the page is parsed.
 (function () {
   document.addEventListener('DOMContentLoaded', function () {

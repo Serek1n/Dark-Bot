@@ -1,5 +1,23 @@
 [
  {
+  "bot": "4.36.6",
+  "panel": "4.36.6",
+  "codename": "Refraction",
+  "date": "2026-12-24",
+  "botChanges": [],
+  "panelChanges": [
+   "В настройках ключей ИИ можно выбрать модель из списка поставщика.",
+   "В модерации изображений список предлагает модели с поддержкой изображений."
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "Choose a model from the provider list in AI key settings.",
+    "Image moderation suggests models that accept image input."
+   ]
+  }
+ },
+ {
   "bot": "4.36.5",
   "panel": "4.36.5",
   "codename": "Refraction",

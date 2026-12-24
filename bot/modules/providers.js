@@ -21,6 +21,17 @@ const urls = {
   gemini: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
   anthropic: 'https://api.anthropic.com/v1/messages'
 };
+// Presets for the panel. Keep exact API IDs and mark the models that accept image input.
+const models = {
+  openai: [['gpt-5.4-mini', true], ['gpt-5-mini', true], ['gpt-4.1-mini', true]],
+  anthropic: [['claude-sonnet-4-6', true], ['claude-haiku-4-5', true]],
+  gemini: [['gemini-3.1-flash-lite', true], ['gemini-3.5-flash-lite', true]],
+  openrouter: [
+    ['openai/gpt-5.4-mini', true], ['anthropic/claude-sonnet-4.6', true], ['google/gemini-3.1-flash-lite', true],
+    ['deepseek/deepseek-v4-flash', false], ['deepseek/deepseek-v4-pro', false]
+  ],
+  deepseek: [['deepseek-v4-flash', false], ['deepseek-v4-pro', false]]
+};
 function credentials(body) {
   if (typeof body.provider !== 'string' || !Object.hasOwn(urls, body.provider) || typeof body.secret !== 'string' || crypto.isEncrypted(body.secret) ||
       !/^[!-~]{12,512}$/.test(body.secret) || typeof body.model !== 'string' || !/^[\w.:/-]{1,120}$/.test(body.model) ||
@@ -42,7 +53,7 @@ function savedProvider(cfg, owner) {
   if (cfg.provider === 'deepseek' && /^deepseek$/i.test(cfg.model)) throw new ProviderError('deepseek-model');
   return { url: urls[cfg.provider], provider: cfg.provider, model: cfg.model, key, budget: cfg.budget, owner };
 }
-function formState(cfg) {
+function formState(cfg, { images = false } = {}) {
   const canSave = crypto.keyStatus() === 'dedicated';
   return {
     canSave,
@@ -50,6 +61,9 @@ function formState(cfg) {
     readable: Boolean(canSave && crypto.isEncrypted(cfg?.secret) && crypto.decrypt(cfg.secret)),
     provider: cfg?.provider || 'openai',
     model: cfg?.model || '',
+    modelChoices: Object.fromEntries(Object.entries(models).map(([provider, choices]) => [
+      provider, choices.filter(([, vision]) => !images || vision).map(([id]) => id)
+    ])),
     budget: cfg?.budget || 10000
   };
 }

@@ -898,6 +898,10 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
       assert.strictEqual(res.status, 200, html.slice(0, 1000));
       assert(html.includes(banner) && !html.includes(key.secret) && !html.includes(mod.secret) && !html.includes(image.secret) && !html.includes('enc:v1:'));
       assert.strictEqual(html.includes('test-vision'), page === imagePath, 'vision settings only on their dedicated page');
+      assert.match(html, /data-ai-model-choice/);
+      assert.match(html, /value="openai\/gpt-5.4-mini" data-provider="openrouter"/);
+      assert.strictEqual(html.includes('value="deepseek/deepseek-v4-pro"'), page !== imagePath, 'vision presets exclude text-only models');
+      assert.strictEqual(html.includes('value="deepseek-v4-flash" data-provider="deepseek"'), page !== imagePath);
     }
     assert.strictEqual(require('../web/modules').moduleOfPage('automod-image-api').key, 'automod');
     assert.deepStrictEqual(require('../web/utils/access').scopeFor('GET', imagePath), ['settings.core']);
@@ -987,7 +991,7 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
       assert.strictEqual(state.model, key.model);
       assert(state.secret.startsWith('enc:v1:') && !state.secret.includes(key.secret));
       const html = await (await fetch(new URL(`/me?aiGuild=${G}`, base))).text();
-      assert(html.includes('personal-model') && !html.includes(state.secret) && !html.includes(key.secret));
+      assert(html.includes('personal-model') && html.includes('data-ai-model-choice') && !html.includes(state.secret) && !html.includes(key.secret));
       assert.strictEqual((await change({ guildId: G, remove: 'yes' }, OWNER)).status, 302);
       assert(await records.get(G, 'provider', SP_OWNER));
       assert.strictEqual((await change({ guildId: G, remove: 'yes' }, SP_OWNER)).status, 302);

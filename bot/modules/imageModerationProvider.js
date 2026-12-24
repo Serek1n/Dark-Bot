@@ -36,7 +36,7 @@ async function configure(guildId, body, channels) {
 async function formState(guildId) {
   const cfg = await get(guildId);
   return {
-    ...providers.formState(cfg), ...await providers.diagnostics(guildId, OWNER, cfg), channel: cfg?.channel || '', budget: cfg?.budget || 100,
+    ...providers.formState(cfg, { images: true }), ...await providers.diagnostics(guildId, OWNER, cfg), channel: cfg?.channel || '', budget: cfg?.budget || 100,
     providerChoices: PROVIDERS, requestLimit: MAX_REQUESTS
   };
 }

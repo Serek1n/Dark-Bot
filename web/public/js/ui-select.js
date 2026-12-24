@@ -375,7 +375,7 @@
   }
   // on every kind of screen: a touch laptop or a tablet keeps the search, the channel icons and the role colours
   // (on a touch screen the options are taller, 30-components.css)
-  document.querySelectorAll('.content select, .topbar select').forEach(fancySelect);
+  document.querySelectorAll('.content select, .topbar select, select[data-ai-model-provider], select[data-ai-model-choice]').forEach(fancySelect);
   window.darkFancySelect = function (root) { (root || document).querySelectorAll('.content select').forEach(fancySelect); };
   if (window.MutationObserver) {
     new MutationObserver(function (list) {
