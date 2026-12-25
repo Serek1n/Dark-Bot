@@ -1,6 +1,7 @@
 // «ИИ-собеседник»: the settings of the bot's talk in the chat, the state of its model and today's numbers
 // (bot/modules/chatAi.js).
 const express = require('express');
+const { PermissionFlagsBits } = require('discord.js');
 const { ensureGuildAccess } = require('../../middleware/ensureGuildAccess');
 const { getGuild, getGuildChannels } = require('../../discordApi');
 const { saved, getSettings } = require('../../utils/common');
@@ -21,17 +22,34 @@ router.get('/:guildId/chat-ai', ensureGuildAccess, async (req, res) => {
   const on = require('../../../bot/utils/features').isEnabled(settings, 'chatAi');
   if (on) chat().prepare(); // the model is fetched now, not with the first message
   const canManage = await canManageProviders(req, guild);
-  const [profile, provider] = await Promise.all([
+  const day = new Date().toISOString().slice(0, 10);
+  const [profile, provider, budgetUsed] = await Promise.all([
     records.get(guildId, 'studio'),
-    canManage ? records.get(guildId, 'provider', 'guild') : null
+    canManage ? records.get(guildId, 'provider', 'guild') : null,
+    canManage ? records.get(guildId, 'token_budget', day + ':chat') : null
   ]);
+  const cfg = mc().read(settings, 'chatai');
+  const channel = channels.find((c) => c.id === profile?.channel && (c.type === 0 || c.type === 5));
+  const scope = mc().scopeOf(settings, 'chatAi');
+  const allowed = channel && mc().scopeAllows({ ...scope, allowRoles: [], exceptRoles: [] }, {
+    channelId: channel.id, parentId: channel.parent_id
+  }).ok;
+  const mode = cfg.channels.find((c) => c.channelId === channel?.id || c.channelId === channel?.parent_id)?.mode
+    ?? (cfg.mentions === 'off' ? 'off' : 'mention');
+  const live = require('../../botBridge').getClient()?.guilds?.cache?.get(guildId);
+  const me = live?.members?.me;
+  const permissions = canManage && channel && me ? live.channels?.cache?.get(channel.id)?.permissionsFor?.(me) : null;
   if (canManage) res.set('Cache-Control', 'no-store');
   res.render('dashboard/chat-ai', {
-    guild, settings, channels, active: 'chat-ai', cfg: mc().read(settings, 'chatai'), on, status: chat().status(), today: chat().todayOf(guildId),
+    guild, settings, channels, active: 'chat-ai', cfg, on, status: chat().status(), today: chat().todayOf(guildId),
     chatProvider: canManage ? { ...providers.formState(provider), ...await providers.diagnostics(guildId, 'guild', provider) } : null,
     externalChat: {
-      enabled: Boolean(profile?.external), channel: profile?.channel || '', budget: profile?.budget || 10000,
-      shareHistory: Boolean(profile?.historySince), shareWiki: profile?.shareWiki === true
+      enabled: Boolean(profile?.external), channel: profile?.channel || '', budget: profile?.budget ?? 10000,
+      channelExists: Boolean(channel), allowed, mode, budgetUsed: Number(budgetUsed) || 0,
+      missingPermissions: Boolean(permissions && !permissions.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages])),
+      limitedRoles: Boolean(scope.allowRoles.length || scope.exceptRoles.length),
+      shareHistory: Boolean(profile?.historySince), shareWiki: profile?.shareWiki === true,
+      localFallback: profile?.localFallback === true
     },
     errors: req.query.err ? String(req.query.err).split(',') : []
   });
@@ -60,7 +78,8 @@ router.post('/:guildId/chat-ai/provider', ensureGuildAccess, requireProviderMana
     return res.status(400).render('error', { message: 'Выберите текстовый канал и задайте суточный лимит от 1 до 1 000 000 токенов.' });
   }
   await studio.configureExternal(guildId, {
-    external, channel, budget, shareHistory: req.body.shareHistory === 'on', shareWiki: req.body.shareWiki === 'on'
+    external, channel, budget, shareHistory: req.body.shareHistory === 'on', shareWiki: req.body.shareWiki === 'on',
+    localFallback: req.body.localFallback === 'on'
   });
   return back();
 });

@@ -25,7 +25,6 @@
           <p class="set-lead">
             Модель: <b><%= m.title %></b> (<%= m.name %>).
             <% if (st.file.ready) { %>Готова.<% } else if (st.file.downloading) { %>Скачивается — это несколько минут.<% } else if (st.file.lastError) { %><%= st.file.lastError %>.<% } else { %>Скачается, когда вы включите модуль.<% } %>
-            Бот отвечает по одному сообщению за раз для всех серверов, поэтому в часы нагрузки ответ может прийти не сразу.
           </p>
           <div class="stat-row four">
             <div class="stat-box"><div class="value"><%= today.answers %></div><div class="label">Ответов сегодня</div></div>
@@ -34,6 +33,7 @@
             <div class="stat-box"><div class="value"><%= today.busy %></div><div class="label">Пропущено из-за очереди</div></div>
           </div>
         <% } %>
+        <p class="hint">Локальная модель и внешний API обрабатывают запросы независимо.</p>
       </section>
 
       <section class="card set-section" id="chat-provider">
@@ -41,6 +41,32 @@
         <p class="set-lead">Участники могут <a href="/me?aiGuild=<%= guild.id %>#personal-ai">подключить личный API-ключ</a> для своих запросов в разрешённом канале.</p>
         <% if (externalChat.enabled) { %><p class="hint">Внешняя обработка разрешена для <%= text.find(c => c.id === externalChat.channel)?.name || externalChat.channel %>.</p><% } %>
         <% if (chatProvider) { %>
+          <div class="table-wrap">
+            <table class="data-table"><tbody>
+              <tr><th scope="row">Готовность канала</th><td>
+                <% if (!on || !st.on) { %>ИИ-собеседник выключен.
+                <% } else if (!externalChat.enabled) { %>Внешний ИИ выключен в настройках канала.
+                <% } else if (!externalChat.channelExists) { %>Выберите текстовый канал, доступный боту.
+                <% } else if (!externalChat.allowed) { %>Канал исключён настройками доступа к ИИ-собеседнику.
+                <% } else if (externalChat.missingPermissions) { %>Боту нужны права видеть канал и отправлять сообщения.
+                <% } else if (externalChat.mode === 'off') { %>Добавьте канал в «Каналы для общения» или разрешите ответы на упоминания вне выбранных каналов.
+                <% } else if (externalChat.budgetUsed >= externalChat.budget) { %>Общий суточный лимит сервера исчерпан.
+                <% } else { %>Канал настроен для ответов.
+                <% } %>
+              </td></tr>
+              <% if (externalChat.enabled && externalChat.channelExists && externalChat.mode !== 'off') { %>
+                <tr><th scope="row">Режим ответов</th><td><%= externalChat.mode === 'all' ? 'Отвечать всем' : externalChat.mode === 'some' ? 'Иногда сам' : 'Когда позовут' %></td></tr>
+              <% } %>
+              <% if (externalChat.enabled) { %>
+                <tr><th scope="row">Общий расход токенов за сутки (UTC)</th><td><%= fmtNum(externalChat.budgetUsed) %> / <%= fmtNum(externalChat.budget) %></td></tr>
+              <% } %>
+              <% if (externalChat.localFallback) { %>
+                <tr><th scope="row">Локальный резерв</th><td><%= st.engine && st.file.ready ? 'Готов' : 'Локальная модель пока недоступна' %></td></tr>
+              <% } %>
+            </tbody></table>
+          </div>
+          <% if (externalChat.enabled && externalChat.limitedRoles) { %><p class="hint">Ответы в канале зависят от ролей участника.</p><% } %>
+          <p class="hint">Проверка ключа ниже проверяет API. Готовность канала определяется настройками Discord и бота.</p>
           <form method="post" action="<%= g %>/chat-ai/provider" class="form-stack" data-no-guard>
             <input type="hidden" name="intent" value="settings" />
             <label>Канал для внешнего ИИ
@@ -53,6 +79,8 @@
             <label class="checkbox-row"><span class="cr-text">Разрешаю отправлять текст запроса и инструкции модели в выбранном канале.</span><input type="checkbox" name="external" <%= externalChat.enabled ? 'checked' : '' %> /></label>
             <label class="checkbox-row"><span class="cr-text">Разрешаю передавать последние реплики из выбранного канала.</span><input type="checkbox" name="shareHistory" <%= externalChat.shareHistory ? 'checked' : '' %> /></label>
             <label class="checkbox-row"><span class="cr-text">Разрешаю использовать статьи вики во внешних ответах.</span><input type="checkbox" name="shareWiki" <%= externalChat.shareWiki ? 'checked' : '' %> /></label>
+            <label class="checkbox-row"><span class="cr-text">При сбое API или исчерпании лимита отвечать локальной моделью.</span><input type="checkbox" name="localFallback" <%= externalChat.localFallback ? 'checked' : '' %> /></label>
+            <p class="hint">Резервный ответ доступен, когда локальная модель готова к работе.</p>
             <p class="hint">Передаются только реплики, появившиеся после разрешения. Подсказки из вики работают, когда включён ответ по базе знаний.</p>
             <p class="hint">Характер, длина ответа, формат общения и ограничения берутся из настроек ИИ-собеседника.</p>
             <p class="hint">Сообщите участникам об обработке текста. Сначала используется личный ключ автора, затем ключ сервера, затем API, настроенный владельцем бота.</p>

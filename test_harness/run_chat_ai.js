@@ -768,6 +768,71 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     }
   });
 
+  await test('API runs alongside local generation and a failed personal key can hand off to the local queue', async () => {
+    reset();
+    const records = require('../bot/utils/records');
+    const providers = require('../bot/modules/providers');
+    const studio = require('../bot/modules/studio');
+    const settings = await settingsOf(G, { channels: [CH, CH2].map((channelId) => ({ channelId, persona: 'normal', mode: 'mention' })) });
+    const options = { external: true, channel: CH, budget: 200000 };
+    const key = { provider: 'openai', model: 'test-chat', limit: '100000' };
+    const fetch = global.fetch;
+    const requests = [];
+    global.fetch = async (url, opts) => {
+      const auth = opts.headers.Authorization;
+      requests.push(auth);
+      if (auth === 'Bearer example-personal-key') return new Response('', { status: 401 });
+      return Response.json({ choices: [{ message: { content: 'Вот ответ внешней модели.' } }], usage: { total_tokens: 32 } });
+    };
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    const submit = async (text, user, ch = CH) => {
+      const m = msg(text, { ch, user, replyTo: BOT });
+      await chat.onMessage(m, settings);
+      return m;
+    };
+    const waitFor = async (ready) => {
+      for (let i = 0; i < 200 && !ready(); i++) await sleep(5);
+      assert(ready());
+    };
+    const fallbackUser = '300000000000000511';
+    try {
+      await providers.configure(G, 'guild', { ...key, secret: 'example-server-key' });
+      await providers.configure(G, fallbackUser, { ...key, secret: 'example-personal-key' });
+      await studio.configureExternal(G, options);
+      const disabled = await submit('Расскажи что-нибудь интересное', fallbackUser);
+      await waitFor(() => disabled.replies.length && chat._idle());
+      assert.match(disabled.replies[0].content, /Внешняя модель не ответила/);
+      assert.strictEqual(calls.length, 0);
+      reset();
+      requests.length = 0;
+      let localStarted = false;
+      chat._setEngine({ ...fake, async generate(job) { localStarted = true; await gate; return fake.generate(job); } });
+      await studio.configureExternal(G, { ...options, localFallback: true });
+      const local = await submit('Расскажи что-нибудь хорошее', OWNER, CH2);
+      await waitFor(() => localStarted);
+      const failed = await submit('Расскажи что-нибудь интересное', fallbackUser);
+      await waitFor(() => chat._queue.length === 1);
+      const external = await submit('Давай поговорим о хорошем', SP_OWNER);
+      await waitFor(() => external.replies.length);
+      assert.match(external.replies[0].content, /ответ внешней модели/);
+      assert.strictEqual(local.replies.length + failed.replies.length, 0);
+      assert.deepStrictEqual(requests, ['Bearer example-personal-key', 'Bearer example-server-key']);
+      release();
+      await waitFor(() => local.replies.length && failed.replies.length && chat._idle());
+      assert(calls.some((job) => job.text.includes(failed.content)));
+      assert.strictEqual(requests.length, 2);
+    } finally {
+      release();
+      await drained(chat);
+      chat._setEngine(fake);
+      global.fetch = fetch;
+      await records.remove(G, 'studio', 'config');
+      await records.remove(G, 'provider', 'guild');
+      await records.remove(G, 'provider', fallbackUser);
+    }
+  });
+
   // ---- the panel ----
   const stub = (rel, exports) => { const f = require.resolve(path.join('..', 'web', rel)); require.cache[f] = { id: f, filename: f, loaded: true, exports }; };
   stub('middleware/ensureGuildAccess.js', { ensureGuildAccess: (rq, s, n) => {
@@ -932,7 +997,7 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     const studio = require('../bot/modules/studio');
     const key = { provider: 'openai', model: 'test-model', secret: 'example-panel-key', limit: '10000' };
     await studio.save(G, { persona: 'Existing studio persona' });
-    const settings = { intent: 'settings', external: 'on', channel: CH, budget: '5000', shareHistory: 'on', shareWiki: 'on' };
+    const settings = { intent: 'settings', external: 'on', channel: CH, budget: '5000', shareHistory: 'on', shareWiki: 'on', localFallback: 'on' };
     assert.strictEqual((await post('/chat-ai/provider', { ...settings, channel: CH3 })).status, 400);
     assert.strictEqual((await post('/chat-ai/provider', { ...key, intent: 'key' }, SP_OWNER)).status, 403);
     const stored = await post('/chat-ai/provider', { ...key, intent: 'key' });
@@ -944,7 +1009,21 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     assert.strictEqual((await post('/chat-ai/provider', settings)).status, 302);
     const active = await records.get(G, 'studio');
     assert.deepStrictEqual([active.persona, active.external, active.channel, active.budget], ['Existing studio persona', true, CH, 5000]);
-    assert(active.historySince > 0 && active.shareWiki);
+    assert(active.historySince > 0 && active.shareWiki && active.localFallback);
+    const chatPage = await (await fetch(base + '/chat-ai')).text();
+    assert.match(chatPage, /name="localFallback" checked/);
+    assert.match(chatPage, /Готовность канала/);
+    assert.match(chatPage, /Общий расход токенов за сутки/);
+    const row = await getOrCreateSettings(G);
+    const scope = mc.scopeOf(row, 'chatAi');
+    try {
+      mc.writeScope(row, 'chatAi', { ...scope, deny: [CH] });
+      await row.save();
+      assert.match(await (await fetch(base + '/chat-ai')).text(), /Канал исключён настройками доступа к ИИ-собеседнику/);
+    } finally {
+      mc.writeScope(row, 'chatAi', scope);
+      await row.save();
+    }
     const mod = { ...key, secret: 'example-moderation-key', channel: CH2 };
     assert.strictEqual((await post('/automod/provider', mod)).status, 400);
     assert.strictEqual((await post('/automod/provider', { ...mod, consent: 'on' }, SP_OWNER)).status, 403);

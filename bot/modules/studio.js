@@ -23,18 +23,20 @@ async function save(guildId, input) {
     await records.set(guildId, 'studio', 'config', {
       ...value,
       historySince: sameExternalChannel ? current.historySince || 0 : 0,
-      shareWiki: Boolean(sameExternalChannel && current.shareWiki === true)
+      shareWiki: Boolean(sameExternalChannel && current.shareWiki === true),
+      localFallback: Boolean(sameExternalChannel && current.localFallback === true)
     }, null, t);
   });
 }
-async function configureExternal(guildId, { external, channel, budget, shareHistory = false, shareWiki = false }) {
+async function configureExternal(guildId, { external, channel, budget, shareHistory = false, shareWiki = false, localFallback = false }) {
   await db.inTransaction(async (t) => {
     const current = await records.get(guildId, 'studio', 'config', t) || profile({});
     const historySince = external && shareHistory
       ? (current.external && current.channel === channel && current.historySince) || Date.now()
       : 0;
     await records.set(guildId, 'studio', 'config', {
-      ...current, external, channel, budget, historySince, shareWiki: Boolean(external && shareWiki)
+      ...current, external, channel, budget, historySince,
+      shareWiki: Boolean(external && shareWiki), localFallback: Boolean(external && localFallback)
     }, null, t);
   });
 }
@@ -92,7 +94,7 @@ async function generate(guildId, channelId, userId, job) {
       : reserved;
     const { provider } = reserved;
     const { text, cut } = await providers.trackedSend(guildId, provider, messages, job.maxTokens, (result) => {
-      if (typeof result.text !== 'string') throw new Error();
+      if (typeof result.text !== 'string' || !result.text.trim()) throw new providers.ProviderError('empty');
       return result;
     }, reserved.reservation);
     return { text: text.slice(0, 4000), usedWiki, cut, ms: Date.now() - started };

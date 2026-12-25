@@ -11,7 +11,7 @@
 //
 // Where it answers (the server's settings, moduleConfig «chatai»): in its channels — to every message («all») or only
 // when called («mention»), each channel with its character; elsewhere when mentioned or replied to (cfg.mentions).
-// Limits: one answer at a time for the whole bot (a queue of QUEUE_MAX, Support Pack servers first), a pause per member,
+// Limits: one answer at a time per queue (local and API, Support Pack servers first), a pause per member,
 // answers per hour per server. Every answer passes bot/utils/chatGuard.js; one that fails is asked again once, then a
 // safe line of the bot's own goes out instead. The last messages of its channels are kept in memory only (CONTEXT_MAX
 // for CONTEXT_MIN minutes) — never written to disk, never used to train anything.
@@ -180,7 +180,7 @@ let activeEngine = engine;
 function status() {
   const model = pickModel();
   return {
-    on: Boolean(model), engine: engineInstalled(), model, threads: threads(), queue: queue.length, running: Boolean(proc),
+    on: Boolean(model), engine: engineInstalled(), model, threads: threads(), queue: queueDepth(), running: Boolean(proc),
     file: model ? fileOf(model).status() : { ready: false, downloading: false, lastError: null },
     memoryGb: Math.round(gb(os.totalmem()))
   };
@@ -333,7 +333,7 @@ function repeats(text, history) {
 
 // ---- messages removed while waiting (the bot keeps no message cache: bot/index.js, MessageManager: 0) ----
 const deleted = new Map(); // messageId -> when it was removed
-const DELETED_KEEP = 2 * JOB_MS * (QUEUE_MAX + 1); // longer than any message waits in the queue
+const DELETED_KEEP = 2 * JOB_MS * (QUEUE_MAX + 3); // includes an API job handed off to the local queue
 /** Forgets the message and cancels any queued reply to it. */
 function noteDeleted(id, channelId, now = Date.now()) {
   if (!id) return;
@@ -365,23 +365,26 @@ function dropCopied(text, history) {
   return kept.join(' ').trim();
 }
 
-// ---- the queue: one answer at a time for the whole bot ----
-const queue = []; // [{ run, sp, channelId }]
-let busy = false;
-function enqueue(job) {
+// Local inference and API requests each have one worker and a bounded queue.
+const local = { queue: [], busy: false };
+const api = { queue: [], busy: false };
+const queueDepth = () => local.queue.length + api.queue.length;
+function enqueue(lane, job) {
+  const { queue } = lane;
   if (queue.length >= QUEUE_MAX) return false;
   if (job.sp) { const i = queue.findIndex((q) => !q.sp); if (i >= 0) queue.splice(i, 0, job); else queue.push(job); } else queue.push(job);
-  pump();
+  pump(lane);
   return true;
 }
-async function pump() {
-  if (busy) return;
-  const job = queue.shift();
+async function pump(lane) {
+  if (lane.busy) return;
+  const job = lane.queue.shift();
   if (!job) return;
-  busy = true;
-  try { await job.run(); } catch (err) { logger.warn(`Chat AI job failed: ${err.message}`); } finally { busy = false; setImmediate(pump); }
+  lane.busy = true;
+  try { await job.run(); } catch (err) { logger.warn(`Chat AI job failed: ${err.message}`); }
+  finally { lane.busy = false; setImmediate(() => pump(lane)); }
 }
-const queuedFor = (channelId) => queue.some((q) => q.channelId === channelId);
+const queuedFor = (channelId) => [local, api].some((lane) => lane.queue.some((q) => q.channelId === channelId));
 
 // ---- the message handler (bot/events/messageCreate.js) ----
 const ownerHasSp = (ownerId) => require('./supportPack').ownerHasSp(ownerId).catch(() => false);
@@ -469,7 +472,8 @@ async function onMessage(message, settings) {
   }
 
   const sp = await ownerHasSp(message.guild.ownerId);
-  const ok = enqueue({ sp, channelId, run: () => answer(message, settings, cfg, d, text, article) });
+  const lane = external ? api : local;
+  const ok = enqueue(lane, { sp, channelId, run: () => answer(message, settings, cfg, d, text, { article, lane, sp }) });
   if (!ok) { st.busy++; if (d.why === 'mention') message.react('⏳').catch(() => {}); }
 }
 
@@ -538,7 +542,7 @@ const lastWarm = new Map(); // channelId -> when
 let warmedAtStart = false;
 /** A message in a channel where the bot answers only a call: the model reads the talk now, so the call is answered sooner. */
 function warmFor(message, cfg, chCfg, now = Date.now()) {
-  if (!activeEngine.warm || busy || queue.length || activeEngine.ready() !== 'ready') return;
+  if (!activeEngine.warm || local.busy || local.queue.length || activeEngine.ready() !== 'ready') return;
   const id = message.channel.id;
   if (now - (lastWarm.get(id) || 0) < WARM_GAP_MS) return;
   lastWarm.set(id, now);
@@ -561,7 +565,7 @@ async function warmAtStart() {
   return true;
 }
 
-async function answer(message, settings, cfg, d, text, article) {
+async function answer(message, settings, cfg, d, text, { article, lane, sp, fallback = false }) {
   const channel = message.channel;
   // removed meanwhile (automod, the author): no answer to a message that is gone
   if (isDeleted(message.id)) return;
@@ -571,8 +575,16 @@ async function answer(message, settings, cfg, d, text, article) {
   const profile = await require('../utils/records').get(guildId, 'studio');
   if (isDeleted(message.id)) return;
   const active = profile && (!profile.channel || profile.channel === channel.id);
-  const external = active && profile.external;
-  const { system, long, swear, looks, adult, lang } = promptOf(message, active ? { ...cfg, extra: [cfg.extra, studio.prompt(profile, message.guild.name)].filter(Boolean).join('\n') } : cfg, d.persona, external);
+  if (fallback && (!profile?.external || profile.channel !== channel.id || profile.localFallback !== true)) return;
+  const external = Boolean(!fallback && profile?.external && profile.channel === channel.id);
+  const targetLane = external ? api : local;
+  if (lane !== targetLane) {
+    const queued = enqueue(targetLane, { sp, channelId: channel.id, run: () => answer(message, settings, cfg, d, text, { article, lane: targetLane, sp }) });
+    if (!queued) { st.busy++; if (d.why === 'mention') message.react('⏳').catch(() => {}); }
+    return;
+  }
+  const promptConfig = active ? { ...cfg, extra: [cfg.extra, studio.prompt(profile, message.guild.name)].filter(Boolean).join('\n') } : cfg;
+  const { system, long, swear, looks, adult, lang } = promptOf(message, promptConfig, d.persona, external);
   // the talk before this message (in a chat channel), or the message it replies to
   let history = historyEntriesOf(channel.id, Date.now(), d.persona);
   const asked = `${nameOf(message)}: ${text || CALLED}`;
@@ -627,6 +639,7 @@ async function answer(message, settings, cfg, d, text, article) {
   let ownLine = Boolean(out);
   let usedWiki = !external;
   try {
+    if (fallback && activeEngine.ready() !== 'ready') throw new Error('Local fallback unavailable');
     let retry = RETRY;
     for (let attempt = 0; attempt < 2 && !out; attempt++) {
       if (isDeleted(message.id)) return;
@@ -636,13 +649,20 @@ async function answer(message, settings, cfg, d, text, article) {
       const r = external ? await studio.generate(guildId, channel.id, message.author.id, {
         system, text: text || CALLED, history: recent, guidance, wiki: article ? note : null, maxTokens,
         cancelled: () => isDeleted(message.id), isDeleted
+      }).catch((error) => {
+        if (isDeleted(message.id)) return;
+        if (profile.localFallback !== true || activeEngine.ready() !== 'ready') throw error;
+        const run = () => answer(message, settings, cfg, d, text, { lane: local, sp, fallback: true });
+        if (enqueue(local, { sp, channelId: channel.id, run })) return;
+        st.busy++;
+        throw error;
       }) : await activeEngine.generate({
         // a second try asks for the change after the message, not in the instructions: the instructions, examples and
         // talk stay the same, so the model does not read them again (chatAiProcess.mjs keeps what it has read)
         system,
         // a copy is asked again without the bot's own earlier answers: the model wrote one out again word for word, even
         // when told not to (measured on the smart one); the members' messages stay, so it still knows what was said
-        history: [...shown, ...recent.map(({ role, text }) => ({ role, text }))], text: note.before + asked,
+        history: [...shown, ...recent.filter((entry) => !entry.removed && !isDeleted(entry.id)).map(({ role, text }) => ({ role, text }))], text: note.before + asked,
         // not the opening of its last answers; a copy is asked again warmer (a cooler try copied once more)
         // with an article: the request to answer by it instead of the reminder of the character
         remind: (article && !attempt ? note.after : guidance) + openersOf(history),
@@ -650,6 +670,7 @@ async function answer(message, settings, cfg, d, text, article) {
         temperature: !attempt ? 0.55 : retry === RETRY_REPEAT ? 0.75 : 0.4,
         sentences: cap, onPartial
       });
+      if (!r) return;
       ms += r.ms || 0;
       const c = guard.check(r.text, { persona: d.persona, swear, looks, adult, cut: r.cut });
       // a small model likes to copy its own earlier answer from the talk: that is asked again too
@@ -706,11 +727,11 @@ async function answer(message, settings, cfg, d, text, article) {
   else remember(channel.id, 'assistant', out, sent.createdTimestamp, d.persona, sent.id);
 }
 
-module.exports = { queueDepth: () => queue.length,
+module.exports = { queueDepth,
   onMessage, decide, stripCall, systemPrompt, status, prepare, todayOf, forget, pickModel, engineInstalled, MODELS, PERSONAS,
   FALLBACK, OFFTOPIC, NOT_READY, QUEUE_MAX, TOKENS, stopProcess, repeats, dropCopied, noteDeleted, warmAtStart, reactionFor,
-  _remember: remember, _history: historyOf, _queue: queue, _idle: () => !busy && !queue.length,
+  _remember: remember, _history: historyOf, _queue: local.queue, _idle: () => !local.busy && !api.busy && !queueDepth(),
   _setEngine: (e) => { activeEngine = e || engine; },
   _setRandom: (f) => { rnd = f || Math.random; },
-  _reset: () => { memory.clear(); lastAsk.clear(); hourly.clear(); stats.clear(); queue.length = 0; busy = false; downloadNoticeAt.clear(); failNoticeAt.clear(); deleted.clear(); lastReact.clear(); talkExamples.clear(); lastWarm.clear(); warmedAtStart = false; }
+  _reset: () => { memory.clear(); lastAsk.clear(); hourly.clear(); stats.clear(); local.queue.length = api.queue.length = 0; local.busy = api.busy = false; downloadNoticeAt.clear(); failNoticeAt.clear(); deleted.clear(); lastReact.clear(); talkExamples.clear(); lastWarm.clear(); warmedAtStart = false; }
 };

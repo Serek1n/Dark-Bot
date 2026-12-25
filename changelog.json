@@ -1,5 +1,27 @@
 [
  {
+  "bot": "4.36.10",
+  "panel": "4.36.10",
+  "codename": "Refraction",
+  "date": "2026-12-25",
+  "botChanges": [
+   "При сбое внешнего ИИ можно перейти на локальную модель.",
+   "Локальная модель и внешний API работают в отдельных очередях."
+  ],
+  "panelChanges": [
+   "Добавлена проверка готовности канала и показ общего расхода токенов."
+  ],
+  "en": {
+   "botChanges": [
+    "The AI companion can fall back to the local model after an API failure.",
+    "The local model and external API use separate queues."
+   ],
+   "panelChanges": [
+    "The dashboard shows channel readiness and shared token usage."
+   ]
+  }
+ },
+ {
   "bot": "4.36.9",
   "panel": "4.36.9",
   "codename": "Refraction",
