@@ -134,6 +134,10 @@ function levelsOf(profile) {
   return { total: profile.level };
 }
 
+function levelCrystals(previousLevel, level, settings) {
+  return Math.max(0, level - previousLevel) * Math.max(0, Number(settings.crystalsPerLevel) || 0);
+}
+
 /** Compatibility helper for unsaved profile objects. Live awards use the transactional paths below. */
 function applyGain(profile, track, xp, coins, settings) {
   const previousLevel = profile.level;
@@ -143,7 +147,7 @@ function applyGain(profile, track, xp, coins, settings) {
   profile.level = levelFromXp(profile.xp);
   profile.balance = Number(profile.balance || 0) + coins;
 
-  const crystals = Math.max(0, profile.level - previousLevel) * Math.max(0, Number(settings.crystalsPerLevel) || 0);
+  const crystals = levelCrystals(previousLevel, profile.level, settings);
   profile.crystals = Number(profile.crystals || 0) + crystals;
 
   return {
@@ -158,6 +162,19 @@ function applyGain(profile, track, xp, coins, settings) {
   };
 }
 
+function gainResult(row, previousLevel, level, xp, coins, crystals) {
+  return {
+    leveledUp: level > previousLevel,
+    newLevel: level,
+    previousLevel,
+    levels: { total: level },
+    gained: xp,
+    coins,
+    crystals,
+    profile: { ...row, level }
+  };
+}
+
 /**
  * The level and the crystals for a profile row that already received its XP. The level is worked out from the total XP and written
  * with a separate statement ("only if the stored level is lower"), so two gains at the same moment can never pay the crystals twice.
@@ -167,23 +184,14 @@ async function settleLevel(row, xp, coins, settings, transaction) {
   const level = levelFromXp(Number(row.xp) || 0);
   let crystals = 0;
   if (level > previousLevel) {
-    crystals = (level - previousLevel) * Math.max(0, Number(settings.crystalsPerLevel) || 0);
+    crystals = levelCrystals(previousLevel, level, settings);
     const rows = await sequelize.query(
       'UPDATE member_profiles SET level = ?, crystals = crystals + ?, updatedAt = ? WHERE guildId = ? AND userId = ? AND level < ? RETURNING *',
       { replacements: [level, crystals, new Date(), row.guildId, row.userId, level], type: QueryTypes.SELECT, transaction }
     );
     if (rows.length) row = rows[0]; else crystals = 0;
   }
-  return {
-    leveledUp: crystals > 0 || level > previousLevel,
-    newLevel: level,
-    previousLevel,
-    levels: { total: level },
-    gained: xp,
-    coins,
-    crystals,
-    profile: { ...row, level }
-  };
+  return gainResult(row, previousLevel, level, xp, coins, crystals);
 }
 
 /**
@@ -272,8 +280,8 @@ function grantBonusXp(guildId, userId, xp, settings = null) {
 }
 
 /**
- * Voice XP for many members of one server at once (the once-a-minute tick). One additive statement
- * writes the whole group — about 20x faster than one round trip per member.
+ * Voice XP for many members of one server at once (the once-a-minute tick).
+ * XP, level changes and journal entries are written in bulk in the same transaction.
  * Same per-member locks as grantVoiceXp, so a message sent at the same moment can't be lost.
  * Returns a map from user ID to the settled level result.
  */
@@ -295,11 +303,37 @@ function grantVoiceXpBatch(guildId, userIds, amount, coinMultiplier = 1) {
            balance = member_profiles.balance + excluded.balance, updatedAt = excluded.updatedAt`,
         { replacements: ids.flatMap((id) => [guildId, id, xp, xp, coins, now, now]), transaction }
       );
-      const rows = await sequelize.query('SELECT * FROM member_profiles WHERE guildId = ? AND userId IN (?)', { replacements: [guildId, ids], type: QueryTypes.SELECT, transaction });
-      for (const row of rows) results.set(row.userId, await settleLevel(row, xp, coins, settings, transaction));
+      const rows = await sequelize.query('SELECT * FROM member_profiles WHERE guildId = ? AND userId IN (?)', {
+        replacements: [guildId, ids], type: QueryTypes.SELECT, transaction
+      });
+      const levelUps = [];
+      for (const row of rows) {
+        const previousLevel = Number(row.level) || 0;
+        const level = levelFromXp(Number(row.xp) || 0);
+        const crystals = levelCrystals(previousLevel, level, settings);
+        results.set(row.userId, gainResult(row, previousLevel, level, xp, coins, 0));
+        if (level > previousLevel) levelUps.push([row.userId, level, crystals]);
+      }
+      const crystalAwards = new Map();
+      if (levelUps.length) {
+        const updated = await sequelize.query(
+          `WITH gains(userId, newLevel, crystals) AS (VALUES ${levelUps.map(() => '(?, ?, ?)').join(',')})
+           UPDATE member_profiles SET level = gains.newLevel, crystals = member_profiles.crystals + gains.crystals
+           FROM gains WHERE member_profiles.guildId = ? AND member_profiles.userId = gains.userId
+             AND member_profiles.level < gains.newLevel RETURNING *`,
+          { replacements: [...levelUps.flat(), guildId], type: QueryTypes.SELECT, transaction }
+        );
+        const crystalsByUser = new Map(levelUps.map(([id, , crystals]) => [id, crystals]));
+        for (const row of updated) {
+          const result = results.get(row.userId);
+          result.profile = row;
+          result.crystals = crystalsByUser.get(row.userId);
+          crystalAwards.set(row.userId, result.crystals);
+        }
+      }
       const ledger = require('./econ/ledger');
       if (coins > 0) await ledger.earnMany(guildId, ids, 'voice', 'coins', coins, transaction);
-      for (const [id, r] of results) if (r.crystals > 0) await ledger.earn(guildId, id, 'level', 'crystals', r.crystals, transaction);
+      await ledger.earnAmounts(guildId, crystalAwards, 'level', 'crystals', transaction);
     });
     return results;
   });

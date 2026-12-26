@@ -28,18 +28,20 @@ async function record(rows, transaction) {
   for (const r of list) if (r.userId && r.kind !== 'achievement') ach.touch(r.guildId, r.userId);
 }
 
-/** Steady income of many members at once: one additive statement. */
-async function earnMany(guildId, userIds, kind, currency, amount, transaction) {
-  const n = Math.trunc(Number(amount) || 0);
-  const ids = [...new Set(userIds)].filter(Boolean);
-  if (!n || !ids.length) return;
+/** Steady income with a separate amount per member, keyed by user ID. */
+async function earnAmounts(guildId, amounts, kind, currency, transaction) {
+  const entries = Array.from(amounts, ([id, amount]) => [id, Math.trunc(Number(amount) || 0)])
+    .filter(([id, amount]) => id && amount);
+  if (!entries.length) return;
   const d = day();
   await sequelize.query(
-    `INSERT INTO economy_earn (guildId, userId, day, kind, currency, amount) VALUES ${ids.map(() => '(?, ?, ?, ?, ?, ?)').join(',')}
+    `INSERT INTO economy_earn (guildId, userId, day, kind, currency, amount) VALUES ${entries.map(() => '(?, ?, ?, ?, ?, ?)').join(',')}
      ON CONFLICT (guildId, userId, day, kind, currency) DO UPDATE SET amount = economy_earn.amount + excluded.amount`,
-    { replacements: ids.flatMap((id) => [guildId, id, d, kind, currency, n]), transaction }
+    { replacements: entries.flatMap(([id, amount]) => [guildId, id, d, kind, currency, amount]), transaction }
   );
 }
+const earnMany = (guildId, userIds, kind, currency, amount, transaction) =>
+  earnAmounts(guildId, new Map(Array.from(userIds ?? [], (id) => [id, amount])), kind, currency, transaction);
 const earn = (guildId, userId, kind, currency, amount, transaction) => earnMany(guildId, [userId], kind, currency, amount, transaction);
 
 /** Adds an amount to a member and writes why. Returns the balance after. */
@@ -153,4 +155,4 @@ const KIND_LABELS = {
 };
 const kindLabel = (k) => KIND_LABELS[k] || k;
 
-module.exports = { KIND_LABELS, kindLabel, record, earn, earnMany, give, take, move, treasuryAdd, treasuryTake, treasuryOf, history, dailyDeltas, percent, day, currencyOf, fieldOf };
+module.exports = { KIND_LABELS, kindLabel, record, earn, earnMany, earnAmounts, give, take, move, treasuryAdd, treasuryTake, treasuryOf, history, dailyDeltas, percent, day, currencyOf, fieldOf };

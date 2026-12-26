@@ -1,5 +1,21 @@
 [
  {
+  "bot": "4.36.13",
+  "panel": "4.36.13",
+  "codename": "Refraction",
+  "date": "2026-12-26",
+  "botChanges": [
+   "Голосовой опыт, уровни и награды начисляются пакетно."
+  ],
+  "panelChanges": [],
+  "en": {
+   "botChanges": [
+    "Voice XP, levels, and rewards are processed in batches."
+   ],
+   "panelChanges": []
+  }
+ },
+ {
   "bot": "4.36.12",
   "panel": "4.36.12",
   "codename": "Refraction",

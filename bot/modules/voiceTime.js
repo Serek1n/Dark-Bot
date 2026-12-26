@@ -129,7 +129,7 @@ async function xpTick(client) {
     }
 
     for (const { xp, coins, members: earners } of groups.values()) {
-      // 200 members at a time: one database round trip for each group instead of one per member.
+      // Keep each group's bulk SQL statements at a manageable size.
       for (let i = 0; i < earners.length; i += 200) {
         const group = earners.slice(i, i + 200);
         const results = await grantVoiceXpBatch(guild.id, group.map((m) => m.id), Math.round(xpPerMinute * xp), coins).catch((err) => {
