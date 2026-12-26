@@ -1,0 +1,35 @@
+<div class="mascot-help" data-mascot>
+  <button class="mascot-launch" type="button" aria-haspopup="dialog" aria-controls="mascot-dialog" data-mascot-open>
+    <img src="/mascot/wave.png?v=<%= locals.assetV || '' %>" width="40" height="40" alt="">
+    <span>Помощник</span>
+  </button>
+  <dialog class="mascot-dialog" id="mascot-dialog" aria-labelledby="mascot-title">
+    <div class="mascot-window">
+      <header class="mascot-header">
+        <h2 id="mascot-title">Помощник Dark-Bot</h2>
+        <button class="mascot-close" type="button" aria-label="Закрыть" data-mascot-close>×</button>
+      </header>
+      <div class="mascot-content">
+        <div class="mascot-hero">
+          <img src="/mascot/guide.png?v=<%= locals.assetV || '' %>" width="112" height="112" alt="" loading="lazy">
+          <div>
+            <strong>Чем помочь?</strong>
+            <p>Спрашивайте о командах, модулях и настройках панели.</p>
+          </div>
+        </div>
+        <div class="mascot-topics" data-mascot-topics>
+          <button type="button" data-topic="dark-start">Начало работы</button>
+          <button type="button" data-topic="dark-webhooks">Вебхуки</button>
+          <button type="button" data-topic="dark-giveaways">Розыгрыши</button>
+        </div>
+        <div class="mascot-answer" aria-live="polite" aria-atomic="true" data-mascot-answer hidden></div>
+      </div>
+      <form class="mascot-form" action="/dashboard/assistant" method="post" data-no-guard>
+        <label class="sr-only" for="mascot-question">Вопрос о Dark-Bot</label>
+        <input id="mascot-question" name="question" type="text" maxlength="400" required placeholder="Как настроить логи?" autocomplete="off">
+        <button type="submit" class="btn">Спросить</button>
+      </form>
+    </div>
+  </dialog>
+</div>
+<script src="/js/mascot.js?v=<%= locals.assetV || '' %>" defer></script>

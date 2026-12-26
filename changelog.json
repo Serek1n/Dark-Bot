@@ -1,5 +1,25 @@
 [
  {
+  "bot": "4.37.0",
+  "panel": "4.37.0",
+  "codename": "Parallax",
+  "date": "2026-12-26",
+  "botChanges": [
+   "Команда /assistant отвечает на вопросы о Dark-Bot в приватном сообщении."
+  ],
+  "panelChanges": [
+   "Анимированный пиксельный маскот открывает справку из панели."
+  ],
+  "en": {
+   "botChanges": [
+    "Use /assistant to ask private questions about Dark-Bot."
+   ],
+   "panelChanges": [
+    "An animated pixel mascot opens help from the dashboard."
+   ]
+  }
+ },
+ {
   "bot": "4.36.13",
   "panel": "4.36.13",
   "codename": "Refraction",

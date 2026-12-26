@@ -35,6 +35,19 @@ const express = require('express');
       const r = await fetch(base + p); assert(r.status === 200, `${p || '/'} -> ${r.status}: ${(await r.text()).slice(0, 200)}`);
     }
   });
+  await test('the dashboard mascot provides guides and does not invent an answer outside its knowledge', async () => {
+    const html = await (await fetch(base)).text();
+    assert(html.includes('id="mascot-dialog"') && html.includes('/mascot/wave.png') && html.includes('/mascot/guide.png'), 'both mascot sprites');
+    const endpoint = new URL('/dashboard/assistant', base);
+    const ask = (fields) => fetch(endpoint, { method: 'POST', body: new URLSearchParams(fields) });
+    const answer = await (await ask({ question: 'Как пользоваться вебхуками?' })).json();
+    assert(answer.article.slug === 'dark-webhooks' && answer.article.body.includes('Управлять вебхуками'), 'built-in guide');
+    const offTopic = await (await ask({ question: 'Сколько спутников у Нептуна?' })).json();
+    assert(!offTopic.article && offTopic.topics.length > 0, 'unmatched questions have suggestions');
+    const picked = await (await ask({ topic: offTopic.topics[0].slug })).json();
+    assert(picked.article.slug === 'dark-start', 'suggestion opens its guide');
+    assert((await ask({ question: 'x'.repeat(401) })).status === 400, 'length limit');
+  });
   await test('POST leveling saves chat and voice settings separately', async () => {
     const r = await post('/leveling', { levelingEnabled: 'on', chatEnabled: 'on', xpPerMessageMin: '30', xpPerMessageMax: '15', xpCooldownSeconds: '30', chatCoinsPerMessage: '9', crystalsPerLevel: '4',
       voiceXpPerMinute: '12', voiceCoinsPerMinute: '6', voiceMinMembers: '1', levelUpChannelId: '123456789012345678' });

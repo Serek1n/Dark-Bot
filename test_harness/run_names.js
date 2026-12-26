@@ -15,7 +15,7 @@ const { makeInteraction, makeUser } = require('./mock');
 
   await test('exactly the expected commands are registered, old names are gone', async () => {
     const names = [...cmds.keys()].sort();
-    assert(names.join() === ['8ball', 'Allow picture', 'Ban picture', 'Mark helpful', 'Profile', 'Report member', 'Report message', 'Shared verdict', 'achievements', 'appeal', 'auction', 'balance', 'blackjack', 'board', 'bounty', 'calc', 'coinflip', 'daily', 'deal', 'diagnostics', 'dice', 'gamestats', 'gift', 'giveaway', 'help', 'history', 'kudos', 'level', 'lfg', 'lockdown', 'meet', 'mod', 'pay', 'platform', 'play', 'playlist', 'poll', 'profile', 'queue', 'remind', 'repeat', 'report', 'rps', 'quests', 'serverinfo', 'setup', 'shop', 'space', 'stage', 'stats', 'temprole', 'passport', 'ticket', 'tictactoe', 'top', 'tournament', 'userinfo', 'verdict', 'voice', 'vote', 'webhook', 'wiki', 'work'].sort().join(), names.join());
+    assert(names.join() === ['8ball', 'Allow picture', 'Ban picture', 'Mark helpful', 'Profile', 'Report member', 'Report message', 'Shared verdict', 'achievements', 'appeal', 'assistant', 'auction', 'balance', 'blackjack', 'board', 'bounty', 'calc', 'coinflip', 'daily', 'deal', 'diagnostics', 'dice', 'gamestats', 'gift', 'giveaway', 'help', 'history', 'kudos', 'level', 'lfg', 'lockdown', 'meet', 'mod', 'pay', 'platform', 'play', 'playlist', 'poll', 'profile', 'queue', 'remind', 'repeat', 'report', 'rps', 'quests', 'serverinfo', 'setup', 'shop', 'space', 'stage', 'stats', 'temprole', 'passport', 'ticket', 'tictactoe', 'top', 'tournament', 'userinfo', 'verdict', 'voice', 'vote', 'webhook', 'wiki', 'work'].sort().join(), names.join());
   });
   await test('all names/options are valid for Discord (lowercase, 1-32 chars) and descriptions <= 100', async () => {
     const re = /^[-_\p{L}\p{N}]{1,32}$/u;
@@ -47,6 +47,23 @@ const { makeInteraction, makeUser } = require('./mock');
     await cmds.get('mod').execute(l); assert(l._replies.length > 0, 'list');
     const s = makeInteraction({ subcommand: 'ban', options: { 'user': makeUser('user1') } });
     await cmds.get('mod').execute(s); assert(text(s).includes('самого себя'), text(s));
+  });
+  await test('/assistant answers privately with a localized guide and mascot avatar', async () => {
+    const { MessageFlags } = require('discord.js');
+    const interaction = makeInteraction({ options: { question: 'Как пользоваться вебхуками?' } });
+    interaction.guildId = interaction.guild.id;
+    interaction.locale = 'ru';
+    const defer = interaction.deferReply;
+    interaction.deferReply = function (payload) {
+      assert(payload.flags === MessageFlags.Ephemeral, 'private response');
+      return defer.call(this);
+    };
+    await cmds.get('assistant').execute(interaction);
+    const reply = interaction._replies[0];
+    const embed = reply.embeds[0].toJSON();
+    assert(interaction.deferred && embed.description.includes('Управлять вебхуками'), 'knowledge base answer');
+    assert(embed.author.icon_url === 'attachment://wave.png' && fs.existsSync(reply.files[0]), 'mascot avatar');
+    assert(reply.allowedMentions.parse.length === 0, 'no pings');
   });
   await test('/help answers', async () => { assert((await run('help'))._replies.length > 0, 'help'); });
 

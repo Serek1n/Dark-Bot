@@ -1,0 +1,105 @@
+.mascot-launch {
+  position: fixed;
+  inset-inline-end: max(var(--sp-2), env(safe-area-inset-right));
+  bottom: max(var(--sp-2), env(safe-area-inset-bottom));
+  z-index: 31;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: 5px 14px 5px 8px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-pill);
+  background: var(--panel-raised);
+  color: var(--paper);
+  box-shadow: 0 6px 24px var(--shadow-pop);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.mascot-launch img, .mascot-hero img { image-rendering: pixelated; object-fit: contain; }
+.mascot-launch:hover, .mascot-launch:focus-visible { border-color: var(--accent); }
+.mascot-launch img { animation: mascot-wave .7s ease-out .25s both; }
+.mascot-launch:hover img { animation: mascot-hover .9s ease-in-out infinite alternate; }
+body:has(.save-bar:not([inert])) .mascot-launch { bottom: calc(var(--save-bar-h, 72px) + var(--sp-2) + env(safe-area-inset-bottom)); }
+
+.mascot-dialog {
+  position: fixed;
+  inset: auto max(var(--sp-2), env(safe-area-inset-right)) max(var(--sp-2), env(safe-area-inset-bottom)) auto;
+  box-sizing: border-box;
+  width: min(420px, calc(100vw - 2 * var(--sp-2)));
+  max-width: none;
+  max-height: min(560px, calc(100dvh - 2 * var(--sp-2) - env(safe-area-inset-bottom)));
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-modal);
+  background: var(--panel);
+  color: var(--paper);
+  box-shadow: 0 14px 50px var(--shadow-pop);
+}
+.mascot-dialog[open] { animation: mascot-rise .2s ease-out both; }
+.mascot-dialog::backdrop { background: rgb(8 7 15 / .56); }
+.mascot-window {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: inherit;
+}
+.mascot-header, .mascot-form {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: var(--sp-1) var(--sp-2);
+}
+.mascot-header { justify-content: space-between; border-bottom: 1px solid var(--hairline); }
+.mascot-header h2, .mascot-answer h3 { margin: 0; font-size: var(--fs-16); }
+.mascot-close, .mascot-topics button {
+  border: 1px solid var(--hairline);
+  background: var(--panel-raised);
+  color: var(--paper);
+  font: inherit;
+  cursor: pointer;
+}
+.mascot-close { width: 44px; height: 44px; border-radius: var(--r-control); font-size: var(--fs-24); }
+.mascot-content { overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--sp-2) var(--sp-2); }
+.mascot-hero {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding-block: var(--sp-1);
+}
+.mascot-hero img { flex: 0 0 auto; animation: mascot-wave .65s ease-out both; }
+.mascot-hero p, .mascot-answer p { margin: .25em 0 0; }
+.mascot-hero p { color: var(--text-muted); }
+.mascot-dialog[data-thinking] .mascot-hero img { animation: mascot-hover .75s ease-in-out infinite alternate; }
+.mascot-topics { display: flex; flex-wrap: wrap; gap: 6px; }
+.mascot-topics button { padding: .45em .7em; border-radius: var(--r-pill); font-size: var(--fs-13); }
+.mascot-close:hover, .mascot-topics button:hover { border-color: var(--accent); }
+.mascot-answer {
+  margin-top: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-container);
+  background: var(--panel-raised);
+  overflow-wrap: anywhere;
+}
+.mascot-answer p { white-space: pre-wrap; }
+.mascot-form { border-top: 1px solid var(--hairline); }
+.mascot-form input { flex: 1 1 auto; min-width: 0; }
+.mascot-form button { min-height: 44px; }
+@keyframes mascot-wave {
+  0%, 100% { transform: none; }
+  40% { transform: translateY(-4px) rotate(-5deg); }
+  70% { transform: translateY(-2px) rotate(3deg); }
+}
+@keyframes mascot-hover { to { transform: translateY(-4px) rotate(-3deg); } }
+@keyframes mascot-rise { from { opacity: 0; transform: translateY(8px); } }
+@media (max-width: 450px) {
+  .mascot-launch { padding: 5px; }
+  .mascot-launch span { position: absolute; clip-path: inset(50%); }
+  .mascot-form input { font-size: var(--fs-16); }
+  .mascot-hero img { width: 84px; height: 84px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mascot-help *, .mascot-help *::backdrop { animation: none !important; }
+}

@@ -75,9 +75,9 @@ function bestTopics(query) {
   return best;
 }
 
-function suggestionsFor(text, lang = 'ru', commandLang = 'auto') {
+function suggestionsFor(text, lang = 'ru', commandLang = 'auto', { direct = false } = {}) {
   const source = String(text || '').trim();
-  if (!question.test(source) && !troubleshooting.test(source)) return [];
+  if (!direct && !question.test(source) && !troubleshooting.test(source)) return [];
   const slash = /(?:^|[\s`])\/([\p{L}\p{N}_-]+)(?:\s+([\p{L}\p{N}_-]+))?/u.exec(source.toLowerCase());
   if (slash) {
     const command = commandNamed(slash[1]);

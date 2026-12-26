@@ -30,7 +30,7 @@ const fs = require('fs');
 function assetVersion() {
   let newest = 0;
   try { newest = require('./styles').stylesheet().mtimeMs; } catch (_) { /* no parts: ignore */ }
-  for (const f of ['css/fonts.css', 'js/theme.js', 'js/ui-select.js', 'js/ui-nav.js', 'js/ui-modal.js', 'js/ui-forms.js', 'js/ui-tables.js', 'js/panel.js', 'js/messages.js', 'js/public-top.js', 'js/home.js']) {
+  for (const f of ['css/fonts.css', 'js/theme.js', 'js/ui-select.js', 'js/ui-nav.js', 'js/ui-modal.js', 'js/ui-forms.js', 'js/ui-tables.js', 'js/panel.js', 'js/messages.js', 'js/public-top.js', 'js/home.js', 'js/mascot.js', 'mascot/wave.png', 'mascot/guide.png']) {
     try {
       newest = Math.max(newest, fs.statSync(path.join(__dirname, 'public', f)).mtimeMs);
     } catch (_) { /* missing file: ignore */ }

@@ -10,7 +10,7 @@ const COMMANDS = {
   work: 'работа', dice: 'кубик', coinflip: 'монетка', '8ball': 'шар', rps: 'камень-ножницы-бумага', tictactoe: 'крестики-нолики',
   blackjack: 'блэкджек', gamestats: 'статистика-игр', achievements: 'достижения', level: 'уровень', profile: 'профиль', top: 'топ',
   calc: 'калькулятор', appeal: 'апелляция', lockdown: 'изоляция', mod: 'модерация', report: 'жалоба', temprole: 'временная-роль',
-  play: 'играть', repeat: 'повтор', playlist: 'плейлист', diagnostics: 'диагностика', giveaway: 'розыгрыш', help: 'помощь',
+  play: 'играть', repeat: 'повтор', playlist: 'плейлист', diagnostics: 'диагностика', giveaway: 'розыгрыш', help: 'помощь', assistant: 'помощник',
   userinfo: 'участник', serverinfo: 'сервер', platform: 'платформа', poll: 'опрос', remind: 'напомнить', setup: 'настройка',
   stats: 'статистика', space: 'пространство', stage: 'сцена', lfg: 'сбор', queue: 'очередь', tournament: 'турнир', wiki: 'вики', meet: 'встреча', board: 'доска', passport: 'паспорт', kudos: 'благодарность', auction: 'аукцион', bounty: 'заказ', ticket: 'тикет', vote: 'голос-за-сервер', webhook: 'вебхук', voice: 'комната',
   history: 'история', verdict: 'вердикт'
