@@ -1,5 +1,29 @@
 [
  {
+  "bot": "4.36.11",
+  "panel": "4.36.11",
+  "codename": "Refraction",
+  "date": "2026-12-26",
+  "botChanges": [
+   "Отдельные режимы ответов локальной модели и внешнего API.",
+   "Поиск /wiki включает встроенные статьи. У них появились оценки.",
+   "Справка учитывает настройки логов, вебхуков и ИИ на сервере."
+  ],
+  "panelChanges": [
+   "Настройка режимов ИИ и сводка оценок встроенной справки."
+  ],
+  "en": {
+   "botChanges": [
+    "Separate reply modes for the local model and external API.",
+    "Built-in articles are searchable in /wiki and can be rated.",
+    "Help can use the server settings for logs, webhooks, and AI."
+   ],
+   "panelChanges": [
+    "AI reply modes and a summary of built-in help ratings."
+   ]
+  }
+ },
+ {
   "bot": "4.36.10",
   "panel": "4.36.10",
   "codename": "Refraction",

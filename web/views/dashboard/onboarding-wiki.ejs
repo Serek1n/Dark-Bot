@@ -11,6 +11,15 @@
         <p class="hint">Встроенная справка Dark-Bot доступна через /wiki. Здесь можно добавить статьи своего сервера.</p>
         <p class="page-intro">Короткие статьи с ответами на частые вопросы. Участник открывает статью командой <code>/wiki</code>: начинает вводить название, и бот подсказывает подходящие. Под статьёй — «Помогло» и «Не помогло»; по этим оценкам видно, какие статьи стоит дополнить. Если участник откроет обращение в течение суток после чтения, команда сервера увидит в нём, какие статьи он прочёл и как оценил.</p>
       </div>
+      <% if (productVotes.length) { %>
+        <section class="card set-section">
+          <h2>Оценки встроенной справки за 30 дней</h2>
+          <div class="table-wrap"><table class="data-table">
+            <thead><tr><th scope="col">Статья</th><th scope="col">Помогло</th><th scope="col">Не помогло</th></tr></thead>
+            <tbody><% for (const article of productVotes) { %><tr><th scope="row"><%= article.title %></th><td><%= article.helpful %></td><td><%= article.unhelpful %></td></tr><% } %></tbody>
+          </table></div>
+        </section>
+      <% } %>
       <% if (problem) { %><%- include('../partials/flash', { head: 'Не сохранено:', text: problem, error: true }) %><% } %>
       <% const g = '/dashboard/' + guild.id;
          const weak = (a) => a.unhelpful >= 3 && a.helpful < a.unhelpful;

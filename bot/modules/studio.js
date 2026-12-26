@@ -2,6 +2,7 @@ const records = require('../utils/records');
 const db = require('../../db');
 const { counters } = require('./operations');
 const providers = require('./providers');
+const { externalModeOf } = require('../utils/chatModes');
 const { randomUUID } = require('node:crypto');
 
 const axes = ['Warmth','Politeness','Humour','Energy','Directness','Empathy','Creativity','Brevity'];
@@ -24,11 +25,12 @@ async function save(guildId, input) {
       ...value,
       historySince: sameExternalChannel ? current.historySince || 0 : 0,
       shareWiki: Boolean(sameExternalChannel && current.shareWiki === true),
-      localFallback: Boolean(sameExternalChannel && current.localFallback === true)
+      localFallback: Boolean(sameExternalChannel && current.localFallback === true),
+      replyMode: sameExternalChannel ? externalModeOf(current) : 'inherit'
     }, null, t);
   });
 }
-async function configureExternal(guildId, { external, channel, budget, shareHistory = false, shareWiki = false, localFallback = false }) {
+async function configureExternal(guildId, { external, channel, budget, shareHistory = false, shareWiki = false, localFallback = false, replyMode = 'inherit' }) {
   await db.inTransaction(async (t) => {
     const current = await records.get(guildId, 'studio', 'config', t) || profile({});
     const historySince = external && shareHistory
@@ -36,7 +38,7 @@ async function configureExternal(guildId, { external, channel, budget, shareHist
       : 0;
     await records.set(guildId, 'studio', 'config', {
       ...current, external, channel, budget, historySince,
-      shareWiki: Boolean(external && shareWiki), localFallback: Boolean(external && localFallback)
+      shareWiki: Boolean(external && shareWiki), localFallback: Boolean(external && localFallback), replyMode: externalModeOf({ replyMode })
     }, null, t);
   });
 }
@@ -83,7 +85,10 @@ async function generate(guildId, channelId, userId, job) {
   try {
     if (!userId || job.cancelled?.()) throw new Error();
     // Read channel and context consent together with the budget, even for queued replies and retries.
-    const reserved = await reserveFor(guildId, channelId, userId, (cfg) => prepareChat(cfg, job));
+    const reserved = await reserveFor(guildId, channelId, userId, (cfg) => {
+      if (job.allowsExternal?.(cfg) === false) throw new Error('External reply mode changed');
+      return prepareChat(cfg, job);
+    });
     if (job.cancelled?.()) {
       await providers.settleTokens(guildId, reserved.reservation, 0);
       throw new Error();

@@ -112,8 +112,10 @@ router.post('/:guildId/onboarding/step/:id(\\d+)/delete', ensureGuildAccess, asy
 async function wikiPage(req, res, problem = null, status = 200, draft = null) {
   const { guildId } = req.params;
   const [guild, settings] = await Promise.all([getGuild(guildId), getSettings(guildId)]);
-  const articles = await db().WikiArticle.findAll({ where: { guildId }, order: [['title', 'ASC']] });
-  res.status(status).render('dashboard/onboarding-wiki', { guild, settings, active: 'onboarding-wiki', cfg: mc().read(settings, 'onboard'), articles, problem, draft, max: wiki().MAX_ARTICLES });
+  const [articles, productVotes] = await Promise.all([
+    db().WikiArticle.findAll({ where: { guildId }, order: [['title', 'ASC']] }), wiki().productVotes(guildId, req.lang)
+  ]);
+  res.status(status).render('dashboard/onboarding-wiki', { guild, settings, active: 'onboarding-wiki', cfg: mc().read(settings, 'onboard'), articles, productVotes, problem, draft, max: wiki().MAX_ARTICLES });
 }
 router.get('/:guildId/onboarding-wiki', ensureGuildAccess, (req, res) => wikiPage(req, res));
 

@@ -10,12 +10,36 @@ const embeds = require('../utils/embeds');
 const mc = require('../utils/moduleConfig');
 const { withLock } = require('../utils/lock');
 const product = require('./productKnowledge');
+const records = require('../utils/records');
 
 const PREFIX = 'wiki:'; // wiki:v:<article id>:<1|-1>
 const MAX_ARTICLES = 200;
 const SLUG_RE = /^[a-z0-9а-яё_-]{1,40}$/;
 const KEEP_DAYS = 30;
 const TICKET_WINDOW_MS = 24 * 3600 * 1000;
+const PRODUCT_VOTE = 'wiki_product_vote';
+
+function productVoteButtons(slug) {
+  return [new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId(`${PREFIX}p:${slug}:1`).setLabel('Помогло').setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId(`${PREFIX}p:${slug}:-1`).setLabel('Не помогло').setStyle(ButtonStyle.Secondary)
+  )];
+}
+
+async function productVotes(guildId, lang) {
+  const slug = db.sequelize.literal(`substr("key", instr("key", ':') + 1)`);
+  const rows = await db.GuildRecord.findAll({
+    where: { guildId, kind: PRODUCT_VOTE, expires: { [Op.gt]: new Date() } },
+    attributes: [
+      [slug, 'slug'],
+      [db.sequelize.literal('sum(CASE WHEN json_extract("value", \'$.vote\') = 1 THEN 1 ELSE 0 END)'), 'helpful'],
+      [db.sequelize.literal('sum(CASE WHEN json_extract("value", \'$.vote\') = -1 THEN 1 ELSE 0 END)'), 'unhelpful']
+    ],
+    group: [slug], raw: true
+  });
+  return rows.map((row) => ({ ...row, title: product.get(row.slug, lang)?.title || row.slug }))
+    .sort((a, b) => b.unhelpful - a.unhelpful || b.helpful - a.helpful);
+}
 
 class WikiError extends Error {}
 const fail = (text) => { throw new WikiError(text); };
@@ -103,6 +127,7 @@ async function show(interaction, slug, toAll = false) {
     if (!guide) return say('Такой статьи нет. Начните вводить название — бот подскажет подходящие.');
     return interaction.reply({
       embeds: [new EmbedBuilder().setColor(0x9a93ff).setTitle(guide.title).setDescription(guide.body.slice(0, 4000))],
+      components: productVoteButtons(guide.slug),
       allowedMentions: { parse: [] }, ...(toAll ? {} : { flags: MessageFlags.Ephemeral })
     });
   }
@@ -132,6 +157,12 @@ const isWikiComponent = (i) => typeof i.customId === 'string' && i.customId.star
 async function handleComponent(interaction) {
   const [, act, id, val] = interaction.customId.split(':');
   try {
+    if (act === 'p' && interaction.guild) {
+      if (!id?.startsWith('dark-') || !product.get(id) || !['1', '-1'].includes(val)) fail('Неизвестная кнопка.');
+      if (!(await cfgOf(interaction.guild.id)).wikiEnabled) fail('База знаний на этом сервере выключена.');
+      await records.set(interaction.guild.id, PRODUCT_VOTE, `${interaction.user.id}:${id}`, { vote: Number(val) }, new Date(Date.now() + KEEP_DAYS * 86400000));
+      return interaction.reply({ embeds: [embeds.success('Спасибо! Оценка учтена.')], flags: MessageFlags.Ephemeral });
+    }
     if (act !== 'v' || !interaction.guild) fail('Неизвестная кнопка.');
     const { vote: v } = await vote(interaction.guild.id, interaction.user.id, id, Number(val));
     if (v === 1) return interaction.reply({ embeds: [embeds.success('Спасибо! Оценка учтена.')], flags: MessageFlags.Ephemeral });
@@ -168,6 +199,7 @@ async function readsForTicket(guildId, userId, now = Date.now()) {
 }
 
 async function prune(now = Date.now()) {
+  await records.prune([PRODUCT_VOTE]);
   return db.WikiRead.destroy({ where: { readAt: { [Op.lt]: new Date(now - KEEP_DAYS * 86400000) } } });
 }
 
@@ -205,4 +237,4 @@ async function findFor(guildId, text, now = Date.now()) {
   return best && { slug: best.slug, title: best.title, body: best.body };
 }
 
-module.exports = { findFor, PREFIX, WikiError, MAX_ARTICLES, KEEP_DAYS, clean, save, remove, search, view, noteRead, show, vote, isWikiComponent, handleComponent, readsForTicket, prune };
+module.exports = { findFor, PREFIX, PRODUCT_VOTE, WikiError, MAX_ARTICLES, KEEP_DAYS, clean, save, remove, search, view, noteRead, show, vote, isWikiComponent, handleComponent, readsForTicket, prune, productVoteButtons, productVotes };

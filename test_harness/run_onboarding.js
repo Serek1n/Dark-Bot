@@ -185,8 +185,21 @@ const text = (p) => JSON.stringify(p && p.embeds ? p.embeds.map((e) => (e.toJSON
     }
     const before = await db.WikiRead.count();
     const guide = await slash(U[0], 'dark-webhooks');
-    assert(guide.p.flags && !guide.p.components && /\/webhook create/.test(guide.t));
+    assert(guide.p.flags && /\/webhook create/.test(guide.t));
+    assert.deepStrictEqual(guide.p.components[0].toJSON().components.map((b) => b.label), ['Помогло', 'Не помогло']);
     assert.strictEqual(await db.WikiRead.count(), before);
+    const builtInVote = (id, value) => wiki.handleComponent({ guild: w.guild, user: { id }, customId: `wiki:p:dark-webhooks:${value}`, reply: async () => {} });
+    await builtInVote(U[0], 1);
+    await builtInVote(U[0], 1);
+    await builtInVote(U[1], 1);
+    await builtInVote(U[0], -1);
+    assert.deepStrictEqual(await wiki.productVotes(G), [{ slug: 'dark-webhooks', title: 'Как пользоваться вебхуками', helpful: 1, unhelpful: 1 }]);
+    const exportData = await require('../bot/modules/userData').exportData(U[0]);
+    assert.strictEqual(exportData.tables.BuiltInWikiVote[0].value.vote, -1);
+    const search = require('../bot/modules/localSearch');
+    const foundInSearch = [];
+    await search.search({ guild: w.guild, user: { id: U[0] }, deferReply: async () => {}, editReply: async (out) => foundInSearch.push(out.content) }, 'вебхук не отправляется');
+    assert.match(foundInSearch[0], /dark-webhooks/);
     const custom = await wiki.save(G, { slug: 'dark-webhooks', title: 'Вебхуки этого сервера', body: 'Вебхуки настраивает команда сервера.' }, ADMIN);
     const local = await slash(U[0], 'dark-webhooks');
     assert(local.p.components?.length && /Вебхуки этого сервера/.test(local.t));

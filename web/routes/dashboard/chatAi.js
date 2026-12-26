@@ -8,6 +8,7 @@ const { saved, getSettings } = require('../../utils/common');
 const records = require('../../../bot/utils/records');
 const providers = require('../../../bot/modules/providers');
 const studio = require('../../../bot/modules/studio');
+const { EXTERNAL_MODES, externalModeOf, externalModeFor, localModeOf } = require('../../../bot/utils/chatModes');
 const { probeHandlers } = require('../../utils/aiProviderProbe');
 const { canManageProviders, requireProviderManager } = require('../../utils/aiProviderAccess');
 
@@ -34,8 +35,9 @@ router.get('/:guildId/chat-ai', ensureGuildAccess, async (req, res) => {
   const allowed = channel && mc().scopeAllows({ ...scope, allowRoles: [], exceptRoles: [] }, {
     channelId: channel.id, parentId: channel.parent_id
   }).ok;
-  const mode = cfg.channels.find((c) => c.channelId === channel?.id || c.channelId === channel?.parent_id)?.mode
-    ?? (cfg.mentions === 'off' ? 'off' : 'mention');
+  const replyMode = externalModeOf(profile);
+  const mode = externalModeFor(profile, cfg, channel?.id, channel?.parent_id);
+  const localMode = localModeOf(cfg, channel?.id, channel?.parent_id);
   const live = require('../../botBridge').getClient()?.guilds?.cache?.get(guildId);
   const me = live?.members?.me;
   const permissions = canManage && channel && me ? live.channels?.cache?.get(channel.id)?.permissionsFor?.(me) : null;
@@ -45,7 +47,7 @@ router.get('/:guildId/chat-ai', ensureGuildAccess, async (req, res) => {
     chatProvider: canManage ? { ...providers.formState(provider), ...await providers.diagnostics(guildId, 'guild', provider) } : null,
     externalChat: {
       enabled: Boolean(profile?.external), channel: profile?.channel || '', budget: profile?.budget ?? 10000,
-      channelExists: Boolean(channel), allowed, mode, budgetUsed: Number(budgetUsed) || 0,
+      channelExists: Boolean(channel), allowed, mode, localMode, replyMode, budgetUsed: Number(budgetUsed) || 0,
       missingPermissions: Boolean(permissions && !permissions.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages])),
       limitedRoles: Boolean(scope.allowRoles.length || scope.exceptRoles.length),
       shareHistory: Boolean(profile?.historySince), shareWiki: profile?.shareWiki === true,
@@ -72,6 +74,8 @@ router.post('/:guildId/chat-ai/provider', ensureGuildAccess, requireProviderMana
   const external = req.body.external === 'on';
   const channel = req.body.channel || '';
   const budget = Number(req.body.budget);
+  const replyMode = req.body.replyMode ?? 'inherit';
+  if (!EXTERNAL_MODES.includes(replyMode)) return res.status(400).render('error', { message: 'Выберите режим ответов внешнего API.' });
   const channels = await getGuildChannels(guildId);
   if ((external || channel) && !channels.some((c) => (c.type === 0 || c.type === 5) && c.id === channel) ||
       !Number.isSafeInteger(budget) || budget < 1 || budget > 1000000) {
@@ -79,7 +83,7 @@ router.post('/:guildId/chat-ai/provider', ensureGuildAccess, requireProviderMana
   }
   await studio.configureExternal(guildId, {
     external, channel, budget, shareHistory: req.body.shareHistory === 'on', shareWiki: req.body.shareWiki === 'on',
-    localFallback: req.body.localFallback === 'on'
+    localFallback: req.body.localFallback === 'on', replyMode
   });
   return back();
 });

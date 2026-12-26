@@ -48,6 +48,7 @@ const KEPT = [
 const LIMIT = 5000; // rows per table in one export
 
 const where = (fields, id) => ({ [Op.or]: fields.map((f) => ({ [f]: id })) });
+const productVoteWhere = (id) => ({ kind: require('./wiki').PRODUCT_VOTE, key: { [Op.startsWith]: `${id}:` } });
 
 /** How many rows each table keeps about the person (only the tables that have any). */
 async function summary(userId) {
@@ -56,6 +57,10 @@ async function summary(userId) {
     const M = db()[name]; if (!M) continue;
     const n = await M.count({ where: where(fields.filter((f) => M.rawAttributes[f]), id) });
     if (n) out[name] = n;
+  }
+  if (/^\d+$/.test(id)) {
+    const votes = await db().GuildRecord.count({ where: { ...productVoteWhere(id), expires: { [Op.gt]: new Date() } } });
+    if (votes) out.BuiltInWikiVote = votes;
   }
   return out;
 }
@@ -73,6 +78,10 @@ async function exportData(userId) {
     }
     tables[name] = rows;
   }
+  if (/^\d+$/.test(id)) {
+    const votes = await db().GuildRecord.findAll({ where: { ...productVoteWhere(id), expires: { [Op.gt]: new Date() } }, limit: LIMIT });
+    if (votes.length) tables.BuiltInWikiVote = votes.map((vote) => vote.get({ plain: true }));
+  }
   return { about: 'Данные, которые бот Dark хранит о пользователе Discord', userId: id, generatedAt: new Date().toISOString(), tables };
 }
 
@@ -82,6 +91,10 @@ async function erase(userId, client = null) {
   const { inTransaction } = db();
   await db().GuildRecord.destroy({ where: { kind: 'provider', key: id } });
   if (/^\d+$/.test(id)) await db().GuildRecord.destroy({ where: { kind: 'provider_usage', key: { [Op.startsWith]: `${id}:` } } });
+  if (/^\d+$/.test(id)) {
+    const votes = await db().GuildRecord.destroy({ where: productVoteWhere(id) });
+    if (votes) done.BuiltInWikiVote = votes;
+  }
   // linked accounts: the servers' roles for them are taken too (when the bot is in this process)
   const linked = (await db().LinkedAccount.findAll({ where: { userId: id }, attributes: ['provider'], raw: true })).map((r) => r.provider);
   // reviews go through the catalog, so the community's rating stays right

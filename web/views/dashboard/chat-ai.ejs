@@ -13,6 +13,7 @@
       <% const g = '/dashboard/' + guild.id;
          const text = channels.filter((c) => c.type === 0 || c.type === 5);
          const st = status; const m = st.model;
+         const modeLabels = { all: 'Отвечать всем', mention: 'Когда позовут', some: 'Иногда сам', off: 'Молчать', inherit: 'Как у локальной модели' };
          const gone = (id) => id && !text.some((c) => c.id === id); %>
 
       <section class="card set-section">
@@ -49,13 +50,14 @@
                 <% } else if (!externalChat.channelExists) { %>Выберите текстовый канал, доступный боту.
                 <% } else if (!externalChat.allowed) { %>Канал исключён настройками доступа к ИИ-собеседнику.
                 <% } else if (externalChat.missingPermissions) { %>Боту нужны права видеть канал и отправлять сообщения.
-                <% } else if (externalChat.mode === 'off') { %>Добавьте канал в «Каналы для общения» или разрешите ответы на упоминания вне выбранных каналов.
+                <% } else if (externalChat.mode === 'off') { %>Выберите режим, в котором внешний API отвечает в этом канале.
                 <% } else if (externalChat.budgetUsed >= externalChat.budget) { %>Общий суточный лимит сервера исчерпан.
                 <% } else { %>Канал настроен для ответов.
                 <% } %>
               </td></tr>
-              <% if (externalChat.enabled && externalChat.channelExists && externalChat.mode !== 'off') { %>
-                <tr><th scope="row">Режим ответов</th><td><%= externalChat.mode === 'all' ? 'Отвечать всем' : externalChat.mode === 'some' ? 'Иногда сам' : 'Когда позовут' %></td></tr>
+              <% if (externalChat.enabled && externalChat.channelExists) { %>
+                <tr><th scope="row">Режим внешнего API</th><td><%= modeLabels[externalChat.mode] %></td></tr>
+                <tr><th scope="row">Режим локальной модели</th><td><%= modeLabels[externalChat.localMode] %></td></tr>
               <% } %>
               <% if (externalChat.enabled) { %>
                 <tr><th scope="row">Общий расход токенов за сутки (UTC)</th><td><%= fmtNum(externalChat.budgetUsed) %> / <%= fmtNum(externalChat.budget) %></td></tr>
@@ -75,6 +77,14 @@
                 <% for (const c of text) { %><option value="<%= c.id %>" <%= externalChat.channel === c.id ? 'selected' : '' %>>#<%= c.name %></option><% } %>
               </select>
             </label>
+            <label>Режим внешнего API
+              <select name="replyMode">
+                <% for (const mode of ['inherit', 'mention', 'all', 'some', 'off']) { %>
+                  <option value="<%= mode %>" <%= externalChat.replyMode === mode ? 'selected' : '' %>><%= modeLabels[mode] %></option>
+                <% } %>
+              </select>
+            </label>
+            <p class="hint">Если подходят оба режима, бот отвечает через API. Локальная модель отвечает на остальные сообщения по своему режиму.</p>
             <label>Общий суточный лимит токенов (UTC) <input type="number" name="budget" value="<%= externalChat.budget %>" min="1" max="1000000" required /></label>
             <label class="checkbox-row"><span class="cr-text">Разрешаю отправлять текст запроса и инструкции модели в выбранном канале.</span><input type="checkbox" name="external" <%= externalChat.enabled ? 'checked' : '' %> /></label>
             <label class="checkbox-row"><span class="cr-text">Разрешаю передавать последние реплики из выбранного канала.</span><input type="checkbox" name="shareHistory" <%= externalChat.shareHistory ? 'checked' : '' %> /></label>
@@ -104,8 +114,8 @@
 
       <form method="post" action="<%= g %>/chat-ai/settings" class="form-stack card set-section" id="channels">
         <h2>Каналы для общения</h2>
-        <% if (!cfg.channels.length && cfg.mentions === 'off') { %><p class="alert" role="status">Каналы не выбраны — бот пока нигде не разговаривает. Добавьте канал ниже.</p><% } %>
-        <p class="set-lead">Бот разговаривает только в этих каналах (если ниже не разрешено иначе). До 10 каналов. В режиме «Отвечать всем» бот отвечает на каждое сообщение канала и помнит последние реплики разговора 15 минут. В режиме «Когда позовут» — только если его упомянули или ответили на его сообщение. В режиме «Иногда сам» он отвечает, когда позовут, и время от времени сам вступает в разговор. Сообщения, похожие на команды других ботов (<code>!play</code>, <code>.help</code>), бот пропускает.</p>
+        <% if (!cfg.channels.length && cfg.mentions === 'off') { %><p class="alert" role="status">Для локальной модели пока нет каналов. Добавьте канал ниже.</p><% } %>
+        <p class="set-lead">Здесь задаются режимы локальной модели для отдельных каналов. До 10 каналов. В режиме «Отвечать всем» бот отвечает на каждое сообщение канала и помнит последние реплики разговора 15 минут. В режиме «Когда позовут» — только если его упомянули или ответили на его сообщение. В режиме «Иногда сам» он отвечает, когда позовут, и время от времени сам вступает в разговор. Сообщения, похожие на команды других ботов (<code>!play</code>, <code>.help</code>), бот пропускает.</p>
         <input type="hidden" name="_fields" value="channels" />
         <% const row = (c, i) => { const p = 'channels_' + i + '_'; %>
           <details class="cv-card" data-cv-item<%= c.isNew ? ' open' : '' %>>
@@ -126,9 +136,9 @@
               <option value="ham" <%= c.persona === 'ham' ? 'selected' : '' %>>Нейрохам</option>
             </select></div>
             <div class="fld"><label for="<%= p %>mode">Когда отвечать</label><select id="<%= p %>mode" name="<%= p %>mode">
-              <option value="all" <%= c.mode !== 'mention' && c.mode !== 'some' ? 'selected' : '' %>>Отвечать всем</option>
-              <option value="mention" <%= c.mode === 'mention' ? 'selected' : '' %>>Когда позовут</option>
-              <option value="some" <%= c.mode === 'some' ? 'selected' : '' %>>Иногда сам</option>
+              <% for (const mode of ['all', 'mention', 'some', 'off']) { %>
+                <option value="<%= mode %>" <%= c.mode === mode ? 'selected' : '' %>><%= modeLabels[mode] %></option>
+              <% } %>
             </select></div>
           </details>
         <% }; %>

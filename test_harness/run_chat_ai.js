@@ -558,8 +558,18 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     assert.strictEqual(product.findFor('вебхук не отправляется')?.slug, 'dark-webhooks');
     assert.strictEqual(product.search('Мне нужно настроить webhook')[0]?.value, 'dark-webhooks');
     assert.strictEqual(product.findFor('как поставить музыку в очередь?')?.slug, 'dark-music');
+    assert.deepStrictEqual(product.suggestionsFor('как пользоваться вебхуками и проверять логи?').map((item) => item.slug), ['dark-webhooks', 'dark-logs']);
     assert.strictEqual(product.get('dark-cmd-platform'), null);
     assert.match(product.findFor('how do I set up server logs?', 'en').body, /choose a forum/i);
+    const logs = msg('как настроить логи сервера?', { ch: CH3, guildId: G2, user: '300000000000000612', replyTo: BOT });
+    logs.member.permissions = { has: () => true };
+    const logsEnabled = s.logsEnabled;
+    s.logsEnabled = false;
+    try {
+      await chat.onMessage(logs, s);
+      assert.match(logs.replies[0].content, /модуль логов выключен/);
+      assert(logs.replies[0].components.length);
+    } finally { s.logsEnabled = logsEnabled; }
   });
 
   await test('warm-up: the model reads a «mention» channel\'s talk before the call; at the start it is loaded; the examples stay for the talk', async () => {
@@ -834,6 +844,42 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
   });
 
   // ---- the panel ----
+  await test('local and API reply modes are independent, with API priority for the same message', async () => {
+    reset();
+    const records = require('../bot/utils/records');
+    const providers = require('../bot/modules/providers');
+    const studio = require('../bot/modules/studio');
+    const settings = await settingsOf(G, { channels: [{ channelId: CH, persona: 'normal', mode: 'all' }] });
+    const options = { external: true, channel: CH, budget: 200000 };
+    const originalFetch = global.fetch;
+    let remoteCalls = 0;
+    global.fetch = async () => Response.json({ choices: [{ message: { content: `Ответ API номер ${++remoteCalls}.` } }] });
+    async function send(user, { ch = CH, mention = false } = {}) {
+      const m = msg('Расскажи что-нибудь интересное', { user, ch, mention });
+      await chat.onMessage(m, settings); await drained(chat);
+      return m;
+    }
+    try {
+      await providers.configure(G, 'guild', { provider: 'openai', model: 'test-chat', limit: '100000', secret: 'example-server-key' });
+      await studio.configureExternal(G, { ...options, replyMode: 'mention' });
+      assert.strictEqual((await send('300000000000000521')).replies.length, 1);
+      assert.strictEqual(calls.length, 1);
+      assert.strictEqual(remoteCalls, 0);
+      assert.match((await send('300000000000000522', { mention: true })).replies[0].content, /Ответ API/);
+      assert.strictEqual(calls.length, 1);
+      await studio.configureExternal(G, { ...options, channel: CH3, replyMode: 'all' });
+      assert.match((await send('300000000000000523', { ch: CH3 })).replies[0].content, /Ответ API/);
+      await studio.configureExternal(G, { ...options, replyMode: 'off' });
+      mc.write(settings, 'chatai', { channels: [{ channelId: CH, persona: 'normal', mode: 'off' }] });
+      assert.strictEqual((await send('300000000000000524', { mention: true })).replies.length, 0);
+      assert.strictEqual(remoteCalls, 2);
+    } finally {
+      global.fetch = originalFetch;
+      await records.remove(G, 'studio', 'config');
+      await records.remove(G, 'provider', 'guild');
+    }
+  });
+
   const stub = (rel, exports) => { const f = require.resolve(path.join('..', 'web', rel)); require.cache[f] = { id: f, filename: f, loaded: true, exports }; };
   stub('middleware/ensureGuildAccess.js', { ensureGuildAccess: (rq, s, n) => {
     rq.user = { id: rq.get('x-test-user') || OWNER };
@@ -954,7 +1000,7 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     await settingsOf(G, {}, true);
     let res = await fetch(base + '/chat-ai'); let html = await res.text();
     assert.strictEqual(res.status, 200, html.slice(0, 600));
-    assert(/бот пока нигде не разговаривает/.test(html), 'no channels: said plainly');
+    assert(/Для локальной модели пока нет каналов/.test(html), 'no channels: said plainly');
     assert(/ИИ-собеседник/.test(html) && /Каналы для общения/.test(html) && /Забыть разговор/.test(html) && /data-confirm=/.test(html));
     assert(html.includes('>#тест-&amp;copy;<'), 'the channel picker preserves the literal channel name');
     res = await post('/chat-ai/settings', { _fields: 'channels', channels_0_channelId: CH, channels_0_persona: 'ham', channels_0_mode: 'all', channels_1_channelId: CH, channels_1_persona: 'normal', channels_1_mode: 'mention', channels_2_channelId: CH2, channels_2_persona: 'normal', channels_2_mode: 'mention' });
@@ -997,7 +1043,8 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     const studio = require('../bot/modules/studio');
     const key = { provider: 'openai', model: 'test-model', secret: 'example-panel-key', limit: '10000' };
     await studio.save(G, { persona: 'Existing studio persona' });
-    const settings = { intent: 'settings', external: 'on', channel: CH, budget: '5000', shareHistory: 'on', shareWiki: 'on', localFallback: 'on' };
+    const settings = { intent: 'settings', external: 'on', channel: CH, budget: '5000', shareHistory: 'on', shareWiki: 'on', localFallback: 'on', replyMode: 'mention' };
+    assert.strictEqual((await post('/chat-ai/provider', { ...settings, replyMode: 'invalid' })).status, 400);
     assert.strictEqual((await post('/chat-ai/provider', { ...settings, channel: CH3 })).status, 400);
     assert.strictEqual((await post('/chat-ai/provider', { ...key, intent: 'key' }, SP_OWNER)).status, 403);
     const stored = await post('/chat-ai/provider', { ...key, intent: 'key' });
@@ -1010,6 +1057,7 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     const active = await records.get(G, 'studio');
     assert.deepStrictEqual([active.persona, active.external, active.channel, active.budget], ['Existing studio persona', true, CH, 5000]);
     assert(active.historySince > 0 && active.shareWiki && active.localFallback);
+    assert.strictEqual(active.replyMode, 'mention');
     const chatPage = await (await fetch(base + '/chat-ai')).text();
     assert.match(chatPage, /name="localFallback" checked/);
     assert.match(chatPage, /Готовность канала/);

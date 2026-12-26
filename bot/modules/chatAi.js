@@ -28,6 +28,7 @@ const logger = require('../utils/logger');
 const guard = require('../utils/chatGuard');
 const product = require('./productKnowledge');
 const { t, langOf } = require('../../i18n');
+const { channelConfig, externalModeOf, externalModeFor } = require('../utils/chatModes');
 
 const MODELS = {
   lite: {
@@ -290,21 +291,24 @@ const COMMAND_LIKE = /^[!?.$%&;:+\-=/\\]\p{L}/u; // «!правила», «.play
  * Should the bot answer this message, and in which character? → { persona, why: 'channel'|'mention', channelCfg } or null.
  * botId: the bot's user id; refAuthorId: the author of the message this one replies to (if known).
  */
-function decide(message, cfg, botId, refAuthorId = null, roll = () => rnd()) {
-  const channelId = message.channel?.id || message.channelId;
-  const parentId = message.channel?.parentId || null;
-  const ch = (cfg.channels || []).find((c) => c.channelId === channelId || (parentId && c.channelId === parentId)) || null;
+function decide(message, cfg, botId, refAuthorId = null, roll = () => rnd(), override = 'inherit') {
+  const ch = channelConfig(cfg, message.channel?.id || message.channelId, message.channel?.parentId);
   const called = Boolean(message.mentions?.users?.has?.(botId)) || refAuthorId === botId;
   const text = stripCall(message.content || '', botId);
-  if (!text && !called) return null;
-  if (COMMAND_LIKE.test(text)) return null;
-  if (ch && ch.mode === 'all') return { persona: ch.persona, why: 'channel', channelCfg: ch };
-  // «some»: a message of a few words or more, about 1 in `chance` — the bot joins the talk now and then on its own
-  if (ch && ch.mode === 'some' && !called) return text.length >= 10 && roll() < 1 / (cfg.chance || 6) ? { persona: ch.persona, why: 'channel', channelCfg: ch } : null;
-  if (!called) return null;
-  if (ch) return { persona: ch.persona, why: 'mention', channelCfg: ch };
-  if (!PERSONAS.includes(cfg.mentions)) return null; // 'off'
-  return { persona: cfg.mentions, why: 'mention', channelCfg: null };
+  if ((!text && !called) || COMMAND_LIKE.test(text)) return null;
+  const persona = ch?.persona || (PERSONAS.includes(cfg.mentions) ? cfg.mentions : 'normal');
+  const mode = override !== 'inherit' ? override : (ch?.mode ?? (PERSONAS.includes(cfg.mentions) ? 'mention' : 'off'));
+  if (mode === 'off') return null;
+  const channelCfg = override === 'inherit' ? ch : { ...ch, persona, mode };
+  if (mode === 'all') return { persona, why: 'channel', channelCfg };
+  // «some»: the bot joins the talk now and then, or when called.
+  if (!called && mode === 'some' && text.length >= 10 && roll() < 1 / (cfg.chance || 6)) return { persona, why: 'channel', channelCfg };
+  return called ? { persona, why: 'mention', channelCfg } : null;
+}
+
+function rememberIn(cfg, channel, profile) {
+  const ch = channelConfig(cfg, channel.id, channel.parentId);
+  return Boolean((ch && ch.mode !== 'off') || (profile?.historySince && externalModeFor(profile, cfg, channel.id, channel.parentId) !== 'off'));
 }
 /** The text without the call to the bot and with mentions of others as plain names. */
 function stripCall(content, botId, message = null) {
@@ -416,30 +420,46 @@ async function onMessage(message, settings) {
   if (!botId) return;
   const refId = message.reference?.messageId;
   const ref = refId ? message.channel?.messages?.cache?.get(refId) : null;
-  const d = decide(message, cfg, botId, ref?.author?.id || (message.mentions?.repliedUser?.id ?? null));
+  const refAuthorId = ref?.author?.id || (message.mentions?.repliedUser?.id ?? null);
   const channelId = message.channel.id;
-  const own = (cfg.channels || []).some((c) => c.channelId === channelId || c.channelId === message.channel.parentId);
-  const text = stripCall(message.content || '', botId, message);
-  const help = Boolean(d && BOT_HELP.some((pattern) => pattern.test(text)));
   const guildId = message.guild.id;
-  const lang = langOf(guildId, channelId, message.channel.parentId);
-  const guide = d && !help && wikiEnabled(settings, cfg) && !guard.isPolitics(text)
-    ? product.findFor(text, lang, settings.commandLang)
-    : null;
-  if (own && text) remember(channelId, 'user', `${nameOf(message)}: ${text}`, message.createdTimestamp, null, message.id);
-  const chCfg = own ? (cfg.channels || []).find((c) => c.channelId === channelId || c.channelId === message.channel.parentId) : null;
-  // now and then an emoji instead of an answer (no model, no wait), never to a call
-  const called = Boolean(message.mentions?.users?.has?.(botId)) || (ref?.author?.id || message.mentions?.repliedUser?.id) === botId;
-  if (!help && !guide && cfg.reactions && chCfg && chCfg.mode !== 'mention' && text && !called && reactTo(message, text, chCfg, cfg, Boolean(d))) return;
-  if (!d) { if (chCfg && text) warmFor(message, cfg, chCfg); return; }
-
+  const called = Boolean(message.mentions?.users?.has?.(botId)) || refAuthorId === botId;
+  const text = stripCall(message.content || '', botId, message);
+  if (!text && !called) return;
   const profile = await require('../utils/records').get(guildId, 'studio');
-  const external = profile?.external && profile.channel === channelId;
+  let sample;
+  const roll = () => (sample ??= rnd());
+  const localDecision = decide(message, cfg, botId, refAuthorId, roll);
+  const apiDecision = (current) => current?.external && current.channel === channelId
+    ? decide(message, cfg, botId, refAuthorId, roll, externalModeOf(current))
+    : null;
+  const route = (current) => {
+    const remote = apiDecision(current);
+    return remote ? { d: remote, lane: api } : localDecision ? { d: localDecision, lane: local } : null;
+  };
+  const selected = route(profile);
+  const d = selected?.d;
+  const external = selected?.lane === api;
+  const help = Boolean(d && BOT_HELP.some((pattern) => pattern.test(text)));
+  const lang = langOf(guildId, channelId, message.channel.parentId);
+  const guides = d && !help && wikiEnabled(settings, cfg) && !guard.isPolitics(text)
+    ? product.suggestionsFor(text, lang, settings.commandLang)
+    : [];
+  const guided = guides.length > 0;
+  const guide = guides.length === 1 ? guides[0] : null;
+  if (text && rememberIn(cfg, message.channel, profile)) remember(channelId, 'user', `${nameOf(message)}: ${text}`, message.createdTimestamp, null, message.id);
+  const localConfig = channelConfig(cfg, channelId, message.channel.parentId);
+  const chCfg = d?.channelCfg || localConfig;
+  // An emoji is optional for automatic replies, never for a call.
+  if (!help && !guided && cfg.reactions && chCfg && ['all', 'some'].includes(chCfg.mode) && text && !called &&
+      reactTo(message, text, chCfg, cfg, Boolean(d))) return;
+  if (!d) { if (localConfig && localConfig.mode !== 'off' && text) warmFor(message, cfg, localConfig); return; }
+
   const state = external && pickModel() ? 'ready' : activeEngine.ready();
   if (state === 'off') return; // the bot's owner turned it off on purpose
   const st = statOf(guildId);
   // it cannot answer yet: say why, once in 10 minutes per server (in its channels too — silence there looks broken)
-  if (!help && !guide && state !== 'ready') {
+  if (!help && !guided && state !== 'ready') {
     if (Date.now() - (downloadNoticeAt.get(guildId) || 0) > 10 * 60_000) {
       downloadNoticeAt.set(guildId, Date.now());
       await message.reply({ content: NOT_READY[state] || NOT_READY.downloading, allowedMentions: { parse: [], repliedUser: false } }).catch(() => {});
@@ -452,28 +472,32 @@ async function onMessage(message, settings) {
     if (d.why === 'mention') message.react('⏳').catch(() => {});
     return;
   }
-  if (!help && !guide && d.why === 'channel' && queuedFor(channelId)) return; // one answer per chat channel in the queue: it reads the newest talk
+  if (!help && !guided && d.why === 'channel' && queuedFor(channelId)) return; // one answer per chat channel in the queue: it reads the newest talk
   lastAsk.set(key, now);
   if (lastAsk.size > 20000) lastAsk.delete(lastAsk.keys().next().value);
   countHour(guildId, now);
 
-  const article = guide && state === 'ready' && (!external || profile.shareWiki === true)
+  const article = guided && state === 'ready' && (!external || profile.shareWiki === true)
     ? await require('./wiki').findFor(guildId, text).catch(() => null)
     : undefined;
-  if (help || (guide && !article)) {
+  if (help || (guided && !article)) {
     unremember(channelId, message.id);
+    const hint = guide ? await require('./chatHelp').serverHint(guide.slug, message, settings, lang).catch(() => '') : '';
     if (isDeleted(message.id)) return;
-    const content = guide
-      ? `${guide.body.slice(0, 1750)}\n-# ${t('Справка Dark-Bot', lang)} · /${commandName(settings, 'wiki')} ${guide.slug}`
-      : t(`Начни с \`/${commandName(settings, 'help')}\`. Там список доступных команд и подсказки для этого сервера.`, lang);
-    const sent = await message.reply({ content, allowedMentions: { parse: [], repliedUser: false } }).catch(() => null);
+    const wikiCommand = '/' + commandName(settings, 'wiki');
+    let content;
+    if (guide) content = `${hint ? hint + '\n\n' : ''}${guide.body.slice(0, 1750 - hint.length)}\n-# ${t('Справка Dark-Bot', lang)} · ${wikiCommand} ${guide.slug}`;
+    else if (guided) content = [t('Уточни, какая из этих тем нужна.', lang), ...guides.map((item) => `${item.title} · \`${wikiCommand} ${item.slug}\``)].join('\n');
+    else content = t(`Начни с \`/${commandName(settings, 'help')}\`. Там список доступных команд и подсказки для этого сервера.`, lang);
+    const components = guide ? require('./wiki').productVoteButtons(guide.slug) : [];
+    const sent = await message.reply({ content, components, allowedMentions: { parse: [], repliedUser: false } }).catch(() => null);
     if (sent) st.answers++;
     return;
   }
 
   const sp = await ownerHasSp(message.guild.ownerId);
-  const lane = external ? api : local;
-  const ok = enqueue(lane, { sp, channelId, run: () => answer(message, settings, cfg, d, text, { article, lane, sp }) });
+  const { lane } = selected;
+  const ok = enqueue(lane, { sp, channelId, run: () => answer(message, settings, cfg, d, text, { article, lane, sp, route, apiDecision }) });
   if (!ok) { st.busy++; if (d.why === 'mention') message.react('⏳').catch(() => {}); }
 }
 
@@ -565,7 +589,7 @@ async function warmAtStart() {
   return true;
 }
 
-async function answer(message, settings, cfg, d, text, { article, lane, sp, fallback = false }) {
+async function answer(message, settings, cfg, d, text, { article, lane, sp, route, apiDecision, fallback = false }) {
   const channel = message.channel;
   // removed meanwhile (automod, the author): no answer to a message that is gone
   if (isDeleted(message.id)) return;
@@ -575,11 +599,17 @@ async function answer(message, settings, cfg, d, text, { article, lane, sp, fall
   const profile = await require('../utils/records').get(guildId, 'studio');
   if (isDeleted(message.id)) return;
   const active = profile && (!profile.channel || profile.channel === channel.id);
-  if (fallback && (!profile?.external || profile.channel !== channel.id || profile.localFallback !== true)) return;
-  const external = Boolean(!fallback && profile?.external && profile.channel === channel.id);
-  const targetLane = external ? api : local;
+  const selected = route(profile);
+  if (fallback) {
+    if (selected?.lane !== api || profile.localFallback !== true) return;
+  } else {
+    if (!selected) return;
+    d = selected.d;
+  }
+  const targetLane = fallback ? local : selected.lane;
+  const external = targetLane === api;
   if (lane !== targetLane) {
-    const queued = enqueue(targetLane, { sp, channelId: channel.id, run: () => answer(message, settings, cfg, d, text, { article, lane: targetLane, sp }) });
+    const queued = enqueue(targetLane, { sp, channelId: channel.id, run: () => answer(message, settings, cfg, d, text, { article, lane: targetLane, sp, route, apiDecision }) });
     if (!queued) { st.busy++; if (d.why === 'mention') message.react('⏳').catch(() => {}); }
     return;
   }
@@ -648,11 +678,11 @@ async function answer(message, settings, cfg, d, text, { article, lane, sp, fall
       const maxTokens = long || article ? TOKENS.normal : TOKENS.short;
       const r = external ? await studio.generate(guildId, channel.id, message.author.id, {
         system, text: text || CALLED, history: recent, guidance, wiki: article ? note : null, maxTokens,
-        cancelled: () => isDeleted(message.id), isDeleted
+        cancelled: () => isDeleted(message.id), isDeleted, allowsExternal: (current) => Boolean(apiDecision(current))
       }).catch((error) => {
         if (isDeleted(message.id)) return;
         if (profile.localFallback !== true || activeEngine.ready() !== 'ready') throw error;
-        const run = () => answer(message, settings, cfg, d, text, { lane: local, sp, fallback: true });
+        const run = () => answer(message, settings, cfg, d, text, { lane: local, sp, route, apiDecision, fallback: true });
         if (enqueue(local, { sp, channelId: channel.id, run })) return;
         st.busy++;
         throw error;
@@ -721,8 +751,7 @@ async function answer(message, settings, cfg, d, text, { article, lane, sp, fall
     if (!sent) return;
   }
   st.answers++; st.msTotal += ms;
-  const own = (cfg.channels || []).some((c) => c.channelId === channel.id || c.channelId === channel.parentId);
-  if (!own) return;
+  if (!rememberIn(cfg, channel, profile)) return;
   if (ownLine) unremember(channel.id, message.id);
   else remember(channel.id, 'assistant', out, sent.createdTimestamp, d.persona, sent.id);
 }

@@ -253,7 +253,7 @@ const SPECS = {
         item: {
           channelId: { type: 'id', required: true },
           persona: { type: 'enum', values: ['normal', 'ham'], def: 'normal' },
-          mode: { type: 'enum', values: ['all', 'mention', 'some'], def: 'all' }
+          mode: { type: 'enum', values: require('./chatModes').MODES, def: 'all' }
         }
       },
       // a call to the bot outside its channels; off by default — the bot talks only in the channels chosen for it
