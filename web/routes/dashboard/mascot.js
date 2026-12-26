@@ -50,7 +50,7 @@ async function answer(req, res) {
     }
   }
   const [context, ...sections] = await Promise.all([
-    panelContext(req, result.article || { page: area }, lang, settings),
+    panelContext(req, result.article, lang, settings),
     ...(result.sections || []).map(async (article) => ({ article, context: await panelContext(req, article, lang, settings) }))
   ]);
   return res.json({ ...result, sections, context, canVote: Boolean(guildId && result.article) });

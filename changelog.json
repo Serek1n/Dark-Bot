@@ -1,5 +1,29 @@
 [
  {
+  "bot": "4.40.1",
+  "panel": "4.40.1",
+  "codename": "Alpenglow",
+  "date": "2026-12-26",
+  "botChanges": [
+   "Даск отвечает на общий вопрос об ИИ и объясняет, где его настроить.",
+   "Даск понимает названия статей и разговорные вопросы о разных модулях."
+  ],
+  "panelChanges": [
+   "В ответах Даска ссылка на настройки вынесена на отдельную строку.",
+   "При неизвестном вопросе Даск предлагает темы по справке."
+  ],
+  "en": {
+   "botChanges": [
+    "Dusk answers general AI questions and explains where to configure it.",
+    "Dusk recognizes guide titles and everyday questions across modules."
+   ],
+   "panelChanges": [
+    "Dusk displays links to settings on a separate line.",
+    "When there is no matching answer, Dusk offers related help topics."
+   ]
+  }
+ },
+ {
   "bot": "4.40.0",
   "panel": "4.40.0",
   "codename": "Alpenglow",

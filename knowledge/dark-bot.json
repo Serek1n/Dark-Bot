@@ -28,6 +28,13 @@
       "diagnostics",
       "panel",
       "updates"
+    ],
+    "aliases": [
+      "бот",
+      "ботом",
+      "dark bot",
+      "dark-bot",
+      "the bot"
     ]
   },
   {
@@ -101,6 +108,15 @@
       "panel-access",
       "command-language",
       "updates"
+    ],
+    "aliases": [
+      "панель",
+      "панелью",
+      "веб-панелью",
+      "веб-панель",
+      "dashboard",
+      "the dashboard",
+      "control panel"
     ]
   },
   {
@@ -149,7 +165,17 @@
       "title": "Levels, XP, and level rewards",
       "body": "Use `/profile` for progress, `/top` for rankings, and `/calc` for XP calculations. In Leveling, admins configure chat and voice XP, channel multipliers, and rewards. Check the configured reward and role order when a role is missing."
     },
-    "page": "leveling"
+    "page": "leveling",
+    "aliases": [
+      "xp",
+      "exp",
+      "опыт",
+      "опыт за сообщения",
+      "опыт за голос",
+      "voice xp",
+      "chat xp",
+      "levels"
+    ]
   },
   {
     "key": "achievements",
@@ -209,7 +235,14 @@
       "title": "Economy, balance, and transfers",
       "body": "Check your balance with `/balance`, claim a daily reward with `/daily`, or earn with `/work`. Use `/pay` to transfer funds. Verify the recipient, currency, and amount. Command availability and rewards depend on server settings."
     },
-    "page": "economy"
+    "page": "economy",
+    "aliases": [
+      "валюта",
+      "монеты сервера",
+      "как зарабатывать монеты",
+      "server currency",
+      "server coins"
+    ]
   },
   {
     "key": "trading",
@@ -332,6 +365,13 @@
       "verdicts",
       "automod",
       "appeals"
+    ],
+    "aliases": [
+      "модерация",
+      "модерацию",
+      "как выдавать предупреждения",
+      "moderation",
+      "punishments"
     ]
   },
   {
@@ -357,7 +397,16 @@
       "title": "Automod rules",
       "body": "Enable Automod and the relevant rule. Review its action and excluded roles and channels. If someone was warned but the message remains, check the delete action and the bot’s Manage Messages permission in that channel. Test a message in the dashboard without punishing a member."
     },
-    "page": "automod"
+    "page": "automod",
+    "aliases": [
+      "антимат",
+      "антиспам",
+      "анти-спам",
+      "фильтр слов",
+      "automod",
+      "anti-spam",
+      "spam filter"
+    ]
   },
   {
     "key": "appeals",
@@ -446,6 +495,41 @@
     ]
   },
   {
+    "key": "ai-overview",
+    "aliases": [
+      "ии",
+      "и и",
+      "ai",
+      "a i",
+      "искусственный интеллект",
+      "нейронка",
+      "нейросеть бота",
+      "ии в dark bot",
+      "искусственный интеллект бота",
+      "artificial intelligence",
+      "the bot s ai"
+    ],
+    "keywords": [
+      "ии в dark bot",
+      "искусственный интеллект dark bot",
+      "ai in dark bot"
+    ],
+    "ru": {
+      "title": "Как работает ИИ в Dark-Bot",
+      "body": "ИИ-собеседник отвечает в Discord по правилам выбранного канала. Можно использовать локальную модель или внешний API с отдельным ключом и лимитом. ИИ-модерация отдельно проверяет текст и изображения по включённым правилам. Даск отвечает по справке Dark-Bot: объясняет команды, ведёт к настройкам и может показать состояние модулей, доступных тебе в панели."
+    },
+    "en": {
+      "title": "How AI works in Dark-Bot",
+      "body": "AI Companion replies in Discord according to the channel’s settings. It can use a local model or an external API with its own key and budget. AI moderation separately checks text and images according to enabled rules. Dusk uses Dark-Bot’s guides to explain commands, link to settings, and show module status where you have access."
+    },
+    "page": "chat-ai",
+    "related": [
+      "chat-ai",
+      "ai-moderation",
+      "ai-api"
+    ]
+  },
+  {
     "key": "chat-ai",
     "keywords": [
       "ии собеседник",
@@ -468,6 +552,17 @@
       "ai-api",
       "ai-moderation",
       "wiki"
+    ],
+    "aliases": [
+      "чат-бот",
+      "чатбот",
+      "чат с ии",
+      "ии в чате",
+      "разговорный ии",
+      "chatbot",
+      "chat ai",
+      "the ai companion",
+      "ai companion"
     ]
   },
   {
@@ -500,7 +595,15 @@
       "title": "AI keys, models, and budgets",
       "body": "In AI Companion, select a provider and model, save the key, and run the connection test. Enable external AI for the selected channel to use it in chat. Add a personal key under My Data for the chosen server. Text budgets use reported tokens, or keep the reservation when usage is absent. Moderation keys are separate."
     },
-    "page": "chat-ai"
+    "page": "chat-ai",
+    "aliases": [
+      "внешний api",
+      "внешний ии",
+      "ключ api для чата",
+      "external api",
+      "external ai",
+      "chat api"
+    ]
   },
   {
     "key": "ai-moderation",
@@ -521,7 +624,14 @@
       "title": "AI moderation for text and images",
       "body": "Enable the relevant check under Automod. Configure a separate key and channel in the text API section or the image API page. Images require a vision model and use request-count limits. Inform members about external processing."
     },
-    "page": "automod"
+    "page": "automod",
+    "aliases": [
+      "модерация ии",
+      "ии для модерации",
+      "ии-модерация",
+      "ai moderation",
+      "ai automod"
+    ]
   },
   {
     "key": "wiki",
@@ -541,7 +651,12 @@
       "title": "Knowledge base and server articles",
       "body": "Use `/wiki` and start typing a topic or article title. Built-in guides explain Dark-Bot features. Admins can add their own articles under Newcomer Tour and Knowledge Base. Voting and read history apply to server articles."
     },
-    "page": "onboarding-wiki"
+    "page": "onboarding-wiki",
+    "aliases": [
+      "вики",
+      "база знаний",
+      "server wiki"
+    ]
   },
   {
     "key": "onboarding",
@@ -561,6 +676,36 @@
       "body": "Set up steps and roles for answers in the Newcomer Tour dashboard. Check that newcomers can see the selected channels and that the bot can assign the roles."
     },
     "page": "onboarding"
+  },
+  {
+    "key": "roles",
+    "aliases": [
+      "роли",
+      "роли участников",
+      "выдача ролей",
+      "roles",
+      "member roles",
+      "role assignment"
+    ],
+    "keywords": [
+      "настроить роли",
+      "где выдают роли",
+      "configure roles",
+      "manage member roles"
+    ],
+    "ru": {
+      "title": "Где настраивать выдачу ролей",
+      "body": "Для роли при входе открой «Приветствие и автороль». Для наград за активность открой «Уровни → Роли за уровни». Роли за шаги новичка задаются в «Туре новичка», а роли за монеты добавляются как товары в «Магазине». Для выдачи у Dark-Bot должно быть право «Управлять ролями», и его роль в Discord должна стоять выше выдаваемой."
+    },
+    "en": {
+      "title": "Where to configure member roles",
+      "body": "Set roles for new members in Welcome & Autorole. Configure activity rewards in Levels → Role Rewards. Assign roles for onboarding steps in the Newcomer Tour, or sell roles through the Shop. Dark-Bot needs Manage Roles, and its Discord role must be above the role it assigns."
+    },
+    "related": [
+      "welcome",
+      "levels",
+      "onboarding"
+    ]
   },
   {
     "key": "welcome",
@@ -583,7 +728,14 @@
       "title": "Welcome messages and autoroles",
       "body": "Choose a welcome channel, edit the message, and pick newcomer roles under Welcome and Autoroles. Configure role restoration on rejoin separately. The bot’s role must outrank the assigned roles."
     },
-    "page": "welcome"
+    "page": "welcome",
+    "aliases": [
+      "приветствия",
+      "автороль",
+      "роль для новичков",
+      "autorole",
+      "welcome roles"
+    ]
   },
   {
     "key": "voice",
@@ -609,6 +761,13 @@
       "voice-permissions",
       "voice-sessions",
       "groups"
+    ],
+    "aliases": [
+      "войсы",
+      "временные войсы",
+      "временные голосовые каналы",
+      "voice rooms",
+      "temporary voice channels"
     ]
   },
   {
@@ -656,7 +815,14 @@
       "title": "Alerts for new posts",
       "body": "Add a YouTube, Twitch, or Reddit source under Alerts, choose a Discord channel, and enable alerts. Check the bot’s channel access and verify the saved source if alerts do not arrive."
     },
-    "page": "alerts"
+    "page": "alerts",
+    "aliases": [
+      "уведомления о стриме",
+      "уведомления о стримах",
+      "уведомления о трансляциях",
+      "stream notifications",
+      "stream alerts"
+    ]
   },
   {
     "key": "events",
@@ -737,7 +903,14 @@
       "title": "Groups and queues",
       "body": "Use `/lfg` to advertise a group and `/queue` for sign-ups. Configure the format and capacity where offered. Role and channel settings are under Groups and Queues."
     },
-    "page": "groups"
+    "page": "groups",
+    "aliases": [
+      "группы",
+      "поиск группы",
+      "поиск игроков",
+      "looking for group",
+      "party finder"
+    ]
   },
   {
     "key": "coordination",
@@ -839,7 +1012,12 @@
       "title": "Community directory and promotion",
       "body": "Use Communities to manage your server’s listing and available promotion options. Review its visibility, description, and invite link. Access depends on permissions and server settings."
     },
-    "page": "community"
+    "page": "community",
+    "aliases": [
+      "каталог",
+      "каталог dark",
+      "dark directory"
+    ]
   },
   {
     "key": "designs",
@@ -862,6 +1040,21 @@
     "page": "appearance"
   },
   {
+    "key": "basic-settings",
+    "page": "settings",
+    "aliases": ["настройки", "где настройки", "настройки бота", "общие настройки", "settings", "bot settings", "basic settings"],
+    "keywords": ["базовые настройки бота", "общие настройки dark bot", "dark bot settings"],
+    "ru": {
+      "title": "Базовые настройки Dark-Bot",
+      "body": "В меню сервера открой «Настройки панели → Базовые настройки». Здесь меняются язык команд и общие параметры бота. Для настройки конкретного модуля выбери его в меню или введи название параметра в поиске панели."
+    },
+    "en": {
+      "title": "Dark-Bot basic settings",
+      "body": "In the server dashboard, open Dashboard Settings → Basic settings. This page contains the command language and general bot settings. Open a module from the menu or enter a setting name in dashboard search."
+    },
+    "related": ["command-language", "settings-backup", "panel-access"]
+  },
+  {
     "key": "command-language",
     "keywords": [
       "язык команд",
@@ -878,7 +1071,14 @@
       "title": "Command and response languages",
       "body": "Command names and response language can be configured separately. Automatic command localization follows the Discord client language. If a command is missing, open Dark-Bot’s slash command list and check the current name."
     },
-    "page": "settings"
+    "page": "settings",
+    "setting": { "ru": "Язык команд", "en": "Command language" },
+    "aliases": [
+      "язык команд бота",
+      "как поменять язык",
+      "как сменить язык команд",
+      "command language"
+    ]
   },
   {
     "key": "support-pack",
@@ -991,6 +1191,14 @@
     "related": [
       "panel",
       "settings-backup"
+    ],
+    "aliases": [
+      "доступом",
+      "доступ для модераторов",
+      "доступ администратора",
+      "права панели",
+      "dashboard permissions",
+      "dashboard access"
     ]
   },
   {
@@ -1158,6 +1366,12 @@
     "related": [
       "panel-access",
       "self-hosting"
+    ],
+    "aliases": [
+      "бэкап настроек",
+      "сохранить настройки",
+      "backup settings",
+      "settings backup"
     ]
   },
   {
@@ -1315,6 +1529,12 @@
     "related": [
       "webhooks",
       "integrations"
+    ],
+    "aliases": [
+      "как запланировать отправку",
+      "отложенная отправка",
+      "scheduled messages",
+      "message scheduling"
     ]
   },
   {

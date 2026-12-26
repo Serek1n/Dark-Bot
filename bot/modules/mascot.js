@@ -46,6 +46,9 @@ async function ask(question, { lang = 'ru', commandLang = lang, page = null, pre
     }
   }
 
+  const direct = knowledge.directTopicFor(clean, lang, commandLang);
+  if (direct) return show(direct);
+
   const parts = clean.split(separator).filter(Boolean);
   if (parts.length === 2) {
     const matches = parts.map((part) => knowledge.suggestionsFor(part, lang, commandLang, { direct: true }));

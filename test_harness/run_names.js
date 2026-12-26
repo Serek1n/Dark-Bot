@@ -92,6 +92,27 @@ const { makeInteraction, makeUser } = require('./mock');
     assert(!outside.article && outside.topics.length, 'context is not forced onto unrelated questions');
   });
 
+  await test('Dusk recognizes article titles and everyday questions across modules', async () => {
+    const { ask } = require('../bot/modules/mascot');
+    const { findFor } = require('../bot/modules/productKnowledge');
+    for (const article of require('../knowledge/dark-bot.json')) {
+      for (const [lang, prefix] of [['ru', 'Расскажи про '], ['en', 'Tell me about ']]) {
+        const query = prefix + article[lang].title + '?';
+        assert((await ask(query, { lang })).article?.slug === 'dark-' + article.key, query);
+      }
+    }
+    for (const [query, key] of [
+      ['как работает ии?.', 'ai-overview'], ['How does AI work?', 'ai-overview'],
+      ['How can I enable the AI companion?', 'chat-ai'], ['как работает ии для модерации?', 'ai-moderation'],
+      ['как работает антиспам?', 'automod'], ['как начисляется xp?', 'levels'],
+      ['как пользоваться панелью?', 'panel'], ['где настройки?', 'basic-settings'],
+      ['как работают временные войсы?', 'voice'], ['как настроить роли?', 'roles'],
+      ['как настроить уведомления о стриме?', 'alerts'], ['как управлять доступом?', 'panel-access'],
+      ['как запланировать отправку?', 'message-scheduling']
+    ]) assert((await ask(query)).article?.slug === 'dark-' + key, query);
+    assert(!findFor('Как работает ИИ?'), 'general chat does not take the Dusk-only shortcut');
+  });
+
   await test('Dusk can open topic buttons and limits private server diagnostics to administrators', async () => {
     const { PermissionFlagsBits } = require('discord.js');
     const create = (admin) => {

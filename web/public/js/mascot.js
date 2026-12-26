@@ -59,6 +59,7 @@
       parent.append(status);
     }
     const link = document.createElement('a');
+    link.className = 'mascot-answer-link';
     link.href = href;
     link.textContent = 'Открыть настройки модуля';
     parent.append(link);

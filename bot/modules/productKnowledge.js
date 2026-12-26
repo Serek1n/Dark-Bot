@@ -5,11 +5,18 @@ const question = /\?|^(?:а\s+)?(?:как|где|что|почему|зачем|
 const troubleshooting = /(?:^|[^\p{L}])(?:не\s+(?:работает|отправляется|появляется|приходит|открывается)|(?:мне\s+)?нужно\s+настроить|does(?:n't| not)\s+(?:work|send)|not\s+(?:working|sending))(?!\p{L})/iu;
 const normalize = (text) => String(text ?? '').toLowerCase().replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const casualUpdates = /^(?:что нового|что изменилось|что добавили|what is new|what s new|whats new)$/u;
+const topicIntro = /^(?:как (?:работа(?:ет|ют)|пользоваться|включить|открыть|настроить|подключить|изменить|поменять|начисля(?:ется|ются)|управлять)|что такое|где (?:найти|открыть|настроить)|расскажи (?:про|об?)|how (?:does|do|(?:do i|can i|to) (?:use|set up|configure|enable))|what is|where (?:is|are|can i find)|tell me about) /u;
 
 const catalog = articles.map((article) => ({
   ...article, slug: 'dark-' + article.key,
   terms: article.keywords.map((keyword) => normalize(keyword).split(' '))
 }));
+const directTopics = new Map();
+for (const article of catalog) {
+  for (const label of new Set([article.ru.title, article.en.title, ...(article.aliases || [])].map(normalize))) {
+    directTopics.set(label, directTopics.has(label) ? null : article);
+  }
+}
 let commands, menus;
 function loadCatalogs() {
   if (commands) return;
@@ -125,12 +132,22 @@ function bestTopics(query) {
   return best;
 }
 
+function directTopicFor(text, lang, commandLang) {
+  const phrase = normalize(text);
+  const subject = phrase.replace(topicIntro, '');
+  const shortSubject = subject.replace(/ (?:в dark bot|в боте|на сервере|in dark bot|work)$/u, '');
+  const topic = directTopics.get(phrase) || directTopics.get(subject) || directTopics.get(shortSubject);
+  return topic ? articleOf(topic, lang, commandLang) : null;
+}
+
 function suggestionsFor(text, lang = 'ru', commandLang = 'auto', { direct = false } = {}) {
   const source = String(text || '').trim();
   if (!direct && !question.test(source) && !troubleshooting.test(source)) return [];
   if (!direct && casualUpdates.test(normalize(source))) return [];
   const command = commandFor(source, lang, commandLang);
   if (command) return [command];
+  const named = direct && directTopicFor(source, lang, commandLang);
+  if (named) return [named];
   const split = source.split(/\s+(?:и|или|and|or)\s+/iu);
   const related = split.length > 1 ? [...new Set(split.flatMap(bestTopics))] : [];
   const matches = related.length > 1 ? related : bestTopics(source);
@@ -179,4 +196,4 @@ function panelGuide(page, lang, commandLang, setting) {
 
 const relatedOf = (slug) => catalog.find((item) => item.slug === slug)?.related?.map((key) => 'dark-' + key) || [];
 
-module.exports = { findFor, suggestionsFor, commandFor, get, search, panelGuide, relatedOf };
+module.exports = { findFor, suggestionsFor, commandFor, directTopicFor, get, search, panelGuide, relatedOf };
