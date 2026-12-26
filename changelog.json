@@ -1,5 +1,25 @@
 [
  {
+  "bot": "4.37.1",
+  "panel": "4.37.1",
+  "codename": "Parallax",
+  "date": "2026-12-26",
+  "botChanges": [
+   "Помощник подписывает ответы именем Даск."
+  ],
+  "panelChanges": [
+   "Окно справки открывается кнопкой «Спросить Даска»."
+  ],
+  "en": {
+   "botChanges": [
+    "The assistant signs its replies as Dusk."
+   ],
+   "panelChanges": [
+    "Use Ask Dusk to open the help window."
+   ]
+  }
+ },
+ {
   "bot": "4.37.0",
   "panel": "4.37.0",
   "codename": "Parallax",

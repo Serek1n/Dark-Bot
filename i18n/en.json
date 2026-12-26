@@ -1,8 +1,9 @@
 {
- "Спросить помощника о командах и настройках Dark-Bot": "Ask the assistant about Dark-Bot commands and settings",
+ "Спросить Даска о командах и настройках Dark-Bot": "Ask Dusk about Dark-Bot commands and settings",
  "Ваш вопрос о Dark-Bot": "Your question about Dark-Bot",
  "Не нашёл точного ответа. Уточните команду или название настройки.": "I could not find an exact answer. Include a command or setting name.",
- "Помощник Dark-Bot": "Dark-Bot Assistant",
+ "Даск — помощник Dark-Bot": "Dusk — Dark-Bot Assistant",
+ "Спросить Даска": "Ask Dusk",
  "Чем помочь?": "How can I help?",
  "Спрашивайте о командах, модулях и настройках панели.": "Ask me about commands, modules, and dashboard settings.",
  "Начало работы": "Getting started",

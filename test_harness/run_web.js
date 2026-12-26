@@ -38,6 +38,7 @@ const express = require('express');
   await test('the dashboard mascot provides guides and does not invent an answer outside its knowledge', async () => {
     const html = await (await fetch(base)).text();
     assert(html.includes('id="mascot-dialog"') && html.includes('/mascot/wave.png') && html.includes('/mascot/guide.png'), 'both mascot sprites');
+    assert(html.includes('Спросить Даска') && html.includes('Даск — помощник Dark-Bot'), 'mascot name');
     const endpoint = new URL('/dashboard/assistant', base);
     const ask = (fields) => fetch(endpoint, { method: 'POST', body: new URLSearchParams(fields) });
     const answer = await (await ask({ question: 'Как пользоваться вебхуками?' })).json();

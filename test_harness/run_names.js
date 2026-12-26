@@ -62,6 +62,7 @@ const { makeInteraction, makeUser } = require('./mock');
     const reply = interaction._replies[0];
     const embed = reply.embeds[0].toJSON();
     assert(interaction.deferred && embed.description.includes('Управлять вебхуками'), 'knowledge base answer');
+    assert(embed.author.name === 'Даск — помощник Dark-Bot', 'localized mascot name');
     assert(embed.author.icon_url === 'attachment://wave.png' && fs.existsSync(reply.files[0]), 'mascot avatar');
     assert(reply.allowedMentions.parse.length === 0, 'no pings');
   });
