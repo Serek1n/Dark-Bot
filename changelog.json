@@ -1,5 +1,21 @@
 [
  {
+  "bot": "4.37.2",
+  "panel": "4.37.2",
+  "codename": "Parallax",
+  "date": "2026-12-26",
+  "botChanges": [],
+  "panelChanges": [
+   "Даск моргает, машет лапой и шевелит хвостом."
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "Dusk blinks, waves a paw, and moves his tail."
+   ]
+  }
+ },
+ {
   "bot": "4.37.1",
   "panel": "4.37.1",
   "codename": "Parallax",

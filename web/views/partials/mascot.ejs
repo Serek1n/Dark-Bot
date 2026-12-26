@@ -1,7 +1,10 @@
 <div class="mascot-help" data-mascot>
   <button class="mascot-launch" type="button" aria-haspopup="dialog" aria-controls="mascot-dialog" data-mascot-open>
-    <img src="/mascot/wave.png?v=<%= locals.assetV || '' %>" width="40" height="40" alt="">
-    <span>Спросить Даска</span>
+    <span class="mascot-portrait" data-dusk-pose="wave" aria-hidden="true">
+      <img src="/mascot/wave.png?v=<%= locals.assetV || '' %>" width="40" height="40" alt="">
+      <canvas hidden></canvas>
+    </span>
+    <span class="mascot-launch-label">Спросить Даска</span>
   </button>
   <dialog class="mascot-dialog" id="mascot-dialog" aria-labelledby="mascot-title">
     <div class="mascot-window">
@@ -11,7 +14,10 @@
       </header>
       <div class="mascot-content">
         <div class="mascot-hero">
-          <img src="/mascot/guide.png?v=<%= locals.assetV || '' %>" width="112" height="112" alt="" loading="lazy">
+          <span class="mascot-portrait" data-dusk-pose="guide" aria-hidden="true">
+            <img src="/mascot/guide.png?v=<%= locals.assetV || '' %>" width="112" height="112" alt="" loading="lazy">
+            <canvas hidden></canvas>
+          </span>
           <div>
             <strong>Чем помочь?</strong>
             <p>Спрашивайте о командах, модулях и настройках панели.</p>
@@ -33,3 +39,4 @@
   </dialog>
 </div>
 <script src="/js/mascot.js?v=<%= locals.assetV || '' %>" defer></script>
+<script src="/js/mascot-motion.js?v=<%= locals.assetV || '' %>" defer></script>

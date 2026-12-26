@@ -16,10 +16,9 @@
   font-weight: 700;
   cursor: pointer;
 }
-.mascot-launch img, .mascot-hero img { image-rendering: pixelated; object-fit: contain; }
+.mascot-portrait { position: relative; display: block; flex: 0 0 auto; width: 40px; height: 40px; }
+.mascot-portrait img, .mascot-portrait canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
 .mascot-launch:hover, .mascot-launch:focus-visible { border-color: var(--accent); }
-.mascot-launch img { animation: mascot-wave .7s ease-out .25s both; }
-.mascot-launch:hover img { animation: mascot-hover .9s ease-in-out infinite alternate; }
 body:has(.save-bar:not([inert])) .mascot-launch { bottom: calc(var(--save-bar-h, 72px) + var(--sp-2) + env(safe-area-inset-bottom)); }
 
 .mascot-dialog {
@@ -68,10 +67,9 @@ body:has(.save-bar:not([inert])) .mascot-launch { bottom: calc(var(--save-bar-h,
   gap: var(--sp-1);
   padding-block: var(--sp-1);
 }
-.mascot-hero img { flex: 0 0 auto; animation: mascot-wave .65s ease-out both; }
+.mascot-hero .mascot-portrait { width: 112px; height: 112px; }
 .mascot-hero p, .mascot-answer p { margin: .25em 0 0; }
 .mascot-hero p { color: var(--text-muted); }
-.mascot-dialog[data-thinking] .mascot-hero img { animation: mascot-hover .75s ease-in-out infinite alternate; }
 .mascot-topics { display: flex; flex-wrap: wrap; gap: 6px; }
 .mascot-topics button { padding: .45em .7em; border-radius: var(--r-pill); font-size: var(--fs-13); }
 .mascot-close:hover, .mascot-topics button:hover { border-color: var(--accent); }
@@ -87,18 +85,12 @@ body:has(.save-bar:not([inert])) .mascot-launch { bottom: calc(var(--save-bar-h,
 .mascot-form { border-top: 1px solid var(--hairline); }
 .mascot-form input { flex: 1 1 auto; min-width: 0; }
 .mascot-form button { min-height: 44px; }
-@keyframes mascot-wave {
-  0%, 100% { transform: none; }
-  40% { transform: translateY(-4px) rotate(-5deg); }
-  70% { transform: translateY(-2px) rotate(3deg); }
-}
-@keyframes mascot-hover { to { transform: translateY(-4px) rotate(-3deg); } }
 @keyframes mascot-rise { from { opacity: 0; transform: translateY(8px); } }
 @media (max-width: 450px) {
   .mascot-launch { padding: 5px; }
-  .mascot-launch span { position: absolute; clip-path: inset(50%); }
+  .mascot-launch-label { position: absolute; clip-path: inset(50%); }
   .mascot-form input { font-size: var(--fs-16); }
-  .mascot-hero img { width: 84px; height: 84px; }
+  .mascot-hero .mascot-portrait { width: 84px; height: 84px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .mascot-help *, .mascot-help *::backdrop { animation: none !important; }
