@@ -10,6 +10,7 @@
 // or a ban counts only from someone whose top role is above the member's (as with /warn, /mute, /ban): moderators cannot
 // reach together, through the bot, someone none of them could punish alone.
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, PermissionFlagsBits } = require('discord.js');
+const { createHash } = require('node:crypto');
 const { Op } = require('sequelize');
 const embeds = require('../utils/embeds');
 const logger = require('../utils/logger');
@@ -30,6 +31,7 @@ const STATUS = { open: 'идёт голосование', decided: 'решено
 const OPEN_PER_MEMBER_MS = 10 * 60_000; // the AI opens at most one vote about a member in this time
 const MAX_OPEN = 50; // open votes on a server at most: a flood of AI cards must not bury the channel
 
+const digest = (content) => createHash('sha256').update(content).digest('hex');
 const cfgOf = (settings) => mc.read(settings, 'mod');
 
 /** May this member vote for this answer? Pure: perms is a permissions object (has()), roles a Set or Map of role ids. */
@@ -130,7 +132,7 @@ async function open(guild, settings, { targetId, createdBy, source = 'manual', r
     if (!ch) return { ok: false, why: 'nochannel' };
     const v = await Verdict.create({
       guildId: guild.id, targetId, createdBy, source, reason: short(reason, 500), evidence: evidence ? short(evidence, 1000) : null,
-      channelId, messageId, score, category: category ? String(category).slice(0, 16) : null, part: part ? short(part, 300) : null, expiresAt: new Date(now + cfg.verdictHours * 3600_000)
+      channelId, messageId, evidenceDigest: source === 'ai_text' && typeof evidence === 'string' ? digest(evidence) : null, score, category: category ? String(category).slice(0, 16) : null, part: part ? short(part, 300) : null, expiresAt: new Date(now + cfg.verdictHours * 3600_000)
     });
     const sent = await ch.send(card(v, [], { quorum: cfg.verdictQuorum, muteMinutes: cfg.verdictMuteMinutes })).catch((err) => { logger.warn(`Verdict card failed in ${guild.id}: ${err.message}`); return null; });
     if (!sent) { await v.destroy().catch(() => {}); return { ok: false, why: 'nochannel' }; }
@@ -164,9 +166,18 @@ async function apply(guild, settings, v, choice, votes) {
   try {
     if (choice !== 'none' && v.channelId && v.messageId) {
       const ch = await guild.channels.fetch(v.channelId).catch(() => null);
-      const msg = await ch?.messages?.fetch(v.messageId).catch(() => null);
-      if (msg) notes.push((await msg.delete().then(() => true).catch(() => false)) ? 'сообщение удалено' : 'сообщение удалить не удалось');
-      else notes.push('сообщения уже нет');
+      try {
+        const msg = ch ? await ch.messages?.fetch(v.source === 'ai_text' ? { message: v.messageId, force: true } : v.messageId) : null;
+        if (!msg) notes.push('сообщение не удалось проверить');
+        else if (v.source === 'ai_text' && (typeof msg.content !== 'string' ||
+          (v.evidenceDigest ? digest(msg.content) !== v.evidenceDigest : msg.editedTimestamp || !v.evidence || v.evidence.length >= 1000 || msg.content !== v.evidence))) {
+          notes.push('версия сообщения изменилась или не подтверждена');
+        } else {
+          notes.push((await msg.delete().then(() => true).catch(() => false)) ? 'сообщение удалено' : 'сообщение удалить не удалось');
+        }
+      } catch (err) {
+        notes.push(require('../utils/discordErrors').isGone(err) ? 'сообщения уже нет' : 'сообщение не удалось проверить');
+      }
     }
     if (choice === 'warn') {
       const user = await guild.client.users.fetch(v.targetId).catch(() => ({ id: v.targetId }));

@@ -191,6 +191,24 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     assert.ok(edits.length >= 2, 'карточка перерисовывается');
   });
 
+  await test('старый вердикт ИИ сохраняет исправленный текст', async () => {
+    const previous = channels.C1.messages.fetch;
+    let removed = false;
+    channels.C1.messages.fetch = async (options) => {
+      assert.deepEqual(options, { message: 'EDITED', force: true });
+      return { content: 'Исправлено', delete: async () => { removed = true; } };
+    };
+    try {
+      const r = await vd.open(guild, settings, { targetId: 'EDIT_AUTHOR', createdBy: 'BOT',
+        source: 'ai_text', evidence: 'Исходный текст', channelId: 'C1', messageId: 'EDITED' });
+      await press(r.verdict, 'M1', 'delete');
+      await press(r.verdict, 'M2', 'delete');
+      await r.verdict.reload();
+      assert.equal(removed, false);
+      assert(/версия сообщения изменилась/.test(r.verdict.note));
+    } finally { channels.C1.messages.fetch = previous; }
+  });
+
   await test('мут — на срок из настроек; «ничего не делать» — заметка в истории без наказания', async () => {
     applied.length = 0;
     const a = (await vd.open(guild, settings, { targetId: 'U2', createdBy: 'M1', reason: 'флуд' })).verdict;

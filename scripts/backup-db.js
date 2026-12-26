@@ -41,33 +41,59 @@ const label = String(process.argv[2] || 'manual').replace(/[^\w.-]/g, '_').slice
 const KEEP = 10;
 const KEEP_DAILY = 7;
 
-if (!fs.existsSync(dbFile)) { console.log('База ещё не создана — копировать нечего.'); process.exit(0); }
-fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-const stamp = new Date().toISOString().replace(/[:T.]/g, '-').slice(0, 23);
-const out = path.join(dir, `${path.basename(dbFile, '.sqlite')}-${stamp}-${label}.sqlite`);
-vacuumInto(dbFile, out).then(() => {
-  {
-    try { fs.chmodSync(out, 0o600); } catch { /* best effort */ }
-    // Daily copies and the copies made before an update are counted apart: a week of daily ones must not push out
-    // the copy taken right before a version switch (and the other way round).
-    const all = fs.readdirSync(dir).filter((f) => f.endsWith('.sqlite')).sort().reverse();
-    const isDaily = (f) => /-daily\.sqlite$/.test(f);
-    const old = [...all.filter(isDaily).slice(KEEP_DAILY), ...all.filter((f) => !isDaily(f)).slice(KEEP)];
-    for (const f of old) fs.rmSync(path.join(dir, f), { force: true });
-    // BACKUP_COPY_DIR: a second place for the copy (another disk, a mounted cloud folder), so a lost disk is not a lost database.
-    const second = String(process.env.BACKUP_COPY_DIR || '').trim();
-    if (second) {
-      try {
-        fs.mkdirSync(second, { recursive: true, mode: 0o700 });
-        fs.copyFileSync(out, path.join(second, path.basename(out)));
-        const there = fs.readdirSync(second).filter((f) => f.endsWith('.sqlite')).sort().reverse();
-        for (const f of [...there.filter(isDaily).slice(KEEP_DAILY), ...there.filter((f) => !isDaily(f)).slice(KEEP)]) fs.rmSync(path.join(second, f), { force: true });
-        console.log(`Вторая копия: ${path.join(second, path.basename(out))}`);
-      } catch (copyErr) { console.error('Вторая копия не сделана:', copyErr.message); }
-    }
-    console.log(`Копия базы: ${path.relative(root, out)}`);
-  }
-}, (e) => {
-  console.error(e.open ? 'Не удалось открыть базу:' : 'Копия не сделана:', e.message);
-  process.exit(1);
+function rotate(folder, prefix, current, keep, daily) {
+  const pattern = /^\d{4}(?:-\d{2}){5}-\d{3}-([\w.-]+)\.sqlite$/;
+  const copies = fs.readdirSync(folder, { withFileTypes: true })
+    .filter((entry) => {
+      if (!entry.isFile() || entry.name === current || !entry.name.startsWith(prefix)) return false;
+      const match = pattern.exec(entry.name.slice(prefix.length));
+      return match && (match[1] === 'daily') === daily;
+    })
+    .map((entry) => entry.name).sort().reverse();
+  for (const name of copies.slice(keep - 1)) fs.rmSync(path.join(folder, name), { force: true });
+}
+
+async function main() {
+  if (!fs.existsSync(dbFile)) { console.log('База ещё не создана — копировать нечего.'); return; }
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const stamp = new Date().toISOString().replace(/[:T.]/g, '-').slice(0, 23);
+  const suffix = `${stamp}-${label}.sqlite`;
+  const prefix = path.basename(dbFile) + '--';
+  const name = prefix + suffix;
+  const out = path.join(dir, name);
+  const staging = path.join(dir, '.' + name + '.' + process.pid + '.partial');
+  try {
+    await vacuumInto(dbFile, staging);
+    fs.chmodSync(staging, 0o600);
+    fs.linkSync(staging, out);
+  } finally { fs.rmSync(staging, { force: true }); }
+
+  const daily = label === 'daily';
+  const keep = daily ? KEEP_DAILY : KEEP;
+  rotate(dir, prefix, name, keep, daily);
+  if (!fs.statSync(out).size) throw new Error('Создана пустая копия базы.');
+  console.log(`Копия базы: ${path.relative(root, out)}`);
+
+  const second = String(process.env.BACKUP_COPY_DIR || '').trim();
+  if (!second) return;
+  const id = require('node:crypto').createHash('sha256').update(dbFile).digest('hex').slice(0, 16);
+  const remotePrefix = prefix + id + '--';
+  const remoteName = remotePrefix + suffix;
+  const destination = path.join(second, remoteName);
+  const temp = destination + '.' + process.pid + '.partial';
+  try {
+    fs.mkdirSync(second, { recursive: true, mode: 0o700 });
+    try {
+      fs.copyFileSync(out, temp, fs.constants.COPYFILE_EXCL);
+      fs.chmodSync(temp, 0o600);
+      fs.renameSync(temp, destination);
+    } finally { fs.rmSync(temp, { force: true }); }
+    rotate(second, remotePrefix, remoteName, keep, daily);
+    console.log(`Вторая копия: ${destination}`);
+  } catch (err) { console.error('Вторая копия не сделана:', err.message); }
+}
+
+main().catch((err) => {
+  console.error(err.open ? 'Не удалось открыть базу:' : 'Копия не сделана:', err.message);
+  process.exitCode = 1;
 });

@@ -1,5 +1,33 @@
 [
  {
+  "bot": "4.39.1",
+  "panel": "4.39.1",
+  "codename": "Basalt",
+  "date": "2026-12-26",
+  "botChanges": [
+   "Розыгрыши повторяют проверку участников при сбое Discord.",
+   "Восстановление учитывает подтверждённые выплаты и опубликованные карточки.",
+   "Общий вердикт ИИ проверяет версию сообщения перед удалением.",
+   "Копии разных баз ротируются отдельно. Работает ручной откат версии."
+  ],
+  "panelChanges": [
+   "Панель объясняет, как восстановить недоступный вебхук логов.",
+   "В розыгрышах виден статус повторной проверки участников."
+  ],
+  "en": {
+   "botChanges": [
+    "Giveaways retry participant checks after a Discord failure.",
+    "Recovery preserves approved payouts and already published giveaway posts.",
+    "AI verdicts verify the message revision before deleting it.",
+    "Database backups rotate independently. Manual rollback restores the prior release."
+   ],
+   "panelChanges": [
+    "The panel explains how to restore an unavailable log webhook.",
+    "Giveaways show when participant verification will be retried."
+   ]
+  }
+ },
+ {
   "bot": "4.39.0",
   "panel": "4.39.0",
   "codename": "Refraction",

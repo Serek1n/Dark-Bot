@@ -18,19 +18,18 @@
       <% if (locals.drafts?.length) { %>
       <section class="card" id="giveaway-plans">
         <h2>Черновики и запланированные розыгрыши</h2>
-        <% const planStates = { draft: 'Черновик', scheduled: 'Запланирован', publishing: 'Публикация начата', published: 'Опубликован', failed: 'Ошибка публикации' }; %>
+        <% const planStates = { draft: 'Черновик', scheduled: 'Запланирован', publishing: 'Публикация начата', published: 'Опубликован', failed: 'Ошибка публикации', review: 'Требуется проверка' }; %>
         <% for (const { key, value } of drafts) { %>
           <article class="gw-item">
             <div class="gw-main">
               <strong><%= value.form.prize || 'Розыгрыш' %></strong> · <%= planStates[value.state] %>
               <% if (value.at) { %> · <%= fmtDate(value.at, 'short', 'UTC') %> UTC<% } %>
               <% if (value.error) { %><p><%= value.error %></p><% } %>
-              <% if (value.state === 'publishing' && Date.now() - value.startedAt > 60000) { %><p>Проверьте канал Discord перед повторной публикацией.</p><% } %>
             </div>
             <div class="gw-actions">
               <% if (['draft', 'failed'].includes(value.state)) { %><a class="btn btn-secondary" href="?draft=<%= key %>">Редактировать</a><% } %>
               <% if (value.giveawayId) { %><a class="btn btn-secondary" href="#giveaway-<%= value.giveawayId %>">Открыть розыгрыш</a><% } %>
-              <% if (value.state !== 'publishing' || Date.now() - value.startedAt > 60000) { %>
+              <% if (value.state !== 'publishing') { %>
               <form method="post" action="/dashboard/<%= guild.id %>/giveaways/plans/<%= key %>/cancel" data-no-guard>
                 <button class="btn btn-secondary"><%= value.state === 'scheduled' ? 'Отменить публикацию' : 'Убрать из списка' %></button>
               </form>
@@ -50,7 +49,7 @@
           <% rows.forEach(({ g, entries, winners, reward, url }) => { const end = new Date(g.endsAt); const ch = channels.find(c => c.id === g.channelId); const host = users[g.hostId]; %>
             <article id="giveaway-<%= g.id %>" class="gw-item <%= g.ended ? 'is-ended' : 'is-live' %>">
               <div class="gw-main">
-                <div class="gw-title"><span class="gw-state"><%= g.ended ? 'Завершён' : 'Идёт' %></span><b><%= g.prize %></b><span class="muted"> · №<%= g.id %></span></div>
+                <div class="gw-title"><span class="gw-state"><%= g.ended ? 'Завершён' : g.retryAt ? 'Повтор проверки участников' : 'Идёт' %></span><b><%= g.prize %></b><span class="muted"> · №<%= g.id %></span></div>
                 <div class="gw-meta">
                   <span><%= g.ended ? 'Закончился' : 'Закончится' %> <time datetime="<%= end.toISOString() %>"><%= fmtDate(end, 'short') %></time></span>
                   <span>#<%= ch ? ch.name : 'канал удалён' %></span>

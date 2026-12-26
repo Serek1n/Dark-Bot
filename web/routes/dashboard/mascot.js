@@ -36,7 +36,7 @@ async function panelContext(req, page, lang, settings) {
     };
     detail = settings.logsEnabled === false ? 'Логи отключены на этом сервере.'
       : !settings.logForumChannelId ? 'Логи сервера не настроены'
-      : !settings.logWebhookToken ? 'Форум выбран, но ключ вебхука недоступен. Переподключите форум.'
+      : (!settings.logWebhookId || !settings.logWebhookToken) ? 'Вебхук логов недоступен. Переподключите форум.'
       : failure ? failureDetails[failure.error] || 'Последняя доставка в форум логов не прошла. Откройте проверку доставки.'
       : latest ? 'Последняя запись в форум логов доставлена.'
       : 'Для настроенного форума ещё нет результата доставки. Запустите тест в панели.';

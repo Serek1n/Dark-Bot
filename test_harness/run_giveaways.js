@@ -25,7 +25,7 @@ const G = '777000000000000001';
   const posts = []; const channelSends = [];
   const channel = { id: 'CH', send: async (p) => { posts.push(p); return { id: 'MSG' + posts.length }; }, messages: { fetch: async () => ({ id: 'MSG1', edit: async () => {} }) }, permissionsFor: () => ({ has: () => true }) };
   const closed = { id: 'CLOSED', send: async (p) => { channelSends.push(p); return { id: 'X' }; }, permissionsFor: (who) => ({ has: () => who !== 'BOT' }) }; // the organiser may write there, the bot may not
-  const guild = { id: G, ownerId: 'OWNER', roles: { cache: roles }, members: { fetch: async (id) => mkMember(id), me: 'BOT' }, channels: { cache: new Map([['CLOSED', closed]]) } };
+  const guild = { id: G, ownerId: 'OWNER', roles: { cache: roles }, members: { fetch: async (id) => mkMember(id.user || id), me: 'BOT' }, channels: { cache: new Map([['CLOSED', closed]]) } };
   const client = { guilds: { cache: new Map([[G, guild]]) }, channels: { fetch: async () => ({ ...channel, send: async (p) => { channelSends.push(p); return {}; } }) } };
   const host = () => ({ ...mkMember('HOST'), permissions: { has: () => true } });
   const start = async (options, extra = {}) => {
@@ -85,6 +85,42 @@ const G = '777000000000000001';
     const cr = async (id) => (await db.MemberProfile.findOne({ where: { guildId: G, userId: id } })).crystals;
     assert(await cr(first[0]) === 0 && await cr(second[0]) === 5, 'moved, not doubled');
     await g.reload(); assert.deepStrictEqual(JSON.parse(g.rewarded), [second[0]]);
+  });
+
+  await test('restart repairs approved prizes without paying a winner whose previous prize was already spent', async () => {
+    const row = await db.Giveaway.create({ guildId: G, channelId: channel.id, hostId: 'HOST', prize: 'Recovery',
+      endsAt: new Date(), ended: true, winners: '["PAID"]', rewardType: 'coins', rewardAmount: 100, rewarded: '["PAID"]', payable: '["PAID"]' });
+    await enter(row, ['PAID', 'NEW']);
+    assert.deepEqual(await gw.finishGiveaway(client, row, { reroll: true }), ['NEW']);
+    await row.reload();
+    assert.equal(row.payable, '[]');
+    const owed = await db.Giveaway.create({ guildId: G, channelId: channel.id, hostId: 'HOST', prize: 'Owed',
+      endsAt: new Date(Date.now() - 3 * 86400000), ended: true, winners: '["OWED"]', rewardType: 'coins', rewardAmount: 10, payable: '["OWED"]' });
+    await gw.settleUnpaid(client);
+    await gw.settleUnpaid(client);
+    assert.equal(await bal('NEW'), 0);
+    assert.equal(await bal('OWED'), 10);
+    await owed.destroy();
+  });
+
+  await test('a failed Discord member lookup reschedules the draw and a definitive answer allows it to finish', async () => {
+    const row = await db.Giveaway.create({ guildId: G, channelId: channel.id, hostId: 'HOST', prize: 'Retry',
+      endsAt: new Date() });
+    await enter(row, ['RETRY']);
+    const original = guild.members.fetch;
+    try {
+      guild.members.fetch = async () => { throw Object.assign(new Error('Discord unavailable'), { status: 503 }); };
+      assert.equal(await gw.finishGiveaway(client, row), null);
+      await row.reload();
+      assert.equal(row.ended, false);
+      assert(new Date(row.retryAt).getTime() > Date.now());
+      guild.members.fetch = original;
+      await row.update({ retryAt: new Date(Date.now() - 10) });
+      await gw.tick(client);
+      await row.reload();
+      assert.deepEqual(gw.parseWinners(row), ['RETRY']);
+      assert.equal(row.retryAt, null);
+    } finally { guild.members.fetch = original; }
   });
 
   await test('a role for a while: given and put on a term; a role that got admin rights meanwhile is not given', async () => {
@@ -149,7 +185,7 @@ const G = '777000000000000001';
     guild.channels.cache.set(channelId, { ...channel, id: channelId, type: 0 });
     roles.set(prizeRoleId, role(prizeRoleId, 2));
     const fetchMember = guild.members.fetch;
-    guild.members.fetch = async (input) => typeof input === 'string' ? fetchMember(input) : (input.user === 'HOST' ? host() : null);
+    guild.members.fetch = async (input) => (input?.user || input) === 'HOST' ? host() : fetchMember(input);
     const stub = (source, exports) => {
       const id = require.resolve(path.join('..', 'web', source));
       require.cache[id] = { id, filename: id, loaded: true, exports };

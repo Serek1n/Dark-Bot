@@ -7,6 +7,9 @@ module.exports = (sequelize) => {
       guildId: { type: DataTypes.STRING, allowNull: false },
       channelId: { type: DataTypes.STRING, allowNull: false },
       messageId: { type: DataTypes.STRING, allowNull: true },
+      planKey: { type: DataTypes.STRING, allowNull: true },
+      retryAt: { type: DataTypes.DATE, allowNull: true },
+      payable: { type: DataTypes.TEXT, allowNull: true }, // winner IDs approved for payout
       hostId: { type: DataTypes.STRING, allowNull: false },
       prize: { type: DataTypes.STRING, allowNull: false },
       winnersCount: { type: DataTypes.INTEGER, defaultValue: 1 },

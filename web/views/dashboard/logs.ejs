@@ -13,23 +13,25 @@
 
       <% const forumNow = forums.find(c => c.id === settings.logForumChannelId);
          const forumReady = forumNow && settings.logWebhookId && settings.logWebhookToken && categories.some(c => threads[c.key] && !disabled.has(c.key));
+         const webhookMissing = settings.logForumChannelId && (!settings.logWebhookId || !settings.logWebhookToken);
          const moduleOff = settings.logsEnabled === false;
          const onCount = categories.filter(c => !disabled.has(c.key)).length;
          const cats = {}; channels.filter(c => c.type === 4).forEach(c => { cats[c.id] = c; });
          const catOf = (c) => (cats[c.parent_id] || {}).name || 'Без категории';
          const logChannels = channels.filter(c => [0, 2, 5, 13, 15].includes(c.type)).sort((x, y) => ((cats[x.parent_id] || {}).position ?? -1) - ((cats[y.parent_id] || {}).position ?? -1) || (x.position || 0) - (y.position || 0)); %>
       <div class="log-status <%= forumReady && !moduleOff ? 'on' : 'off' %>">
-        <div class="ls-item"><span class="ls-dot"></span><div><b><%= moduleOff ? 'Модуль отключён' : forumReady ? 'Форум логов настроен' : 'Логи не подключены' %></b><small><%= forumNow ? '#' + forumNow.name : 'подключите форум ниже' %></small></div></div>
+        <div class="ls-item"><span class="ls-dot"></span><div><b><%= moduleOff ? 'Модуль отключён' : forumReady ? 'Форум логов настроен' : webhookMissing ? 'Вебхук логов недоступен' : 'Логи не подключены' %></b><small><%= forumNow ? '#' + forumNow.name : 'подключите форум ниже' %></small></div></div>
         <div class="ls-item"><b><%= onCount %> из <%= categories.length %></b><small>видов событий записывается</small></div>
         <div class="ls-item"><b><%= ignoreChannels.length + ignoreRoles.length + (settings.logIgnoreBots ? 1 : 0) %></b><small>исключений в «Что не записывать»</small></div>
       </div>
 
       <% const forumGone = settings.logForumChannelId && !forumNow; %>
       <section class="card logs-card" id="connect">
+        <% if (webhookMissing && !moduleOff) { %><p class="set-help">Переподключите форум, чтобы бот восстановил вебхук.</p><% } %>
         <h2>Подключение к Discord<span class="sub">Форум, его теги и темы и системный вебхук, через который пишутся записи</span></h2>
-        <div class="log-conn <%= forumNow ? 'on' : 'off' %>">
+        <div class="log-conn <%= forumNow && !webhookMissing ? 'on' : 'off' %>">
           <span class="ls-dot" aria-hidden="true"></span>
-          <div><b><%= forumNow ? 'Подключено: #' + forumNow.name : forumGone ? 'Форум логов удалён' : 'Не подключено' %></b>
+          <div><b><%= forumNow ? (webhookMissing ? 'Требуется переподключение' : 'Подключено: #' + forumNow.name) : forumGone ? 'Форум логов удалён' : 'Не подключено' %></b>
             <small><%= forumNow ? 'Проверьте, включены ли модуль и нужные категории. Чтобы восстановить вебхук и темы, подключите этот форум повторно.' : forumGone ? 'Логи не пишутся. Подключите другой форум или отключите логи.' : 'Выберите форум и нажмите «Подключить форум»: бот создаст теги, темы и вебхук.' %></small></div>
         </div>
         <form method="post" class="form-stack log-conn-form" data-no-guard>
@@ -52,7 +54,7 @@
         <% } %>
         <% if (settings.logForumChannelId) { %>
           <div class="log-conn-acts">
-            <form class="form-stack" method="post" data-no-guard><input type="hidden" name="logForumChannelId" value="<%= settings.logForumChannelId %>" /><button class="btn btn-secondary" type="submit" name="action" value="setup">Пересоздать недостающие темы</button></form>
+            <form class="form-stack" method="post" data-no-guard><input type="hidden" name="logForumChannelId" value="<%= settings.logForumChannelId %>" /><button class="btn btn-secondary" type="submit" name="action" value="setup"><%= webhookMissing ? 'Восстановить вебхук' : 'Пересоздать недостающие темы' %></button></form>
             <form class="form-stack" method="post" data-no-guard><button class="btn btn-danger" type="submit" name="action" value="off" data-confirm="Отключить логи? Темы в форуме останутся, но бот перестанет в них писать." data-confirm-ok="Отключить">Отключить логи</button></form>
           </div>
           <p class="hint">«Пересоздать недостающие темы» — если тему или вебхук удалили вручную в Discord.</p>

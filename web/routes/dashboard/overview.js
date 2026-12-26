@@ -93,9 +93,11 @@ router.get('/:guildId', ensureGuildAccess, async (req, res) => {
     MemberProfile.findAll({ where, order: [['xp', 'DESC']], limit: 7 }),
     ModLog.findAll({ where, order: [['createdAt', 'DESC']], limit: 7 })
   ]);
-  const users = await getUsers([...topMembers.map((p) => p.userId), ...recentLogs.flatMap((l) => [l.userId, l.moderatorId])]);
   const { BY_KEY, moduleStats } = require('../../modules');
-  const stats = await moduleStats(req.params.guildId);
+  const [users, stats] = await Promise.all([
+    getUsers([...topMembers.map((p) => p.userId), ...recentLogs.flatMap((l) => [l.userId, l.moderatorId])]),
+    moduleStats(where.guildId)
+  ]);
   const selected = BY_KEY.has(String(req.query.m || '')) ? String(req.query.m) : null;
   // "Требует внимания": what an admin should look at now, most urgent first; empty = all is well.
   const mods = res.locals.mods;
@@ -112,16 +114,23 @@ router.get('/:guildId', ensureGuildAccess, async (req, res) => {
   if (on('logs') && !settings.logForumChannelId) attention.push({ level: 'info', icon: 'logs', text: 'Логи сервера не настроены', href: `${g}/logs` });
   const access = res.locals.access;
   const canOpen = (page) => require('../../modules').canOpen(access, page);
+  if (canOpen('logs') && on('logs') && settings.logForumChannelId && (!settings.logWebhookId || !settings.logWebhookToken)) {
+    attention.push({ level: 'warn', icon: 'logs', text: 'Вебхук логов недоступен. Переподключите форум.', href: `${g}/logs#connect` });
+  }
   const records = require('../../../bot/utils/records');
-  const logStatus = canOpen('logs') && on('logs') && settings.logForumChannelId
-    ? await require('../../../bot/modules/serverLog').storedDeliveryStatus(where.guildId, settings.logWebhookId, require('../../utils/common').parseJson(settings.logThreads, {})).catch(() => ({})) : {};
+  const live = require('../../botBridge').getClient?.()?.guilds?.cache?.get(where.guildId);
+  const [logStatus, deletion, observation, healthReport] = await Promise.all([
+    canOpen('logs') && on('logs') && settings.logForumChannelId && settings.logWebhookId && settings.logWebhookToken
+      ? require('../../../bot/modules/serverLog').storedDeliveryStatus(where.guildId, settings.logWebhookId, require('../../utils/common').parseJson(settings.logThreads, {})).catch(() => ({})) : {},
+    canOpen('automod') && on('automod') ? records.get(where.guildId, 'automod_delivery', 'delete').catch(() => null) : null,
+    require('../../../bot/modules/operations').observationStatus(where.guildId).catch(() => null),
+    live ? require('../../../bot/modules/health').inspect(live, settings).catch((err) => { require('../../../bot/utils/logger').warn(`Health check failed: ${err.message}`); return null; }) : null
+  ]);
   const deliveries = Object.values(logStatus);
   const logSuccessAt = Math.max(0, ...deliveries.map((entry) => entry.lastSuccess || 0));
   const recentLogFailure = deliveries.filter((entry) => !entry.ok).sort((a, b) => b.at - a.at)[0];
   if (recentLogFailure) attention.push({ level: 'warn', icon: 'logs', text: 'Часть логов не дошла до Discord', href: `${g}/logs#delivery`, at: recentLogFailure.at });
-  const deletion = canOpen('automod') && on('automod') ? await records.get(where.guildId, 'automod_delivery', 'delete').catch(() => null) : null;
   if (deletion) attention.push({ level: 'warn', icon: 'moderation', text: 'Автомодерация не смогла удалить сообщение', href: `${g}/automod/check`, at: deletion.at });
-  const observation = await require('../../../bot/modules/operations').observationStatus(where.guildId).catch(() => null);
   const canResumeRules = Boolean(observation && guild.owner_id && guild.owner_id === req.user?.id && req.access?.full);
   if (observation && (canResumeRules || canOpen('automod'))) attention.push({
     level: 'warn', icon: 'moderation',
@@ -132,9 +141,6 @@ router.get('/:guildId', ensureGuildAccess, async (req, res) => {
   // modules an admin can switch on (not a part of another one, not a system section)
   const offCount = mods ? mods.list.filter((m) => !m.partOf && !m.system && m.switchable && !m.on).length : 0;
   if (offCount) attention.push({ level: 'info', icon: 'modules', text: `Выключено модулей: ${offCount}`, href: `${g}/features` });
-  // «Здоровье сервера»: checked by the bot itself (its rights, the channels and roles of the settings); without the bot here — nothing
-  const live = require('../../botBridge').getClient?.()?.guilds?.cache?.get(req.params.guildId);
-  const healthReport = live ? await require('../../../bot/modules/health').inspect(live, settings).catch((err) => { require('../../../bot/utils/logger').warn(`Health check failed: ${err.message}`); return null; }) : null;
   res.render('dashboard/overview', {
     setupProfiles: require('../../../bot/modules/setupWizard').PROFILES,
     health: healthReport,

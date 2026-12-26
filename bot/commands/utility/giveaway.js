@@ -7,7 +7,7 @@ const logger = require('../../utils/logger');
 const { formatDuration } = require('../../utils/duration');
 const { isAdmin } = require('../../utils/permissions');
 const { isEnabled } = require('../../utils/features');
-const { publishGiveaway, finishGiveaway, messageLink, entryCounts, MAX_ACTIVE } = require('../../modules/giveaways');
+const { publishGiveaway, finishGiveaway, messageLink, entryCounts, MAX_ACTIVE, nonOrphaned } = require('../../modules/giveaways');
 const { prepare, rewardOf, channelError, MAX_AMOUNT, MAX_WINNERS } = require('../../utils/giveawaySetup');
 
 function readReward(interaction) {
@@ -47,7 +47,7 @@ module.exports = {
     const ended = interaction.options.getSubcommand() === 'reroll';
     const term = String(interaction.options.getFocused()).trim();
     if (term && !/^\d{1,15}$/.test(term)) return interaction.respond([]);
-    const where = { guildId, ended };
+    const where = { ...nonOrphaned, guildId, ended };
     if (term) where[Op.and] = sqlWhere(cast(col('id'), 'TEXT'), { [Op.like]: term + '%' });
     const rows = await Giveaway.findAll({ where, attributes: ['id', 'prize'], order: [['endsAt', ended ? 'DESC' : 'ASC']], limit: 25 });
     return interaction.respond(rows.map(({ id, prize }) => ({ name: `№${id} · ${prize}`.slice(0, 100), value: id })));
@@ -88,7 +88,7 @@ module.exports = {
     }
 
     if (sub === 'list') {
-      const rows = await Giveaway.findAll({ where: { guildId, ended: false, endsAt: { [Op.gt]: new Date() } }, order: [['endsAt', 'ASC']], limit: MAX_ACTIVE });
+      const rows = await Giveaway.findAll({ where: { ...nonOrphaned, guildId, ended: false, endsAt: { [Op.gt]: new Date() } }, order: [['endsAt', 'ASC']], limit: MAX_ACTIVE });
       if (!rows.length) return interaction.reply({ embeds: [embeds.info('Сейчас розыгрышей нет. Начните новый: `/giveaway start`.')], flags: MessageFlags.Ephemeral });
       const counts = await entryCounts(rows);
       const lines = rows.map((g) => {
@@ -102,17 +102,19 @@ module.exports = {
     }
 
     const giveaway = await Giveaway.findOne({ where: { id: interaction.options.getInteger('id', true), guildId } });
-    if (!giveaway) return deny('Розыгрыш с таким номером не найден.');
+    if (!giveaway || (giveaway.planKey && !giveaway.messageId)) return deny('Розыгрыш с таким номером не найден.');
     if (sub === 'end') {
       if (giveaway.ended) return deny('Этот розыгрыш уже закончился. Выбрать новых победителей можно через `/giveaway reroll`.');
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-      await finishGiveaway(interaction.client, giveaway);
+      const result = await finishGiveaway(interaction.client, giveaway);
+      if (result === null) return interaction.editReply({ embeds: [embeds.error('Discord не подтвердил участников. Попробуйте позже.')] });
       return interaction.editReply({ embeds: [embeds.success(`Розыгрыш №${giveaway.id} завершён.`)] });
     }
     // reroll
     if (!giveaway.ended) return deny('Розыгрыш ещё идёт. Сначала закончите его: `/giveaway end`.');
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const winners = await finishGiveaway(interaction.client, giveaway, { reroll: true });
+    if (winners === null) return interaction.editReply({ embeds: [embeds.error('Discord не подтвердил участников. Попробуйте позже.')] });
     const kept = giveaway.rewardType === 'role' ? ' Прежним победителям роль остаётся, новым она выдана.'
       : giveaway.rewardType ? ' Приз переходит к новым победителям: у прежних он забран (кто уже потратил — у того остаётся, и его место остаётся без приза).' : '';
     return interaction.editReply({ embeds: [winners?.length ? embeds.success(`Новые победители: ${winners.map((id) => `<@${id}>`).join(', ')}.${kept}`) : embeds.info('Больше нет подходящих участников.')], allowedMentions: { parse: [] } });

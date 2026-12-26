@@ -15,6 +15,7 @@ const RETRY_MS = 15_000; // an item that is due but could not be finished (Disco
 function createScheduler({ name, nextDue, run, maxWaitMs = 5 * 60_000 }) {
   let timer = null;
   let running = false;
+  let inFlight = null;
   let again = false;
   let stopped = true;
   let generation = 0; // each arm() takes a number; only the latest one may set the timer
@@ -41,12 +42,19 @@ function createScheduler({ name, nextDue, run, maxWaitMs = 5 * 60_000 }) {
     // (it may say «nothing pending») and must not replace the newer timer — the new item would wait for maxWaitMs.
     if (stopped || mine !== generation) return;
     clearTimeout(timer);
-    timer = setTimeout(fire, wait);
+    timer = setTimeout(launch, wait);
     timer.unref?.();
   }
 
-  async function fire() {
+  function launch() {
+    if (stopped) return;
     if (running) { again = true; return; }
+    const task = fire();
+    inFlight = task;
+    task.finally(() => { if (inFlight === task) inFlight = null; }).catch(() => {});
+  }
+
+  async function fire() {
     running = true;
     const startedAt = Date.now();
     try {
@@ -63,10 +71,10 @@ function createScheduler({ name, nextDue, run, maxWaitMs = 5 * 60_000 }) {
   const api = {
     name,
     /** Starts (or restarts) the scheduler; whatever is already due runs immediately. */
-    start() { stopped = false; clearTimeout(timer); timer = setTimeout(fire, 0); timer.unref?.(); return api; },
+    start() { stopped = false; clearTimeout(timer); timer = setTimeout(launch, 0); timer.unref?.(); return api; },
     /** Something was added or changed: recalculate how long to sleep. */
     poke() { if (!stopped && !running) arm(false).catch(() => {}); else if (running) again = true; },
-    stop() { stopped = true; clearTimeout(timer); registry.delete(name); },
+    stop() { stopped = true; clearTimeout(timer); registry.delete(name); return inFlight; },
     get running() { return !stopped; }
   };
   registry.set(name, api);
@@ -83,11 +91,12 @@ const stopHooks = new Map();
 function registerStopHook(name, fn) { stopHooks.set(name, fn); }
 /** Stops every scheduler and every registered job; a failing hook does not keep the others from stopping. */
 async function stopAll() {
-  for (const s of [...registry.values()]) s.stop();
+  const drains = [...registry.values()].map((s) => s.stop());
   const hooks = [...stopHooks]; stopHooks.clear();
   for (const [name, fn] of hooks) {
     try { await fn(); } catch (err) { logger.warn(`Stop ${name}: ${err.message}`); }
   }
+  await Promise.allSettled(drains);
   return hooks.length;
 }
 

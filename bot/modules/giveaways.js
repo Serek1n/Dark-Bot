@@ -1,7 +1,7 @@
 // Giveaways: a button to enter, a timer, and a random pick of winners when the time is up.
 const crypto = require('crypto');
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags } = require('discord.js');
-const { Giveaway, GiveawayEntry } = require('../../db');
+const { Giveaway, GiveawayEntry, TempRole, inTransaction } = require('../../db');
 const embeds = require('../utils/embeds');
 const logger = require('../utils/logger');
 const { createScheduler, poke: pokeScheduler } = require('../utils/scheduler');
@@ -12,10 +12,15 @@ const { getOrCreateSettings } = require('./leveling');
 const { canSelfGive } = require('../utils/safeRole');
 const { formatTerm } = require('../utils/duration');
 const { fmtNum } = require('../../shared/time');
-const { Op } = require('sequelize');
+const { Op, literal } = require('sequelize');
 
 const PREFIX = 'gw:';
 const MAX_ACTIVE = 10;
+const RETRY_MS = 60_000;
+const monetary = (g) => ['coins', 'crystals'].includes(g.rewardType);
+const { isGone } = require('../utils/discordErrors');
+const nonOrphaned = { [Op.or]: [{ planKey: null }, { messageId: { [Op.ne]: null } }] };
+const waiting = { ...nonOrphaned, ended: false };
 const fmt = (n) => fmtNum(Math.trunc(Number(n) || 0)).replace(/\s/g, ' ');
 const parseIds = (text) => { try { const v = JSON.parse(text || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
 
@@ -37,7 +42,6 @@ function rewardText(giveaway, settings = {}) {
 async function grantRewards(guild, giveaway, winnerIds) {
   const out = { given: [], failed: [] };
   if (!giveaway.rewardType || !winnerIds.length) return out;
-  const { inTransaction } = require('../../db');
   const role = giveaway.rewardType === 'role' ? guild?.roles?.cache?.get(giveaway.rewardRoleId) : null;
   for (const id of winnerIds) {
     try {
@@ -45,7 +49,7 @@ async function grantRewards(guild, giveaway, winnerIds) {
         const paid = await inTransaction(async (t) => {
           const fresh = await Giveaway.findByPk(giveaway.id, { transaction: t });
           const done = new Set(parseIds(fresh?.rewarded));
-          if (done.has(id)) return false;
+          if (!fresh || done.has(id) || (fresh.payable != null && !parseIds(fresh.payable).includes(id))) return false;
           await require('./econ/ledger').give(giveaway.guildId, id, giveaway.rewardType === 'coins' ? 'balance' : 'crystals', giveaway.rewardAmount, 'giveaway', { note: `#${giveaway.id}` }, t);
           done.add(id);
           await fresh.update({ rewarded: JSON.stringify([...done]) }, { transaction: t });
@@ -58,8 +62,13 @@ async function grantRewards(guild, giveaway, winnerIds) {
         if (!role || !canSelfGive(role, guild)) throw new Error('роль недоступна');
         const member = await guild.members.fetch(id);
         const reason = `Приз розыгрыша №${giveaway.id}`;
-        if (giveaway.rewardSeconds > 0) await require('./tempRoles').giveOrExtend(guild, member, role.id, giveaway.rewardSeconds * 1000, `giveaway:${giveaway.id}`, reason);
-        else await member.roles.add(role, reason);
+        if (giveaway.rewardSeconds > 0) {
+          const givenBy = `giveaway:${giveaway.id}`;
+          const alreadyGiven = member.roles.cache.has(role.id) && await TempRole.findOne({
+            where: { guildId: giveaway.guildId, userId: id, roleId: role.id, givenBy }
+          });
+          if (!alreadyGiven) await require('./tempRoles').giveOrExtend(guild, member, role.id, giveaway.rewardSeconds * 1000, givenBy, reason);
+        } else await member.roles.add(role, reason);
         giveaway.rewarded = JSON.stringify([...new Set([...parseIds(giveaway.rewarded), id])]);
         await giveaway.save();
         out.given.push(id);
@@ -76,19 +85,22 @@ async function grantRewards(guild, giveaway, winnerIds) {
  * A giveaway paid from the treasury took amount × places at the start. The places nobody won (too few entries) go back to
  * the treasury once, at the end. A winner whose payment failed keeps his place: it is paid on the next start (settleUnpaid).
  */
-async function refundUnwon(giveaway) {
+async function refundUnwon(giveaway, transaction) {
   if (giveaway.rewardSource !== 'treasury' || giveaway.rewardType !== 'coins' || giveaway.refunded) return 0;
-  const empty = Math.max(0, Number(giveaway.winnersCount || 0) - parseWinners(giveaway).length);
-  const { inTransaction } = require('../../db');
-  return inTransaction(async (t) => {
-    const fresh = await Giveaway.findByPk(giveaway.id, { transaction: t });
-    if (!fresh || fresh.refunded) return 0;
-    const back = empty * Number(fresh.rewardAmount || 0);
-    if (back > 0) await require('./econ/ledger').treasuryAdd(fresh.guildId, back, t);
-    await fresh.update({ refunded: true }, { transaction: t });
-    giveaway.refunded = true;
-    return back;
-  });
+  if (!transaction) {
+    return inTransaction(async (t) => {
+      const fresh = await Giveaway.findByPk(giveaway.id, { transaction: t });
+      if (!fresh) return 0;
+      const back = await refundUnwon(fresh, t);
+      giveaway.refunded = fresh.refunded;
+      return back;
+    });
+  }
+  const empty = Math.max(0, giveaway.winnersCount - parseWinners(giveaway).length);
+  const back = empty * Number(giveaway.rewardAmount || 0);
+  if (back > 0) await require('./econ/ledger').treasuryAdd(giveaway.guildId, back, transaction);
+  await giveaway.update({ refunded: true }, { transaction });
+  return back;
 }
 
 /**
@@ -96,29 +108,27 @@ async function refundUnwon(giveaway) {
  * winner he replaces. Whoever has already spent it keeps it — and then that place stays without a new prize.
  * Returns how many prizes may be paid to new winners.
  */
-async function reclaimForReroll(giveaway, oldWinners = parseWinners(giveaway)) {
-  if (giveaway.rewardType !== 'coins' && giveaway.rewardType !== 'crystals') return Infinity; // roles: nothing is printed
+async function reclaimForReroll(giveaway, oldWinners, count, transaction) {
   const ledger = require('./econ/ledger');
   const field = giveaway.rewardType === 'coins' ? 'balance' : 'crystals';
   const paid = parseIds(giveaway.rewarded);
-  const unpaidPlaces = oldWinners.filter((id) => !paid.includes(id)).length;
-  let freed = unpaidPlaces;
-  const { inTransaction } = require('../../db');
+  let freed = entitled(giveaway, oldWinners).filter((id) => !paid.includes(id)).length;
+  const stillPaid = [];
   for (const id of paid) {
-    const ok = await inTransaction(async (t) => {
-      const fresh = await Giveaway.findByPk(giveaway.id, { transaction: t });
-      const list = parseIds(fresh.rewarded);
-      if (!list.includes(id)) return false;
-      if ((await ledger.take(giveaway.guildId, id, field, giveaway.rewardAmount, 'giveaway', { note: `#${giveaway.id}: перевыбор` }, t)) === null) return false;
-      await fresh.update({ rewarded: JSON.stringify(list.filter((x) => x !== id)) }, { transaction: t });
-      giveaway.rewarded = fresh.rewarded;
-      return true;
-    });
-    if (ok) freed++;
+    if (freed >= count || await ledger.take(giveaway.guildId, id, field, giveaway.rewardAmount, 'giveaway', { note: `#${giveaway.id}: перевыбор` }, transaction) === null) {
+      stillPaid.push(id);
+    } else freed++;
   }
-  return freed;
+  return { freed, rewarded: JSON.stringify(stillPaid) };
 }
-const parseWinners = (g) => { try { const v = JSON.parse(g.winners || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
+
+const parseWinners = (g) => parseIds(g.winners);
+function entitled(giveaway, winners = parseWinners(giveaway)) {
+  if (giveaway.payable != null) return parseIds(giveaway.payable);
+  // A legacy result with a previous winner still paid cannot prove which new places were funded.
+  if (monetary(giveaway) && parseIds(giveaway.rewarded).some((id) => !winners.includes(id))) return [];
+  return winners;
+}
 const unix = (d) => Math.floor(new Date(d).getTime() / 1000);
 
 function joinRow(giveaway, count = 0, disabled = false) {
@@ -162,13 +172,14 @@ function pickWinners(ids, n) {
   return out;
 }
 
-async function startGiveaway(interaction, { prize, durationMs, winners, roleId, reward = null, channel = null }) {
+async function startGiveaway(interaction, { prize, durationMs, winners, roleId, reward = null, channel = null, planKey = null }) {
   // reward.source 'treasury': the money was already taken from the treasury (bot/modules/econ/treasury.js)
   const target = channel || interaction.channel;
   const giveaway = await Giveaway.create({
     guildId: interaction.guild.id,
     channelId: target.id || interaction.channelId,
     hostId: interaction.user.id,
+    planKey,
     prize,
     winnersCount: winners,
     requiredRoleId: roleId || null,
@@ -182,9 +193,11 @@ async function startGiveaway(interaction, { prize, durationMs, winners, roleId, 
   const settings = reward ? await getOrCreateSettings(interaction.guild.id).catch(() => ({})) : {};
   let message;
   try {
-    message = await target.send({ embeds: [giveawayEmbed(giveaway, { settings })], components: [joinRow(giveaway)], allowedMentions: { parse: [] } });
+    message = await target.send({ nonce: `giveaway-${giveaway.id}`, enforceNonce: true, embeds: [giveawayEmbed(giveaway, { settings })], components: [joinRow(giveaway)], allowedMentions: { parse: [] } });
     await giveaway.update({ messageId: message.id });
   } catch (err) {
+    // The send may have reached Discord. Retain the linked row so recovery can reconcile it.
+    if (planKey && (message || !(err.status >= 400 && err.status < 500 && err.status !== 429))) throw err;
     await message?.delete?.().catch((cleanupError) => logger.warn(`Giveaway ${giveaway.id} message cleanup failed: ${cleanupError.name}`));
     await giveaway.destroy().catch((cleanupError) => logger.warn(`Giveaway ${giveaway.id} cleanup failed: ${cleanupError.name}`));
     throw err;
@@ -196,7 +209,7 @@ async function startGiveaway(interaction, { prize, durationMs, winners, roleId, 
 function publishGiveaway(interaction, options) {
   const guildId = interaction.guild.id;
   return withLock(`giveaway:create:${guildId}`, async () => {
-    const active = await Giveaway.count({ where: { guildId, ended: false, endsAt: { [Op.gt]: new Date() } } });
+    const active = await Giveaway.count({ where: { ...waiting, guildId, endsAt: { [Op.gt]: new Date() } } });
     return active >= MAX_ACTIVE ? null : startGiveaway(interaction, options);
   });
 }
@@ -221,9 +234,8 @@ async function entryCounts(giveaways) {
 async function finishGiveaway(client, giveaway, { reroll = false } = {}) {
   return withLock(`giveaway:${giveaway.id}`, async () => {
     await giveaway.reload();
-    if (giveaway.ended && !reroll) return null;
+    if (Boolean(giveaway.ended) !== reroll || (giveaway.planKey && !giveaway.messageId)) return null;
 
-    const guild = client.guilds?.cache?.get(giveaway.guildId) || (await client.guilds?.fetch?.(giveaway.guildId).catch(() => null));
     const entries = await GiveawayEntry.findAll({ where: { giveawayId: giveaway.id } });
     let ids = entries.map((e) => e.userId);
     const oldWinners = parseWinners(giveaway);
@@ -233,30 +245,55 @@ async function finishGiveaway(client, giveaway, { reroll = false } = {}) {
     // random order and checked one by one until there are enough winners: with thousands of entries only a handful
     // of members are asked from Discord, not every one of them.
     const winnerIds = [];
-    for (const id of pickWinners(ids, ids.length)) {
-      if (winnerIds.length >= giveaway.winnersCount) break;
-      // «left the server» only when Discord says so; a hiccup is asked once more, so a passing error does not cost a win
-      const fetchMember = () => guild.members.fetch(id);
-      const member = guild ? await fetchMember().catch((err) => (require('../utils/discordErrors').isGone(err) ? null : fetchMember().catch(() => null))) : null;
-      if (!member) continue;
-      if (giveaway.requiredRoleId && !member.roles?.cache?.has?.(giveaway.requiredRoleId)) continue;
-      winnerIds.push(id);
+    let guild;
+    try {
+      guild = client.guilds?.cache?.get(giveaway.guildId);
+      if (ids.length && !guild) {
+        if (!client.guilds?.fetch) throw new Error('Guild unavailable');
+        try {
+          guild = await client.guilds.fetch(giveaway.guildId);
+          if (!guild) throw new Error('Guild unavailable');
+        } catch (err) {
+          if (!isGone(err)) throw err;
+        }
+      }
+      for (const id of guild ? pickWinners(ids, ids.length) : []) {
+        if (winnerIds.length >= giveaway.winnersCount) break;
+        const fetch = () => guild.members.fetch({ user: id, force: true });
+        const member = await fetch().catch((err) => isGone(err) ? null : fetch().catch((again) => {
+          if (isGone(again)) return null;
+          throw again;
+        }));
+        if (!member || (giveaway.requiredRoleId && !member.roles?.cache?.has?.(giveaway.requiredRoleId))) continue;
+        winnerIds.push(id);
+      }
+    } catch (err) {
+      if (!reroll) {
+        await giveaway.update({ retryAt: new Date(Date.now() + RETRY_MS) });
+        pokeScheduler('giveaways');
+      }
+      logger.warn(`Giveaway ${giveaway.id}: member check unavailable (${err.code || err.name})`);
+      return null;
     }
+    if (reroll && !winnerIds.length) return [];
 
-    giveaway.ended = true;
-    giveaway.winners = JSON.stringify(winnerIds);
-    require('../utils/liveEdit').forget(`giveaway:${giveaway.id}`); // no counter refresh after the end
-    await giveaway.save();
-
-    const settings = giveaway.rewardType ? await getOrCreateSettings(giveaway.guildId).catch(() => ({})) : {};
     let payable = winnerIds;
-    if (reroll && winnerIds.length) { // the old winners give the prize back first; only that many new ones are paid
-      const freed = await reclaimForReroll(giveaway, oldWinners).catch((err) => { logger.warn(`Giveaway ${giveaway.id} reroll reclaim: ${err.message}`); return 0; });
-      payable = winnerIds.slice(0, freed);
-    }
+    await inTransaction(async (transaction) => {
+      let rewarded = giveaway.rewarded;
+      if (reroll && monetary(giveaway)) {
+        await refundUnwon(giveaway, transaction);
+        const result = await reclaimForReroll(giveaway, oldWinners, winnerIds.length, transaction);
+        rewarded = result.rewarded;
+        payable = winnerIds.slice(0, result.freed);
+      }
+      await giveaway.update({ ended: true, winners: JSON.stringify(winnerIds), payable: JSON.stringify(payable),
+        rewarded, retryAt: null }, { transaction });
+      if (!reroll) await refundUnwon(giveaway, transaction);
+    });
+    require('../utils/liveEdit').forget(`giveaway:${giveaway.id}`);
+    const settings = giveaway.rewardType ? await getOrCreateSettings(giveaway.guildId).catch(() => ({})) : {};
     const paid = await grantRewards(guild, giveaway, payable);
     paid.notPaid = winnerIds.filter((id) => !payable.includes(id));
-    if (!reroll) await refundUnwon(giveaway).catch((err) => logger.warn(`Giveaway ${giveaway.id} refund: ${err.message}`));
     const channel = await client.channels.fetch(giveaway.channelId).catch(() => null);
     if (channel) {
       const original = giveaway.messageId ? await channel.messages?.fetch?.(giveaway.messageId).catch(() => null) : null;
@@ -279,6 +316,7 @@ async function handleGiveawayButton(interaction) {
   const id = Number(interaction.customId.slice(PREFIX.length));
   const reply = (embed) => interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
   const giveaway = Number.isInteger(id) ? await Giveaway.findByPk(id) : null;
+  if (giveaway?.planKey && !giveaway.messageId) return reply(embeds.info('Публикация розыгрыша ещё проверяется.'));
   if (!giveaway || giveaway.guildId !== interaction.guildId) return reply(embeds.error('Этот розыгрыш не найден.'));
   if (!isEnabled(await getOrCreateSettings(interaction.guildId), 'giveaways')) return reply(embeds.info('Розыгрыши на этом сервере отключены.'));
   if (giveaway.ended || new Date(giveaway.endsAt) <= new Date()) return reply(embeds.info('Этот розыгрыш уже закончился.'));
@@ -310,9 +348,11 @@ function scheduleCounterEdit(giveaway, message) {
 }
 
 async function tick(client) {
-  const due = await Giveaway.findAll({ where: { ended: false }, order: [['endsAt', 'ASC']], limit: 50 });
+  const now = new Date();
+  const due = await Giveaway.findAll({ where: { ...waiting, endsAt: { [Op.lte]: now },
+    [Op.and]: [{ [Op.or]: [{ retryAt: null }, { retryAt: { [Op.lte]: now } }] }] },
+  order: [['endsAt', 'ASC']], limit: 50 });
   for (const g of due) {
-    if (new Date(g.endsAt) > new Date()) continue;
     try {
       await finishGiveaway(client, g);
     } catch (err) {
@@ -324,21 +364,38 @@ async function tick(client) {
 let scheduler = null;
 function startGiveawayScheduler(client) {
   if (scheduler) scheduler.stop();
-  scheduler = createScheduler({ name: 'giveaways', nextDue: () => Giveaway.min('endsAt', { where: { ended: false } }), run: () => tick(client) }).start();
+  scheduler = createScheduler({ name: 'giveaways', nextDue: async () => {
+    const row = await Giveaway.findOne({ where: waiting, attributes: [[literal('MIN(MAX(endsAt, COALESCE(retryAt, endsAt)))'), 'due']], raw: true });
+    return row?.due;
+  }, run: () => tick(client) }).start();
 }
 
-/** At start: giveaways that ended within the last day but whose prizes were not (all) given, because the process
- *  stopped between "ended" and the prizes. grantRewards skips whoever already has his prize. */
+/** Resume approved payouts after a restart. Old rows are checked only within the legacy recovery window. */
 async function settleUnpaid(client) {
-  const rows = await Giveaway.findAll({ where: { ended: true, rewardType: { [Op.ne]: null }, endsAt: { [Op.gte]: new Date(Date.now() - 24 * 3600 * 1000) } }, limit: 100 });
-  for (const g of rows) {
-    const winners = parseIds(g.winners); const paid = new Set(parseIds(g.rewarded));
-    if (g.rewardSource === 'treasury' && !g.refunded) await refundUnwon(g).catch(() => {}); // stopped before the refund
-    if (!winners.length || winners.every((id) => paid.has(id))) continue;
-    const guild = client.guilds.cache.get(g.guildId);
-    if (!guild) continue;
-    await grantRewards(guild, g, winners).catch((err) => logger.warn(`giveaway ${g.id}: prizes after restart failed: ${err.message}`));
+  const cutoff = new Date(Date.now() - 24 * 3600 * 1000);
+  const pending = literal(`EXISTS (
+    SELECT 1 FROM json_each(payable) AS award
+    WHERE award.value NOT IN (SELECT value FROM json_each(rewarded))
+  )`);
+  let cursor = 0;
+  while (true) {
+    const rows = await Giveaway.findAll({ where: { ended: true, rewardType: { [Op.ne]: null }, id: { [Op.gt]: cursor },
+      [Op.or]: [{ payable: null, endsAt: { [Op.gte]: cutoff } }, { payable: { [Op.ne]: null }, [Op.and]: pending }] },
+    order: [['id', 'ASC']], limit: 100 });
+    if (!rows.length) return;
+    for (const g of rows) {
+      cursor = g.id;
+      await withLock(`giveaway:${g.id}`, async () => {
+        await g.reload();
+        const winners = entitled(g);
+        const paid = new Set(parseIds(g.rewarded));
+        if (g.rewardSource === 'treasury' && !g.refunded) await refundUnwon(g).catch(() => {});
+        if (winners.every((id) => paid.has(id))) return;
+        const guild = client.guilds.cache.get(g.guildId);
+        if (guild) await grantRewards(guild, g, winners);
+      }).catch((err) => logger.warn(`Giveaway ${g.id}: recovery failed: ${err.message}`));
+    }
   }
 }
 
-module.exports = { settleUnpaid, refundUnwon, reclaimForReroll, startGiveaway, publishGiveaway, finishGiveaway, giveawayEmbed, joinRow, grantRewards, rewardText, pickWinners, isGiveawayButton, handleGiveawayButton, startGiveawayScheduler, tick, parseWinners, messageLink, entryCounts, MAX_ACTIVE };
+module.exports = { settleUnpaid, refundUnwon, startGiveaway, publishGiveaway, finishGiveaway, giveawayEmbed, joinRow, grantRewards, rewardText, pickWinners, isGiveawayButton, handleGiveawayButton, startGiveawayScheduler, tick, parseWinners, messageLink, entryCounts, MAX_ACTIVE, nonOrphaned };

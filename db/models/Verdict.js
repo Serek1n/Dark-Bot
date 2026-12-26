@@ -15,6 +15,7 @@ module.exports = (sequelize) => {
       evidence: { type: DataTypes.STRING(1000), allowNull: true }, // the words of the message (shortened)
       channelId: { type: DataTypes.STRING, allowNull: true }, // the message it is about
       messageId: { type: DataTypes.STRING, allowNull: true },
+      evidenceDigest: { type: DataTypes.STRING(64), allowNull: true },
       cardChannelId: { type: DataTypes.STRING, allowNull: true }, // the card with the buttons
       cardMessageId: { type: DataTypes.STRING, allowNull: true },
       score: { type: DataTypes.FLOAT, allowNull: true }, // the AI's score, if it raised the case

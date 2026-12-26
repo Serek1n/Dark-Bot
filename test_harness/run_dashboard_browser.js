@@ -71,11 +71,16 @@ async function main() {
     const saveResponse = await saved;
     assert(saveResponse.ok(), await saveResponse.text());
     assert.equal((await db.GuildSettings.findByPk(G)).xpCooldownSeconds, 37);
+    const settings = await db.GuildSettings.findByPk(G);
+    await settings.update({ logForumChannelId: C, logWebhookId: 'stale-webhook' });
+    await desktop.goto(base);
+    assert.equal(await desktop.getByText('Вебхук логов недоступен. Переподключите форум.').count(), 1);
     await desktop.goto(base + '/logs');
+    assert.equal(await desktop.getByText('Переподключите форум, чтобы бот восстановил вебхук.').count(), 1);
     await desktop.getByRole('button', { name: 'Спросить Даска' }).click();
     await desktop.locator('#mascot-question').fill('Почему не работают логи?');
     await desktop.getByRole('button', { name: 'Спросить', exact: true }).click();
-    await desktop.locator('[data-mascot-answer]').getByText('Логи сервера не настроены').waitFor();
+    await desktop.locator('[data-mascot-answer]').getByText('Вебхук логов недоступен. Переподключите форум.').waitFor();
     await desktop.getByRole('button', { name: 'Помогло', exact: true }).click();
     await desktop.getByText('Спасибо! Оценка учтена.').waitFor();
     await desktop.keyboard.press('Escape');

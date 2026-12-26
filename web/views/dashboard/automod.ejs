@@ -188,17 +188,17 @@
               </select></span>
             </div>
           </div>
-          <h3>Точность на этом сервере</h3>
+          <h3>Доля подтверждённых срабатываний</h3>
           <% const accRows = [['insult', 'Оскорбления'], ['threat', 'Угрозы']].map(([k, label]) => ({ k, label, a: textAiAccuracy[k] || { right: 0, wrong: 0, open: 0 } })); %>
           <% if (!accRows.some((r) => r.a.right + r.a.wrong + r.a.open)) { %>
             <p class="set-help">Пока нечего считать: точность видна по общим вердиктам на карточках ИИ. Решение с наказанием или удалением — ИИ был прав, «Ничего не делать» — ошибся.</p>
           <% } else { %>
             <div class="table-wrap"><table class="data-table rt">
-              <thead><tr><th scope="col">Категория</th><th scope="col">ИИ прав</th><th scope="col">Ошибся</th><th scope="col">Без решения</th><th scope="col">Точность</th></tr></thead>
+              <thead><tr><th scope="col">Категория</th><th scope="col">ИИ прав</th><th scope="col">Ошибся</th><th scope="col">Без решения</th><th scope="col">Подтверждено</th></tr></thead>
               <tbody><% accRows.forEach((r) => { const t = r.a.right + r.a.wrong; %>
                 <tr><td class="rt-head"><b><%= r.label %></b></td>
                   <td data-label="ИИ прав"><%= r.a.right %></td><td data-label="Ошибся"><%= r.a.wrong %></td><td data-label="Без решения"><%= r.a.open %></td>
-                  <td data-label="Точность"><%= t ? Math.round(r.a.right / t * 100) + '%' : '—' %></td></tr>
+                  <td data-label="Подтверждено"><%= t ? Math.round(r.a.right / t * 100) + '%' : '—' %></td></tr>
               <% }) %></tbody>
             </table></div>
             <p class="set-help">По общим вердиктам на карточках ИИ: решение с наказанием или удалением — ИИ был прав, «Ничего не делать» — ошибся. «Без решения» — голосование идёт, время вышло или его отменили.</p>

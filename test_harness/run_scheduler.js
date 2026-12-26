@@ -60,6 +60,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     assert.deepStrictEqual(hooks, ['a', 'b2'], 'hooks: ' + hooks);
     assert.strictEqual(n, 2);
     assert.strictEqual(await stopAll(), 0, 'hooks run once');
+    let start;
+    let release;
+    const began = new Promise((resolve) => { start = resolve; });
+    const pause = new Promise((resolve) => { release = resolve; });
+    createScheduler({ name: 'active-stop', nextDue: async () => null, run: async () => { start(); await pause; } }).start();
+    await Promise.all([began, sleep(10)]);
+    let stopped = false;
+    const drain = stopAll().then(() => { stopped = true; });
+    await sleep(10);
+    assert.equal(stopped, false);
+    release();
+    await drain;
+    assert.equal(stopped, true);
   }
   // oneAtATime: a tick during a slow run is skipped, an error goes to the handler and frees the next run
   {

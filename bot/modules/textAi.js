@@ -346,7 +346,7 @@ async function scan(message, settings) {
     } else if (mode === 'verdict') {
       const r = await require('./verdicts').open(message.guild, settings, {
         targetId: message.author.id, createdBy: message.client?.user?.id || '0', source: 'ai_text', reason: why,
-        evidence: String(message.content || '').slice(0, 1000), channelId: message.channelId, messageId: message.id, score: v.score,
+        evidence: reviewedText, channelId: message.channelId, messageId: message.id, score: v.score,
         category: v.key, part: scores?.parts?.[v.key] || null
       });
       if (!r.ok && r.why === 'nochannel') await logLine(message, why); // no channel for cards: at least a line in the log

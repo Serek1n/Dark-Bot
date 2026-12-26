@@ -97,9 +97,9 @@ test('a version that does not start is rolled back automatically to the one that
 
 test('rollback and status commands; "beta" and unknown words refused', () => {
   const s = run('status'); assert(s.status === 0 && /Ветка: main/.test(s.stdout) && /Последняя рабочая версия: main/.test(s.stdout), s.stdout);
-  assert.strictEqual(run('rollback').status, 0); assert.strictEqual(version(), 'main-2');
+  assert.strictEqual(run('rollback').status, 0); assert.strictEqual(version(), 'main-1');
   for (const w of ['beta', 'nope']) { const bad = run(w); assert(bad.status !== 0 && /Неизвестная команда/.test(bad.stdout), w); }
-  assert.strictEqual(version(), 'main-2');
+  assert.strictEqual(version(), 'main-1');
 });
 
 test('the database copy is a real, readable SQLite file', () => {

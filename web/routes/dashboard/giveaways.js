@@ -7,7 +7,7 @@ const { clampInt, saved, getSettings } = require('../../utils/common');
 const { getClient } = require('../../botBridge');
 const { isEnabled } = require('../../../bot/utils/features');
 const { MAX_AMOUNT, MAX_WINNERS } = require('../../../bot/utils/giveawaySetup');
-const { publishGiveaway, finishGiveaway, parseWinners, rewardText, entryCounts, messageLink, giveawayEmbed, MAX_ACTIVE } = require('../../../bot/modules/giveaways');
+const { publishGiveaway, finishGiveaway, parseWinners, rewardText, entryCounts, messageLink, giveawayEmbed, MAX_ACTIVE, nonOrphaned } = require('../../../bot/modules/giveaways');
 const logger = require('../../../bot/utils/logger');
 
 const router = express.Router();
@@ -20,7 +20,7 @@ async function show(req, res, { form = null, message = '', preview = null } = {}
   const canCreate = botOnline && canPublish(req);
   const [guild, settings, channels, live, history, roles, drafts] = await Promise.all([
     getGuild(guildId), getSettings(guildId), getGuildChannels(guildId),
-    Giveaway.findAll({ where: { guildId, ended: false }, order: [['endsAt', 'ASC']], limit: 30 }),
+    Giveaway.findAll({ where: { ...nonOrphaned, guildId, ended: false }, order: [['endsAt', 'ASC']], limit: 30 }),
     Giveaway.findAll({ where: { guildId, ended: true }, order: [['updatedAt', 'DESC']], limit: 30 }),
     canPublish(req) ? getGuildRoles(guildId) : [], canPublish(req) ? plans.list(guildId) : []
   ]);
@@ -110,10 +110,11 @@ router.post('/:guildId/giveaways/plans/:key/cancel', ensureGuildAccess, async (r
 async function act(req, res, kind) {
   const { guildId } = req.params;
   const g = await Giveaway.findOne({ where: { id: clampInt(req.params.id, 1, 2147483647, 0), guildId } });
-  if (!g || (kind === 'end' && g.ended) || (kind === 'reroll' && !g.ended)) return res.redirect(saved(guildId, 'giveaways', 'invalid'));
+  if (!g || (g.planKey && !g.messageId) || (kind === 'end' && g.ended) || (kind === 'reroll' && !g.ended)) return res.redirect(saved(guildId, 'giveaways', 'invalid'));
   const client = getClient(); // ending posts in Discord and pays the prize: only the bot can do it
   if (!client) return res.redirect(saved(guildId, 'giveaways', 'nobot'));
   const winners = await finishGiveaway(client, g, { reroll: kind === 'reroll' });
+  if (winners === null) return res.redirect(saved(guildId, 'giveaways', 'gwretry'));
   res.redirect(saved(guildId, 'giveaways', kind === 'end' ? 'gwended' : winners?.length ? 'gwreroll' : 'gwnone'));
 }
 router.post('/:guildId/giveaways/:id/end', ensureGuildAccess, (req, res) => act(req, res, 'end'));

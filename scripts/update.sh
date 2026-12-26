@@ -15,6 +15,7 @@ cd "$(dirname "$0")/.."
 NAME="${PM2_NAME:-dark-bot}"
 STATUS="data/status.json"
 LAST_GOOD="data/.last-good"
+PREVIOUS_GOOD="data/.previous-good"
 WAIT_SECONDS="${UPDATE_WAIT:-90}"
 
 say() { printf '\n== %s\n' "$*"; }
@@ -132,20 +133,32 @@ wait_ready() {
 # Puts the code at <branch> <commit> on disk, installs and restarts; returns the result of wait_ready.
 deploy() {
   local branch="$1" commit="$2" since
-  git checkout -f -B "$branch" "$commit"
+  git checkout -f -B "$branch" "$commit" || return 1
   install_deps || return 1
   since=$(node -e "console.log(Date.now())")
-  restart_bot
+  restart_bot || return 1
   say "Жду готовности бота и включённой панели (до $WAIT_SECONDS с)"
   wait_ready "$since"
 }
 
 ARG="${1:-}"
+if [ "$ARG" != status ] && [ "${DARK_UPDATE_LOCK_HELD:-0}" != 1 ]; then
+  mkdir -p data
+  status=0
+  flock -n -o -E 75 data/.update.lock env DARK_UPDATE_LOCK_HELD=1 bash scripts/update.sh "$@" || status=$?
+  if [ "$status" = 75 ]; then echo "Обновление уже выполняется." >&2; fi
+  exit "$status"
+fi
 case "$ARG" in
   status) show_status; exit 0 ;;
   rollback)
-    [ -f "$LAST_GOOD" ] || { echo "Нет записи о рабочей версии (data/.last-good)."; exit 1; }
-    read -r _ TARGET < "$LAST_GOOD"
+    TARGET=""
+    if [ -f "$PREVIOUS_GOOD" ]; then read -r _ TARGET < "$PREVIOUS_GOOD"
+    elif [ -f "$LAST_GOOD" ]; then read -r _ TARGET < "$LAST_GOOD"; fi
+    if [ -z "$TARGET" ] || [ "$TARGET" = "$(current_commit)" ]; then
+      echo "Нет записи о предыдущей рабочей версии." >&2
+      exit 1
+    fi
     BRANCH=main
     say "Возвращаю $BRANCH @ ${TARGET:0:7}"
     ;;
@@ -171,7 +184,18 @@ if ! node scripts/backup-db.js "before-$BRANCH"; then
 fi
 
 if deploy "$BRANCH" "$TARGET"; then
-  echo "$BRANCH $(current_commit)" > "$LAST_GOOD"
+  if [ -n "$PREV_COMMIT" ] && [ "$PREV_COMMIT" != "$TARGET" ]; then
+    # Only retain a known working commit, or the successful prior release when rolling back.
+    if [ -f "$LAST_GOOD" ]; then
+      read -r GOOD_BRANCH GOOD_COMMIT < "$LAST_GOOD"
+      if [ "$GOOD_COMMIT" != "$TARGET" ]; then
+        printf '%s %s\n' "$GOOD_BRANCH" "$GOOD_COMMIT" > "$PREVIOUS_GOOD.tmp"
+        mv "$PREVIOUS_GOOD.tmp" "$PREVIOUS_GOOD"
+      fi
+    fi
+  fi
+  printf '%s %s\n' "$BRANCH" "$(current_commit)" > "$LAST_GOOD.tmp"
+  mv "$LAST_GOOD.tmp" "$LAST_GOOD"
   # the beta branch is no longer used: drop the old local copy if the server still has one
   if [ "$BRANCH" = "main" ] && git rev-parse --verify --quiet refs/heads/beta >/dev/null; then git branch -D beta >/dev/null 2>&1 || true; fi
   say "Готово"

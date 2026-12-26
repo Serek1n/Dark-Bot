@@ -107,6 +107,40 @@ async function main() {
     assert.equal(reopened.prepare('SELECT COUNT(*) AS n FROM giveaways WHERE guildId=?').get(G).n, 1);
   } finally { reopened.close(); }
   console.log('Backup restores economy and giveaways into an independent SQLite database');
+  const older = Date.now() - 120000;
+  const interrupted = await plans.save(G, U, form, { at: older });
+  await records.set(G, 'giveaway_plan', interrupted, { form, userId: U, at: older, state: 'publishing', startedAt: older, linked: true });
+  const linked = await db.Giveaway.create({ guildId: G, channelId: C, hostId: U, prize: form.prize,
+    endsAt: new Date(), planKey: interrupted });
+  client.user = { id: 'bot' };
+  client.channels = { fetch: async () => ({ messages: { fetch: async () => [
+    { author: { id: U }, id: 'wrong', components: [{ components: [{ customId: `gw:${linked.id}` }] }] },
+    { author: { id: 'bot' }, id: 'posted', components: [{ components: [{ customId: `gw:${linked.id}` }] }] }
+  ] } }) };
+  await plans.tick(client);
+  assert.equal((await records.get(G, 'giveaway_plan', interrupted)).state, 'published');
+  assert.equal((await linked.reload()).messageId, 'posted');
+  assert.equal(posts, 1, 'recovery does not post an already published card');
+
+  const other = path.join(backupDirectory, 'foreign-project-2020-01-01-00-00-00-000-daily.sqlite');
+  fs.copyFileSync(restored, other);
+  for (let i = 0; i < 8; i++) {
+    fs.copyFileSync(restored, path.join(backupDirectory, `${path.basename(process.env.DATABASE_PATH)}--2020-01-01-00-00-00-00${i}-daily.sqlite`));
+  }
+  execFileSync(process.execPath, ['scripts/backup-db.js', 'daily'], { env: process.env, stdio: 'pipe' });
+  assert(fs.existsSync(other), 'rotating one database leaves other snapshots alone');
+  assert.equal(fs.readdirSync(backupDirectory).filter((name) => name.startsWith(`${path.basename(process.env.DATABASE_PATH)}--`) && name.endsWith('-daily.sqlite')).length, 7);
+  const secondary = path.join(directory, 'secondary');
+  fs.mkdirSync(secondary);
+  const unrelated = path.join(secondary, 'another-service-2020-01-01-00-00-00-000-daily.sqlite');
+  fs.copyFileSync(restored, unrelated);
+  execFileSync(process.execPath, ['scripts/backup-db.js', 'daily'], {
+    env: { ...process.env, BACKUP_COPY_DIR: secondary }, stdio: 'pipe'
+  });
+  assert(fs.existsSync(unrelated));
+  assert.equal(fs.readdirSync(secondary).length, 2);
+  console.log('Interrupted publication is reconciled and both backup destinations are isolated');
+
 }
 
 main().catch((err) => { console.error(err); process.exitCode = 1; }).finally(async () => {
