@@ -25,7 +25,7 @@ async function formState(guildId) {
 
 const enabledIn = async (guildId, channelId) => Boolean(channelId && (await get(guildId))?.channel === channelId);
 
-async function classify(guildId, channelId, text, keys) {
+async function classify(guildId, channelId, text, keys, { deadline = Date.now() + 10_000 } = {}) {
   const messages = [
     { role: 'system', content: [
       'Classify one Discord message for targeted insults and credible threats of harm to real people.',
@@ -46,7 +46,11 @@ async function classify(guildId, channelId, text, keys) {
       const reservation = await providers.reserveTokens(guildId, [[OWNER, provider.budget]], cost, t);
       return { provider, reservation };
     });
-    return await providers.trackedSend(guildId, provider, messages, MAX_TOKENS, (result) => providers.moderationScores(result.text, keys), reservation);
+    if (Date.now() >= deadline) {
+      await providers.settleTokens(guildId, reservation, 0);
+      throw new providers.ProviderError('timeout');
+    }
+    return await providers.trackedSend(guildId, provider, messages, MAX_TOKENS, (result) => providers.moderationScores(result.text, keys), reservation, { deadline });
   } catch (error) {
     counters.provider_errors_total++;
     if (error instanceof providers.ProviderError) throw error;

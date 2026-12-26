@@ -201,6 +201,45 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     assert.strictEqual(calls.verdict.length, 0);
   });
 
+  await test('одинаковые одновременные запросы используют один запуск модели', async () => {
+    asked.length = 0;
+    const scores = await Promise.all(Array.from({ length: 8 }, () => textAi.scoresOf('одновременно отправили один текст', 'shared')));
+    assert.strictEqual(asked.length, 1);
+    assert(scores.every((score) => score === scores[0]));
+  });
+
+  await test('исправленное в Discord сообщение не удаляется по старой оценке', async () => {
+    reset();
+    const m = msg('ты ничтожество полное');
+    m.fetch = async (force) => {
+      assert.equal(force, true);
+      return { ...m, content: 'исправленный текст', editedTimestamp: 123 };
+    };
+    assert.strictEqual(await textAi.scan(m, settingsOf({ ...cfg, mode: 'delete' })), null);
+    assert.strictEqual(calls.violation.length, 0);
+  });
+
+  await test('пограничная локальная оценка идёт модераторам, уверенная удаляется', async () => {
+    reset();
+    const classify = textAi._test.setClassify(async (texts) => texts.map((t) => {
+      if (t.includes('дедлайн')) return { insult: 0, threat: 0.945 };
+      if (t.includes('boss')) return { insult: 0, threat: 0.984 };
+      return { insult: 0.96, threat: 0 };
+    }));
+    const settings = settingsOf({ ...cfg, mode: 'delete', reviewBorderline: true });
+    try {
+      const borderline = await textAi.scan(msg('спорная реплика в переписке'), settings);
+      assert.strictEqual(borderline.mode, 'verdict');
+      assert.strictEqual((await textAi.scan(msg('Я убью этот дедлайн'), settings)).mode, 'verdict');
+      assert.strictEqual((await textAi.scan(msg('Kill the boss and collect the loot'), settings)).mode, 'verdict');
+      assert.strictEqual(calls.verdict.length, 3);
+      assert.strictEqual(calls.violation.length, 0);
+    } finally { textAi._test.setClassify(classify); }
+    const clear = await textAi.scan(msg('ты ничтожество полное'), settings);
+    assert.strictEqual(clear.mode, 'delete');
+    assert.strictEqual(calls.violation.length, 1);
+  });
+
   await test('режим «только в журнал»: строка в журнале, без карточки и без удаления', async () => {
     reset();
     await textAi.scan(msg('ты ничтожество полное'), settingsOf({ ...cfg, mode: 'log' }));
@@ -227,6 +266,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     let response = '{"insult":0,"threat":0.92}';
     global.fetch = async (url, opts) => {
       requests.push({ url, opts, body: JSON.parse(opts.body) });
+      await new Promise((resolve) => setTimeout(resolve, 10));
       return Response.json({ choices: [{ message: { content: response } }] });
     };
     try {
@@ -240,8 +280,11 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
       await textAi.scan(msg('пример сообщения'), settingsOf(cfg, { automodIgnoredChannels: '["C1"]' }));
       assert.strictEqual(requests.length, 0);
 
-      const checked = await textAi.scan(msg('Я тебе угрожаю https://example.com/secret'), settingsOf(cfg));
+      const [checked, duplicate] = await Promise.all(['Я тебе угрожаю https://example.com/secret', 'Я тебе угрожаю']
+        .map((content) => textAi.scan(msg(content), settingsOf(cfg))));
       assert.strictEqual(checked.key, 'threat');
+      assert.strictEqual(duplicate.score, checked.score);
+      assert.strictEqual(requests.length, 1, 'parallel checks in the selected channel share the provider request');
       assert.strictEqual(calls.verdict[0].score, 0.92);
       assert(checked.external && checked.min === textAi.thresholdFor(cfg, 'threat'));
       assert.strictEqual(requests[0].opts.headers.Authorization, 'Bearer ' + key.secret);
@@ -365,6 +408,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     assert.strictEqual(s.model, 'base'); assert.ok(s.insult > 0.95);
     assert.strictEqual(textAi.status().large.lastError, 'не хватило памяти');
     textAi._test.setClassifyLarge(old);
+    assert.strictEqual((await textAi.scoresOf('ты ничтожество полное', 'G', 'large')).model, 'large');
   });
 
   await test('настройки модуля: значения по умолчанию и проверка ввода', () => {

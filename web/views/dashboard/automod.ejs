@@ -156,7 +156,7 @@
               <input type="checkbox" name="tai_insult" <%= textAiCfg.insult ? 'checked' : '' %> />
             </label>
             <label class="rule">
-              <span class="rule-text"><b>Угрозы</b><span>Обещания навредить человеку. Фразы из игр («убей босса») на обычной чувствительности не срабатывают.</span></span>
+              <span class="rule-text"><b>Угрозы</b><span>Обещания навредить человеку. Модель может принять игровую или образную фразу за угрозу.</span></span>
               <input type="checkbox" name="tai_threat" <%= textAiCfg.threat ? 'checked' : '' %> />
             </label>
             <div class="rule">
@@ -175,6 +175,10 @@
                 <option value="strict" <%= textAiCfg.level === 'strict' ? 'selected' : '' %>>Строгая</option>
               </select></span>
             </div>
+            <label class="rule">
+              <span class="rule-text"><b>Пограничные оценки — модераторам</b><span>При автоматическом удалении спорные результаты локальной модели отправляются на общий вердикт. Сообщение остаётся в канале. Для обычной модели сюда также попадают срабатывания на сообщениях, где большинство букв написано не кириллицей.</span></span>
+              <input type="checkbox" name="tai_review" <%= textAiCfg.reviewBorderline ? 'checked' : '' %> />
+            </label>
             <% const tl = ts.large || {}; const largeOn = textAiCfg.model === 'large'; %>
             <div class="rule">
               <span class="rule-text"><b>Модель</b><span>«Обычная» — для всех, быстрая, лучше всего понимает русский. «Расширенная» — большая многоязычная нейросеть: понимает английский и другие языки и увереннее ловит оскорбления без мата, но строже — может отметить грубое слово не в адрес человека («игра тупая»). С ней лучше режим «На общий вердикт».<% if (!ownerSp) { %> Расширенная доступна, если у владельца сервера есть <a href="/support-pack">Support Pack или SP+</a>.<% } else if (!tl.allowed) { %> Расширенную модель владелец бота отключил.<% } else if (largeOn && tl.ready) { %> Расширенная модель готова<%= tl.checked ? `: проверено сообщений — ${tl.checked}` : '' %>.<% } else if (largeOn && tl.downloading) { %> Расширенная модель скачивается (~<%= tl.mb %> МБ), пока читает обычная.<% } else if (largeOn && tl.lastError) { %> Расширенная: <%= tl.lastError %>. Пока читает обычная.<% } else { %> Расширенная модель (~<%= tl.mb %> МБ) скачается, когда вы её выберете.<% } %><% if (largeOn && !ownerSp) { %> Support Pack владельца закончился — сейчас читает обычная модель.<% } %></span></span>
@@ -213,7 +217,7 @@
             <p class="set-help">Работает: проверено картинок — <%= imgStatus.checked %>, удалено — <%= imgStatus.flagged %><%= imgStatus.lastOk ? ', последняя проверка ' + ago(imgStatus.lastOk) : '' %>.</p>
           <% } %>
           <% const cs = imgStatus.clip; %>
-          <p class="set-help">Локальные модели обрабатывают картинки на сервере бота. NSFWJS и ViT проверяют контент 18+, а CLIP проверяет символику, кровь и самоповреждение.<% const vs = imgStatus.vit; %><% if (vs && vs.allowed && vs.installed && !vs.ready) { %><% if (vs.downloading) { %> Модель ViT скачивается…<% } else if (vs.lastError) { %> ViT: <%= vs.lastError %>.<% } else { %> Модель ViT (~90 МБ) скачается, когда вы включите проверку 18+.<% } %><% } %><% if (!cs || !cs.allowed) { %> Проверку CLIP владелец бота отключил.<% } else if (!cs.installed) { %> CLIP не установлен: владельцу бота нужно выполнить <code>npm install</code>.<% } else if (cs.ready) { %> Модель CLIP готова.<% } else if (cs.downloading) { %> Модель CLIP скачивается…<% } else if (cs.lastError) { %> CLIP: <%= cs.lastError %>.<% } else { %> Модель CLIP (~90 МБ) скачается, когда вы включите одну из этих трёх проверок.<% } %><% if (imgStatus.native) { %> Быстрый режим включён.<% } else { %> Быстрый режим не установлен, поэтому проверка медленнее: владельцу бота нужно выполнить <code>npm install</code>.<% } %></p>
+          <p class="set-help">Локальные модели обрабатывают картинки на сервере бота. NSFWJS и ViT проверяют контент 18+, а CLIP проверяет символику, кровь и самоповреждение.<% const vs = imgStatus.vit; %><% if (vs && vs.allowed && vs.installed && !vs.ready) { %><% if (vs.downloading) { %> Модель ViT скачивается…<% } else if (vs.lastError) { %> ViT: <%= vs.lastError %>.<% } else { %> Модель ViT (~90 МБ) скачается, когда вы включите проверку 18+.<% } %><% } %><% if (!cs || !cs.allowed) { %> Проверку CLIP владелец бота отключил.<% } else if (!cs.installed) { %> CLIP не установлен: владельцу бота нужно выполнить <code>npm install</code>.<% } else if (cs.ready) { %> Модель CLIP готова.<% } else if (cs.downloading) { %> Модель CLIP скачивается…<% } else if (cs.lastError) { %> CLIP: <%= cs.lastError %>.<% } else { %> Модель CLIP (~90 МБ) скачается, когда вы включите одну из этих трёх проверок.<% } %><% if (imgStatus.nsfwBackend) { %> Последняя проверка NSFWJS: <%= ({ native: 'ONNX Runtime', wasm: 'ONNX WebAssembly', tfjs: 'TensorFlow.js' })[imgStatus.nsfwBackend] %>.<% } else if (imgStatus.native) { %> Нативный ONNX Runtime доступен для проверки.<% } %></p>
           <div class="rules">
             <label class="rule">
               <span class="rule-text"><b>Проверять картинки</b><span>Вложения в сообщениях проверяет нейросеть. Плохая картинка удаляется вместе с сообщением через несколько секунд, автору — наказание, как за другие правила.</span></span>

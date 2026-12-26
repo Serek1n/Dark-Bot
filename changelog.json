@@ -1,5 +1,33 @@
 [
  {
+  "bot": "4.39.0",
+  "panel": "4.39.0",
+  "codename": "Refraction",
+  "date": "2026-12-26",
+  "botChanges": [
+   "Прямые запросы к ИИ обрабатываются раньше автоматических реплик.",
+   "Внешний ИИ показывает первые проверенные фразы по мере получения.",
+   "Одинаковые проверки текста и изображений используют общий результат.",
+   "Перед удалением ИИ сверяет актуальное сообщение."
+  ],
+  "panelChanges": [
+   "Пограничные оценки текста можно отправлять модераторам.",
+   "Диагностика считает задержки ИИ, пропуски и подтверждённые ошибки удаления."
+  ],
+  "en": {
+   "botChanges": [
+    "Direct AI requests take priority over unsolicited replies.",
+    "External AI shows the first checked sentences as they arrive.",
+    "Identical text and image checks share their results.",
+    "AI checks the latest message revision before deleting it."
+   ],
+   "panelChanges": [
+    "Send borderline text scores to moderators for review.",
+    "Diagnostics track AI latency, skips, and confirmed wrongful image deletions."
+   ]
+  }
+ },
+ {
   "bot": "4.38.0",
   "panel": "4.38.0",
   "codename": "Parallax",

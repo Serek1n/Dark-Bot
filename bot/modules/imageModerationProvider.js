@@ -1,9 +1,11 @@
+const { createHash } = require('node:crypto');
 const { createCanvas } = require('@napi-rs/canvas');
 const db = require('../../db');
 const records = require('../utils/records');
 const { decode } = require('../utils/decoded');
 const providers = require('./providers');
 const { counters } = require('./operations');
+const measurements = require('../utils/aiMetrics');
 
 const OWNER = 'imageModeration';
 const MAX_REQUESTS = 1000;
@@ -18,6 +20,7 @@ const LABELS = {
 };
 const get = (guildId, transaction) => records.get(guildId, 'provider', OWNER, transaction);
 let inFlight = 0;
+const pending = new Map();
 
 async function configure(guildId, body, channels) {
   if (body.remove === 'yes') {
@@ -56,14 +59,27 @@ async function jpeg(buf) {
 }
 
 async function classify(guildId, channelId, buf, keys, { diagnostic = false } = {}) {
+  if (diagnostic) return classifyOnce(guildId, channelId, buf, keys, true);
+  const key = JSON.stringify([guildId, channelId, keys, createHash('sha256').update(buf).digest('hex')]);
+  const existing = pending.get(key);
+  if (existing) { measurements.increment('ai_image_external_reused_total'); return existing; }
+  const task = classifyOnce(guildId, channelId, buf, keys, false);
+  pending.set(key, task);
+  try { return await task; } finally { pending.delete(key); }
+}
+
+async function classifyOnce(guildId, channelId, buf, keys, diagnostic) {
   if (inFlight >= MAX_IN_FLIGHT) {
     if (diagnostic) throw new providers.ProviderError('busy');
     return null;
   }
   inFlight++;
+  const started = Date.now();
   try {
     const data = await jpeg(buf);
+    const deadline = started + 10_000;
     const cfg = await db.inTransaction(async (t) => {
+      if (Date.now() >= deadline) throw new providers.ProviderError('timeout');
       const current = await get(guildId, t);
       if (!current || current.channel !== channelId) throw new Error('External processing disabled');
       const provider = providers.savedProvider(current, OWNER);
@@ -83,12 +99,15 @@ async function classify(guildId, channelId, buf, keys, { diagnostic = false } = 
       ].join('\n') },
       { role: 'user', content: [{ type: 'text', text: 'Classify this image.' }, image] }
     ];
-    return await providers.trackedSend(guildId, cfg, messages, 128, (result) => providers.moderationScores(result.text, keys));
+    return await providers.trackedSend(guildId, cfg, messages, 128, (result) => providers.moderationScores(result.text, keys), undefined, { deadline });
   } catch (error) {
     counters.provider_errors_total++;
     if (diagnostic) throw error;
     return null;
-  } finally { inFlight--; }
+  } finally {
+    inFlight--;
+    if (!diagnostic) measurements.time('ai_image_external_inference', Date.now() - started);
+  }
 }
 
 async function probe(guildId) {

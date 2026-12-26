@@ -257,6 +257,25 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
       assert(chat.todayOf(G).busy >= 2);
       release();
       await drained(chat);
+      assert.strictEqual(b.replies.length + c.replies.length, 0, 'direct calls can displace an automatic reply');
+      gate = hold(); calls.length = 0;
+      const answers = new Map([
+        ['текущее сообщение', 'Сейчас завершу первую задачу.'],
+        ['прямой запрос', 'Сначала отвечу на твой вопрос.'],
+        ['свежий запрос', 'Эта реплика появилась последней.']
+      ]);
+      reply = (job) => answers.get(job.text.split(': ')[1]) || 'Этот запрос был вытеснен.';
+      const running = msg('текущее сообщение', { user: '300000000000000181' });
+      const stale = msg('старый запрос', { user: '300000000000000182' });
+      const recent = msg('свежий запрос', { user: '300000000000000183' });
+      const direct = msg(`<@${BOT}> прямой запрос`, { ch: CH3, mention: true, user: '300000000000000184' });
+      for (const entry of [running, stale, recent, direct]) await chat.onMessage(entry, s);
+      release();
+      await drained(chat);
+      const order = calls.map((j) => j.text.split(': ')[1]);
+      assert.deepStrictEqual(order, ['текущее сообщение', 'прямой запрос', 'свежий запрос'], order.join(' → '));
+      assert.strictEqual(stale.replies.length, 0);
+      reply = plain;
       // Support Pack goes before the waiting ones of the others.
       gate = hold(); calls.length = 0;
       await chat.onMessage(msg(`<@${BOT}> обычный 1`, { ch: CH3, mention: true, user: '300000000000000201' }), s);
@@ -282,8 +301,12 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     await chat.onMessage(a, s); await chat.onMessage(b, s);
     const events = require('../bot/events/chatAiEvents');
     events.find((e) => e.name === 'messageDelete').execute({ id: b.id, guildId: G });
+    const edited = msg(`<@${BOT}> черновик`, { ch: CH3, mention: true, user: '300000000000000399' });
+    await chat.onMessage(edited, s);
+    events.find((e) => e.name === 'messageUpdate').execute({ partial: true }, { ...edited, editedTimestamp: Date.now() });
     await drained(chat);
     assert.strictEqual(a.replies.length, 1); assert.strictEqual(b.replies.length, 0);
+    assert.strictEqual(edited.replies.length, 0, 'an edit also cancels a stale answer with no message cache');
     assert.strictEqual(calls.length, 1, 'the model is not even asked');
     reply = () => new Error('the model gave no answer in 90 seconds');
     const c = msg(`<@${BOT}> третий`, { ch: CH3, mention: true, user: '300000000000000303' });
@@ -701,6 +724,24 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
       await records.remove(G, 'provider', 'guild');
       await records.remove(G, 'provider', m.author.id);
     }
+  });
+
+  await test('stream returns a complete sentence before the final usage report', async () => {
+    const { readChatStream } = require('../bot/utils/chatStream');
+    const encoder = new TextEncoder();
+    const partials = [];
+    let controller;
+    const body = new ReadableStream({ start(c) { controller = c; } });
+    const parsed = readChatStream(new Response(body), {
+      onPartial: (part) => partials.push(part), reportedTokens: (usage) => usage?.total_tokens
+    });
+    controller.enqueue(encoder.encode('data: {"choices":[{"delta":{"content":"Готово. След"}}]}\r\n'));
+    controller.enqueue(encoder.encode('\r\n'));
+    for (let i = 0; i < 10 && !partials.length; i++) await Promise.resolve();
+    assert.deepStrictEqual(partials, ['Готово.']);
+    controller.enqueue(encoder.encode('data: {"choices":[{"delta":{"content":"ующий ответ."}}],"usage":{"total_tokens":19}}\n\ndata: [DONE]\n\n'));
+    controller.close();
+    assert.deepStrictEqual(await parsed, { text: 'Готово. Следующий ответ.', tokens: 19, cut: false });
   });
 
   await test('external chat honors length and wiki settings and only sends history collected after consent', async () => {

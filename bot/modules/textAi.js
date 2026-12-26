@@ -59,6 +59,8 @@ const MIN_LETTERS = 4; // a shorter text is not worth a look («ок», «лол
 const CHUNK = 150; // a long message is read in parts of about this many characters: one insult must not drown in it
 const MAX_CHUNKS = 12; // ~1800 characters: a whole ordinary Discord message
 const CACHE_MAX = 3000;
+const measurements = require('../utils/aiMetrics');
+const revision = require('../utils/moderationRevision');
 
 const num = (v, def, min, max) => { const n = Number(v); return Number.isFinite(n) && n >= min && n <= max ? n : def; };
 const limits = () => ({ queue: num(process.env.TEXT_AI_QUEUE, 200, 1, 5000), perHour: num(process.env.TEXT_AI_PER_HOUR, 3000, 1, 1000000) });
@@ -136,6 +138,7 @@ function chunks(text) {
 }
 
 const cache = new Map(); // sha1 of the text -> scores (a spammer repeats himself)
+const inFlight = new Map();
 let running = 0;
 const hourly = new Map();
 function takeQuota(guildId, now = Date.now()) {
@@ -152,39 +155,56 @@ async function scoresOf(text, guildId = null, model = 'base', { quotaTaken = fal
   if ((clean.match(/\p{L}/gu) || []).length < MIN_LETTERS) return null;
   const key = (model === 'large' ? 'L' : '') + crypto.createHash('sha1').update(clean).digest('hex');
   if (cache.has(key)) return cache.get(key);
-  if (guildId && !quotaTaken && !takeQuota(guildId)) { state.overQuota++; return null; }
-  if (running >= limits().queue) { state.dropped++; return null; } // too much at once: let through rather than fall behind
+  const pending = inFlight.get(key);
+  if (pending) { measurements.increment('ai_text_reused_total'); return pending; }
+  if (guildId && !quotaTaken && !takeQuota(guildId)) { state.overQuota++; measurements.increment('ai_text_skipped_total'); return null; }
+  if (running >= limits().queue) { state.dropped++; measurements.increment('ai_text_skipped_total'); return null; } // too much at once: let through rather than fall behind
   running++;
+  const started = Date.now();
+  const task = classifyClean(clean, model);
+  inFlight.set(key, task);
   try {
-    // a masked insult («т ы  т у п о й», «тyпoй», «ничт0ж3ств0») is read once more with the mask taken off
-    // (bot/utils/textFold.js unmask); each part keeps the higher score of the two readings
-    const fold = require('../utils/textFold');
-    const unmasked = fold.unmask(clean);
-    const masked = unmasked !== fold.base(clean);
-    const own = chunks(clean);
-    const texts = masked ? [...own, ...chunks(unmasked)] : own;
-    let large = null;
-    const [parts] = await Promise.all([
-      classify(texts),
-      model === 'large' ? classifyLarge(texts).then((r) => { large = r; largeState.checked++; largeState.lastError = null; }, (err) => {
-        largeState.lastError = err.message; // the base model still reads it
-        logger.warn(`Text AI (large): ${err.message}`);
-      }) : null
-    ]);
-    // the large model's «toxic» stands for the insult; the threat stays the small one's
-    if (large) (parts || []).forEach((p, i) => { if (p) p.insult = Number(large[i]?.toxic) || 0; });
-    const out = { insult: 0, threat: 0, parts: {}, model: large ? 'large' : 'base' }; // parts: of a long message, the part each label scored highest on
-    (parts || []).forEach((p, i) => {
-      for (const k of Object.keys(CATEGORIES)) {
-        const n = Number(p?.[k]) || 0;
-        if (n > out[k]) { out[k] = n; if (own.length > 1) out.parts[k] = texts[i]; }
-      }
-    });
-    state.checked++; state.lastOk = Date.now(); state.lastError = null;
-    if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value);
-    cache.set(key, out);
+    const out = await task;
+    // A temporary fallback must not pin the base result to the large model's cache key.
+    if (out.model === model) {
+      if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value);
+      cache.set(key, out);
+    }
     return out;
-  } finally { running--; }
+  } finally {
+    inFlight.delete(key);
+    running--;
+    measurements.time('ai_text_inference', Date.now() - started);
+  }
+}
+
+async function classifyClean(clean, model) {
+  // a masked insult («т ы  т у п о й», «тyпoй», «ничт0ж3ств0») is read once more with the mask taken off
+  // (bot/utils/textFold.js unmask); each part keeps the higher score of the two readings
+  const fold = require('../utils/textFold');
+  const unmasked = fold.unmask(clean);
+  const masked = unmasked !== fold.base(clean);
+  const own = chunks(clean);
+  const texts = masked ? [...own, ...chunks(unmasked)] : own;
+  let large = null;
+  const [parts] = await Promise.all([
+    classify(texts),
+    model === 'large' ? classifyLarge(texts).then((r) => { large = r; largeState.checked++; largeState.lastError = null; }, (err) => {
+      largeState.lastError = err.message; // the base model still reads it
+      logger.warn(`Text AI (large): ${err.message}`);
+    }) : null
+  ]);
+  // the large model's «toxic» stands for the insult; the threat stays the small one's
+  if (large) (parts || []).forEach((p, i) => { if (p) p.insult = Number(large[i]?.toxic) || 0; });
+  const out = { insult: 0, threat: 0, parts: {}, model: large ? 'large' : 'base' }; // parts: of a long message, the part each label scored highest on
+  (parts || []).forEach((p, i) => {
+    for (const k of Object.keys(CATEGORIES)) {
+      const n = Number(p?.[k]) || 0;
+      if (n > out[k]) { out[k] = n; if (own.length > 1) out.parts[k] = texts[i]; }
+    }
+  });
+  state.checked++; state.lastOk = Date.now(); state.lastError = null;
+  return out;
 }
 
 const thresholdFor = (cfg, key, model = 'base') => {
@@ -205,6 +225,29 @@ function verdict(cfg, scores) {
   return worst;
 }
 
+// The Russian base classifier can confidently flag English game commands and figurative threats.
+// Its non-Cyrillic flags go to review. The multilingual model still uses the base scores for threats.
+function reviewVerdict(cfg, scores, text, flaggedKey) {
+  const cleaned = cleanText(text);
+  const cyrillic = (cleaned.match(/\p{Script=Cyrillic}/gu) || []).length;
+  const letters = (cleaned.match(/\p{L}/gu) || []).length;
+  const russianProfile = cyrillic > letters / 2;
+  let closest = null;
+  for (const [key, category] of Object.entries(CATEGORIES)) {
+    if (!cfg[key] || (flaggedKey && key !== flaggedKey)) continue;
+    const min = thresholdFor(cfg, key, scores.model);
+    const score = Number(scores[key]) || 0;
+    const multilingual = key === 'insult' && scores.model === 'large';
+    const baseOutsideCyrillic = !russianProfile && !multilingual;
+    const margin = key === 'threat' ? (score >= min ? 0.10 : 0.06) : 0.025;
+    const distance = baseOutsideCyrillic && score >= min ? 0 : Math.abs(score - min) / margin;
+    if (distance <= 1 && (!closest || distance < closest.distance)) {
+      closest = { key, score, min, distance, reason: multilingual ? category.reasonLarge : category.reason, borderline: true };
+    }
+  }
+  return closest;
+}
+
 function enabledConfig(settings) {
   if (!settings?.automodEnabled || !allowed()) return null;
   const cfg = mc.read(settings, 'textai');
@@ -217,19 +260,31 @@ function activeFor(settings) {
   return cfg && usable() ? cfg : null;
 }
 
-async function externalVerdict(provider, message, cfg, text) {
-  if (running >= limits().queue) throw new Error('Moderation queue full');
+const externalWork = new Map();
+
+async function externalScores(provider, guildId, channelId, cfg, text) {
+  const fold = require('../utils/textFold');
+  const unmasked = fold.unmask(text);
+  const input = unmasked === fold.base(text) ? text : JSON.stringify({ message: text, normalized: unmasked });
+  const keys = Object.keys(CATEGORIES).filter((key) => cfg[key]);
+  const key = JSON.stringify([guildId, channelId, keys, input]);
+  const existing = externalWork.get(key);
+  if (existing) { measurements.increment('ai_text_external_reused_total'); return existing; }
+  if (!takeQuota(guildId)) { state.overQuota++; measurements.increment('ai_text_skipped_total'); return null; }
+  if (running >= limits().queue) { state.dropped++; measurements.increment('ai_text_skipped_total'); return null; }
   running++;
+  const started = Date.now();
+  const task = provider.classify(guildId, channelId, input, keys);
+  externalWork.set(key, task);
   try {
-    const fold = require('../utils/textFold');
-    const unmasked = fold.unmask(text);
-    const input = unmasked === fold.base(text) ? text : JSON.stringify({ message: text, normalized: unmasked });
-    const keys = Object.keys(CATEGORIES).filter((key) => cfg[key]);
-    const scores = await provider.classify(message.guild.id, message.channelId, input, keys);
-    const result = verdict(cfg, scores);
+    const scores = await task;
     state.checked++; state.lastOk = Date.now(); state.lastError = null;
-    return result ? { ...result, external: true } : null;
-  } finally { running--; }
+    return scores;
+  } finally {
+    externalWork.delete(key);
+    running--;
+    measurements.time('ai_text_external_inference', Date.now() - started);
+  }
 }
 
 /**
@@ -247,36 +302,48 @@ async function scan(message, settings) {
     let v;
     let scores;
     let quotaTaken = false;
-    const reviewedText = message.content;
+    const reviewed = revision.capture(message);
+    const reviewedText = reviewed.text;
     if (await provider.enabledIn(message.guild.id, message.channelId).catch(() => false)) {
       const text = cleanText(reviewedText).slice(0, CHUNK * MAX_CHUNKS);
       if ((text.match(/\p{L}/gu) || []).length < MIN_LETTERS) return null;
-      if (!takeQuota(message.guild.id)) { state.overQuota++; return null; }
       quotaTaken = true;
-      try { v = await externalVerdict(provider, message, cfg, text); } catch { /* use the local classifier */ }
+      try {
+        const remote = await externalScores(provider, message.guild.id, message.channelId, cfg, text);
+        if (!remote) return null;
+        const result = verdict(cfg, remote);
+        v = result && { ...result, external: true };
+      } catch { /* use the local classifier */ }
     }
     if (v === undefined) {
       if (!usable()) return null;
-      try { scores = await scoresOf(message.content, message.guild.id, await modelFor(message.guild, cfg), { quotaTaken }); } catch (err) {
+      try { scores = await scoresOf(reviewedText, message.guild.id, await modelFor(message.guild, cfg), { quotaTaken }); } catch (err) {
         state.lastError = err.message;
         logger.warn(`Text AI: ${err.message}`);
         return null;
       }
       v = scores && verdict(cfg, scores);
+      if (scores && cfg.mode === 'delete' && cfg.reviewBorderline) {
+        v = reviewVerdict(cfg, scores, reviewedText, v?.key) || v;
+      }
     }
     if (!v) return null;
-    if (v.external && cfg.mode === 'delete') {
-      const current = await message.fetch().catch(() => null);
-      if (!current || current.content !== reviewedText) return null;
-      message = current;
+    if (!revision.matches(message, reviewed)) { measurements.increment('ai_text_stale_total'); return null; }
+    const mode = v.borderline ? 'verdict' : cfg.mode;
+    if (mode === 'delete') {
+      message = await revision.current(message, reviewed, 'ai_text');
+      if (!message || automod.isExempt(settings, message) || automod.skipsRule(automod.rulesOf(settings).toxic, message)) return null;
     }
     state.flagged++;
-    const why = v.external ? `${v.reason} (внешний ИИ)` : `${v.reason} (ИИ, ${Math.round(v.score * 100)}%)`;
+    if (v.borderline) measurements.increment('ai_text_borderline_total');
+    const percent = Math.round(v.score * 100);
+    const why = v.external ? `${v.reason} (внешний ИИ)`
+      : v.borderline ? `${v.reason} (пограничная оценка ИИ, ${percent}%)` : `${v.reason} (ИИ, ${percent}%)`;
     require('./operations').signal(message, 'text', why);
-    if (cfg.mode !== 'delete' && await require('./operations').observe(message.guild.id, 'toxic', cfg.mode + ' · ' + why, message.author.id)) return { ...v, mode: 'observe' };
-    if (cfg.mode === 'delete') {
+    if (mode !== 'delete' && await require('./operations').observe(message.guild.id, 'toxic', mode + ' · ' + why, message.author.id)) return { ...v, mode: 'observe' };
+    if (mode === 'delete') {
       await automod.handleViolation(settings, message, why, 'toxic');
-    } else if (cfg.mode === 'verdict') {
+    } else if (mode === 'verdict') {
       const r = await require('./verdicts').open(message.guild, settings, {
         targetId: message.author.id, createdBy: message.client?.user?.id || '0', source: 'ai_text', reason: why,
         evidence: String(message.content || '').slice(0, 1000), channelId: message.channelId, messageId: message.id, score: v.score,
@@ -286,7 +353,7 @@ async function scan(message, settings) {
     } else {
       await logLine(message, why);
     }
-    return { ...v, mode: cfg.mode };
+    return { ...v, mode };
   } catch (err) {
     logger.warn(`Text AI failed: ${err.message}`);
     return null;

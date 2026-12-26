@@ -136,11 +136,16 @@ function reportedTokens(usage, anthropic) {
   const total = counts.reduce((sum, count) => sum + count, 0);
   return isTokenCount(total) ? total : null;
 }
-async function send(cfg, messages, maxTokens) {
+async function send(cfg, messages, maxTokens, { deadline, signal, onPartial } = {}) {
   const anthropic = cfg.provider === 'anthropic';
   const headers = { 'Content-Type': 'application/json' };
   const limit = cfg.provider === 'openai' ? 'max_completion_tokens' : 'max_tokens';
   const body = { model: cfg.model, messages, [limit]: maxTokens };
+  const stream = typeof onPartial === 'function' && ['openai', 'openrouter', 'deepseek', 'anthropic'].includes(cfg.provider);
+  if (stream) {
+    body.stream = true;
+    if (['openai', 'deepseek'].includes(cfg.provider)) body.stream_options = { include_usage: true };
+  }
   if (cfg.provider === 'deepseek' && (cfg.connectionTest || cfg.model === 'deepseek-v4-flash')) {
     body.thinking = { type: 'disabled' };
   }
@@ -150,9 +155,17 @@ async function send(cfg, messages, maxTokens) {
     body.system = messages[0].content;
     body.messages = messages.slice(1);
   } else if (cfg.key) headers.Authorization = 'Bearer ' + cfg.key;
-  const response = await fetch(cfg.url, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15000), headers, body: JSON.stringify(body) })
+  const remaining = deadline == null ? 15000 : Math.min(15000, deadline - Date.now());
+  if (remaining <= 0) throw new ProviderError('timeout');
+  const timeout = AbortSignal.timeout(remaining);
+  const response = await fetch(cfg.url, { method: 'POST', redirect: 'error',
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout, headers, body: JSON.stringify(body) })
     .catch((error) => { throw new ProviderError(error.name === 'TimeoutError' ? 'timeout' : 'network'); });
   if (!response.ok) throw new ProviderError('http', response.status);
+  if (stream && response.headers?.get?.('content-type')?.includes('text/event-stream') && response.body) {
+    return require('../utils/chatStream').readChatStream(response, { anthropic, onPartial, reportedTokens })
+      .catch(() => { throw new ProviderError(timeout.aborted ? 'timeout' : 'response'); });
+  }
   const data = await response.json().catch((error) => { throw new ProviderError(error.name === 'TimeoutError' ? 'timeout' : 'response'); });
   if (!data || typeof data !== 'object') throw new ProviderError('response');
   const choice = data.choices?.[0];
@@ -179,7 +192,7 @@ async function recordUsage(guildId, cfg, day, tokens) {
   });
 }
 
-async function trackedSend(guildId, cfg, messages, maxTokens, validate, reservation) {
+async function trackedSend(guildId, cfg, messages, maxTokens, validate, reservation, options) {
   const day = reservation?.day ?? new Date().toISOString().slice(0, 10);
   const record = (ok, status = null) => {
     if (!monitored.has(cfg.owner)) return;
@@ -189,7 +202,7 @@ async function trackedSend(guildId, cfg, messages, maxTokens, validate, reservat
     if (lastRequest.size > 1500) lastRequest.delete(lastRequest.keys().next().value);
   };
   try {
-    const result = await send(cfg, messages, maxTokens).catch(async (err) => {
+    const result = await send(cfg, messages, maxTokens, options).catch(async (err) => {
       const status = err?.providerStatus;
       if (status >= 400 && status < 500 && status !== 408) await settleTokens(guildId, reservation, 0);
       throw err;

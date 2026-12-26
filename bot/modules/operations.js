@@ -20,7 +20,7 @@ function signals(guildId, messageId) {
 }
 function metrics() {
   const events = require('../utils/domainEvents').stats();
-  return { ...counters, transactions: db.transactionDepth(), events_dropped_total: events.dropped,
+  return { ...counters, ...require('../utils/aiMetrics').snapshot(), transactions: db.transactionDepth(), events_dropped_total: events.dropped,
     events_pending: events.queued, chat_pending: require('./chatAi').queueDepth(),
     images_pending: require('./imageMod').queueDepth(), lag_ms: Math.round(lag.percentile(95) / 1e6), degraded: Number(degraded) };
 }

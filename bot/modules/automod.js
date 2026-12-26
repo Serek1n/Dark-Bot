@@ -335,11 +335,13 @@ async function handleViolation(settings, message, reason, ruleKey = null) {
   const guild = message.guild;
   const author = message.author;
   require('./operations').signal(message, ruleKey || 'rule', reason);
-  if (await require('./operations').observe(guild.id, ruleKey, punishmentFor(settings, ruleKey).action + ' · ' + reason, author.id)) return;
+  if (await require('./operations').observe(guild.id, ruleKey, punishmentFor(settings, ruleKey).action + ' · ' + reason, author.id)) return { deleted: false };
   const botId = message.client.user.id;
   let deletionFailed = false;
+  let deleted = false;
   try {
     await message.delete();
+    deleted = true;
   } catch (err) {
     deletionFailed = !isGone(err);
     const channelId = message.channelId;
@@ -396,6 +398,7 @@ async function handleViolation(settings, message, reason, ruleKey = null) {
   const sent = await message.channel.send(notice).catch(() => null);
   const timer = setTimeout(() => sent?.delete?.().catch(() => {}), 7000);
   timer.unref?.();
+  return { deleted };
 }
 
 module.exports = { extraText, evaluate, evaluateText, evaluateMessage, diagnoseText, handleViolation, logModAction, punishmentFor, nameVerdict, checkMemberName, isExempt, skipsRule, rulesOf, FILTERS, ACTIONS };

@@ -17,6 +17,7 @@ module.exports = (sequelize) => {
       hashes: { type: DataTypes.TEXT, allowNull: true }, // perceptual hashes (imageBans.js), joined by «:»
       emb: { type: DataTypes.TEXT, allowNull: true }, // CLIP embedding, base64 Float32 — only with «Память примеров» on
       flagged: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true }, // false: let through (a picture in the AI learning channel)
+      removed: { type: DataTypes.BOOLEAN, allowNull: true }, // null: deletion was not tracked in this release
       verdict: { type: DataTypes.STRING(4), allowNull: true }, // null — not answered, 'ok' — the AI was right, 'bad' — a mistake
       decidedBy: { type: DataTypes.STRING, allowNull: true },
       done: { type: DataTypes.STRING(64), allowNull: false, defaultValue: '' } // the follow-up buttons pressed: 'ban,mem'

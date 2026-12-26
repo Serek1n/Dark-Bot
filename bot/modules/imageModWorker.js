@@ -25,6 +25,7 @@ async function loadOnnx() {
   const s = await onnx.session(bytes);
   return {
     kind: 'onnx',
+    backend: onnx.runtime().native ? 'native' : 'wasm',
     async classify(w, h, rgb) {
       const x = new Float32Array(rgb.length); // NSFWJS: v / 255, channels last, as TensorFlow.js gives it
       for (let i = 0; i < rgb.length; i++) x[i] = rgb[i] / 255;
@@ -43,6 +44,7 @@ async function loadTfjs() {
   const net = await require('nsfwjs').load('MobileNetV2');
   return {
     kind: 'tfjs',
+    backend: 'tfjs',
     async classify(w, h, rgb) {
       const img = tf.tensor3d(rgb, [h, w, 3], 'int32');
       let preds;
@@ -65,7 +67,8 @@ async function load() {
 if (!isMainThread && parentPort) parentPort.on('message', async ({ id, w, h, rgb }) => {
   try {
     const m = await load();
-    parentPort.postMessage({ id, result: await m.classify(w, h, new Uint8Array(rgb)) });
+    const scores = await m.classify(w, h, new Uint8Array(rgb));
+    parentPort.postMessage({ id, result: { scores, backend: m.backend } });
   } catch (err) {
     parentPort.postMessage({ id, error: String(err?.message || err) });
   }

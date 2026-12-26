@@ -364,6 +364,17 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     const a = mk(); assert.strictEqual(await imageMod.onUpdate({ embeds: [] }, a.m, settingsWith({})), null); assert(!a.log.deleted, 'off by default');
     const b = mk(); assert.strictEqual((await imageMod.onUpdate({ embeds: [] }, b.m, settingsWith({ links: true }))).key, 'sexual'); assert(b.log.deleted);
     const c = mk(); assert.strictEqual(await imageMod.onUpdate({ embeds: c.m.embeds }, c.m, settingsWith({ links: true })), null, 'no new preview');
+    const changed = mk();
+    changed.m.fetch = async () => ({ ...changed.m, embeds: [], editedTimestamp: 100 });
+    assert.strictEqual(await imageMod.onUpdate({ embeds: [] }, changed.m, settingsWith({ links: true })), null);
+    assert(!changed.log.deleted, 'a stale preview cannot remove the edited message');
+
+    const added = mk();
+    const previous = [...added.m.embeds];
+    added.m.embeds.push({ image: { proxyURL: 'https://images-ext-1.discordapp.net/p/green.png' } });
+    assert.strictEqual(await imageMod.onUpdate({ embeds: previous }, added.m, settingsWith({ links: true })), null);
+    assert(!added.log.deleted, 'an unchanged preview is not rescanned');
+
   });
 
   await test('the models: NSFWJS for 18+, CLIP for symbols, gore and self-harm; no outside service at all', async () => {
@@ -830,7 +841,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
       assert(/Локальные модели обрабатывают картинки на сервере бота/.test(html) && /Модель CLIP готова/.test(html), 'the built-in networks are explained');
       assert(html.includes('/automod-image-api'), 'links to the separate image API page');
       assert(!/OpenAI|OPENAI/.test(html), 'no word of OpenAI');
-      assert(/Быстрый режим включён/.test(html), 'the native runtime is shown');
+      assert(/Нативный ONNX Runtime доступен|Последняя проверка NSFWJS: ONNX Runtime/.test(html), 'the native runtime is shown');
       assert(/name="img_violence"/.test(html) && /name="img_selfHarm"/.test(html), 'gore and self-harm switches');
       assert(/Последняя проверка|Работает: проверено/.test(html), 'the state');
       assert(/name="img_extremism"/.test(html) && /Нацистская символика/.test(html), 'the nazi symbols switch');
@@ -917,8 +928,12 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     const sh = press(ev.id, 'show'); await learn.handleLearnButton(sh.i);
     assert(sh.replies[0].files?.[0]?.name === 'SPOILER_picture.jpg' && sh.replies[0].flags);
     // «Ошибка»: the threshold goes up, the message offers to allow the picture
+    const metrics = require('../bot/utils/aiMetrics');
+    const before = metrics.snapshot().ai_image_false_removal_total || 0;
     const bad = press(ev.id, 'bad'); await learn.handleLearnButton(bad.i);
     assert.strictEqual((await ev.reload()).verdict, 'bad'); assert.strictEqual(ev.decidedBy, 'MOD1');
+    assert.strictEqual(ev.removed, true);
+    assert.strictEqual(metrics.snapshot().ai_image_false_removal_total, before + 1);
     assert.strictEqual((await learn.offsets(G)).violence, 0.02);
     assert.deepStrictEqual(idsOf(bad.updates[0]), ['allow', 'show'], 'no memory button while the memory is off');
     assert(/теперь 72%/.test(bad.updates[0].embeds[0].data.description), 'the new threshold');
@@ -1163,6 +1178,8 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     assert(fs.existsSync(W.ONNX_FILE), 'the converted network is in the repository');
     const a = await W.loadOnnx(); const b = await W.loadTfjs();
     assert.strictEqual(a.kind, 'onnx'); assert.strictEqual(b.kind, 'tfjs');
+    assert.strictEqual(a.backend, require('../bot/utils/onnx').runtime().native ? 'native' : 'wasm');
+    assert.strictEqual(b.backend, 'tfjs');
     const c = createCanvas(300, 200); const x = c.getContext('2d');
     const g = x.createLinearGradient(0, 0, 300, 200); g.addColorStop(0, '#d9a07a'); g.addColorStop(1, '#3a6ea5'); x.fillStyle = g; x.fillRect(0, 0, 300, 200);
     x.fillStyle = '#f2c9a0'; x.beginPath(); x.arc(150, 100, 60, 0, 7); x.fill();

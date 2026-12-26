@@ -61,7 +61,11 @@ const idleMs = () => {
 };
 const JOB_MS = 90_000; // an answer, once the model is in memory
 const LOAD_MS = 240_000; // loading the model from disk (the smart one: ~1.5 min from a cold disk, measured)
-const TOKENS = { short: 90, normal: 180 };
+const TOKENS = { short: 64, normal: 180 };
+const API_DEADLINE_MS = 22_000;
+const AUTO_TTL_MS = 20_000;
+const DIRECT_TTL_MS = 45_000;
+const measurements = require('../utils/aiMetrics');
 const EDIT_GAP_MS = 1200; // a message shown in parts is edited at most this often
 let rnd = Math.random; // the dice of «some», the emoji and the examples (fixed in tests)
 const PERSONAS = ['normal', 'ham'];
@@ -346,7 +350,9 @@ function repeats(text, history) {
 const deleted = new Map(); // messageId -> when it was removed
 const DELETED_KEEP = 2 * JOB_MS * (QUEUE_MAX + 3); // includes an API job handed off to the local queue
 /** Forgets the message and cancels any queued reply to it. */
+const activeExternalRequests = new Map();
 function noteDeleted(id, channelId, now = Date.now()) {
+  activeExternalRequests.get(id)?.abort();
   if (!id) return;
   if (channelId) unremember(channelId, id);
   deleted.set(id, now);
@@ -382,21 +388,34 @@ const api = { queue: [], busy: false };
 const queueDepth = () => local.queue.length + api.queue.length;
 function enqueue(lane, job) {
   const { queue } = lane;
-  if (queue.length >= QUEUE_MAX) return false;
-  if (job.sp) { const i = queue.findIndex((q) => !q.sp); if (i >= 0) queue.splice(i, 0, job); else queue.push(job); } else queue.push(job);
+  const priority = (item) => (item.direct ? 2 : 0) + (item.sp ? 1 : 0);
+  if (job.channelId && !job.direct) {
+    const previous = queue.findIndex((item) => !item.direct && item.channelId === job.channelId);
+    if (previous !== -1) queue.splice(previous, 1)[0].onDrop?.();
+  }
+  if (queue.length >= QUEUE_MAX) {
+    const automatic = job.direct ? queue.findLastIndex((item) => item.channelId && !item.direct) : -1;
+    if (automatic === -1) return false;
+    queue.splice(automatic, 1)[0].onDrop?.();
+  }
+  const i = queue.findIndex((item) => priority(item) < priority(job));
+  queue.splice(i === -1 ? queue.length : i, 0, job);
   pump(lane);
   return true;
 }
 async function pump(lane) {
   if (lane.busy) return;
-  const job = lane.queue.shift();
+  let job = lane.queue.shift();
+  while (job && (job.cancelled?.() || (job.expiresAt && job.expiresAt <= Date.now()))) {
+    job.onDrop?.();
+    job = lane.queue.shift();
+  }
   if (!job) return;
   lane.busy = true;
+  if (job.queuedAt) measurements.time(lane === api ? 'ai_chat_api_queue' : 'ai_chat_local_queue', Date.now() - job.queuedAt);
   try { await job.run(); } catch (err) { logger.warn(`Chat AI job failed: ${err.message}`); }
   finally { lane.busy = false; setImmediate(() => pump(lane)); }
 }
-const queuedFor = (channelId) => [local, api].some((lane) => lane.queue.some((q) => q.channelId === channelId));
-
 // The help widget can use a warm local model to select a guide. Only the guide number is used.
 function chooseGuide(question, titles) {
   if (!procLoaded || !pickModel() || local.busy || local.queue.length || !titles.length) return Promise.resolve(-1);
@@ -504,7 +523,6 @@ async function onMessage(message, settings) {
     if (d.why === 'mention') message.react('⏳').catch(() => {});
     return;
   }
-  if (!help && !guided && d.why === 'channel' && queuedFor(channelId)) return; // one answer per chat channel in the queue: it reads the newest talk
   lastAsk.set(key, now);
   if (lastAsk.size > 20000) lastAsk.delete(lastAsk.keys().next().value);
   countHour(guildId, now);
@@ -529,8 +547,15 @@ async function onMessage(message, settings) {
 
   const sp = await ownerHasSp(message.guild.ownerId);
   const { lane } = selected;
-  const ok = enqueue(lane, { sp, channelId, run: () => answer(message, settings, cfg, d, text, { article, lane, sp, route, apiDecision }) });
-  if (!ok) { st.busy++; if (d.why === 'mention') message.react('⏳').catch(() => {}); }
+  const direct = called || d.why === 'mention';
+  const timing = { direct, queuedAt: now, expiresAt: now + (direct ? DIRECT_TTL_MS : AUTO_TTL_MS),
+    apiDeadline: now + API_DEADLINE_MS };
+  const ok = enqueueAnswer(lane, message, timing, sp, () => answer(message, settings, cfg, d, text, { article, lane, sp, route, apiDecision, timing }));
+  if (!ok) {
+    st.busy++;
+    measurements.increment('ai_chat_skipped_total');
+    if (direct) message.react('⏳').catch(() => {});
+  }
 }
 
 // ---- emoji instead of an answer ----
@@ -621,7 +646,15 @@ async function warmAtStart() {
   return true;
 }
 
-async function answer(message, settings, cfg, d, text, { article, lane, sp, route, apiDecision, fallback = false }) {
+function enqueueAnswer(lane, message, timing, sp, run) {
+  const expiresAt = lane === api && timing.apiDeadline ? Math.min(timing.apiDeadline, timing.expiresAt) : timing.expiresAt;
+  return enqueue(lane, { sp, ...timing, expiresAt, channelId: message.channel.id,
+    cancelled: () => isDeleted(message.id),
+    onDrop: () => { statOf(message.guild.id).busy++; measurements.increment('ai_chat_skipped_total'); },
+    run });
+}
+
+async function answer(message, settings, cfg, d, text, { article, lane, sp, route, apiDecision, timing, fallback = false }) {
   const channel = message.channel;
   // removed meanwhile (automod, the author): no answer to a message that is gone
   if (isDeleted(message.id)) return;
@@ -641,8 +674,12 @@ async function answer(message, settings, cfg, d, text, { article, lane, sp, rout
   const targetLane = fallback ? local : selected.lane;
   const external = targetLane === api;
   if (lane !== targetLane) {
-    const queued = enqueue(targetLane, { sp, channelId: channel.id, run: () => answer(message, settings, cfg, d, text, { article, lane: targetLane, sp, route, apiDecision }) });
-    if (!queued) { st.busy++; if (d.why === 'mention') message.react('⏳').catch(() => {}); }
+    const queued = enqueueAnswer(targetLane, message, timing, sp, () => answer(message, settings, cfg, d, text, { article, lane: targetLane, sp, route, apiDecision, timing }));
+    if (!queued) {
+      st.busy++;
+      measurements.increment('ai_chat_skipped_total');
+      if (timing.direct) message.react('⏳').catch(() => {});
+    }
     return;
   }
   const promptConfig = active ? { ...cfg, extra: [cfg.extra, studio.prompt(profile, message.guild.name)].filter(Boolean).join('\n') } : cfg;
@@ -669,7 +706,11 @@ async function answer(message, settings, cfg, d, text, { article, lane, sp, rout
   // the answer shown while it is written: the first whole sentence that passes the check goes out at once, the next ones
   // are added by editing the message (at most once in EDIT_GAP_MS); the final text replaces it at the end
   let sent = null; let sending = null; let showing = ''; let lastEdit = 0; let editTimer = null; let wanted = '';
-  const send = (content) => message.reply({ content, allowedMentions: { parse: [], repliedUser: false } }).catch(() => null);
+  const send = async (content) => {
+    const reply = await message.reply({ content, allowedMentions: { parse: [], repliedUser: false } }).catch(() => null);
+    if (reply) measurements.time(external ? 'ai_chat_api_first_reply' : 'ai_chat_local_first_reply', Date.now() - timing.queuedAt);
+    return reply;
+  };
   const flush = () => {
     editTimer = null;
     if (!wanted || wanted === showing || isDeleted(message.id)) return;
@@ -700,23 +741,28 @@ async function answer(message, settings, cfg, d, text, { article, lane, sp, rout
   // answers («Пятница, 18 декабря.» before 3 answers running, measured on the smart one) and answered the question again
   let ownLine = Boolean(out);
   let usedWiki = !external;
+  const controller = external ? new AbortController() : null;
+  if (controller) activeExternalRequests.set(message.id, controller);
   try {
     if (fallback && activeEngine.ready() !== 'ready') throw new Error('Local fallback unavailable');
     let retry = RETRY;
     for (let attempt = 0; attempt < 2 && !out; attempt++) {
       if (isDeleted(message.id)) return;
-      const recent = history.filter((entry) => !entry.removed && !isDeleted(entry.id) && !(attempt && retry === RETRY_REPEAT && entry.role === 'assistant'));
+      const fullContext = long || article || message.reference?.messageId || text.length > 200;
+      const recent = history.filter((entry) => !entry.removed && !isDeleted(entry.id) && !(attempt && retry === RETRY_REPEAT && entry.role === 'assistant')).slice(fullContext ? -CONTEXT_MAX : -4);
       const guidance = attempt ? `\n\n(${retry.trim()})` : nudgeOf(d.persona, long);
       const maxTokens = long || article ? TOKENS.normal : TOKENS.short;
       const r = external ? await studio.generate(guildId, channel.id, message.author.id, {
         system, text: text || CALLED, history: recent, guidance, wiki: article ? note : null, maxTokens,
+        deadline: timing.apiDeadline, signal: controller.signal, onPartial,
         cancelled: () => isDeleted(message.id), isDeleted, allowsExternal: (current) => Boolean(apiDecision(current))
       }).catch((error) => {
-        if (isDeleted(message.id)) return;
+        if (isDeleted(message.id) || sent || sending) throw error;
         if (profile.localFallback !== true || activeEngine.ready() !== 'ready') throw error;
-        const run = () => answer(message, settings, cfg, d, text, { lane: local, sp, route, apiDecision, fallback: true });
-        if (enqueue(local, { sp, channelId: channel.id, run })) return;
+        const run = () => answer(message, settings, cfg, d, text, { lane: local, sp, route, apiDecision, timing, fallback: true });
+        if (enqueueAnswer(local, message, timing, sp, run)) return;
         st.busy++;
+        measurements.increment('ai_chat_skipped_total');
         throw error;
       }) : await activeEngine.generate({
         // a second try asks for the change after the message, not in the instructions: the instructions, examples and
@@ -761,7 +807,11 @@ async function answer(message, settings, cfg, d, text, { article, lane, sp, rout
       await message.reply({ content, allowedMentions: { parse: [], repliedUser: false } }).catch(() => {});
     }
     return;
-  } finally { clearInterval(typing); }
+  } finally {
+    clearInterval(typing);
+    if (controller && activeExternalRequests.get(message.id) === controller) activeExternalRequests.delete(message.id);
+    measurements.time(external ? 'ai_chat_api_job' : 'ai_chat_local_job', Date.now() - timing.queuedAt);
+  }
   const wikiCommand = article ? `/${commandName(settings, 'wiki')} ${article.slug}` : '';
   if (!out) {
     out = wikiCommand
@@ -771,6 +821,7 @@ async function answer(message, settings, cfg, d, text, { article, lane, sp, rout
   }
   if (editTimer) { clearTimeout(editTimer); editTimer = null; }
   if (sending) await sending;
+  if (isDeleted(message.id)) return;
   // an answer by a /wiki article: the command under it, from the bot itself (the model forgets it)
   const full = wikiCommand && usedWiki && !ownLine ? `${out}\n-# 📖 Подробнее: ${wikiCommand}` : out;
   wanted = full;

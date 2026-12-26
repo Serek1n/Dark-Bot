@@ -204,6 +204,7 @@ router.post('/:guildId/automod', ensureGuildAccess, async (req, res) => {
     enabled: img.tai_enabled === 'on', insult: img.tai_insult === 'on', threat: img.tai_threat === 'on',
     level: ['soft', 'normal', 'strict'].includes(img.tai_level) ? img.tai_level : 'normal',
     mode: ['verdict', 'delete', 'log'].includes(img.tai_mode) ? img.tai_mode : 'verdict',
+    reviewBorderline: img.tai_review === 'on',
     model: taiModel
   });
   const taiNow = mc.read(settings, 'textai');

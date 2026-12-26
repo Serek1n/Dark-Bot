@@ -281,6 +281,7 @@ const SPECS = {
       // verdict: the message stays, the moderators decide together (bot/modules/verdicts.js); delete: removed at once with
       // the punishment of the rule; log: only a line in the mod-log
       mode: { type: 'enum', values: ['verdict', 'delete', 'log'], def: 'verdict' },
+      reviewBorderline: { type: 'bool', def: false },
       // base: the small Russian model, for everyone; large: the multilingual one, only with the owner's Support Pack
       // (bot/modules/textAi.js checks it on every message and reads with base when it lapsed)
       model: { type: 'enum', values: ['base', 'large'], def: 'base' }

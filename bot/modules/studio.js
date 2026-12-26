@@ -83,13 +83,13 @@ function prepareChat(cfg, job) {
 async function generate(guildId, channelId, userId, job) {
   const started = Date.now();
   try {
-    if (!userId || job.cancelled?.()) throw new Error();
+    if (!userId || job.cancelled?.() || (job.deadline && job.deadline <= started)) throw new Error();
     // Read channel and context consent together with the budget, even for queued replies and retries.
     const reserved = await reserveFor(guildId, channelId, userId, (cfg) => {
       if (job.allowsExternal?.(cfg) === false) throw new Error('External reply mode changed');
       return prepareChat(cfg, job);
     });
-    if (job.cancelled?.()) {
+    if (job.cancelled?.() || (job.deadline && job.deadline <= Date.now())) {
       await providers.settleTokens(guildId, reserved.reservation, 0);
       throw new Error();
     }
@@ -101,7 +101,7 @@ async function generate(guildId, channelId, userId, job) {
     const { text, cut } = await providers.trackedSend(guildId, provider, messages, job.maxTokens, (result) => {
       if (typeof result.text !== 'string' || !result.text.trim()) throw new providers.ProviderError('empty');
       return result;
-    }, reserved.reservation);
+    }, reserved.reservation, { deadline: job.deadline, signal: job.signal, onPartial: job.onPartial });
     return { text: text.slice(0, 4000), usedWiki, cut, ms: Date.now() - started };
   } catch {
     counters.provider_errors_total++;

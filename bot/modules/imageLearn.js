@@ -16,6 +16,7 @@ const { Op } = require('sequelize');
 const embeds = require('../utils/embeds');
 const logger = require('../utils/logger');
 const { withLock } = require('../utils/lock');
+const { increment } = require('../utils/aiMetrics');
 
 const db = () => require('../../db');
 const imageMod = () => require('./imageMod');
@@ -189,7 +190,7 @@ function view(ev, { thresholdNow = null, memory = false, votes = null } = {}) {
     if (done.has('memok')) lines.push('Запомнено как нормальная: похожие картинки нейросеть пропустит.');
   }
   const embed = embeds.baseEmbed(violation === false ? embeds.COLORS.success : violation ? embeds.COLORS.danger : undefined)
-    .setTitle(!flagged ? 'ИИ счёл картинку нормальной — верно?' : community ? 'ИИ счёл картинку нарушением — верно?' : 'ИИ удалил картинку — проверьте')
+    .setTitle(!flagged ? 'ИИ счёл картинку нормальной — верно?' : community || ev.removed === false ? 'ИИ счёл картинку нарушением — верно?' : 'ИИ удалил картинку — проверьте')
     .setDescription(lines.join('\n'));
   if (!ev.verdict) {
     embed.setFooter({ text: community
@@ -274,7 +275,7 @@ async function purge(now = Date.now()) {
  * The AI removed a picture: write the event and post the question under it. v: imageMod.verdict(); threshold: the one
  * used; buf: the picture; emb: CLIP's numbers if «Память примеров» made them. Never throws; the event or null.
  */
-async function record({ message, settings, cfg, v, threshold, buf, emb = null, place = null }) {
+async function record({ message, settings, cfg, v, threshold, buf, emb = null, place = null, removed = null }) {
   try {
     if (cfg?.learn === false || !message?.guild) return null;
     const guild = message.guild;
@@ -284,7 +285,7 @@ async function record({ message, settings, cfg, v, threshold, buf, emb = null, p
     const fp = await ib.fingerprints(buf, { all: true }).catch(() => null);
     const ev = await db().ImageModEvent.create({
       guildId: guild.id, channelId: message.channelId || null, userId: message.author?.id || null, category: v.key, score: v.score,
-      threshold, place: place ? String(place).slice(0, 80) : null, hashes: fp?.length ? fp.join(':') : null, emb: cfg.memory && emb ? toB64(emb) : null
+      threshold, removed, place: place ? String(place).slice(0, 80) : null, hashes: fp?.length ? fp.join(':') : null, emb: cfg.memory && emb ? toB64(emb) : null
     });
     keepPreview(ev.id, await shrink(buf));
     const payload = view(ev, { memory: Boolean(cfg.memory) });
@@ -310,7 +311,7 @@ const hourlyChannel = new Map();
  * v: { key, score, min } — the category it flagged or, let through, the closest one; flagged: did it pass the threshold;
  * removed: the message was removed (flagged, not an 18+ channel). Never throws; the event or null.
  */
-async function recordChannel({ message, cfg, v, flagged, removed, buf, emb = null }) {
+async function recordChannel({ message, cfg, v, flagged, removed, removedForPicture = removed, buf, emb = null }) {
   try {
     if (!message?.guild) return null;
     const guild = message.guild;
@@ -322,7 +323,7 @@ async function recordChannel({ message, cfg, v, flagged, removed, buf, emb = nul
     const fp = await require('./imageBans').fingerprints(buf, { all: true }).catch(() => null);
     const ev = await db().ImageModEvent.create({
       guildId: guild.id, channelId: message.channelId || null, userId: message.author?.id || null, category: v.key, score: v.score,
-      threshold: v.min, flagged: Boolean(flagged), hashes: fp?.length ? fp.join(':') : null, emb: cfg.memory && emb ? toB64(emb) : null
+      threshold: v.min, flagged: Boolean(flagged), removed: Boolean(removedForPicture), hashes: fp?.length ? fp.join(':') : null, emb: cfg.memory && emb ? toB64(emb) : null
     });
     keepPreview(ev.id, await shrink(buf));
     const payload = { ...view(ev, { memory: Boolean(cfg.memory), votes: { ok: 0, bad: 0 } }), allowedMentions: { parse: [] } };
@@ -390,6 +391,7 @@ async function handleLearnButton(interaction) {
   if (act === 'ok' || act === 'bad') {
     const [n] = await ImageModEvent.update({ verdict: act, decidedBy: interaction.user.id }, { where: { id: ev.id, verdict: null } });
     if (!n) return tell('На эту картинку уже ответили.', 'info');
+    if (ev.removed && ev.flagged && act === 'bad') increment('ai_image_false_removal_total');
     await adjust(ev.guildId, ev.category, act, ev.flagged !== false);
     await ev.reload();
     const { cfg, now } = await thresholdNow(ev.guildId, ev.category);

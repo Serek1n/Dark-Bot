@@ -31,6 +31,8 @@ const TEXT_PER_MESSAGE = 3; // pictures (or frames) of one message whose text is
 const SMALL_SIDE = 1600; // a bigger photo is asked from Discord's media proxy at this size: less to download and to decode
 const VIDEO_EXT = /\.(mp4|webm|mov|m4v)(?:$|\?)/i;
 const CACHE_MS = 24 * 3600_000;
+const measurements = require('../utils/aiMetrics');
+const revision = require('../utils/moderationRevision');
 const CACHE_MAX = 2000;
 const IMAGE_EXT = /\.(png|jpe?g|webp|gif|bmp|avif)(?:$|\?)/i;
 const DISCORD_HOSTS = new Set(['cdn.discordapp.com', 'media.discordapp.net', 'images-ext-1.discordapp.net', 'images-ext-2.discordapp.net']);
@@ -77,7 +79,7 @@ function status() {
   try { native = require('../utils/onnx').nativeInstalled(); } catch { /* not installed */ }
   let qr = null;
   try { qr = require('./imageQr').status(); } catch { /* not installed */ }
-  return { clip, vit, ocr, qr, native, configured: localAvailable(), model: 'NSFWJS MobileNetV2 + ViT NSFW + CLIP ViT-B/32', ...state };
+  return { clip, vit, ocr, qr, native, nsfwBackend, configured: localAvailable(), model: 'NSFWJS MobileNetV2 + ViT NSFW + CLIP ViT-B/32', ...state };
 }
 function noteError(msg) {
   const first = state.lastError !== msg || Date.now() - (state.lastErrorAt || 0) > 10 * 60_000; // one log line per error per 10 min
@@ -116,6 +118,7 @@ function takeQuota(guildId, now = Date.now()) {
 // ---- pictures let through unchecked: the moderators are told (once an hour a server), not left to guess ----
 const told = new Map(); // guildId -> when
 function overloaded(guildId, why, now = Date.now()) {
+  measurements.increment('ai_image_skipped_total');
   if (why === 'quota') state.overQuota++; // a full queue is counted where it happens (slot)
   if (!guildId || now - (told.get(guildId) || 0) < 3600_000) return false;
   put(told, guildId, now, 5000);
@@ -130,6 +133,8 @@ function overloaded(guildId, why, now = Date.now()) {
 }
 
 // ---- the same picture is checked once ----
+const mediaWork = new Map();
+const inferenceWork = new Map();
 const cache = new Map(); // sha1 -> { at, scores }
 function cached(hash) {
   const c = cache.get(hash);
@@ -218,12 +223,21 @@ async function download(url, max = MAX_BYTES) {
   return Buffer.from(res.data);
 }
 /** A picture of picturesOf: the smaller copy, or the original if Discord did not give the smaller one. */
-async function fetchPicture(p) {
+function fetchPicture(p) {
   const max = p.video ? limits().videoBytes : MAX_BYTES;
-  try { return await download(p.url, max); } catch (err) {
+  const key = JSON.stringify([p.url, p.full, max]);
+  let task = mediaWork.get(key);
+  if (task) { measurements.increment('ai_image_download_reused_total'); return task; }
+  const started = Date.now();
+  task = download(p.url, max).catch((err) => {
     if (!p.full) throw err;
     return download(p.full, max);
-  }
+  }).finally(() => {
+    mediaWork.delete(key);
+    measurements.time('ai_image_download', Date.now() - started);
+  });
+  mediaWork.set(key, task);
+  return task;
 }
 
 /**
@@ -254,7 +268,12 @@ function rgbOf(img, [sx, sy, sw, sh], side) {
 const localError = (msg) => Object.assign(new Error(msg), { code: 'ELOCAL' });
 const nsfwThread = require('../utils/modelThread').create({ file: path.join(__dirname, 'imageModWorker.js'), error: localError });
 const stopWorker = () => nsfwThread.stop();
-let localClassifier = (job) => nsfwThread.run({ w: job.w, h: job.h, rgb: job.rgb.buffer }, [job.rgb.buffer]);
+let nsfwBackend = null;
+let localClassifier = async (job) => {
+  const { scores, backend } = await nsfwThread.run({ w: job.w, h: job.h, rgb: job.rgb.buffer }, [job.rgb.buffer]);
+  nsfwBackend = backend;
+  return scores;
+};
 /** The built-in model's classes turned into the scores the verdict reads. Pure. */
 function localScores(probs) {
   const p = (k) => Number(probs?.[k]) || 0;
@@ -321,19 +340,31 @@ async function scoresOf(buf, guildId, { slow = false, main = true, clip = false,
   const key = `${main ? `${require('./imageVit').usable(vitModel) ? `nv${vitModel === 'large' ? 'L' : ''}` : 'n'}${min}${keys.join('')}` : '-'}:${clip ? `c${clipModel === 'large' ? 'L' : ''}` : '-'}:${hash}`;
   const hit = cached(key);
   if (hit) return hit;
+  const pending = inferenceWork.get(key);
+  if (pending) { measurements.increment('ai_image_reused_total'); return pending; }
   if (!quotaTaken && !takeQuota(guildId)) { overloaded(guildId, 'quota'); return null; }
-  const input = main ? await views(buf) : true;
-  if (!input || input.length === 0) return null;
-  if (!(await slot(guildId, slow))) { overloaded(guildId, 'queue'); return null; } // the queue is full: let through rather than the bot falling behind
-  try {
-    // the two models work in their own threads at the same time: the wait is the longer one, not the sum
-    const [nsfw, x] = await Promise.all([main ? localScoresOf(input, buf, { min, keys, vitModel }) : {}, clip ? require('./imageClip').score(buf, clipModel) : {}]);
-    const scores = { ...nsfw, ...(x || {}), at: { ...nsfw.at, ...x?.at } };
-    const complete = x !== null; // CLIP's model is still downloading: not remembered
-    state.checked++; state.lastOk = Date.now(); state.lastError = null;
-    if (complete) remember(key, scores);
-    return scores;
-  } finally { release(); }
+  const task = check();
+  inferenceWork.set(key, task);
+  try { return await task; } finally { inferenceWork.delete(key); }
+
+  async function check() {
+    const queuedAt = Date.now();
+    if (!(await slot(guildId, slow))) { overloaded(guildId, 'queue'); return null; }
+    const started = Date.now();
+    measurements.time('ai_image_queue', started - queuedAt);
+    try {
+      const input = main ? await views(buf) : true;
+      if (!input || input.length === 0) return null;
+      const [nsfw, x] = await Promise.all([main ? localScoresOf(input, buf, { min, keys, vitModel }) : {}, clip ? require('./imageClip').score(buf, clipModel) : {}]);
+      const scores = { ...nsfw, ...(x || {}), at: { ...nsfw.at, ...x?.at } };
+      state.checked++; state.lastOk = Date.now(); state.lastError = null;
+      if (x !== null) remember(key, scores);
+      return scores;
+    } finally {
+      measurements.time('ai_image_inference', Date.now() - started);
+      release();
+    }
+  }
 }
 
 /** Can CLIP (nazi symbols, gore, self-harm) run on this bot at all? */
@@ -400,7 +431,40 @@ async function allowsFor(guildId) {
  * message through automod (its punishment for «images», the exceptions of automod and of the rule). Never throws.
  * Returns the verdict or null.
  */
-async function scan(message, settings, { attachments = true, embeds = null } = {}) {
+const mediaQueue = new (require('../utils/fairQueue'))();
+let activeMedia = 0;
+const MAX_ACTIVE_MEDIA = 6;
+const recentPreviews = new Map();
+
+function previewUrls(message) {
+  return picturesOf(message, { attachments: false, embeds: true, videos: true }).map((p) => p.url);
+}
+
+function rememberPreviews(message, urls) {
+  if (message.id) put(recentPreviews, message.id, urls, 5000);
+}
+
+async function scan(message, settings, options = {}) {
+  const guildId = message?.guild?.id;
+  if (!guildId || message.author?.bot || !settings?.automodEnabled) return null;
+  if (options.attachments !== false) rememberPreviews(message, previewUrls(message));
+  const captured = revision.capture(message, true);
+  const queuedAt = Date.now();
+  if (activeMedia >= MAX_ACTIVE_MEDIA) {
+    if (mediaQueue.length >= limits().queue) { state.dropped++; overloaded(guildId, 'queue'); return null; }
+    await new Promise((resolve) => mediaQueue.push(guildId, false, resolve));
+  } else activeMedia++;
+  try {
+    measurements.time('ai_image_admission_queue', Date.now() - queuedAt);
+    if (!revision.matches(message, captured)) { measurements.increment('ai_image_stale_total'); return null; }
+    return await scanMedia(message, settings, options, captured);
+  } finally {
+    const next = mediaQueue.shift();
+    if (next) next(); else activeMedia--;
+  }
+}
+
+async function scanMedia(message, settings, { attachments = true, embeds = null, onlyUrls = null } = {}, captured) {
   try {
     if (!message?.guild || message.author?.bot || !settings?.automodEnabled) return null;
     const automod = require('./automod');
@@ -409,7 +473,7 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
     // the AI learning channel: members teach the AI there — no warnings, no punishments, the AI's opinion as a question
     if (learn.inLearnChannel(imageSettings, message)) {
       const local = activeConfig(settings, imageSettings);
-      return local && local.learn !== false ? learnScan(message, local, learn) : null;
+      return attachments && local && local.learn !== false ? learnScan(message, local, learn, captured) : null;
     }
     if (automod.isExempt(settings, message)) return null;
     if (automod.skipsRule(automod.rulesOf(settings).images, message)) return null;
@@ -424,7 +488,8 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
     const cfg = activeConfig(settings, imageSettings, canUseExternal);
     if (!cfg && !bans) return null;
     // banned pictures are also looked for in link previews: memes travel as links (Tenor, Imgur) as often as files
-    const pics = picturesOf(message, { attachments, embeds: embeds ?? (bans || Boolean(cfg?.links)), videos: Boolean(cfg), emoji: Boolean(cfg) && attachments });
+    const pics = picturesOf(message, { attachments, embeds: embeds ?? (bans || Boolean(cfg?.links)), videos: Boolean(cfg), emoji: Boolean(cfg) && attachments })
+      .filter((picture) => !onlyUrls || onlyUrls.has(picture.url));
     if (!pics.length) return null;
     const nsfwChannel = Boolean(message.channel?.nsfw || message.channel?.parent?.nsfw);
     const externalKeys = canUseExternal ? Object.keys(CATEGORIES).filter((key) => cfg[key] &&
@@ -435,6 +500,16 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
     // «Память примеров»: pictures the moderators marked, as CLIP's numbers — asked only when there are any and CLIP is ready
     const memory = cfg?.memory && cfg._clip ? await learn.examples(message.guild.id).catch(() => []) : [];
     const allowed = cfg ? await allowsFor(message.guild.id) : false;
+    let obsolete = false;
+    async function moderate(reason, key) {
+      const current = await revision.current(message, captured, 'ai_image');
+      if (!current || automod.isExempt(settings, current) || automod.skipsRule(automod.rulesOf(settings)[key], current)) {
+        obsolete = true;
+        return null;
+      }
+      const result = await automod.handleViolation(settings, current, reason, key);
+      return { message: current, removed: result?.deleted === true };
+    }
     let read = 0; // pictures whose text was read: the slowest part, so at most TEXT_PER_MESSAGE of them
     let qrRead = 0; // pictures looked at for QR codes, at most QR_PER_MESSAGE
     /** One picture or one frame of a moving one, by the AI: the verdict (the message is already removed) or null. */
@@ -447,7 +522,7 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
         state.flagged++;
         learn.hitExample(like.id);
         const why = CATEGORIES[like.category]?.reason || 'запрещённая картинка';
-        await automod.handleViolation(settings, message, `${why} (похожа на отмеченную модераторами${where ? `, ${where}` : ''})`, 'images');
+        if (!await moderate(`${why} (похожа на отмеченную модераторами${where ? `, ${where}` : ''})`, 'images')) return null;
         return { key: like.category, reason: why, score: like.sim, memory: true, id: like.id };
       }
       // the text is read in its own thread while the models look (it is the slowest part): the wait is the longer of the two
@@ -464,12 +539,11 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
         state.lastError = null;
         const v = verdict(cfg, remoteScores, { nsfwChannel });
         if (v) {
-          const current = await message.fetch().catch(() => null);
-          if (!current?.attachments?.has(attachmentId) || automod.isExempt(settings, current)) return null;
+          const current = await moderate(`${v.reason} (внешний ИИ)`, 'images');
+          if (!current) return null;
           state.flagged++;
-          await automod.handleViolation(settings, current, `${v.reason} (внешний ИИ)`, 'images');
           if (cfg.memory && cfg._clip && cfg.learn !== false && !emb) emb = await embOf();
-          await learn.record({ message: current, settings, cfg, v, threshold: v.min, buf, emb });
+          await learn.record({ ...current, settings, cfg, v, threshold: v.min, buf, emb });
           return { ...v, external: true };
         }
       } else if (cfg._main || cfg._clip) {
@@ -483,9 +557,10 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
         if (v) {
           state.flagged++;
           const place = [require('../utils/imageRegions').placeName(v.at), where].filter(Boolean).join(', ');
-          await automod.handleViolation(settings, message, `${v.reason} (ИИ, ${Math.round(v.score * 100)}%${place ? `, ${place}` : ''})`, 'images');
+          const current = await moderate(`${v.reason} (ИИ, ${Math.round(v.score * 100)}%${place ? `, ${place}` : ''})`, 'images');
+          if (!current) return null;
           if (cfg.memory && cfg._clip && cfg.learn !== false && !emb) emb = await embOf(); // CLIP's run of the check, remembered (imageClip.js); kept only if a moderator says «Запомнить»
-          await learn.record({ message, settings, cfg, v, threshold: v.min, buf, emb, place }); // «Верно» / «Ошибка» for the moderators
+          await learn.record({ ...current, settings, cfg, v, threshold: v.min, buf, emb, place }); // «Верно» / «Ошибка» for the moderators
           return v;
         }
       } else if (attachmentId && externalKeys.length && !quotaTaken) overloaded(message.guild.id, 'quota');
@@ -493,7 +568,7 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
         const c = await require('./imageCustom').check(buf, message.guild.id, cfg.level).catch((err) => { noteError(explain(err)); return null; });
         if (c) {
           state.flagged++;
-          await automod.handleViolation(settings, message, `${c.reason} (ИИ, ${Math.round(c.score * 100)}%${where ? `, ${where}` : ''})`, 'images');
+          if (!await moderate(`${c.reason} (ИИ, ${Math.round(c.score * 100)}%${where ? `, ${where}` : ''})`, 'images')) return null;
           return c;
         }
       }
@@ -504,7 +579,7 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
         const q = qrText && require('./imageQr').verdict(settings, message, qrText);
         if (q) {
           state.flagged++; state.qrFlagged = (state.qrFlagged || 0) + 1;
-          await automod.handleViolation(settings, message, `${q.reason}${where ? ` (${where})` : ''}`, q.key);
+          if (!await moderate(`${q.reason}${where ? ` (${where})` : ''}`, q.key)) return null;
           return { key: q.key, reason: q.reason, score: 1, qr: true };
         }
       }
@@ -514,7 +589,7 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
         const t = automod.evaluateText(settings, message, text) || (/(?:confirm|verify|подтвердите).{0,50}(?:wallet|gift|кошел[её]к|подарок)/iu.test(text) && /https?:\/\//i.test(text) && { key: 'images', reason: 'Возможный фишинг' });
         if (t) {
           state.flagged++;
-          await automod.handleViolation(settings, message, `${t.reason} (текст на картинке${where ? `, ${where}` : ''})`, t.key);
+          if (!await moderate(`${t.reason} (текст на картинке${where ? `, ${where}` : ''})`, t.key)) return null;
           return { key: t.key, reason: t.reason, score: 1, text: true };
         }
       }
@@ -536,7 +611,7 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
         if (b) {
           state.banned++;
           ib.hit(b.id);
-          await automod.handleViolation(settings, message, 'запрещённая картинка', 'images');
+          if (!await moderate('запрещённая картинка', 'images')) return null;
           return { key: 'banned', reason: 'запрещённая картинка', score: 1, id: b.id };
         }
         // «Allow picture»: a moderator said this picture is fine — the AI does not look at its copies
@@ -553,7 +628,7 @@ async function scan(message, settings, { attachments = true, embeds = null } = {
       for (const f of frames) {
         const where = [p.emoji ? 'эмодзи' : '', moving ? `кадр ${f.frame + 1}${f.t ? ` (${String(f.t).replace('.', ',')} с)` : ''}` : ''].filter(Boolean).join(', ');
         const v = await byAi(f.buf, where, moving, attachmentId);
-        if (v) return v;
+        if (v || obsolete) return v;
       }
     }
     return null;
@@ -570,7 +645,7 @@ const LEARN_PICS = 4; // pictures of one message answered in the AI learning cha
  * question (imageLearn.recordChannel), without a warning or a punishment. The picture stays for everyone to vote on; only
  * one the AI takes for 18+ is removed quietly, unless the channel is marked 18+. Banned and allowed pictures, the memory and the text on pictures are not looked at here.
  */
-async function learnScan(message, cfg, learn) {
+async function learnScan(message, cfg, learn, captured) {
   if (!cfg._main && !cfg._clip) return null;
   const pics = picturesOf(message, { attachments: true, embeds: false }).slice(0, LEARN_PICS);
   if (!pics.length) return null;
@@ -599,9 +674,15 @@ async function learnScan(message, cfg, learn) {
     const emb = c.memory && c._clip ? await require('./imageClip').embeddingOf(buf).catch(() => null) : null;
     // the picture stays for everyone to see and vote on; only 18+ outside an age-restricted channel is removed (Discord's rules)
     if (await require('./operations').observe(message.guild.id, 'images', near.key, message.author?.id)) continue;
-    if (v?.key === 'sexual' && !nsfwChannel && !removed) { removed = Boolean(await message.delete().then(() => true).catch(() => false)); }
+    let removedForPicture = false;
+    if (v?.key === 'sexual' && !nsfwChannel && !removed) {
+      const current = await revision.current(message, captured, 'ai_image');
+      if (!current) return first;
+      removed = removedForPicture = await current.delete().then(() => true, () => false);
+    }
+    if (!removed && !revision.matches(message, captured)) return first;
     if (v) state.flagged++;
-    await learn.recordChannel({ message, cfg: c, v: near, flagged: Boolean(v), removed, buf, emb });
+    await learn.recordChannel({ message, cfg: c, v: near, flagged: Boolean(v), removed, removedForPicture, buf, emb });
     first ||= v;
   }
   return first;
@@ -609,15 +690,18 @@ async function learnScan(message, cfg, learn) {
 
 /** An edit: Discord added the previews of links — only those are checked (by the AI only with «links» on). */
 async function onUpdate(oldMessage, message, settings) {
+  if (!message?.guild || !settings?.automodEnabled) return null;
+  const before = new Set(oldMessage && !oldMessage.partial ? previewUrls(oldMessage) : recentPreviews.get(message.id));
+  const now = previewUrls(message);
+  rememberPreviews(message, now);
+  const fresh = new Set(now.filter((url) => !before.has(url)));
+  if (!fresh.size) return null;
   const cfg = activeFor(settings);
-  if (!cfg?.links && !(await bansFor(settings, message?.guild?.id))) return null;
-  const before = new Set((oldMessage?.embeds || []).flatMap((e) => [e.image?.proxyURL, e.thumbnail?.proxyURL]).filter(Boolean));
-  const fresh = picturesOf(message, { attachments: false, embeds: true }).filter((p) => !before.has(p.url));
-  if (!fresh.length) return null;
-  return scan(message, settings, { attachments: false, embeds: true });
+  if (!cfg?.links && !(await bansFor(settings, message.guild.id))) return null;
+  return scan(message, settings, { attachments: false, embeds: true, onlyUrls: fresh });
 }
 
-module.exports = { queueDepth: () => waiting.length,
+module.exports = { queueDepth: () => waiting.length + mediaQueue.length,
   scan, onUpdate, verdict, thresholdFor, picturesOf, download, status, activeFor, usesClip, usesVit, localScores, CATEGORIES, THRESHOLDS, CLIP_KEYS,
   _test: { cache, textCache, hourly, state, views, scoresOf, localScoresOf, takeQuota, stopWorker, overloaded, told, setLocalClassifier: (fn) => { const old = localClassifier; localClassifier = fn; return old; } }
 };

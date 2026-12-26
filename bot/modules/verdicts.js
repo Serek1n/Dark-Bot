@@ -244,6 +244,7 @@ async function handleButton(interaction) {
   });
   await interaction.deferUpdate().catch(() => {});
   if (result.win) {
+    if (v.source === 'ai_text') require('../utils/aiMetrics').increment(result.win === 'none' ? 'ai_text_review_rejected_total' : 'ai_text_review_confirmed_total');
     const r = await apply(guild, settings, v, result.win, result.votes);
     await v.update({ caseNumber: r.caseNumber, note: r.note });
     logger.info(`Verdict #${v.id} in ${guild.id}: ${result.win}`);
