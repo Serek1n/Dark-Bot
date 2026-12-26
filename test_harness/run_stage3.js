@@ -164,6 +164,11 @@ const json = (x) => JSON.stringify(x, (k, v) => (typeof v === 'bigint' ? String(
     assert.throws(() => P.importSettings({ settings: {} }, { attributes: {} }), /не файл настроек/);
     const done = P.resetModule(s, 'tickets', db.GuildSettings.rawAttributes, access);
     assert(done.includes('ticketConfig') && !done.includes('ticketsEnabled') && mc.read(s, 'tickets').supportRoles.length === 0, done.join());
+    Object.assign(s, { currencyName: 'жетоны', crystalName: 'рубины', dailyCoins: 999, dailyStreakBonus: 25, dailyStreakMax: 50, economyEnabled: false });
+    const economy = P.resetModule(s, 'economy', db.GuildSettings.rawAttributes, access);
+    assert.deepStrictEqual(economy.sort(), ['crystalName', 'currencyName', 'dailyCoins', 'dailyStreakBonus', 'dailyStreakMax']);
+    assert.strictEqual(s.dailyCoins, 100);
+    assert.strictEqual(s.economyEnabled, false);
   });
 
   // ---- the panel pages ----

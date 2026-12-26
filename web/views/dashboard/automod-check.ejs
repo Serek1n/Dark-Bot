@@ -4,7 +4,7 @@
 <body>
   <div class="app-layout with-nav">
     <%- include('../partials/sidebar') %>
-    <main class="content" id="main" tabindex="-1">
+    <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
       <div class="page-header">
         <a href="/dashboard/<%= guild.id %>/automod">Автомодерация</a>
         <h1>Проверить правила</h1>

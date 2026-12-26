@@ -31,7 +31,14 @@ function loadMigrations(sequelize) {
 }
 
 async function runMigrations(sequelize) {
-  const umzug = new Umzug({ migrations: loadMigrations(sequelize), context: sequelize, storage: makeStorage(sequelize), logger: undefined });
+  const storage = makeStorage(sequelize);
+  const executed = new Set(await storage.executed());
+  // An older copy of 0001 may be recorded while 0002 or 0003 still needs the level-track columns.
+  if (executed.has('0001_columns') && (!executed.has('0002_tracks_and_cases') || !executed.has('0003_indexes'))) {
+    const { ensureColumns } = require('./migrations/0074_level_tracks_and_crystals');
+    await sequelize.transaction({ type: 'IMMEDIATE' }, (transaction) => ensureColumns(sequelize, transaction));
+  }
+  const umzug = new Umzug({ migrations: loadMigrations(sequelize), context: sequelize, storage, logger: undefined });
   return umzug.up();
 }
 

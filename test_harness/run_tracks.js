@@ -118,11 +118,13 @@ async function main() {
     assert(r.add.join() === 'T10' && r.remove.join() === 'T5', JSON.stringify(r));
     r = computeTrackRoleChanges(rows, 6, [], false); // plain number = the level
     assert(r.add.join() === 'T5', r.add.join());
+    const legacy = require('../bot/modules/levelRoles').computeRoleChanges(rows, 12, ['T5', 'C3'], true);
+    assert(legacy.add.join() === 'T10' && legacy.remove.join() === 'T5', JSON.stringify(legacy));
   });
 
   await test('migration: old single-track profile counts as chat, total preserved', async () => {
     await sequelize.query("INSERT INTO member_profiles (guildId,userId,xp,level,chatXp,chatLevel,voiceXp,voiceLevel,balance,crystals,messageCount,voiceSeconds,createdAt,updatedAt) VALUES ('g3','old',500,3,0,0,0,0,10,0,0,0,datetime('now'),datetime('now'))");
-    await sequelize.query("DELETE FROM schema_migrations WHERE name = '0002_tracks_and_cases'"); // an old database: the conversion has not run yet
+    await sequelize.query("DELETE FROM schema_migrations WHERE name = '0074_level_tracks_and_crystals'"); // an old database: the conversion has not run yet
     await db.init();
     const p = await prof('g3', 'old');
     assert(Number(p.chatXp) === 500 && p.level === 3 && Number(p.xp) === 500, `${p.chatXp}/${p.level}/${p.xp}`);

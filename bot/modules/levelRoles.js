@@ -12,13 +12,7 @@ const logger = require('../utils/logger');
 const pick = (reached, replace) => (replace ? reached.filter((r, i) => r.keep || i === reached.length - 1) : reached);
 
 function computeRoleChanges(levelRoles, level, current, replace) {
-  const reached = levelRoles.filter((r) => r.level <= level).sort((a, b) => a.level - b.level);
-  const wanted = pick(reached, replace);
-  const wantedIds = new Set(wanted.map((r) => r.roleId));
-  const have = new Set(current);
-  const add = [...wantedIds].filter((id) => !have.has(id));
-  const remove = replace ? levelRoles.map((r) => r.roleId).filter((id) => have.has(id) && !wantedIds.has(id)) : [];
-  return { add, remove };
+  return computeTrackRoleChanges(levelRoles, { total: level }, current, replace);
 }
 
 /**

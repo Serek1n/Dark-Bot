@@ -13,7 +13,11 @@ const CH = '800000000000000001';
 
 (async () => {
   const db = require('../db'); await db.init();
-  const channel = { id: CH, permissionsFor: () => perms('ViewChannel', 'SendMessages') }; // no Embed Links, no history
+  const channel = {
+    id: CH,
+    permissionsFor: () => perms('ViewChannel', 'SendMessages'), // no Embed Links, no history
+    async send() { assert.fail('The bot must check permissions before sending'); }
+  };
   const guild = { members: { me: { permissions: perms('ViewChannel', 'SendMessages', 'ManageRoles', 'KickMembers') } }, channels: { cache: new Map([[CH, channel]]) } };
 
   await test('a message the bot could not post: the channel and the missing rights by name', async () => {

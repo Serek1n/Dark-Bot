@@ -1,5 +1,31 @@
 [
  {
+  "bot": "4.36.12",
+  "panel": "4.36.12",
+  "codename": "Refraction",
+  "date": "2026-12-26",
+  "botChanges": [
+   "Миграция восстанавливает столбцы и индексы уровней на старых базах.",
+   "Внешний API рассчитывает уровни чата и голоса по текущему опыту."
+  ],
+  "panelChanges": [
+   "Рейтинг можно просмотреть по общему опыту, опыту чата и голоса.",
+   "Сброс экономики и очистка базы песочницы работают корректно.",
+   "Проверка правил автомодерации использует стандартную сетку панели."
+  ],
+  "en": {
+   "botChanges": [
+    "A migration restores missing level columns and indexes on older databases.",
+    "The external API calculates chat and voice levels from current XP."
+   ],
+   "panelChanges": [
+    "Rankings can be sorted by overall, chat, or voice XP.",
+    "Fixed economy settings reset and sandbox database cleanup.",
+    "Automod rule checks use the standard dashboard layout."
+   ]
+  }
+ },
+ {
   "bot": "4.36.11",
   "panel": "4.36.11",
   "codename": "Refraction",

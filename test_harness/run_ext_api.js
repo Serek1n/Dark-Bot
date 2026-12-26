@@ -38,11 +38,14 @@ async function until(fn, ms = 3000) { const end = Date.now() + ms; while (Date.n
   const apiServer = api.listen(0); const A = `http://127.0.0.1:${apiServer.address().port}/api/v1/ext`;
   const call = (p, key, opts = {}) => fetch(A + p, { ...opts, headers: { ...(key ? { authorization: `Bearer ${key}` } : {}), ...(opts.body ? { 'content-type': 'application/json' } : {}), ...(opts.headers || {}) } });
 
-  await db.MemberProfile.bulkCreate([
-    { guildId: G, userId: U, xp: 5000, level: 10, chatXp: 4000, chatLevel: 9, voiceXp: 1000, voiceLevel: 4, balance: 300, crystals: 2 },
-    { guildId: G, userId: U2, xp: 9000, level: 14, chatXp: 1000, chatLevel: 4, voiceXp: 8000, voiceLevel: 13, balance: 0 },
-    { guildId: G2, userId: U, xp: 99999, level: 50, balance: 99999 }
-  ]);
+  const { grantBonusXp, grantVoiceXpBatch } = require('../bot/modules/leveling');
+  await grantBonusXp(G, U, 4000);
+  await grantBonusXp(G, U2, 1000);
+  await grantVoiceXpBatch(G, [U], 1000);
+  await grantVoiceXpBatch(G, [U2], 8000);
+  await db.MemberProfile.update({ balance: 300, crystals: 2 }, { where: { guildId: G, userId: U } });
+  await db.MemberProfile.update({ balance: 0 }, { where: { guildId: G, userId: U2 } });
+  await db.MemberProfile.create({ guildId: G2, userId: U, xp: 99999, level: 50, balance: 99999 });
 
   let full; let read;
   await test('a key: shown once, only its hash kept; the form refuses bad rights, limits and terms; the number of keys', async () => {
@@ -79,7 +82,7 @@ async function until(fn, ms = 3000) { const end = Date.now() + ms; while (Date.n
     assert(j.member.found === false && !(await db.MemberProfile.findOne({ where: { userId: '400000000000000799' } })));
     r = await call('/members/abc', read.key); assert.strictEqual(r.status, 400);
     r = await call('/leaderboard?track=voice&limit=500', read.key); j = await r.json();
-    assert.deepStrictEqual(j.leaderboard, [{ rank: 1, userId: U2, level: 13, xp: 8000 }, { rank: 2, userId: U, level: 4, xp: 1000 }]);
+    assert.deepStrictEqual(j.leaderboard, [{ rank: 1, userId: U2, level: 12, xp: 8000 }, { rank: 2, userId: U, level: 4, xp: 1000 }]);
     r = await call('/server', read.key); assert.strictEqual(r.status, 403, 'no server.read');
     assert.strictEqual((await r.json()).error.code, 'scope');
     r = await call('/nope', read.key); assert.strictEqual(r.status, 404);

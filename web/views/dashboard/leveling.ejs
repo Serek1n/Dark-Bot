@@ -168,18 +168,18 @@
 
 <% if (tab === 'leaderboard') { %>
       <section class="card" id="members">
-        <h2>Рейтинг<span class="sub">Топ-100 · <%= track === 'voice' ? 'по времени в голосе' : 'по опыту' %></span></h2>
-        <nav class="pf-filter" aria-label="Какой рейтинг"><a href="?track=total"<%- track !== 'voice' ? ' class="on" aria-current="true"' : '' %>>Общий</a><a href="?track=voice"<%- track === 'voice' ? ' class="on" aria-current="true"' : '' %>>Голос</a></nav>
+        <h2>Рейтинг<span class="sub">Топ-100 · <%= track === 'voice' ? 'по опыту в голосе' : track === 'chat' ? 'по опыту в чате' : 'по опыту' %></span></h2>
+        <nav class="pf-filter" aria-label="Какой рейтинг"><a href="?track=total"<%- track === 'total' ? ' class="on" aria-current="true"' : '' %>>Общий</a><a href="?track=chat"<%- track === 'chat' ? ' class="on" aria-current="true"' : '' %>>Чат</a><a href="?track=voice"<%- track === 'voice' ? ' class="on" aria-current="true"' : '' %>>Голос</a></nav>
         <% if (!members.length) { %>
           <%- include('../partials/empty-state', { icon: 'leveling', text: 'Пока никто не заработал опыт. Он начисляется за сообщения и время в голосовых каналах.', action: null }) %>
         <% } else { %>
           <div class="table-toolbar"><input type="search" class="tt-search" data-filter-table="lvMembers" placeholder="Найти по имени или ID" aria-label="Найти участника" /></div>
           <div class="table-scroll"><table class="data-table" id="lvMembers">
-            <thead><tr><th class="num">#</th><th>Участник</th><th class="num">Уровень</th><th class="num"><%= track === 'voice' ? 'Опыт в голосе' : 'Опыт' %></th><th class="num">Сообщений</th><th class="num">В голосе, ч</th><th><span class="sr-only">Действие</span></th></tr></thead>
+            <thead><tr><th class="num">#</th><th>Участник</th><th class="num">Общий уровень</th><th class="num"><%= track === 'voice' ? 'Опыт в голосе' : track === 'chat' ? 'Опыт в чате' : 'Опыт' %></th><th class="num">Сообщений</th><th class="num">В голосе, ч</th><th><span class="sr-only">Действие</span></th></tr></thead>
             <tbody><% members.forEach((m, i) => { %><tr data-filter-text="<%= (m.name + ' ' + m.userId).toLowerCase() %>">
               <td class="num muted"><%= i + 1 %></td>
               <td><span class="person"><% if (m.avatar) { %><img src="<%= m.avatar %>" alt="" loading="lazy" /><% } else { %><span class="av-letter" aria-hidden="true"><%= String(m.name || '?').charAt(0).toUpperCase() %></span><% } %><span><%= m.name %><small class="muted mono"><%= m.userId %></small></span></span></td>
-              <td class="num"><%= m.level %></td><td class="num"><%= fmtNum(Number(track === 'voice' ? m.voiceXp || 0 : m.xp)) %></td><td class="num"><%= fmtNum(Number(m.messageCount || 0)) %></td><td class="num"><%= Math.round((Number(m.voiceSeconds) || 0) / 360) / 10 %></td>
+              <td class="num"><%= m.level %></td><td class="num"><%= fmtNum(Number(track === 'voice' ? m.voiceXp || 0 : track === 'chat' ? m.chatXp || 0 : m.xp)) %></td><td class="num"><%= fmtNum(Number(m.messageCount || 0)) %></td><td class="num"><%= Math.round((Number(m.voiceSeconds) || 0) / 360) / 10 %></td>
               <td class="row-act"><a class="btn btn-secondary btn-sm" href="/dashboard/<%= guild.id %>/leveling-data?user=<%= m.userId %>#adjust" data-drawer-open="adjust" data-fill-user="<%= m.userId %>" data-fill-name="<%= m.name %>">Изменить уровень</a></td>
             </tr><% }) %></tbody>
           </table></div>

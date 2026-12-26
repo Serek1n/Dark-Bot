@@ -281,6 +281,7 @@ const SCENARIOS = {
 process.on('message', async (msg) => {
   let out;
   try { out = await main(msg); } catch (e) { out = { ok: false, error: String(e.message || e).slice(0, 500), steps, sent: [] }; }
+  try { await db().sequelize.close(); } catch { /* the parent waits for exit before cleanup */ }
   process.send(out, () => process.exit(0));
 });
 module.exports = { SCENARIOS };

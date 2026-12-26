@@ -77,10 +77,12 @@ const express = require('express');
     const p = await db.MemberProfile.findOne({ where: { userId: '100000000000000009' } });
     assert(Number(p.chatXp) === 300 && Number(p.voiceXp) === 700 && Number(p.crystals) === 6 && Number(p.xp) === 1000, 'restored ' + [p.chatXp, p.voiceXp, p.crystals]);
   });
-  await test('the leaderboard is a tab of «Уровни»: total and voice, search, the shared level editor', async () => {
+  await test('the leaderboard is a tab of «Уровни»: total, chat and voice, search, the shared level editor', async () => {
     const r = await fetch(base + '/leaderboard?track=voice');
     const html = await r.text();
-    assert(r.status === 200 && html.includes('Лидерборд') && html.includes('по времени в голосе') && html.includes('data-filter-table="lvMembers"') && html.includes('id="adjust"') && html.includes('data-drawer="Изменить уровень участника"'), 'page');
+    assert(r.status === 200 && html.includes('Лидерборд') && html.includes('по опыту в голосе') && html.includes('data-filter-table="lvMembers"') && html.includes('id="adjust"') && html.includes('data-drawer="Изменить уровень участника"'), 'page');
+    const chat = await (await fetch(base + '/leaderboard?track=chat')).text();
+    assert(chat.includes('href="?track=chat" class="on"') && chat.includes('по опыту в чате') && chat.includes('Общий уровень'));
     const data = await (await fetch(base + '/leveling-data')).text();
     assert(data.includes('id="adjust"') && !data.includes('data-drawer="Изменить уровень участника"'), 'the same editor, open on the data tab');
   });

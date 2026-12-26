@@ -61,14 +61,28 @@ async function run(actorId, scenario, params) {
       const env = { ...process.env, DATABASE_PATH: file, DARK_LAB: '1', DISCORD_TOKEN: '', TELEGRAM_BOT_TOKEN: '', PLATEGA_MERCHANT_ID: 'lab', PLATEGA_SECRET: 'lab', PLATEGA_API_URL: 'https://platega.invalid', DB_BACKUP: 'off' };
       if (!/^https:\/\//.test(String(env.WEB_BASE_URL || ''))) env.WEB_BASE_URL = 'https://darkbot.example';
       const child = fork(path.join(__dirname, 'labRunner.js'), [], { env, silent: true });
-      const timer = setTimeout(() => { child.kill('SIGKILL'); resolve({ ok: false, error: `Сценарий не уложился в ${RUN_MS / 1000} с.`, steps: [], sent: [] }); }, RUN_MS);
-      child.once('message', (m) => { clearTimeout(timer); resolve(m); });
-      child.once('exit', (code) => { clearTimeout(timer); resolve({ ok: false, error: `Процесс песочницы завершился (код ${code}).`, steps: [], sent: [] }); });
-      child.send({ scenario, params: p, actorId: String(actorId) });
+      const failed = (error) => ({ ok: false, error, steps: [], sent: [] });
+      let result;
+      let timedOut = false;
+      child.stdout?.resume();
+      child.stderr?.resume();
+      const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL'); }, RUN_MS);
+      child.once('message', (message) => { result = message; });
+      child.on('error', () => { result ||= failed('Не удалось запустить процесс песочницы.'); });
+      child.once('close', (code) => {
+        clearTimeout(timer);
+        resolve(timedOut ? failed(`Сценарий не уложился в ${RUN_MS / 1000} с.`) : result || failed(`Процесс песочницы завершился (код ${code}).`));
+      });
+      child.send({ scenario, params: p, actorId: String(actorId) }, (err) => {
+        if (err) { result = failed('Не удалось передать сценарий в процесс песочницы.'); child.kill('SIGKILL'); }
+      });
     });
   } finally {
+    for (const suffix of ['', '-wal', '-shm', '-journal']) {
+      try { fs.rmSync(file + suffix, { force: true }); }
+      catch (err) { require('../utils/logger').warn(`Lab database cleanup failed: ${err.code || err.name}`); }
+    }
     busy = false;
-    for (const x of ['', '-wal', '-shm', '-journal']) fs.rmSync(file + x, { force: true });
   }
   const id = crypto.randomBytes(6).toString('hex');
   const report = { id, at: new Date(), actorId: String(actorId), scenario, title: SCENARIOS[scenario].title, params: p, ms: Date.now() - started, ...out };

@@ -22,11 +22,11 @@ router.get(TABS.map((t) => '/:guildId/' + t), ensureGuildAccess, async (req, res
   const rolesPart = tab === 'leveling-rewards' ? await require('./levelRoles').levelRolesData(req.params.guildId, req.user?.id) : { roles: [], levelRoles: [], sync: null };
   const publicUrl = `${(process.env.WEB_BASE_URL || '').replace(/\/+$/, '')}/top/${req.params.guildId}`;
   let members = [];
-  const track = req.query.track === 'voice' ? 'voice' : 'total';
+  const track = ['chat', 'voice'].includes(req.query.track) ? req.query.track : 'total';
   if (tab === 'leaderboard') {
-    const rows = await MemberProfile.findAll({ where: { guildId: req.params.guildId }, order: [[track === 'voice' ? 'voiceXp' : 'xp', 'DESC']], limit: 100, raw: true });
+    const rows = await require('../../../bot/modules/leveling').getLeaderboard(req.params.guildId, 100, track);
     const users = rows.length ? await getUsers(rows.map((r) => r.userId)) : {};
-    members = rows.map((r) => ({ ...r, name: users[r.userId]?.name || r.userId, avatar: users[r.userId]?.avatar || '' }));
+    members = rows.map((r) => ({ ...r.get({ plain: true }), name: users[r.userId]?.name || r.userId, avatar: users[r.userId]?.avatar || '' }));
   }
   res.render('dashboard/leveling', { A: require('../../../shared/settingsSchema').attrs, guild, settings, channels, adjusted, publicUrl, members, track, prefillUser: snowflake(q.user) || '', ...rolesPart, active: tab });
 });

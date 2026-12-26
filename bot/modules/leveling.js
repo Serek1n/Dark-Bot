@@ -134,10 +134,11 @@ function levelsOf(profile) {
   return { total: profile.level };
 }
 
-/** Adds XP and income to a profile object (not saved). Returns what happened. */
+/** Compatibility helper for unsaved profile objects. Live awards use the transactional paths below. */
 function applyGain(profile, track, xp, coins, settings) {
   const previousLevel = profile.level;
-  profile[`${track}Xp`] = Number(profile[`${track}Xp`] || 0) + xp;
+  const field = track === 'voice' ? 'voiceXp' : 'chatXp';
+  profile[field] = Number(profile[field] || 0) + xp;
   profile.xp = Number(profile.xp || 0) + xp;
   profile.level = levelFromXp(profile.xp);
   profile.balance = Number(profile.balance || 0) + coins;
@@ -210,7 +211,7 @@ async function addGain(guildId, userId, { track, xp, coins, settings, message = 
 }
 
 /**
- * Award XP for an eligible message (chat direction). Returns the result of applyGain,
+ * Award XP for an eligible message (chat direction). Returns the settled level result,
  * or null if on cooldown / the direction is switched off.
  */
 function grantMessageXp(guildId, userId, where = [], member = null) {
@@ -274,7 +275,7 @@ function grantBonusXp(guildId, userId, xp, settings = null) {
  * Voice XP for many members of one server at once (the once-a-minute tick). One additive statement
  * writes the whole group — about 20x faster than one round trip per member.
  * Same per-member locks as grantVoiceXp, so a message sent at the same moment can't be lost.
- * Returns Map userId -> result of applyGain.
+ * Returns a map from user ID to the settled level result.
  */
 function grantVoiceXpBatch(guildId, userIds, amount, coinMultiplier = 1) {
   const ids = [...new Set(userIds)];

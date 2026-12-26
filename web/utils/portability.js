@@ -255,10 +255,11 @@ function unresolved(file, { access, attributes, channels = [], roles = [] }) {
 // a module's own settings, for «Сбросить модуль»: its columns by name (its on/off switch is not touched)
 const MODULE_COLUMNS = {
   tickets: /^ticket/, polls: /^pollConfig$/, fun: /^funConfig$/, reminders: /^reminderConfig$/, brand: /^brandConfig$/,
+  economy: /^(currencyName|crystalName|dailyCoins|dailyStreakBonus|dailyStreakMax)$/,
   welcome: /^(welcome(?!Enabled)|leave|autoRole|restore)/, leveling: /^(xp|chatCoins|voice(Xp|Coins|Skip|Min)|levelUp|leaderboard|crystalsPerLevel|levelRoles)/,
   moderation: /^mod(?!erationEnabled|uleScope)/, tempVoice: /^tempVoice(?!Enabled)/, appearance: /^appearance$/, events: /^botEvents$/
 };
-const MODULE_TITLES = { tickets: 'Тикеты', polls: 'Голосования', fun: 'Мини-игры', reminders: 'Напоминания', brand: 'Ответы бота', welcome: 'Приветствие и автороль', leveling: 'Уровни', moderation: 'Наказания', tempVoice: 'Временные голосовые', appearance: 'Оформление', events: 'События бота' };
+const MODULE_TITLES = { tickets: 'Тикеты', polls: 'Голосования', fun: 'Мини-игры', reminders: 'Напоминания', brand: 'Ответы бота', welcome: 'Приветствие и автороль', leveling: 'Уровни', economy: 'Экономика', moderation: 'Наказания', tempVoice: 'Временные голосовые', appearance: 'Оформление', events: 'События бота' };
 
 /** Puts a module's columns back to the model's defaults (and forgets where it works). Returns the columns reset. */
 function resetModule(settings, module, attributes, access) {

@@ -146,7 +146,8 @@ async function member(guildId, userId) {
   const p = await MemberProfile.findOne({ where: { guildId, userId: String(userId) }, raw: true });
   if (!p) return { userId: String(userId), found: false, level: 0, xp: 0, chatLevel: 0, voiceLevel: 0, coins: 0, crystals: 0, rank: null };
   const rank = (await MemberProfile.count({ where: { guildId, xp: { [Op.gt]: p.xp } } })) + 1;
-  return { userId: p.userId, found: true, level: p.level, xp: Number(p.xp), chatLevel: p.chatLevel, voiceLevel: p.voiceLevel, coins: Number(p.balance || 0), crystals: Number(p.crystals || 0), rank };
+  const { levelFromXp } = require('./leveling');
+  return { userId: p.userId, found: true, level: p.level, xp: Number(p.xp), chatLevel: levelFromXp(p.chatXp), voiceLevel: levelFromXp(p.voiceXp), coins: Number(p.balance || 0), crystals: Number(p.crystals || 0), rank };
 }
 
 /**
@@ -173,8 +174,12 @@ async function byLink(client, guildId, provider, externalId) {
 async function leaderboard(guildId, { track = 'total', limit = 10 } = {}) {
   const tr = ['total', 'chat', 'voice'].includes(track) ? track : 'total';
   const n = Math.min(50, Math.max(1, Math.trunc(Number(limit)) || 10));
-  const rows = await require('./leveling').getLeaderboard(guildId, n, tr);
-  return rows.map((p, i) => ({ rank: i + 1, userId: p.userId, level: tr === 'chat' ? p.chatLevel : tr === 'voice' ? p.voiceLevel : p.level, xp: Number(tr === 'chat' ? p.chatXp : tr === 'voice' ? p.voiceXp : p.xp) }));
+  const { getLeaderboard, levelFromXp } = require('./leveling');
+  const rows = await getLeaderboard(guildId, n, tr);
+  return rows.map((p, i) => {
+    const xp = Number(tr === 'chat' ? p.chatXp : tr === 'voice' ? p.voiceXp : p.xp);
+    return { rank: i + 1, userId: p.userId, level: tr === 'total' ? p.level : levelFromXp(xp), xp };
+  });
 }
 
 const dayStart = (now) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));

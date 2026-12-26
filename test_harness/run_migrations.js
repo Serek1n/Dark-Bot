@@ -1,4 +1,4 @@
-// Migrations: a new database gets everything once; an OLD database (columns missing, nothing recorded) is brought up to date; a repeat does nothing.
+// Fresh databases, upgrades with recorded legacy migrations, and idempotent restarts.
 process.env.DATABASE_PATH = './data/test_migrations.sqlite';
 const fs = require('fs'); const assert = require('assert');
 fs.mkdirSync('./data', { recursive: true });
@@ -13,30 +13,66 @@ fs.mkdirSync('./data', { recursive: true });
   const cols = async (t) => (await q(`PRAGMA table_info(${t})`)).map((c) => c.name);
   assert((await cols('guild_settings')).includes('voiceSkipMuted'));
 
-  // an old database: columns missing, an index missing, nothing recorded
-  await db.CustomCommand.create({ guildId: 'g', trigger: 'old', response: 'text', createdBy: 'creator' });
-  await q('ALTER TABLE custom_commands DROP COLUMN updatedBy');
-  await q('ALTER TABLE guild_settings DROP COLUMN voiceSkipMuted');
-  await q('DROP INDEX IF EXISTS member_profiles_guild_xp');
-  await q('DELETE FROM schema_migrations');
+  // The old release already recorded 0001, 0002 and 0003. Recreate its schema while keeping that history.
+  const legacy = files.filter((name) => name !== '0074_level_tracks_and_crystals');
+  const addedColumns = {
+    member_profiles: ['chatXp', 'chatLevel', 'voiceXp', 'voiceLevel', 'crystals', 'dailyStreak'],
+    guild_settings: ['voiceXpPerMinute', 'voiceMinMembers', 'voiceSkipMuted', 'levelRolesReplace', 'chatEnabled',
+      'voiceEnabled', 'crystalName', 'chatCoinsPerMessage', 'voiceCoinsPerMinute', 'dailyCoins', 'shopEnabled',
+      'shopLogChannelId', 'crystalsPerLevel', 'dailyStreakBonus', 'dailyStreakMax'],
+    level_roles: ['track']
+  };
+  await db.MemberProfile.create({ guildId: 'g', userId: 'u', xp: 500, level: 3, balance: 123 });
+  await db.LevelRole.create({ guildId: 'g', level: 3, roleId: 'old-role' });
+  for (const index of ['level_roles_guild_track_level', 'member_profiles_guild_chat', 'member_profiles_guild_voicexp']) {
+    await q(`DROP INDEX ${index}`);
+  }
+  for (const [table, columns] of Object.entries(addedColumns)) {
+    for (const column of columns) await q(`ALTER TABLE ${table} DROP COLUMN ${column}`);
+  }
+  await q('CREATE UNIQUE INDEX old_level_roles ON level_roles (guildId, level)');
+  await q("DELETE FROM schema_migrations WHERE name = '0074_level_tracks_and_crystals'");
+  assert.deepStrictEqual(await names(), legacy);
+  const previous = await q("SELECT * FROM schema_migrations WHERE name <> '0074_level_tracks_and_crystals' ORDER BY name");
   await db.init();
-  assert((await cols('guild_settings')).includes('voiceSkipMuted'), 'missing column added');
-  const old = await db.CustomCommand.findOne({ where: { trigger: 'old' } });
-  assert(old.createdBy === 'creator' && old.updatedBy === null, 'the creator is not assumed to be the last editor');
-  assert((await q("SELECT name FROM sqlite_master WHERE name = 'member_profiles_guild_xp'")).length === 1, 'missing index created');
-  assert.deepStrictEqual(await names(), files);
-
-  // a second start changes nothing
-  const before = JSON.stringify(await q('SELECT * FROM schema_migrations'));
-  await db.init();
-  assert.strictEqual(JSON.stringify(await q('SELECT * FROM schema_migrations')), before, 'already applied migrations are not run again');
-
-  // the old track conversion still works on a database that has old-style data
-  await db.MemberProfile.create({ guildId: 'g', userId: 'u', xp: 500, level: 3 });
-  await q('DELETE FROM schema_migrations');
-  await db.init();
+  for (const [table, columns] of Object.entries(addedColumns)) {
+    const actual = await cols(table);
+    for (const column of columns) assert(actual.includes(column), `${table}.${column}`);
+  }
   const p = await db.MemberProfile.findOne({ where: { guildId: 'g', userId: 'u' } });
-  assert.strictEqual(Number(p.chatXp), 500);
+  assert.deepStrictEqual([Number(p.chatXp), Number(p.voiceXp), Number(p.xp), Number(p.balance)], [500, 0, 500, 123]);
+  const role = await db.LevelRole.findOne({ where: { guildId: 'g', level: 3 } });
+  assert.deepStrictEqual([role.track, role.roleId], ['total', 'old-role']);
+  assert(!(await q('PRAGMA index_list(level_roles)')).some((row) => row.name === 'old_level_roles'));
+  assert((await q('PRAGMA index_list(level_roles)')).some((row) => row.name === 'level_roles_guild_track_level' && row.unique));
+  for (const index of ['member_profiles_guild_chat', 'member_profiles_guild_voicexp']) {
+    assert((await q('PRAGMA index_list(member_profiles)')).some((row) => row.name === index));
+  }
+  assert.deepStrictEqual(await names(), files);
+  assert.deepStrictEqual(await q("SELECT * FROM schema_migrations WHERE name <> '0074_level_tracks_and_crystals' ORDER BY name"), previous);
+
+  // The legacy indices can also still be pending on a partially upgraded database.
+  await q('DROP INDEX member_profiles_guild_chat');
+  await q('DROP INDEX level_roles_guild_track_level');
+  await q('ALTER TABLE member_profiles DROP COLUMN chatXp');
+  await q('ALTER TABLE level_roles DROP COLUMN track');
+  await q("DELETE FROM schema_migrations WHERE name IN ('0002_tracks_and_cases', '0003_indexes', '0074_level_tracks_and_crystals')");
+  await db.init();
+  assert.deepStrictEqual(await names(), files);
+  assert((await cols('member_profiles')).includes('chatXp'));
+  assert((await cols('level_roles')).includes('track'));
+
+  // Deploying to a database that already tracks both sources preserves its split.
+  await db.MemberProfile.create({ guildId: 'g', userId: 'split', xp: 900, level: 4, chatXp: 300, voiceXp: 600, crystals: 7 });
+  await q("DELETE FROM schema_migrations WHERE name = '0074_level_tracks_and_crystals'");
+  await db.init();
+  const split = await db.MemberProfile.findOne({ where: { guildId: 'g', userId: 'split' } });
+  assert.deepStrictEqual([Number(split.xp), Number(split.chatXp), Number(split.voiceXp), Number(split.crystals)], [900, 300, 600, 7]);
+
+  const before = await q('SELECT * FROM schema_migrations ORDER BY name');
+  await db.init();
+  assert.deepStrictEqual(await q('SELECT * FROM schema_migrations ORDER BY name'), before);
+  await db.sequelize.close();
   console.log('migrations OK');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
