@@ -118,20 +118,40 @@ function deliveryStatus(guildId, webhookId, threads) {
   return Object.fromEntries([...entries || []].filter(([key, value]) => value.webhookId === webhookId && value.threadId === threads[key]));
 }
 
+async function storedDeliveryStatus(guildId, webhookId, threads) {
+  const rows = await require('../../db').GuildRecord.findAll({ where: { guildId, kind: 'log_delivery', expires: { [require('sequelize').Op.gt]: new Date() } } });
+  const result = Object.fromEntries(rows.filter((r) => r.value?.webhookId === webhookId && r.value?.threadId === threads[r.key]).map((r) => [r.key, r.value]));
+  return { ...result, ...deliveryStatus(guildId, webhookId, threads) };
+}
+
 function rememberDelivery(guildId, key, cfg, ok, error = null) {
+  return require('../utils/lock').withLock(`log-delivery:${guildId}`, () => saveDelivery(guildId, key, cfg, ok, error));
+}
+async function saveDelivery(guildId, key, cfg, ok, error) {
   const entries = forumDeliveries.get(guildId) || new Map();
-  const previous = entries.get(key);
+  const previous = entries.get(key) || await require('../utils/records').get(guildId, 'log_delivery', key).catch(() => null);
   const threadId = cfg.threads[key];
   const same = previous?.webhookId === cfg.webhookId && previous?.threadId === threadId;
   const at = Date.now();
-  entries.set(key, {
-    webhookId: cfg.webhookId, threadId, at, ok, error,
+  const flushedAt = same ? previous.flushedAt || 0 : 0;
+  const record = {
+    flushedAt, webhookId: cfg.webhookId, threadId, at, ok, error,
     lastSuccess: ok ? at : same ? previous.lastSuccess : null,
     lastFailure: ok ? (same ? previous.lastFailure : null) : { at, error }
-  });
+  };
+  entries.set(key, record);
   forumDeliveries.delete(guildId);
   forumDeliveries.set(guildId, entries);
   if (forumDeliveries.size > 1000) forumDeliveries.delete(forumDeliveries.keys().next().value);
+  if (!same || previous.ok !== ok || previous.error !== error || at - flushedAt >= 60_000) {
+    record.flushedAt = at;
+    try {
+      await require('../utils/records').set(guildId, 'log_delivery', key, record, new Date(at + 7 * 86400000));
+    } catch (err) {
+      record.flushedAt = flushedAt;
+      logger.warn(`Log delivery status could not be saved: ${err.name}`);
+    }
+  }
 }
 
 function forumError(err) {
@@ -152,11 +172,11 @@ async function deliverForum(guildId, key, cfg, embed, components = null) {
       ...(components ? { components } : {}),
       allowedMentions: { parse: [] }
     });
-    rememberDelivery(guildId, key, cfg, true);
+    await rememberDelivery(guildId, key, cfg, true);
     return { ok: true };
   } catch (err) {
     const error = forumError(err);
-    rememberDelivery(guildId, key, cfg, false, error);
+    await rememberDelivery(guildId, key, cfg, false, error);
     if (error === 'webhook' || error === 'thread') invalidate(guildId);
     logger.warn(`Log send failed (${guildId}, ${key}): ${error}`);
     return { ok: false, error };
@@ -222,4 +242,4 @@ function markReported(guildId, userId, action) {
 }
 const wasReported = (guildId, userId, action) => Date.now() - (reported.get(`${guildId}:${userId}:${action}`) || 0) < 15_000;
 
-module.exports = { setAvatar, getConfig, invalidate, skipped, isOn, sendLog, testForum, deliveryStatus, log, remember, recall, forget, markReported, wasReported, clientFor, MAX_CLIENTS, _clientCount: () => clients.size };
+module.exports = { setAvatar, getConfig, invalidate, skipped, isOn, sendLog, testForum, deliveryStatus, storedDeliveryStatus, log, remember, recall, forget, markReported, wasReported, clientFor, MAX_CLIENTS, _clientCount: () => clients.size };

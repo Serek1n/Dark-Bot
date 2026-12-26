@@ -31,6 +31,9 @@ module.exports = {
       iconURL: 'attachment://wave.png'
     }).setDescription(description.slice(0, 4000));
     if (result.article) embed.setTitle(result.article.title);
-    return interaction.editReply({ embeds: [embed], files: [wave], allowedMentions: { parse: [] } });
+    return interaction.editReply({
+      embeds: [embed], files: [wave], allowedMentions: { parse: [] },
+      ...(result.article ? { components: require('../../modules/wiki').productVoteButtons(result.article.slug, 'd') } : {})
+    });
   }
 };

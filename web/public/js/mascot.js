@@ -50,7 +50,7 @@
     try {
       const response = await fetch(form.action, {
         method: 'POST',
-        body: new URLSearchParams(fields),
+        body: new URLSearchParams({ page: form.dataset.page, ...fields }),
         credentials: 'same-origin',
         signal: controller.signal,
         headers: { Accept: 'application/json' }
@@ -71,6 +71,41 @@
           button.textContent = title;
           return button;
         }));
+      }
+      if (result.context) {
+        const { detail, href, at } = result.context;
+        if (detail) {
+          const status = document.createElement('p');
+          status.textContent = detail + (at ? ' · ' + new Date(at).toLocaleString(document.documentElement.lang) : '');
+          answer.append(status);
+        }
+        const link = document.createElement('a');
+        link.href = href;
+        link.textContent = 'Открыть настройки модуля';
+        answer.append(link);
+      }
+      if (result.canVote) {
+        const controls = document.createElement('div');
+        controls.className = 'mascot-topics';
+        for (const [vote, label] of [['1', 'Помогло'], ['-1', 'Не помогло']]) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = label;
+          button.addEventListener('click', async () => {
+            controls.querySelectorAll('button').forEach((item) => { item.disabled = true; });
+            try {
+              const response = await fetch(form.action, { method: 'POST',
+                body: new URLSearchParams({ topic: result.article.slug, vote }),
+                headers: { Accept: 'application/json' } });
+              if (!response.ok || response.redirected) throw new Error('Feedback failed');
+              controls.textContent = 'Спасибо! Оценка учтена.';
+            } catch {
+              controls.querySelectorAll('button').forEach((item) => { item.disabled = false; });
+            }
+          });
+          controls.append(button);
+        }
+        answer.append(controls);
       }
     } catch (error) {
       if (error.name === 'AbortError') answer.hidden = true;

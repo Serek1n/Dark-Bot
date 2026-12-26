@@ -106,11 +106,24 @@ start_bot() {
   else pm2 start bot/index.js --name "$NAME" --update-env; fi
 }
 
-# Waits until a process started after $1 (ms) has logged in; 0 = up, 1 = not up in time.
+panel_ready() {
+  node -r dotenv/config -e '
+    if (String(process.env.WEB_ENABLED || "true").toLowerCase() === "false") process.exit(0);
+    const host = process.env.WEB_HOST;
+    const address = !host || host === "0.0.0.0" ? "127.0.0.1" : host === "::" ? "[::1]" :
+      host.includes(":") && !host.startsWith("[") ? "[" + host + "]" : host;
+    fetch("http://" + address + ":" + (process.env.WEB_PORT || 3000) + "/healthz",
+      { signal: AbortSignal.timeout(1500), redirect: "error" })
+      .then(async res => process.exit(res.ok && (await res.json()).ok ? 0 : 1))
+      .catch(() => process.exit(1));
+  ' 2>/dev/null
+}
+
+# Wait for the new bot process and, when enabled, its web panel.
 wait_ready() {
   local since="$1" i
   for i in $(seq 1 "$WAIT_SECONDS"); do
-    if [ -f "$STATUS" ] && node -e "const s=require('./$STATUS');process.exit(s.readyAt>=$since?0:1)" 2>/dev/null; then return 0; fi
+    if [ -f "$STATUS" ] && node -e "const s=require('./$STATUS');process.exit(s.readyAt>=$since?0:1)" 2>/dev/null && panel_ready; then return 0; fi
     sleep 1
   done
   return 1
@@ -123,7 +136,7 @@ deploy() {
   install_deps || return 1
   since=$(node -e "console.log(Date.now())")
   restart_bot
-  say "Жду, пока бот войдёт в Discord (до $WAIT_SECONDS с)"
+  say "Жду готовности бота и включённой панели (до $WAIT_SECONDS с)"
   wait_ready "$since"
 }
 

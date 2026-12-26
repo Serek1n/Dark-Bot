@@ -18,7 +18,21 @@ jobs:
       - run: npm ci
         env: { ONNXRUNTIME_NODE_INSTALL: skip, NODE_LLAMA_CPP_SKIP_DOWNLOAD: 'true' }
       - run: npm run lint
+      - run: npm run build
       - run: npm test
       # known vulnerabilities in what the bot runs with (does not stop the build: an advisory can appear overnight)
       - run: npm audit --omit=dev --audit-level=high
         continue-on-error: true
+
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+        env: { ONNXRUNTIME_NODE_INSTALL: skip, NODE_LLAMA_CPP_SKIP_DOWNLOAD: 'true' }
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser

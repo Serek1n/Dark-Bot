@@ -1,7 +1,14 @@
-<details class="card gw-create" <%= message || !groups[0].rows.length ? 'open' : '' %>>
+<details class="card gw-create" <%= message || preview || form.planId || form.prize || !groups[0].rows.length ? 'open' : '' %>>
   <summary>Запустить розыгрыш</summary>
-  <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/giveaways/start" data-no-guard>
+  <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/giveaways/start" data-no-guard data-classic>
     <% if (message) { %><p class="callout" role="alert"><%= message %></p><% } %>
+    <% if (form.planId) { %><input type="hidden" name="planId" value="<%= form.planId %>"><% } %>
+    <% if (preview) { %>
+      <section class="card" role="status"><h3>Предпросмотр публикации</h3><b><%= preview.title %></b>
+        <% preview.description.replace(/<t:(\d+):[Rf]>/g, (_, seconds) => fmtDate(Number(seconds) * 1000, 'short')).split('\n').forEach((line) => { %><div><%= line.replaceAll('**', '') %></div><% }) %>
+        <button type="button" class="btn btn-secondary" disabled>Участвовать</button>
+      </section>
+    <% } %>
     <div class="gw-fields">
       <div class="fld">
         <label for="gw-channel">Канал публикации</label>
@@ -57,6 +64,15 @@
         <small class="muted">Пустое поле оставляет роль навсегда.</small>
       </div>
     </div>
-    <button class="btn self-start" type="submit">Опубликовать в Discord</button>
+    <label for="gw-start">Дата и время публикации по UTC</label>
+    <input id="gw-start" type="datetime-local" name="publishAt" value="<%= form.publishAt || '' %>" />
+    <div class="gw-actions">
+      <button class="btn btn-secondary" type="submit" name="action" value="draft" formnovalidate>Сохранить черновик</button>
+      <% if (canCreate && enabled) { %>
+      <button class="btn btn-secondary" type="submit" name="action" value="preview">Предпросмотр</button>
+      <button class="btn btn-secondary" type="submit" name="action" value="schedule">Запланировать публикацию</button>
+      <button class="btn" type="submit" name="action" value="publish">Опубликовать в Discord</button>
+      <% } %>
+    </div>
   </form>
 </details>

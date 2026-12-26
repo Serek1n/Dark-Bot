@@ -44,7 +44,8 @@ fs.mkdirSync(path.join(server, 'data'));
 fs.writeFileSync(path.join(server, '.env'), 'DATABASE_PATH=./data/dark.sqlite\n');
 execFileSync('node', ['-e', `const s=require('sqlite3');const d=new s.Database('${path.join(server, 'data', 'dark.sqlite')}');d.exec('CREATE TABLE t(x);INSERT INTO t VALUES(42)',()=>d.close())`], { env: { ...process.env, NODE_PATH: path.join(project, 'node_modules') } });
 
-const run = (...args) => spawnSync('bash', ['scripts/update.sh', ...args], { cwd: server, encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, NODE_PATH: path.join(project, 'node_modules'), UPDATE_WAIT: '3' } });
+const runWith = (env, ...args) => spawnSync('bash', ['scripts/update.sh', ...args], { cwd: server, encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, NODE_PATH: path.join(project, 'node_modules'), UPDATE_WAIT: '3', WEB_ENABLED: 'false', ...env } });
+const run = (...args) => runWith({}, ...args);
 const version = () => fs.readFileSync(path.join(server, 'VERSION'), 'utf8').trim();
 const branch = () => git(server, 'rev-parse', '--abbrev-ref', 'HEAD');
 
@@ -78,6 +79,14 @@ test('the next update takes the newest main ("main" as a word works too)', () =>
   assert.strictEqual(run('main').status, 0); assert.strictEqual(version(), 'main-2');
 });
 
+test('a Discord-ready process does not pass deployment when the enabled panel is down', () => {
+  fs.writeFileSync(path.join(work, 'VERSION'), 'panel-broken\n');
+  git(work, 'commit', '-qam', 'panel broken'); git(work, 'push', '-q', 'origin', 'main');
+  const r = runWith({ WEB_ENABLED: 'true', WEB_PORT: '1' });
+  assert.notStrictEqual(r.status, 0);
+  assert.match(r.stdout, /готовности бота и включённой панели/);
+  assert.strictEqual(version(), 'main-2');
+});
 test('a version that does not start is rolled back automatically to the one that worked', () => {
   fs.writeFileSync(path.join(work, 'BROKEN'), 'x'); fs.writeFileSync(path.join(work, 'VERSION'), 'main-broken\n'); git(work, 'add', '-A'); git(work, 'commit', '-qm', 'broken'); git(work, 'push', '-q', 'origin', 'main');
   const r = run();

@@ -36,13 +36,20 @@ function start(client) {
       lag.reset();
       await records.set('0', 'runtime', 'config', sample, new Date(Date.now() + 30000));
       if (++ticks % 60 === 0) {
-        await records.prune(['echo', 'invites', 'decision', 'budget', 'token_budget', 'provider_usage', 'consent', 'editor']);
+        await records.prune(['echo', 'invites', 'decision', 'budget', 'token_budget', 'provider_usage', 'consent', 'editor', 'log_delivery', 'automod_delivery', 'dusk_feedback', 'dusk_miss', 'economy_checkpoint', 'giveaway_plan']);
         await require('./archive').cleanup();
       }
     } catch (e) { require('../utils/logger').warn('Metrics: ' + e.message); }
   }, 5000);
   timer.unref();
 }
+async function observationStatus(guildId, now = Date.now()) {
+  const mode = await records.get(guildId, 'observation');
+  if (!mode) return null;
+  const until = Number(mode.until) || 0;
+  return { until, expired: Boolean(until && until <= now), endingSoon: until > now && until - now <= 6 * 3600000 };
+}
+
 async function observe(guildId, rule, reason, userId) {
   if (!guildId) return false;
   const mode = await records.get(guildId, 'observation');
@@ -52,4 +59,4 @@ async function observe(guildId, rule, reason, userId) {
     new Date(Date.now() + 7 * 86400000));
   return true;
 }
-module.exports = { signal, signals, observe, metrics, start, counters, degraded: () => degraded };
+module.exports = { signal, signals, observe, observationStatus, metrics, start, counters, degraded: () => degraded };

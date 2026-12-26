@@ -101,10 +101,9 @@ app.get('/metrics', async (req, res) => {
   res.type('text/plain').send(Object.entries(sample).map(([k, v]) => 'dark_' + k + ' ' + Number(v)).join('\n') + '\n');
 });
 app.get('/healthz', async (req, res) => {
-  const client = require('./botBridge').getClient?.();
+  const botOk = require('./botBridge').clientReady();
   let dbOk = true;
   try { await require('../db').sequelize.query('SELECT 1'); } catch { dbOk = false; }
-  const botOk = client ? Boolean(client.isReady?.()) : null; // null: the panel runs without the bot in this process
   res.set('Cache-Control', 'no-store').status(dbOk && botOk !== false ? 200 : 503).json({ ok: dbOk && botOk !== false, db: dbOk, bot: botOk });
 });
 app.get('/lang/:lang', panelI18n.switchLanguage);

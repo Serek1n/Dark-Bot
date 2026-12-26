@@ -1,30 +1,28 @@
 const express = require('express');
-const { ChannelType } = require('discord.js');
+const plans = require('../../../bot/modules/giveawayPlans');
 const { ensureGuildAccess } = require('../../middleware/ensureGuildAccess');
 const { getGuild, getGuildChannels, getGuildRoles, getUsers } = require('../../discordApi');
 const { Giveaway } = require('../../../db');
-const { clampInt, saved, getSettings, snowflake } = require('../../utils/common');
+const { clampInt, saved, getSettings } = require('../../utils/common');
 const { getClient } = require('../../botBridge');
-const { isAdmin } = require('../../../bot/utils/permissions');
 const { isEnabled } = require('../../../bot/utils/features');
-const { channelError, prepare, rewardOf, MAX_AMOUNT, MAX_WINNERS } = require('../../../bot/utils/giveawaySetup');
-const { publishGiveaway, finishGiveaway, parseWinners, rewardText, entryCounts, messageLink, MAX_ACTIVE } = require('../../../bot/modules/giveaways');
+const { MAX_AMOUNT, MAX_WINNERS } = require('../../../bot/utils/giveawaySetup');
+const { publishGiveaway, finishGiveaway, parseWinners, rewardText, entryCounts, messageLink, giveawayEmbed, MAX_ACTIVE } = require('../../../bot/modules/giveaways');
 const logger = require('../../../bot/utils/logger');
 
 const router = express.Router();
 const canPublish = (req) => Boolean(req.guildAccess?.manageable || req.guildAccess?.owner);
-const postableType = (type) => [ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(type);
-const fields = ['channelId', 'prize', 'duration', 'winners', 'requiredRoleId', 'reward', 'amount', 'rewardRoleId', 'rewardTime'];
+const { postableType } = plans;
 
-async function show(req, res, { form = {}, message = '' } = {}) {
+async function show(req, res, { form = null, message = '', preview = null } = {}) {
   const { guildId } = req.params;
   const botOnline = Boolean(getClient());
   const canCreate = botOnline && canPublish(req);
-  const [guild, settings, channels, live, history, roles] = await Promise.all([
+  const [guild, settings, channels, live, history, roles, drafts] = await Promise.all([
     getGuild(guildId), getSettings(guildId), getGuildChannels(guildId),
     Giveaway.findAll({ where: { guildId, ended: false }, order: [['endsAt', 'ASC']], limit: 30 }),
     Giveaway.findAll({ where: { guildId, ended: true }, order: [['updatedAt', 'DESC']], limit: 30 }),
-    canCreate ? getGuildRoles(guildId) : []
+    canPublish(req) ? getGuildRoles(guildId) : [], canPublish(req) ? plans.list(guildId) : []
   ]);
   const list = [...live, ...history];
   const winners = new Map(list.map((g) => [g.id, parseWinners(g)]));
@@ -34,9 +32,18 @@ async function show(req, res, { form = {}, message = '' } = {}) {
   const rowsOf = (rows) => rows.map((g) => ({
     g, entries: counts.get(g.id) || 0, winners: winners.get(g.id), reward: rewardText(g, settings), url: messageLink(g)
   }));
+  const selected = drafts.find((row) => row.key === req.query.draft && ['draft', 'failed'].includes(row.value.state));
+  const copy = list.find((g) => g.id === Number(req.query.copy));
+  if (!form) form = selected ? { ...selected.value.form, planId: selected.key } : copy ? {
+    channelId: copy.channelId, prize: copy.prize, duration: copy.createdAt < copy.endsAt
+      ? Math.max(10, Math.min(60 * 86400, Math.round((copy.endsAt - copy.createdAt) / 1000))) + 's' : '1h',
+    winners: String(copy.winnersCount), requiredRoleId: copy.requiredRoleId,
+    reward: copy.rewardSource === 'treasury' ? '' : copy.rewardType, amount: copy.rewardAmount, rewardRoleId: copy.rewardRoleId,
+    rewardTime: copy.rewardSeconds ? copy.rewardSeconds + 's' : ''
+  } : {};
   res.render('dashboard/giveaways', {
-    guild, settings, channels, users, active: 'giveaways', botOnline, canCreate,
-    enabled: isEnabled(settings, 'giveaways'), form, message,
+    guild, settings, channels, users, active: 'giveaways', botOnline, canCreate, canDraft: canPublish(req), drafts, preview,
+    enabled: isEnabled(settings, 'giveaways'), form, message: message || (!selected && copy?.rewardSource === 'treasury' ? 'Выберите способ выдачи приза для копии розыгрыша из казны.' : ''),
     publishChannels: channels.filter((channel) => postableType(channel.type)), roles,
     maxAmount: MAX_AMOUNT, maxWinners: MAX_WINNERS,
     groups: [{ title: 'Активные розыгрыши', rows: rowsOf(live) }, { title: 'Завершённые розыгрыши', rows: rowsOf(history) }]
@@ -47,39 +54,57 @@ router.get('/:guildId/giveaways', ensureGuildAccess, (req, res) => show(req, res
 router.post('/:guildId/giveaways/start', ensureGuildAccess, async (req, res) => {
   const { guildId } = req.params;
   if (!canPublish(req)) return res.status(403).render('error', { message: 'Розыгрыши могут проводить только администраторы сервера.' });
-  const form = Object.fromEntries(fields.map((key) => [key, typeof req.body[key] === 'string' ? req.body[key].trim().slice(0, 200) : '']));
-  const fail = (message) => show(req, res.status(400), { form, message });
-  const guild = getClient()?.guilds?.cache?.get(guildId);
+  const body = req.body || {};
+  const form = plans.readForm(body);
+  const planId = typeof body.planId === 'string' ? body.planId : '';
+  const publishAt = typeof body.publishAt === 'string' ? body.publishAt.slice(0, 30) : '';
+  const fail = (message) => show(req, res.status(400), { form: { ...form, planId, publishAt }, message });
+  if (body.action === 'draft') {
+    const key = await plans.save(guildId, req.user.id, form, { key: planId });
+    return key ? res.redirect(`/dashboard/${guildId}/giveaways?draft=${key}`) : fail('Не удалось сохранить черновик. Проверьте список черновиков.');
+  }
+  const client = getClient();
+  const guild = client?.guilds?.cache?.get(guildId);
   if (!guild) return res.redirect(saved(guildId, 'giveaways', 'nobot'));
-  const [settings, member] = await Promise.all([
-    getSettings(guildId), guild.members.fetch({ user: req.user.id, force: true }).catch(() => null)
-  ]);
-  if (!member || !isAdmin(member)) return res.status(403).render('error', { message: 'Розыгрыши могут проводить только администраторы сервера.' });
-  if (!isEnabled(settings, 'giveaways')) return fail('Розыгрыши на этом сервере отключены.');
-  const channel = guild.channels.cache.get(snowflake(form.channelId));
-  if (!channel || !postableType(channel.type)) return fail('Выберите текстовый канал для розыгрыша.');
-  const problem = channelError(channel, member, guild.members.me);
-  if (problem) return fail(problem);
-  const roleId = snowflake(form.requiredRoleId);
-  if (form.requiredRoleId && (!roleId || !guild.roles.cache.has(roleId) || roleId === guildId)) return fail('Выберите существующую роль для участия.');
-  const organizer = { guild, member, user: req.user };
-  const { reward, error } = form.reward ? rewardOf({
-    type: form.reward, amount: Number(form.amount),
-    role: guild.roles.cache.get(snowflake(form.rewardRoleId)), time: form.rewardTime
-  }, organizer) : { reward: null };
-  if (error) return fail(error);
-  const parsed = prepare({
-    prize: form.prize, duration: form.duration, winners: Number(form.winners || 1), reward, roleId, channel
-  }, settings);
+  if (!['preview', 'schedule'].includes(body.action) && planId) {
+    const result = await plans.publishPlan(client, guildId, planId, Date.now(), req.user.id, form);
+    return result.giveaway ? res.redirect(saved(guildId, 'giveaways', 'gwstarted') + '#giveaway-' + result.giveaway.id)
+      : fail(result.error || 'Черновик уже опубликован или недоступен.');
+  }
+  const parsed = await plans.validate(guild, req.user.id, form);
+  if (parsed.denied) return res.status(403).render('error', { message: 'Розыгрыши могут проводить только администраторы сервера.' });
   if (parsed.error) return fail(parsed.error);
+  if (body.action === 'preview') {
+    const { prize, winners, durationMs, reward, roleId } = parsed.options;
+    const embed = giveawayEmbed({ prize, winnersCount: winners, endsAt: new Date(Date.now() + durationMs),
+      requiredRoleId: roleId, hostId: req.user.id, rewardType: reward?.type, rewardAmount: reward?.amount,
+      rewardRoleId: reward?.roleId, rewardSeconds: reward?.seconds }, { settings: parsed.settings }).toJSON();
+    return show(req, res, { form: { ...form, planId, publishAt }, preview: { title: embed.title, description: embed.description } });
+  }
+  if (body.action === 'schedule') {
+    const at = /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(publishAt) ? Date.parse(publishAt + 'Z') : NaN;
+    const now = Date.now();
+    if (!Number.isFinite(at) || new Date(at).toISOString().slice(0, 16) !== publishAt || at <= now || at > now + 60 * 86400000) {
+      return fail('Укажите время публикации по UTC в пределах следующих 60 дней.');
+    }
+    const key = await plans.save(guildId, req.user.id, form, { key: planId, at });
+    return key ? res.redirect(`/dashboard/${guildId}/giveaways#giveaway-plans`) : fail('Не удалось сохранить черновик. Проверьте список черновиков.');
+  }
   try {
-    const giveaway = await publishGiveaway(organizer, parsed.options);
+    const giveaway = await publishGiveaway(parsed.organizer, parsed.options);
     if (!giveaway) return fail(`Одновременно можно держать не больше ${MAX_ACTIVE} розыгрышей.`);
     return res.redirect(saved(guildId, 'giveaways', 'gwstarted') + '#giveaway-' + giveaway.id);
   } catch (err) {
     logger.warn(`Giveaway publish failed in ${guildId}: ${err.code || err.name}`);
     return fail('Не удалось опубликовать розыгрыш в Discord. Проверьте права бота в канале и повторите.');
   }
+});
+
+router.post('/:guildId/giveaways/plans/:key/cancel', ensureGuildAccess, async (req, res) => {
+  if (!canPublish(req)) return res.sendStatus(403);
+  const { guildId, key } = req.params;
+  if (!await plans.cancel(guildId, key)) return res.sendStatus(409);
+  return res.redirect(`/dashboard/${guildId}/giveaways#giveaway-plans`);
 });
 
 async function act(req, res, kind) {

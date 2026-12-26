@@ -17,6 +17,26 @@
          const q = (extra) => { const p = new URLSearchParams(); if (f.user) p.set('user', f.user); if (f.kind) p.set('kind', f.kind); if (f.days !== 30) p.set('days', f.days); if (f.flag) p.set('flag', f.flag); Object.entries(extra || {}).forEach(([k, v]) => p.set(k, v)); const s = p.toString(); return s ? '?' + s : ''; };
          const pages = Math.max(1, Math.ceil(total / 50)); %>
 
+      <% if (f.user) { %>
+      <section class="card" id="reconciliation">
+        <h2>Сверка баланса</h2>
+        <p>Проверяем операции после контрольной точки. Результат сверки не меняет баланс.</p>
+        <% if (locals.reconciliation) { %>
+          <p>Контрольная точка · <%= dateOf(reconciliation.at) %></p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Валюта</th><th>По журналу</th><th>На счёте</th><th>Разница</th></tr></thead>
+            <tbody><% reconciliation.balances.forEach((v) => { %><tr><td><%= cur(v.currency) %></td><td><%= n(v.expected) %></td><td><%= n(v.actual) %></td><td><%= n(v.difference) %></td></tr><% }) %></tbody>
+          </table></div>
+          <% if (reconciliation.sources.length) { %><details><summary>Источники изменений</summary>
+            <% reconciliation.sources.forEach((v) => { %><div><%= KIND_LABELS[v.kind] || v.kind %> · <%= n(v.amount) %> <%= cur(v.currency) %></div><% }) %>
+          </details><% } %>
+        <% } %>
+        <form method="post" action="/dashboard/<%= guild.id %>/economy-journal/checkpoint" data-no-guard>
+          <input type="hidden" name="userId" value="<%= f.user %>" />
+          <button type="submit" class="btn btn-secondary"><%= locals.reconciliation ? 'Обновить контрольную точку' : 'Сохранить контрольную точку' %></button>
+        </form>
+      </section>
+      <% } %>
       <% if (suspicious.length || holds.length) { %>
       <% if (suspicious.length) { %>
       <div class="card">

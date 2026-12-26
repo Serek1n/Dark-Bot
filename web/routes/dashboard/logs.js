@@ -41,7 +41,7 @@ router.get('/:guildId/logs', ensureGuildAccess, async (req, res) => {
     categories: CATEGORIES,
     threads,
     disabled: new Set(parseJson(settings.logDisabled, [])),
-    deliveries: serverLog.deliveryStatus(req.params.guildId, settings.logWebhookId, threads),
+    deliveries: await serverLog.storedDeliveryStatus(req.params.guildId, settings.logWebhookId, threads).catch(() => ({})),
     sendErrors: SEND_ERRORS,
     canTest: Boolean(req.access?.full || req.access?.scopes?.has('settings.core')),
     active: 'logs'

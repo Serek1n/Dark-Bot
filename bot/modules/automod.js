@@ -348,6 +348,10 @@ async function handleViolation(settings, message, reason, ruleKey = null) {
       if (lastDeleteError.size >= 5000) lastDeleteError.clear();
       lastDeleteError.set(channelId, failedAt);
       const code = err?.rawError?.code ?? err?.code;
+      const kind = errorKey(err);
+      await require('../utils/records').set(guild.id, 'automod_delivery', 'delete', {
+        channelId, rule: ruleKey, kind, at: failedAt
+      }, new Date(failedAt + 7 * 86400000)).catch(() => {});
       logger.warn(`Automod delete failed: guild=${guild.id} channel=${channelId} message=${message.id} kind=${errorKey(err)} code=${typeof code === 'number' ? code : '-'}`);
     }
   }

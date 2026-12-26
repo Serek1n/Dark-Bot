@@ -110,6 +110,24 @@ router.get('/:guildId', ensureGuildAccess, async (req, res) => {
   if (on('tickets') && openTickets) attention.push({ level: 'warn', icon: 'tickets', text: `Открытых обращений: ${openTickets}`, href: `${g}/tickets-list` });
   if (on('moderation') && !settings.modLogChannelId) attention.push({ level: 'info', icon: 'moderation', text: 'Не выбран канал журнала наказаний', href: `${g}/moderation-settings` });
   if (on('logs') && !settings.logForumChannelId) attention.push({ level: 'info', icon: 'logs', text: 'Логи сервера не настроены', href: `${g}/logs` });
+  const access = res.locals.access;
+  const canOpen = (page) => require('../../modules').canOpen(access, page);
+  const records = require('../../../bot/utils/records');
+  const logStatus = canOpen('logs') && on('logs') && settings.logForumChannelId
+    ? await require('../../../bot/modules/serverLog').storedDeliveryStatus(where.guildId, settings.logWebhookId, require('../../utils/common').parseJson(settings.logThreads, {})).catch(() => ({})) : {};
+  const deliveries = Object.values(logStatus);
+  const logSuccessAt = Math.max(0, ...deliveries.map((entry) => entry.lastSuccess || 0));
+  const recentLogFailure = deliveries.filter((entry) => !entry.ok).sort((a, b) => b.at - a.at)[0];
+  if (recentLogFailure) attention.push({ level: 'warn', icon: 'logs', text: 'Часть логов не дошла до Discord', href: `${g}/logs#delivery`, at: recentLogFailure.at });
+  const deletion = canOpen('automod') && on('automod') ? await records.get(where.guildId, 'automod_delivery', 'delete').catch(() => null) : null;
+  if (deletion) attention.push({ level: 'warn', icon: 'moderation', text: 'Автомодерация не смогла удалить сообщение', href: `${g}/automod/check`, at: deletion.at });
+  const observation = await require('../../../bot/modules/operations').observationStatus(where.guildId).catch(() => null);
+  const canResumeRules = Boolean(observation && guild.owner_id && guild.owner_id === req.user?.id && req.access?.full);
+  if (observation && (canResumeRules || canOpen('automod'))) attention.push({
+    level: 'warn', icon: 'moderation',
+    text: observation.expired ? 'Наблюдение закончилось. Правила приостановлены' : observation.endingSoon ? 'Наблюдение скоро закончится. Правила приостановлены' : 'Идёт наблюдение. Правила приостановлены',
+    href: `${g}/${canResumeRules ? 'operations' : 'automod'}`, at: observation.until
+  });
   if (on('welcome') && settings.welcomeEnabled && !settings.welcomeChannelId && !settings.autoRoleId) attention.push({ level: 'info', icon: 'welcome', text: 'Приветствие включено, но канал не выбран', href: `${g}/welcome` });
   // modules an admin can switch on (not a part of another one, not a system section)
   const offCount = mods ? mods.list.filter((m) => !m.partOf && !m.system && m.switchable && !m.on).length : 0;
@@ -121,7 +139,7 @@ router.get('/:guildId', ensureGuildAccess, async (req, res) => {
     setupProfiles: require('../../../bot/modules/setupWizard').PROFILES,
     health: healthReport,
     healthFixed: req.query.fixed !== undefined ? { ok: Number(req.query.fixed) || 0, fail: Number(req.query.failed) || 0, why: String(req.query.why || '').slice(0, 300) } : null,
-    attention,
+    attention, logSuccessAt, canResumeRules,
     giveaways,
     botCommands: botCommandsFor(settings),
     stats,

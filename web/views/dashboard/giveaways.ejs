@@ -12,8 +12,33 @@
       </div>
       <% if (!botOnline) { %><div class="callout">Бот сейчас не в сети: завершить или перевыбрать розыгрыш можно, когда он запустится.</div><% } %>
       <% if (!enabled) { %><p class="callout">Розыгрыши на этом сервере отключены.</p><% } %>
-      <% if (canCreate && enabled) { %>
+      <% if (locals.canDraft) { %>
         <%- include('../partials/giveaway-create') %>
+      <% } %>
+      <% if (locals.drafts?.length) { %>
+      <section class="card" id="giveaway-plans">
+        <h2>Черновики и запланированные розыгрыши</h2>
+        <% const planStates = { draft: 'Черновик', scheduled: 'Запланирован', publishing: 'Публикация начата', published: 'Опубликован', failed: 'Ошибка публикации' }; %>
+        <% for (const { key, value } of drafts) { %>
+          <article class="gw-item">
+            <div class="gw-main">
+              <strong><%= value.form.prize || 'Розыгрыш' %></strong> · <%= planStates[value.state] %>
+              <% if (value.at) { %> · <%= fmtDate(value.at, 'short', 'UTC') %> UTC<% } %>
+              <% if (value.error) { %><p><%= value.error %></p><% } %>
+              <% if (value.state === 'publishing' && Date.now() - value.startedAt > 60000) { %><p>Проверьте канал Discord перед повторной публикацией.</p><% } %>
+            </div>
+            <div class="gw-actions">
+              <% if (['draft', 'failed'].includes(value.state)) { %><a class="btn btn-secondary" href="?draft=<%= key %>">Редактировать</a><% } %>
+              <% if (value.giveawayId) { %><a class="btn btn-secondary" href="#giveaway-<%= value.giveawayId %>">Открыть розыгрыш</a><% } %>
+              <% if (value.state !== 'publishing' || Date.now() - value.startedAt > 60000) { %>
+              <form method="post" action="/dashboard/<%= guild.id %>/giveaways/plans/<%= key %>/cancel" data-no-guard>
+                <button class="btn btn-secondary"><%= value.state === 'scheduled' ? 'Отменить публикацию' : 'Убрать из списка' %></button>
+              </form>
+              <% } %>
+            </div>
+          </article>
+        <% } %>
+      </section>
       <% } %>
       <% for (const { title, rows } of groups) { %>
       <section class="card gw-section">
@@ -37,6 +62,7 @@
                 <% if (g.ended) { %><div class="gw-winners"><%= winners.length ? 'Победители: ' + winners.map(id => (users[id] && users[id].name) || id).join(', ') : 'Победителя нет' %></div><% } %>
               </div>
               <div class="gw-actions">
+                <% if (locals.canDraft) { %><a class="btn btn-secondary" href="?copy=<%= g.id %>">Повторить розыгрыш</a><% } %>
                 <% if (url) { %><a class="btn btn-secondary" href="<%= url %>" target="_blank" rel="noopener">Открыть в Discord</a><% } %>
                 <% if (!g.ended) { %>
                   <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/giveaways/<%= g.id %>/end" data-no-guard data-confirm="Завершить розыгрыш «<%= g.prize %>» сейчас и выбрать победителей?" data-confirm-ok="Завершить"><button class="btn" type="submit" <%= botOnline ? '' : 'disabled' %>>Завершить сейчас</button></form>

@@ -65,6 +65,7 @@ async function run(job) {
       }
       // the text as it is written: each whole sentence goes to the bot; after `sentences` of them the model is stopped
       const stop = new AbortController();
+      const timer = job.deadline ? setTimeout(() => stop.abort(), Math.max(0, job.deadline - Date.now())) : null;
       let sofar = ''; let shown = 0;
       const { responseText, stopReason } = await session.promptWithMeta(job.text + (job.remind || ''), {
         signal: stop.signal,
@@ -85,7 +86,8 @@ async function run(job) {
         // model likes to copy them; chatAi.js also asks again when it does
         dryRepeatPenalty: { strength: 0.8, allowedLength: 3 },
         budgets: { thoughtTokens: 0 } // Qwen3-based models: answer at once, no hidden reasoning
-      });
+      }).finally(() => clearTimeout(timer));
+      if (job.deadline && Date.now() >= job.deadline) { process.send({ id, text: '' }); return; }
       // stopped after enough sentences: without the first letters of the next one
       const text = stopReason === 'abort' ? wholeSentences(responseText) : responseText;
       process.send({ id, text, ms: Date.now() - t0, cut: stopReason === 'maxTokens' });

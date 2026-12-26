@@ -22,7 +22,7 @@ router.get(base, ensureGuildAccess, owner, async (req, res) => {
   const recent = (kind) => db.GuildRecord.findAll({ where: { guildId, kind }, limit: 30, order: [['createdAt', 'DESC']] });
   const [settings, channels, roles, archive, profile, observation, decisions, versions, supply, metrics, chatProvider] = await Promise.all([
     getSettings(guildId), getGuildChannels(guildId), getGuildRoles(guildId), records.get(guildId, 'archive'),
-    records.get(guildId, 'studio'), records.get(guildId, 'observation'), recent('decision'), recent('persona'),
+    records.get(guildId, 'studio'), require('../../../bot/modules/operations').observationStatus(guildId), recent('decision'), recent('persona'),
     db.EconomySupply.findAll({ where: { guildId }, order: [['day', 'DESC']], limit: 30 }), records.get('0', 'runtime'),
     records.get(guildId, 'provider', 'guild')
   ]);

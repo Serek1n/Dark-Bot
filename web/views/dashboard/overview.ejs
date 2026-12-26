@@ -86,15 +86,19 @@
         ].filter((x) => isOn(x.key));
         
         // «Права доступа»: a link to a page this viewer may not open leads nowhere — the number stays, the link goes
-        const openHref = (h) => { if (!h) return null; const pg = (h.split('?')[0].split('/')[3]) || 'overview'; return M.canOpen(locals.access, pg) ? h : null; };
+        const openHref = (h) => { if (!h) return null; const pg = (h.split(/[?#]/)[0].split('/')[3]) || 'overview'; return M.canOpen(locals.access, pg) ? h : null; };
         kpis.forEach((k) => { k.href = openHref(k.href); });
         const attOpen = att.filter((a) => openHref(a.href));
         const liveOpen = live.filter((x) => openHref(x.href));
       %>
-          <% if (attOpen.length) { const att = attOpen; %>
+          <% if (attOpen.length || locals.logSuccessAt) { const att = attOpen; %>
           <div class="hd-attn" role="status">
-            <span class="hd-attn-title">Требует внимания <span class="hp-attn-n"><%= att.length %></span></span>
-            <% att.forEach((a) => { %><a class="hd-attn-chip <%= a.level %>" href="<%= a.href %>"><span class="hp-attn-ico"><%- M.icon(a.icon, 14) %></span><span><%= a.text %></span></a><% }) %>
+            <% if (att.length) { %><span class="hd-attn-title">Требует внимания <span class="hp-attn-n"><%= att.length %></span></span><% } %>
+            <% att.forEach((a) => { %><a class="hd-attn-chip <%= a.level %>" href="<%= a.href %>"><span class="hp-attn-ico"><%- M.icon(a.icon, 14) %></span><span><%= a.text %><% if (a.at) { %> · <%= fmtDate(a.at, 'short') %><% } %></span></a><% }) %>
+            <% if (locals.logSuccessAt) { %><small>Последняя успешная доставка логов <%= fmtDate(logSuccessAt, 'short') %></small><% } %>
+            <% if (locals.canResumeRules) { %><form method="post" action="<%= g %>/operations" data-no-guard>
+              <button type="submit" class="btn btn-secondary" name="action" value="stop">Применять правила</button>
+            </form><% } %>
           </div>
           <% } %>
           <% const kpiShown = kpis.filter((k) => !k.key || isOn(k.key)); %>

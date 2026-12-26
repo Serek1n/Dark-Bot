@@ -1,0 +1,119 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { once } = require('node:events');
+const { chromium } = require('playwright');
+const express = require('express');
+require('express-async-errors');
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dark-browser-'));
+process.env.DATABASE_PATH = path.join(dir, 'browser.sqlite');
+const G = '777000000000000001', U = '100000000000000001', C = '200000000000000001';
+const { makeMember, makeChannel, makeGuild } = require('./mock');
+const member = makeMember(U);
+let published = 0;
+const channel = makeChannel(C, { permissionsFor: () => ({ has: () => true }), send: async () => ({ id: String(++published) }) });
+const guild = makeGuild({ id: G, name: 'Browser fixture', owner_id: U, ownerId: U,
+  channels: { cache: new Map([[C, channel]]) }, members: { me: makeMember('bot'), fetch: async () => member } });
+const stub = (name, exports) => {
+  const file = require.resolve('../web/' + name);
+  require.cache[file] = { id: file, filename: file, loaded: true, exports };
+};
+stub('discordApi', { getGuild: async () => guild, getGuildChannels: async () => [channel],
+  getGuildRoles: async () => [], getUsers: async () => ({}), getBotGuildIds: async () => new Set([G]), botApi: {} });
+stub('middleware/ensureAuth', { ensureAuth: (req, res, next) => next() });
+stub('middleware/ensureGuildAccess', { ensureGuildAccess: (req, res, next) => {
+  assert.equal(req.params.guildId, G);
+  req.guildAccess = { owner: true, manageable: true };
+  const delegated = req.get('x-fixture-delegated') === '1';
+  const scopes = delegated ? ['giveaways.manage'] : [];
+  res.locals.access = { full: !delegated, scopes };
+  req.access = { full: !delegated, scopes: new Set(scopes) };
+  next();
+} });
+const db = require('../db');
+require('../web/botBridge').setClient({ guilds: { cache: new Map([[G, guild]]) } });
+
+async function main() {
+  await db.init();
+  const app = express();
+  const webPath = path.join(__dirname, '..', 'web');
+  app.set('view engine', 'ejs');
+  app.set('views', path.join(webPath, 'views'));
+  const i18n = require('../web/i18n');
+  app.use(i18n.panelLanguage, i18n.englishScripts);
+  app.use(express.urlencoded({ extended: true }), express.json());
+  app.use(require('../web/middleware/fetchProtocol').fetchProtocol);
+  app.use(require('../web/middleware/csrf').csrfGuard);
+  app.use((req, res, next) => {
+    req.user = res.locals.user = { id: U, username: 'Admin' };
+    res.locals.assetV = 'test';
+    next();
+  });
+  app.get('/css/style.css', (req, res) => res.type('css').send(require('../web/styles').stylesheet().min));
+  app.use(express.static(path.join(webPath, 'public')));
+  app.use('/dashboard', require('../web/routes/dashboard'));
+
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  let browser;
+  try {
+    browser = await chromium.launch({ executablePath: process.env.BROWSER_EXECUTABLE || undefined, args: ['--no-sandbox'] });
+    const base = `http://127.0.0.1:${server.address().port}/dashboard/${G}`;
+    const desktop = await browser.newPage({ viewport: { width: 1280, height: 800 }, locale: 'ru' });
+    await desktop.route('https://**/*', (route) => route.abort());
+    await desktop.goto(base + '/leveling');
+    await desktop.locator('#xpCooldownSeconds').fill('37');
+    const saved = desktop.waitForResponse((response) =>
+      response.request().method() === 'PATCH' && response.url().includes('/api/settings/leveling.accrual'));
+    await desktop.locator('#sbSave').click();
+    const saveResponse = await saved;
+    assert(saveResponse.ok(), await saveResponse.text());
+    assert.equal((await db.GuildSettings.findByPk(G)).xpCooldownSeconds, 37);
+    await desktop.goto(base + '/logs');
+    await desktop.getByRole('button', { name: 'Спросить Даска' }).click();
+    await desktop.locator('#mascot-question').fill('Почему не работают логи?');
+    await desktop.getByRole('button', { name: 'Спросить', exact: true }).click();
+    await desktop.locator('[data-mascot-answer]').getByText('Логи сервера не настроены').waitFor();
+    await desktop.getByRole('button', { name: 'Помогло', exact: true }).click();
+    await desktop.getByText('Спасибо! Оценка учтена.').waitFor();
+    await desktop.keyboard.press('Escape');
+    assert.equal(await desktop.locator('#mascot-dialog').isVisible(), false);
+    const restricted = await desktop.request.post(base + '/assistant', {
+      headers: { origin: new URL(base).origin, 'x-fixture-delegated': '1' },
+      form: { page: 'logs', question: 'Почему не работают логи?' }
+    });
+    assert.equal((await restricted.json()).context, null, 'general help never leaks the restricted log status');
+
+    const mobile = await browser.newPage({ viewport: { width: 375, height: 750 }, locale: 'ru', reducedMotion: 'reduce' });
+    await mobile.route('https://**/*', (route) => route.abort());
+    await mobile.goto(base + '/giveaways');
+    await mobile.locator('#gw-channel').selectOption(C, { force: true });
+    await mobile.locator('#gw-prize').fill('Browser prize');
+    await mobile.getByRole('button', { name: 'Предпросмотр', exact: true }).click();
+    await mobile.getByText('Предпросмотр публикации').waitFor();
+    assert.equal(published, 0);
+    await mobile.getByRole('button', { name: 'Сохранить черновик' }).click();
+    await mobile.getByRole('heading', { name: 'Черновики и запланированные розыгрыши' }).waitFor();
+    await mobile.getByRole('button', { name: 'Опубликовать в Discord', exact: true }).click();
+    await mobile.locator('.gw-title').getByText('Browser prize').waitFor();
+    assert.equal(published, 1);
+    await mobile.getByText('Повторить розыгрыш', { exact: true }).click();
+    assert.equal(await mobile.locator('#gw-prize').inputValue(), 'Browser prize');
+    await mobile.locator('#gw-start').fill(new Date(Date.now() + 3600000).toISOString().slice(0, 16));
+    await mobile.getByRole('button', { name: 'Запланировать публикацию' }).click();
+    await mobile.getByText('Запланирован', { exact: false }).first().waitFor();
+    assert.equal((await db.GuildRecord.findAll({ where: { guildId: G, kind: 'giveaway_plan' } })).filter((row) => row.value.state === 'scheduled').length, 1);
+    assert.equal(published, 1);
+    console.log('Browser: settings, contextual Dusk and feedback, mobile giveaway preview, draft, publication, copy and scheduling');
+  } finally {
+    await browser?.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+
+main().catch((err) => { console.error(err); process.exitCode = 1; }).finally(async () => {
+  await db.sequelize.close();
+  fs.rmSync(dir, { force: true, recursive: true });
+});

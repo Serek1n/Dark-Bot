@@ -10,6 +10,11 @@
         <h1>Проверить правила</h1>
         <p class="page-intro">Проверьте текст по сохранённым правилам. Сообщение и наказание не отправляются.</p>
       </div>
+      <% if (locals.deletion) { %>
+      <p class="callout" role="status">Автомодерация не смогла удалить сообщение · <%= fmtDate(deletion.at, 'short') %> ·
+        <%= (sources.find((c) => c.id === deletion.channelId) || {}).name || 'канал удалён' %>.
+        <%= (locals.errorTexts || {})[deletion.kind] || 'Проверьте права бота в канале.' %></p>
+      <% } %>
       <form class="card form-stack" method="post" data-no-guard data-classic>
         <% if (message) { %><p class="callout" role="alert"><%= message %></p><% } %>
         <label for="check-content">Текст сообщения</label>

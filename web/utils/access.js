@@ -79,6 +79,7 @@ const MATRIX = [
 const R = (methods, re, scopes) => [methods, re, Array.isArray(scopes) ? scopes : [scopes]];
 const ANY = 'GET|HEAD|POST|PATCH|PUT|DELETE'; const READ = 'GET|HEAD'; const WRITE = 'POST|PATCH|PUT|DELETE';
 const RULES = [
+  R(WRITE, /^\/assistant$/, SCOPE_KEYS), // individual diagnostics are filtered by the page's read scope
   R(READ, /^\/?$/, 'overview.view'),
   R(READ, /^\/(changelog|preview-context|starboard)$/, 'overview.view'),
   R(WRITE, /^\/changelog\//, 'settings.core'),

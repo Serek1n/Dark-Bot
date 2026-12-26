@@ -212,14 +212,23 @@ router.get('/:guildId/economy-journal', ensureGuildAccess, async (req, res) => {
   if (f.kind) where.kind = f.kind;
   if (f.flag) where.flag = f.flag;
   const page = clampInt(req.query.page, 0, 1000, 0);
-  const [rows, total, suspicious, holds] = await Promise.all([
+  const [rows, total, suspicious, holds, reconciliation] = await Promise.all([
     EconomyTx.findAll({ where, order: [['id', 'DESC']], limit: 50, offset: page * 50, raw: true }),
     EconomyTx.count({ where }),
     econ('pay').suspicious(guildId, { days: 7, min: 3 }),
-    EconomyHold.findAll({ where: { guildId, status: 'held' }, order: [['releaseAt', 'ASC']], limit: 50, raw: true })
+    EconomyHold.findAll({ where: { guildId, status: 'held' }, order: [['releaseAt', 'ASC']], limit: 50, raw: true }),
+    f.user ? require('../../../bot/modules/econ/reconcile').inspect(guildId, f.user) : null
   ]);
   const users = await getUsers([...new Set(rows.flatMap((r) => [r.userId, r.otherId]).concat(suspicious.map((s) => s.userId), holds.flatMap((h) => [h.fromId, h.toId])).filter((x) => x && /^\d+$/.test(x)))]);
-  res.render('dashboard/economy-journal', { guild, settings, rows, total, page, f, suspicious, holds, users, KIND_LABELS: ledger.KIND_LABELS, on: config.enabledKeys(settings), active: 'economy-journal' });
+  res.render('dashboard/economy-journal', { guild, settings, rows, total, page, f, suspicious, holds, reconciliation, users, KIND_LABELS: ledger.KIND_LABELS, on: config.enabledKeys(settings), active: 'economy-journal' });
+});
+router.post('/:guildId/economy-journal/checkpoint', ensureGuildAccess, async (req, res) => {
+  const { guildId } = req.params;
+  const userId = snowflake(req.body.userId);
+  if (!userId || !await require('../../../bot/modules/econ/reconcile').checkpoint(guildId, userId, req.user.id)) {
+    return res.status(400).render('error', { message: 'Участник с балансом не найден.' });
+  }
+  return res.redirect(`/dashboard/${guildId}/economy-journal?user=${userId}#reconciliation`);
 });
 router.post('/:guildId/economy-journal/hold/:id/return', ensureGuildAccess, async (req, res) => {
   const ok = await econ('pay').returnHold(req.params.guildId, clampInt(req.params.id, 1, 2147483647, 0));

@@ -4,6 +4,7 @@
 let client = null;
 
 function setClient(c) { client = c || null; }
+function clientReady() { return client ? Boolean(client.isReady?.()) : null; }
 /** The logged-in Discord client, or null when the panel runs without the bot. */
 function getClient() { return client && (typeof client.isReady !== 'function' || client.isReady()) ? client : null; }
 
@@ -23,4 +24,4 @@ function settingsChanged(guildId, area) {
   } catch { /* the bot part is optional */ }
 }
 
-module.exports = { setClient, getClient, settingsChanged };
+module.exports = { setClient, getClient, clientReady, settingsChanged };

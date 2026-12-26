@@ -19,10 +19,10 @@ const KEEP_DAYS = 30;
 const TICKET_WINDOW_MS = 24 * 3600 * 1000;
 const PRODUCT_VOTE = 'wiki_product_vote';
 
-function productVoteButtons(slug) {
+function productVoteButtons(slug, source = 'p') {
   return [new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId(`${PREFIX}p:${slug}:1`).setLabel('Помогло').setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId(`${PREFIX}p:${slug}:-1`).setLabel('Не помогло').setStyle(ButtonStyle.Secondary)
+    new ButtonBuilder().setCustomId(`${PREFIX}${source}:${slug}:1`).setLabel('Помогло').setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId(`${PREFIX}${source}:${slug}:-1`).setLabel('Не помогло').setStyle(ButtonStyle.Secondary)
   )];
 }
 
@@ -157,9 +157,9 @@ const isWikiComponent = (i) => typeof i.customId === 'string' && i.customId.star
 async function handleComponent(interaction) {
   const [, act, id, val] = interaction.customId.split(':');
   try {
-    if (act === 'p' && interaction.guild) {
+    if (['p', 'd'].includes(act) && interaction.guild) {
       if (!id?.startsWith('dark-') || !product.get(id) || !['1', '-1'].includes(val)) fail('Неизвестная кнопка.');
-      if (!(await cfgOf(interaction.guild.id)).wikiEnabled) fail('База знаний на этом сервере выключена.');
+      if (act === 'p' && !(await cfgOf(interaction.guild.id)).wikiEnabled) fail('База знаний на этом сервере выключена.');
       await records.set(interaction.guild.id, PRODUCT_VOTE, `${interaction.user.id}:${id}`, { vote: Number(val) }, new Date(Date.now() + KEEP_DAYS * 86400000));
       return interaction.reply({ embeds: [embeds.success('Спасибо! Оценка учтена.')], flags: MessageFlags.Ephemeral });
     }

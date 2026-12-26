@@ -1,5 +1,33 @@
 [
  {
+  "bot": "4.38.0",
+  "panel": "4.38.0",
+  "codename": "Parallax",
+  "date": "2026-12-26",
+  "botChanges": [
+   "Мониторинг показывает отключение Discord.",
+   "Подбор справки освобождает очередь ИИ по тайм-ауту."
+  ],
+  "panelChanges": [
+   "Даск учитывает настройки сервера и принимает оценки.",
+   "Диагностика логов и наблюдения доступна на главной.",
+   "Черновики, предпросмотр, расписание и копирование розыгрышей.",
+   "Сверка баланса по журналу экономики."
+  ],
+  "en": {
+   "botChanges": [
+    "Health checks report a disconnected Discord client.",
+    "Help lookup releases the AI queue on timeout."
+   ],
+   "panelChanges": [
+    "Dusk uses server settings and accepts feedback.",
+    "The overview shows log delivery and observation status.",
+    "Giveaway drafts, previews, scheduling, and copying.",
+    "Reconcile balances against the economy journal."
+   ]
+  }
+ },
+ {
   "bot": "4.37.2",
   "panel": "4.37.2",
   "codename": "Parallax",

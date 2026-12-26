@@ -112,10 +112,13 @@ router.post('/:guildId/onboarding/step/:id(\\d+)/delete', ensureGuildAccess, asy
 async function wikiPage(req, res, problem = null, status = 200, draft = null) {
   const { guildId } = req.params;
   const [guild, settings] = await Promise.all([getGuild(guildId), getSettings(guildId)]);
-  const [articles, productVotes] = await Promise.all([
-    db().WikiArticle.findAll({ where: { guildId }, order: [['title', 'ASC']] }), wiki().productVotes(guildId, req.lang)
+  const [articles, productVotes, misses] = await Promise.all([
+    db().WikiArticle.findAll({ where: { guildId }, order: [['title', 'ASC']] }), wiki().productVotes(guildId, req.lang),
+    db().sequelize.query("SELECT json_extract(value,'$.area') AS area, SUM(json_extract(value,'$.count')) AS count FROM guild_records WHERE guildId=? AND kind='dusk_miss' AND expires>? GROUP BY area ORDER BY count DESC", {
+      replacements: [guildId, new Date()], type: require('sequelize').QueryTypes.SELECT
+    })
   ]);
-  res.status(status).render('dashboard/onboarding-wiki', { guild, settings, active: 'onboarding-wiki', cfg: mc().read(settings, 'onboard'), articles, productVotes, problem, draft, max: wiki().MAX_ARTICLES });
+  res.status(status).render('dashboard/onboarding-wiki', { guild, settings, active: 'onboarding-wiki', cfg: mc().read(settings, 'onboard'), articles, productVotes, misses, problem, draft, max: wiki().MAX_ARTICLES });
 }
 router.get('/:guildId/onboarding-wiki', ensureGuildAccess, (req, res) => wikiPage(req, res));
 

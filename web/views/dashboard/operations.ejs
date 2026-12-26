@@ -16,6 +16,11 @@ const textChannels = channels.filter(c => c.type === 0); %>
 <section class="card">
 <h2><%= label('Наблюдение за правилами','Rule observation') %></h2>
 <p><%= label('48 часов без наказаний за сообщения и без выполнения действий скриптов. Затем наблюдение остановится. Включите применение правил вручную.','For 48 hours message penalties and script effects are suspended. Observation then stops. Turn enforcement back on manually.') %></p>
+<% if (observation?.expired) { %>
+<p class="callout" role="status">Наблюдение закончилось. Правила всё ещё приостановлены.</p>
+<% } else if (observation?.until) { %>
+<p class="<%= observation.endingSoon ? 'callout' : 'hint' %>">Сбор решений завершится <%= fmtDate(observation.until, 'short') %>.</p>
+<% } %>
 <form method="post"><button class="btn" name="action" value="<%= observation ? 'stop' : 'start' %>"><%= observation ? label('Применять правила','Enforce rules') : label('Наблюдать 48 часов','Observe for 48 hours') %></button></form>
 <% for (const d of decisions) { %>
 <form method="post"><input type="hidden" name="action" value="review"><input type="hidden" name="key" value="<%= d.key %>">

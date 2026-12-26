@@ -30,7 +30,7 @@
         </div>
         <div class="mascot-answer" aria-live="polite" aria-atomic="true" data-mascot-answer hidden></div>
       </div>
-      <form class="mascot-form" action="/dashboard/assistant" method="post" data-no-guard>
+      <form class="mascot-form" action="/dashboard<%= locals.guild ? '/' + locals.guild.id : '' %>/assistant" data-page="<%= locals.active || '' %>" method="post" data-no-guard>
         <label class="sr-only" for="mascot-question">Вопрос о Dark-Bot</label>
         <input id="mascot-question" name="question" type="text" maxlength="400" required placeholder="Как настроить логи?" autocomplete="off">
         <button type="submit" class="btn">Спросить</button>
