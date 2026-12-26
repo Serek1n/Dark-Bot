@@ -10,6 +10,7 @@
   const answer = root.querySelector('[data-mascot-answer]');
   const topics = root.querySelector('[data-mascot-topics]');
   let pending = null;
+  let previous = null;
 
   launch.addEventListener('click', () => {
     dialog.showModal();
@@ -24,7 +25,7 @@
     if (event.target === dialog) dialog.close();
   });
 
-  function showArticle(article) {
+  function showArticle(article, parent = answer) {
     const title = document.createElement('h3');
     title.textContent = article.title;
     const body = document.createElement('p');
@@ -36,7 +37,31 @@
         body.append(code);
       }
     });
-    answer.replaceChildren(title, body);
+    parent.append(title, body);
+  }
+
+  function showTopics(entries) {
+    topics.replaceChildren(...entries.map(({ slug, title }) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.topic = slug;
+      button.textContent = title;
+      return button;
+    }));
+  }
+
+  function showContext(context, parent = answer) {
+    if (!context) return;
+    const { detail, href, at } = context;
+    if (detail) {
+      const status = document.createElement('p');
+      status.textContent = detail + (at ? ' · ' + new Date(at).toLocaleString(document.documentElement.lang) : '');
+      parent.append(status);
+    }
+    const link = document.createElement('a');
+    link.href = href;
+    link.textContent = 'Открыть настройки модуля';
+    parent.append(link);
   }
 
   async function ask(fields) {
@@ -50,7 +75,7 @@
     try {
       const response = await fetch(form.action, {
         method: 'POST',
-        body: new URLSearchParams({ page: form.dataset.page, ...fields }),
+        body: new URLSearchParams({ page: form.dataset.page, previous: previous?.slug || '', previousSetting: previous?.setting || '', ...fields }),
         credentials: 'same-origin',
         signal: controller.signal,
         headers: { Accept: 'application/json' }
@@ -61,29 +86,23 @@
       }
       if (!response.ok || response.redirected) throw new Error('Assistant request failed');
       const result = await response.json();
-      if (result.article) showArticle(result.article);
-      else {
+      answer.replaceChildren();
+      if (result.article) {
+        previous = { slug: result.article.slug, setting: result.article.setting };
+        showArticle(result.article);
+      } else {
+        previous = null;
         answer.textContent = 'Не нашёл точного ответа. Уточните вопрос или выберите тему.';
-        topics.replaceChildren(...result.topics.map(({ slug, title }) => {
-          const button = document.createElement('button');
-          button.type = 'button';
-          button.dataset.topic = slug;
-          button.textContent = title;
-          return button;
-        }));
       }
-      if (result.context) {
-        const { detail, href, at } = result.context;
-        if (detail) {
-          const status = document.createElement('p');
-          status.textContent = detail + (at ? ' · ' + new Date(at).toLocaleString(document.documentElement.lang) : '');
-          answer.append(status);
-        }
-        const link = document.createElement('a');
-        link.href = href;
-        link.textContent = 'Открыть настройки модуля';
-        answer.append(link);
+      showContext(result.context);
+      for (const { article, context } of result.sections || []) {
+        const section = document.createElement('section');
+        section.className = 'mascot-answer-section';
+        showArticle(article, section);
+        showContext(context, section);
+        answer.append(section);
       }
+      showTopics(result.topics);
       if (result.canVote) {
         const controls = document.createElement('div');
         controls.className = 'mascot-topics';

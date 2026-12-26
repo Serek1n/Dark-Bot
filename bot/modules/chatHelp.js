@@ -16,7 +16,7 @@ async function serverHint(slug, message, settings, lang) {
   if (!message.member?.permissions?.has(PermissionFlagsBits.ManageGuild)) return '';
   const guildId = message.guild.id;
   let hint = '';
-  if (slug === 'dark-logs') {
+  if (slug === 'dark-logs' || slug === 'dark-log-delivery') {
     const logs = require('./serverLog');
     const cfg = isEnabled(settings, 'logs') ? await logs.getConfig(guildId) : null;
     if (!isEnabled(settings, 'logs')) hint = 'На этом сервере модуль логов выключен.';
@@ -28,7 +28,7 @@ async function serverHint(slug, message, settings, lang) {
       else if (latest.ok) hint = 'Последняя запись в форум логов доставлена.';
       else hint = FAILURES[latest.error] || 'Последняя доставка в форум логов не прошла. Откройте проверку доставки в панели.';
     }
-  } else if (slug === 'dark-webhooks' || slug === 'dark-cmd-webhook') {
+  } else if (slug === 'dark-webhooks' || slug === 'dark-cmd-webhook' || slug.startsWith('dark-cmd-webhook--')) {
     if (!isEnabled(settings, 'webhooks')) hint = 'На этом сервере модуль вебхуков выключен.';
     else {
       const me = message.guild.members?.me;

@@ -83,6 +83,15 @@ async function main() {
     await desktop.locator('[data-mascot-answer]').getByText('Вебхук логов недоступен. Переподключите форум.').waitFor();
     await desktop.getByRole('button', { name: 'Помогло', exact: true }).click();
     await desktop.getByText('Спасибо! Оценка учтена.').waitFor();
+    await desktop.locator('#mascot-question').fill('Где язык команд?');
+    await desktop.getByRole('button', { name: 'Спросить', exact: true }).click();
+    const settingsLink = desktop.locator('[data-mascot-answer]').getByRole('link');
+    await settingsLink.waitFor();
+    assert.equal(decodeURIComponent(await settingsLink.getAttribute('href')), `/dashboard/${G}/settings#find=Язык команд`);
+    await desktop.locator('#mascot-question').fill('А где это включить?');
+    await desktop.getByRole('button', { name: 'Спросить', exact: true }).click();
+    await settingsLink.waitFor();
+    assert.equal(decodeURIComponent(await settingsLink.getAttribute('href')), `/dashboard/${G}/settings#find=Язык команд`);
     await desktop.keyboard.press('Escape');
     assert.equal(await desktop.locator('#mascot-dialog').isVisible(), false);
     const restricted = await desktop.request.post(base + '/assistant', {

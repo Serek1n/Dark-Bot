@@ -49,6 +49,9 @@ const express = require('express');
     assert(!offTopic.article && offTopic.topics.length > 0, 'unmatched questions have suggestions');
     const picked = await (await ask({ topic: offTopic.topics[0].slug })).json();
     assert(picked.article.slug === 'dark-start', 'suggestion opens its guide');
+    const full = await (await ask({ question: 'Как пользоваться вебхуками и проверять логи?' })).json();
+    assert(full.article.slug === 'dark-webhooks' && full.sections[0].article.slug === 'dark-logs', 'answers both questions');
+    assert(full.context === null && full.sections[0].context === null, 'general help contains no server context');
     assert((await ask({ question: 'x'.repeat(401) })).status === 400, 'length limit');
   });
   await test('POST leveling saves chat and voice settings separately', async () => {

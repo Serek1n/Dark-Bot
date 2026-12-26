@@ -10,7 +10,10 @@
       "getting started",
       "list commands",
       "что умеет бот",
-      "what can dark bot do"
+      "what can dark bot do",
+      "что ты умеешь",
+      "какие возможности",
+      "what can you do"
     ],
     "ru": {
       "title": "Начало работы с Dark-Bot",
@@ -19,7 +22,13 @@
     "en": {
       "title": "Getting started with Dark-Bot",
       "body": "Open `/help` for commands available to your role and enabled modules. To administer a server, sign in to the dashboard with Discord and select the server. Enable features in Modules or use `/setup` for initial setup."
-    }
+    },
+    "page": "overview",
+    "related": [
+      "diagnostics",
+      "panel",
+      "updates"
+    ]
   },
   {
     "key": "webhooks",
@@ -41,18 +50,16 @@
     "en": {
       "title": "Using webhooks",
       "body": "You and Dark-Bot need Manage Webhooks permission. Run `/webhook create` and select a channel and name. The URL is shown privately. Use `/webhook list` to find an ID and `/webhook send` to post as that webhook. `/webhook panel` places management buttons in a channel. Keep webhook URLs private; they authorize posting. If a message does not send, check the bot’s channel access, Manage Webhooks permission, and the ID in the list."
-    }
+    },
+    "page": "webhooks"
   },
   {
     "key": "integrations",
     "keywords": [
-      "входящие вебхуки",
-      "исходящие вебхуки",
       "вебхуки интеграций",
       "api ключ сервера",
-      "inbound webhook",
-      "outbound webhook",
-      "server api key"
+      "server api key",
+      "integration webhooks"
     ],
     "ru": {
       "title": "Вебхуки интеграций и ключи API",
@@ -61,7 +68,13 @@
     "en": {
       "title": "Integration webhooks and API keys",
       "body": "In the Webhooks dashboard, Inbound receives events from external services and Outbound sends events to a configured receiver. Grant only the required scopes in API Keys. Keep URLs and keys private. Revoke and replace compromised credentials."
-    }
+    },
+    "page": "webhooks-inbound",
+    "related": [
+      "incoming-hooks",
+      "outgoing-hooks",
+      "external-api"
+    ]
   },
   {
     "key": "panel",
@@ -82,7 +95,13 @@
     "en": {
       "title": "Dashboard access and missing servers",
       "body": "Sign in with Discord and choose a server. If it is missing, verify your account, that Dark-Bot is installed, and that your account has management rights or dashboard access granted by the owner. Open the server list again after a role change."
-    }
+    },
+    "page": "access",
+    "related": [
+      "panel-access",
+      "command-language",
+      "updates"
+    ]
   },
   {
     "key": "diagnostics",
@@ -105,7 +124,8 @@
     "en": {
       "title": "Commands, permissions, and diagnostics",
       "body": "Check that the feature is on, your role can use the command, and the command is allowed in the channel. The bot role must outrank roles it needs to manage. Run `/diagnostics` for missing permissions, deleted channels, and role order."
-    }
+    },
+    "page": "overview"
   },
   {
     "key": "levels",
@@ -128,7 +148,8 @@
     "en": {
       "title": "Levels, XP, and level rewards",
       "body": "Use `/profile` for progress, `/top` for rankings, and `/calc` for XP calculations. In Leveling, admins configure chat and voice XP, channel multipliers, and rewards. Check the configured reward and role order when a role is missing."
-    }
+    },
+    "page": "leveling"
   },
   {
     "key": "achievements",
@@ -144,7 +165,8 @@
     "en": {
       "title": "Achievements and rewards",
       "body": "Open `/achievements` to see achievements. Admins can enable built-in achievements or define custom conditions and rewards in the Achievements dashboard."
-    }
+    },
+    "page": "achievements"
   },
   {
     "key": "reputation",
@@ -163,7 +185,8 @@
     "en": {
       "title": "Kudos and member passports",
       "body": "Use `/kudos` or the Mark helpful message action when available. `/passport` opens a member passport. Admins configure kudos under Leveling."
-    }
+    },
+    "page": "leveling-kudos"
   },
   {
     "key": "economy",
@@ -185,7 +208,8 @@
     "en": {
       "title": "Economy, balance, and transfers",
       "body": "Check your balance with `/balance`, claim a daily reward with `/daily`, or earn with `/work`. Use `/pay` to transfer funds. Verify the recipient, currency, and amount. Command availability and rewards depend on server settings."
-    }
+    },
+    "page": "economy"
   },
   {
     "key": "trading",
@@ -209,7 +233,8 @@
     "en": {
       "title": "Deals, auctions, gifts, and quests",
       "body": "Use `/deal` for deals, `/auction` for listings and bids, `/gift` for gifts, `/quests` for quests, and `/bounty` for paid tasks. Verify the recipient, terms, and currency before confirming."
-    }
+    },
+    "page": "economy-deals"
   },
   {
     "key": "shop",
@@ -227,7 +252,8 @@
     "en": {
       "title": "Role and item shop",
       "body": "Open `/shop`, choose an item, and review its price and currency. Admins configure items in Shop. Role delivery needs Manage Roles and the bot role above the item role."
-    }
+    },
+    "page": "shop"
   },
   {
     "key": "giveaways",
@@ -246,7 +272,13 @@
     "en": {
       "title": "Create giveaways and choose winners",
       "body": "Run `/giveaway start` or open Giveaways in the dashboard. Set the duration, prize, winner count, and optional required role. Members join using the message button. Use `/giveaway list`, `/giveaway end`, or `/giveaway reroll` to list, end, or reroll a giveaway."
-    }
+    },
+    "page": "giveaways",
+    "related": [
+      "giveaway-schedule",
+      "giveaway-recovery",
+      "economy"
+    ]
   },
   {
     "key": "polls",
@@ -264,7 +296,8 @@
     "en": {
       "title": "Polls and voting",
       "body": "Run `/poll` with a question and choices. Set the voting mode, anonymity, or restrictions as needed. Members vote through the poll message. The dashboard has a Polls section."
-    }
+    },
+    "page": "polls"
   },
   {
     "key": "moderation",
@@ -293,7 +326,13 @@
     "en": {
       "title": "Punishments and moderation history",
       "body": "Open `/mod` and choose a warning, timeout, kick, ban, or reversal. Select the member and provide a reason and duration as required. Both the moderator and bot need permissions and role order above the target."
-    }
+    },
+    "page": "moderation",
+    "related": [
+      "verdicts",
+      "automod",
+      "appeals"
+    ]
   },
   {
     "key": "automod",
@@ -303,6 +342,9 @@
       "запрещённ",
       "фильтр сообщений",
       "не удаляет сообщение",
+      "не удалил сообщение",
+      "сообщение не удалил",
+      "did not delete the message",
       "spam filter",
       "blocked words",
       "automod"
@@ -314,7 +356,8 @@
     "en": {
       "title": "Automod rules",
       "body": "Enable Automod and the relevant rule. Review its action and excluded roles and channels. If someone was warned but the message remains, check the delete action and the bot’s Manage Messages permission in that channel. Test a message in the dashboard without punishing a member."
-    }
+    },
+    "page": "automod"
   },
   {
     "key": "appeals",
@@ -332,7 +375,8 @@
     "en": {
       "title": "Appeal a moderation decision",
       "body": "Use the appeal link or button in the punishment notice. If `/appeal` is available, open it and describe the decision you want reviewed. Moderators handle submissions in Appeals."
-    }
+    },
+    "page": "moderation-appeals"
   },
   {
     "key": "tickets",
@@ -350,7 +394,8 @@
     "en": {
       "title": "Tickets and support requests",
       "body": "Use the ticket panel button in Discord or `/ticket` when available. Pick the topic and provide relevant details. Staff handle tickets in Discord and in the dashboard."
-    }
+    },
+    "page": "tickets"
   },
   {
     "key": "reports",
@@ -368,7 +413,8 @@
     "en": {
       "title": "Report a message or member",
       "body": "Open the message or member menu and choose the report action under Apps. Provide a reason and context. Moderators review reports in the dashboard. Use an appeal to contest your own punishment."
-    }
+    },
+    "page": "moderation-reports"
   },
   {
     "key": "logs",
@@ -380,8 +426,9 @@
       "audit log",
       "logging",
       "server logs",
-      "почему не работают логи",
-      "log forum"
+      "log forum",
+      "серверные события",
+      "серверное событие"
     ],
     "ru": {
       "title": "Логи сервера и форум",
@@ -390,7 +437,13 @@
     "en": {
       "title": "Server logs and the forum",
       "body": "Choose a forum under Server Logs, enable the categories you need, and run a delivery test. Check the bot’s access to the forum and permissions to post in threads and manage webhooks. Reconnect the forum if diagnostics show a broken webhook."
-    }
+    },
+    "page": "logs",
+    "related": [
+      "log-delivery",
+      "automod",
+      "archive"
+    ]
   },
   {
     "key": "chat-ai",
@@ -409,7 +462,13 @@
     "en": {
       "title": "Configure the AI companion",
       "body": "Enable AI Companion, add a channel, and choose a mode: reply to all, when called, or occasional replies. Set personality, cooldown, and response limits. To use server articles, enable knowledge base answers and the knowledge base itself."
-    }
+    },
+    "page": "chat-ai",
+    "related": [
+      "ai-api",
+      "ai-moderation",
+      "wiki"
+    ]
   },
   {
     "key": "ai-api",
@@ -421,7 +480,6 @@
       "anthropic",
       "gemini",
       "токенов api",
-      "лимит токенов",
       "ключ ии",
       "api ключ ии",
       "ai provider",
@@ -429,7 +487,10 @@
       "внешний ии",
       "внешнее ии",
       "проверка подключения ии",
-      "модель api"
+      "модель api",
+      "api собеседник",
+      "api для разговора",
+      "external chat api"
     ],
     "ru": {
       "title": "API-ключи, модели и лимиты ИИ",
@@ -438,7 +499,8 @@
     "en": {
       "title": "AI keys, models, and budgets",
       "body": "In AI Companion, select a provider and model, save the key, and run the connection test. Enable external AI for the selected channel to use it in chat. Add a personal key under My Data for the chosen server. Text budgets use reported tokens, or keep the reservation when usage is absent. Moderation keys are separate."
-    }
+    },
+    "page": "chat-ai"
   },
   {
     "key": "ai-moderation",
@@ -458,7 +520,8 @@
     "en": {
       "title": "AI moderation for text and images",
       "body": "Enable the relevant check under Automod. Configure a separate key and channel in the text API section or the image API page. Images require a vision model and use request-count limits. Inform members about external processing."
-    }
+    },
+    "page": "automod"
   },
   {
     "key": "wiki",
@@ -477,7 +540,8 @@
     "en": {
       "title": "Knowledge base and server articles",
       "body": "Use `/wiki` and start typing a topic or article title. Built-in guides explain Dark-Bot features. Admins can add their own articles under Newcomer Tour and Knowledge Base. Voting and read history apply to server articles."
-    }
+    },
+    "page": "onboarding-wiki"
   },
   {
     "key": "onboarding",
@@ -495,7 +559,8 @@
     "en": {
       "title": "Newcomer tour",
       "body": "Set up steps and roles for answers in the Newcomer Tour dashboard. Check that newcomers can see the selected channels and that the bot can assign the roles."
-    }
+    },
+    "page": "onboarding"
   },
   {
     "key": "welcome",
@@ -517,7 +582,8 @@
     "en": {
       "title": "Welcome messages and autoroles",
       "body": "Choose a welcome channel, edit the message, and pick newcomer roles under Welcome and Autoroles. Configure role restoration on rejoin separately. The bot’s role must outrank the assigned roles."
-    }
+    },
+    "page": "welcome"
   },
   {
     "key": "voice",
@@ -537,7 +603,13 @@
     "en": {
       "title": "Temporary voice rooms and roles",
       "body": "In Temporary Voice, pick the generator channel and room category. Joining the generator creates a personal room. Manage the limit, name, and access through `/voice` or the controls. Configure voice roles separately."
-    }
+    },
+    "page": "temp-voice",
+    "related": [
+      "voice-permissions",
+      "voice-sessions",
+      "groups"
+    ]
   },
   {
     "key": "music",
@@ -562,7 +634,8 @@
     "en": {
       "title": "Music, queue, and playlists",
       "body": "Join a voice channel and use `/play`. Use the player controls for the queue and playback, and `/playlist` for saved lists. Check the bot’s Connect and Speak permissions in the channel."
-    }
+    },
+    "page": "music"
   },
   {
     "key": "alerts",
@@ -582,7 +655,8 @@
     "en": {
       "title": "Alerts for new posts",
       "body": "Add a YouTube, Twitch, or Reddit source under Alerts, choose a Discord channel, and enable alerts. Check the bot’s channel access and verify the saved source if alerts do not arrive."
-    }
+    },
+    "page": "alerts"
   },
   {
     "key": "events",
@@ -601,7 +675,8 @@
     "en": {
       "title": "Bot events and release notes",
       "body": "Admins configure server announcements under Bot Events. To publish release notes, select a channel under Updates. The release entries also appear in the dashboard."
-    }
+    },
+    "page": "events"
   },
   {
     "key": "stats",
@@ -620,7 +695,8 @@
     "en": {
       "title": "Server stats and counters",
       "body": "Use `/stats` or open Server Stats in the dashboard. View activity and configure counters there. The bot needs access and Manage Channels permission to update channel names."
-    }
+    },
+    "page": "server-stats"
   },
   {
     "key": "custom-commands",
@@ -639,7 +715,8 @@
     "en": {
       "title": "Custom commands and replies",
       "body": "Under Custom Commands, add a rule, choose its trigger, and write the response. Check the prefix, scope, roles, and channel. Prefix commands are regular chat messages such as `!rules`."
-    }
+    },
+    "page": "custom-commands"
   },
   {
     "key": "groups",
@@ -659,7 +736,8 @@
     "en": {
       "title": "Groups and queues",
       "body": "Use `/lfg` to advertise a group and `/queue` for sign-ups. Configure the format and capacity where offered. Role and channel settings are under Groups and Queues."
-    }
+    },
+    "page": "groups"
   },
   {
     "key": "coordination",
@@ -679,7 +757,8 @@
     "en": {
       "title": "Tournaments, meetings, and boards",
       "body": "Open `/tournament` for tournaments, `/meet` to find a meeting time, and `/board` for task cards. Configure these features from their tabs under Groups and Queues."
-    }
+    },
+    "page": "groups-meet"
   },
   {
     "key": "reminders",
@@ -696,7 +775,8 @@
     "en": {
       "title": "Personal reminders",
       "body": "Use `/remind` with a time and message. Check the Reminders dashboard if the feature is disabled. Manage optional direct notifications under My Data."
-    }
+    },
+    "page": "reminders"
   },
   {
     "key": "games",
@@ -719,7 +799,8 @@
     "en": {
       "title": "Minigames",
       "body": "Open `/help` to see available games. Examples include `/dice`, `/coinflip`, `/rps`, `/tictactoe`, and `/blackjack`. Use `/gamestats` for results. Availability depends on server settings."
-    }
+    },
+    "page": "fun"
   },
   {
     "key": "privacy",
@@ -757,7 +838,8 @@
     "en": {
       "title": "Community directory and promotion",
       "body": "Use Communities to manage your server’s listing and available promotion options. Review its visibility, description, and invite link. Access depends on permissions and server settings."
-    }
+    },
+    "page": "community"
   },
   {
     "key": "designs",
@@ -776,7 +858,8 @@
     "en": {
       "title": "Profile designs and gallery",
       "body": "Open Designs in the dashboard to browse the available styles. Customize your card and preview it before saving. Use `/profile` to view it in Discord."
-    }
+    },
+    "page": "appearance"
   },
   {
     "key": "command-language",
@@ -794,7 +877,8 @@
     "en": {
       "title": "Command and response languages",
       "body": "Command names and response language can be configured separately. Automatic command localization follows the Discord client language. If a command is missing, open Dark-Bot’s slash command list and check the current name."
-    }
+    },
+    "page": "settings"
   },
   {
     "key": "support-pack",
@@ -829,7 +913,8 @@
     "en": {
       "title": "Archive original messages",
       "body": "Archiving keeps copies of original messages and attachments. Use a private destination channel and give Dark-Bot permission to post and attach files there. Copy retention is configurable from 1 to 30 days. Ordinary log entries remain in Discord."
-    }
+    },
+    "page": "logs"
   },
   {
     "key": "voice-sessions",
@@ -848,6 +933,570 @@
     "en": {
       "title": "Voice sessions and transcription",
       "body": "Each participant must consent before voice transcription. A host starts the session and requests the transcript. A membership change or withdrawn consent cancels the session. If the feature is unavailable, the bot operator can check the local recognition model settings."
-    }
+    },
+    "page": "temp-voice-sessions"
+  },
+  {
+    "key": "updates",
+    "keywords": [
+      "что нового",
+      "последнее обновление",
+      "последнем обновлении",
+      "что добавили",
+      "версия бота",
+      "текущая версия",
+      "список изменений",
+      "changelog",
+      "latest release",
+      "what is new",
+      "current version",
+      "whats new",
+      "последняя версия",
+      "что изменилось",
+      "какая версия сейчас",
+      "release notes"
+    ],
+    "ru": {
+      "title": "Версия Dark-Bot и последние изменения",
+      "body": "Все выпуски есть на странице «Обновления». Там можно выбрать канал Discord для уведомлений о следующих релизах."
+    },
+    "en": {
+      "title": "Dark-Bot version and release notes",
+      "body": "Open Updates for the release history. You can also choose a Discord channel for future release announcements."
+    },
+    "page": "changelog"
+  },
+  {
+    "key": "panel-access",
+    "keywords": [
+      "права доступа",
+      "выдать доступ к панели",
+      "доступ по роли",
+      "делегирован",
+      "строгий режим панели",
+      "panel permissions",
+      "panel roles",
+      "grant dashboard access",
+      "strict mode"
+    ],
+    "ru": {
+      "title": "Права доступа, роли и строгий режим",
+      "body": "В «Права доступа» выбери участника или роль и отметь нужные разделы. Можно выдать доступ к логам или тикетам отдельно. При строгом режиме одного права «Управлять сервером» для входа в панель недостаточно: владелец или администратор выдаёт области явно. Проверяй изменения в «Журнале панели»."
+    },
+    "en": {
+      "title": "Dashboard permissions and strict mode",
+      "body": "In Access, select a member or role and grant the sections they need, such as Logs or Tickets. In strict mode, Manage Server alone is insufficient. A server owner or administrator grants scopes explicitly. Use the dashboard audit log to review changes."
+    },
+    "page": "access",
+    "related": [
+      "panel",
+      "settings-backup"
+    ]
+  },
+  {
+    "key": "log-delivery",
+    "keywords": [
+      "логи не работают",
+      "не работают логи",
+      "нет логов",
+      "не пишет логи",
+      "не приходят логи",
+      "вебхук логов",
+      "проверка доставки",
+      "logs not working",
+      "logging not working",
+      "logging is not working",
+      "why is logging not working",
+      "why are logs missing",
+      "logs not arriving",
+      "log webhook",
+      "log delivery",
+      "почему не работают логи",
+      "почему нет логов"
+    ],
+    "ru": {
+      "title": "Почему логи не появляются в форуме",
+      "body": "1. В «Логах сервера» проверь выбранный форум, категорию и исключения по каналам и ролям.\n2. В «Доставке» отправь тест в нужную тему.\n3. Если вебхук недоступен, нажми «Восстановить вебхук». Если не хватает прав, проверь «Просмотр канала», отправку в темах и «Управлять вебхуками»."
+    },
+    "en": {
+      "title": "Troubleshoot missing forum logs",
+      "body": "1. In Server Logs, check the selected forum, category, and channel or role exclusions.\n2. Send a test to the relevant thread.\n3. If the webhook is unavailable, choose Restore webhook. For access errors, check View Channel, posting in threads, and Manage Webhooks."
+    },
+    "page": "logs",
+    "related": [
+      "logs",
+      "diagnostics"
+    ]
+  },
+  {
+    "key": "giveaway-schedule",
+    "keywords": [
+      "запланировать розыгрыш",
+      "расписание розыгрыш",
+      "черновик розыгрыш",
+      "предпросмотр розыгрыш",
+      "отложенный розыгрыш",
+      "schedule a giveaway",
+      "giveaway draft",
+      "giveaway preview",
+      "scheduled giveaway"
+    ],
+    "ru": {
+      "title": "Черновики и расписание розыгрышей",
+      "body": "В панели открой «Розыгрыши», выбери канал, приз и срок. «Предпросмотр» показывает карточку, «Сохранить черновик» позволяет вернуться к форме. Для публикации по времени укажи дату и час в поле UTC, затем нажми «Запланировать». На момент публикации бот перепроверит права организатора и доступ к каналу."
+    },
+    "en": {
+      "title": "Schedule a giveaway or save a draft",
+      "body": "In Giveaways, choose the channel, prize and duration. Preview shows the post, and Save draft keeps the form. To publish later, enter a date and time in UTC and choose Schedule. When the time comes, the bot rechecks the organizer’s permissions and access to the channel."
+    },
+    "page": "giveaways",
+    "related": [
+      "giveaways",
+      "giveaway-recovery"
+    ]
+  },
+  {
+    "key": "giveaway-recovery",
+    "keywords": [
+      "розыгрыш завис",
+      "не начислился приз",
+      "не выдал приз",
+      "приз после перезапуска",
+      "проверка участников розыгрыш",
+      "giveaway stuck",
+      "prize not awarded",
+      "giveaway recovery",
+      "retrying participant",
+      "почему не начислили приз",
+      "почему нет победителя"
+    ],
+    "ru": {
+      "title": "Сбой публикации или выдачи приза в розыгрыше",
+      "body": "Проверь статус розыгрыша в панели. «Повтор проверки участников» означает, что Discord временно не подтвердил участников. «Требуется проверка» означает, что бот не смог подтвердить отправку карточки: открой канал и проверь публикацию перед созданием новой. При перевыборе монеты переносятся только на места, для которых удалось освободить выплату."
+    },
+    "en": {
+      "title": "Giveaway publication or prize delivery problems",
+      "body": "Check the giveaway status in the dashboard. Retrying participant verification means Discord could not verify participants. Review required means the bot could not confirm publication. Check the channel before creating another giveaway. A reroll transfers coins only for funded places."
+    },
+    "page": "giveaways",
+    "related": [
+      "giveaways",
+      "giveaway-schedule"
+    ]
+  },
+  {
+    "key": "verdicts",
+    "keywords": [
+      "общий вердикт",
+      "кворум модератор",
+      "пограничные оценки",
+      "голосование модератор",
+      "shared verdict",
+      "moderator quorum",
+      "borderline score"
+    ],
+    "ru": {
+      "title": "Общие вердикты и пограничные оценки ИИ",
+      "body": "В «Наказания → Настройки» укажи канал вердиктов, кворум и роли. Модераторы голосуют по карточке. В «Автомодерация → Оскорбления и угрозы (ИИ)» можно направлять пограничные оценки на вердикт. Перед удалением по карточке ИИ бот сверяет версию сообщения."
+    },
+    "en": {
+      "title": "Shared verdicts and borderline AI flags",
+      "body": "In Punishments → Settings, set the verdict channel, quorum and roles. Moderators vote on the card. In Automod → AI insults and threats, you can send borderline flags for review. The bot checks the message revision before deleting it from an AI verdict."
+    },
+    "page": "moderation-verdicts",
+    "related": [
+      "moderation",
+      "ai-moderation"
+    ]
+  },
+  {
+    "key": "voice-permissions",
+    "keywords": [
+      "доступ к комнате",
+      "закрыть голосовую",
+      "не создается комната",
+      "комната не создается",
+      "права голосового канала",
+      "voice room access",
+      "voice room not created",
+      "lock a voice room"
+    ],
+    "ru": {
+      "title": "Доступ к временным голосовым комнатам",
+      "body": "Укажи канал создания и категорию в «Временные голосовые → Настройки». Проверь у бота «Управлять каналами», «Перемещать участников» и доступ к категории. В «Доступе» настраивается, кто может создавать комнаты. Владелец комнаты меняет доступ кнопками или через `/voice access`."
+    },
+    "en": {
+      "title": "Temporary voice room access",
+      "body": "Select a trigger channel and category in Temporary Voice → Settings. Check Manage Channels, Move Members, and category access for the bot. Use Access to control who can create rooms. Room owners can change room access with the buttons or `/voice access`."
+    },
+    "page": "temp-voice-access",
+    "related": [
+      "voice",
+      "diagnostics"
+    ]
+  },
+  {
+    "key": "settings-backup",
+    "keywords": [
+      "экспорт настроек",
+      "импорт настроек",
+      "резервная копия настроек",
+      "восстановить настройки",
+      "export settings",
+      "import settings",
+      "settings backup"
+    ],
+    "ru": {
+      "title": "Экспорт, импорт и восстановление настроек",
+      "body": "На странице базовых настроек выгрузи настройки сервера. При импорте проверь предпросмотр и сопоставление ролей и каналов. Для отдельных изменений можно использовать «Журнал панели». Полная копия SQLite на хосте и экспорт настроек сервера решают разные задачи."
+    },
+    "en": {
+      "title": "Export, import and restore server settings",
+      "body": "Export the server settings from Basic Settings. When importing, review the preview and channel and role mapping. Use the dashboard audit log to review individual changes. A full host SQLite backup and a server settings export serve different purposes."
+    },
+    "page": "settings",
+    "related": [
+      "panel-access",
+      "self-hosting"
+    ]
+  },
+  {
+    "key": "self-hosting",
+    "keywords": [
+      "самохост",
+      "запустить на vps",
+      "на своем vps",
+      "обновить pm2",
+      "резервная копия sqlite",
+      "откат релиза",
+      "self host",
+      "own vps",
+      "pm2 update",
+      "sqlite backup",
+      "rollback release",
+      "резервные копии sqlite",
+      "копии sqlite",
+      "database snapshots"
+    ],
+    "ru": {
+      "title": "Запуск на своём сервере, копии и откат",
+      "body": "Начни с инструкции по установке в README Dark-Bot. На Linux с PM2 штатное обновление — `bash scripts/update.sh`. Перед сменой кода скрипт создаёт копию SQLite и после запуска проверяет бота и включённую панель. `bash scripts/update.sh status` покажет версию. Ручной откат использует предыдущий сохранённый рабочий коммит, а данные SQLite обслуживаются отдельно. По умолчанию копии лежат в `data/backups` рядом с базой. Если указан другой путь к SQLite, каталог `backups` создаётся рядом с ней."
+    },
+    "en": {
+      "title": "Self-hosting, backups and rollback",
+      "body": "Start with the Dark-Bot README. On Linux with PM2, use `bash scripts/update.sh` to update. The script backs up SQLite and checks the bot and the enabled dashboard after restart. Run `bash scripts/update.sh status` to see the version. Manual rollback uses the recorded prior working commit. SQLite data is managed separately. By default, copies are stored in `data/backups` next to the database. With a custom SQLite path, the backup folder is created alongside that file."
+    },
+    "related": [
+      "updates",
+      "settings-backup"
+    ]
+  },
+  {
+    "key": "ai-troubleshooting",
+    "keywords": [
+      "ии не отвечает",
+      "не отвечает ии",
+      "api не отвечает",
+      "ошибка deepseek",
+      "лимит ии",
+      "ai does not reply",
+      "ai not responding",
+      "deepseek error"
+    ],
+    "ru": {
+      "title": "Почему ИИ молчит и как проверить API",
+      "body": "Проверь включение «ИИ-собеседника», канал и режим ответа. Для внешнего API сохрани ключ и модель и запусти «Проверить подключение». Сверь лимит сервера и лимит ключа. Локальная модель и внешний API могут иметь разные режимы. Название модели и запас токенов проверяются в настройках выбранного ключа."
+    },
+    "en": {
+      "title": "Why AI is silent and how to test the API",
+      "body": "Check the Chat AI module, channel and reply mode. For an external API, save the key and model and run Test connection. Check both the server limit and the key limit. Local and external models can have separate reply modes. Check the model name and remaining tokens under the selected key."
+    },
+    "page": "chat-ai",
+    "related": [
+      "ai-api",
+      "chat-ai"
+    ]
+  },
+  {
+    "key": "image-api",
+    "keywords": [
+      "api для изображений",
+      "api картинок",
+      "ключ для картинок",
+      "модель с изображениями",
+      "image moderation api",
+      "vision api key",
+      "image requests"
+    ],
+    "ru": {
+      "title": "Отдельный API для модерации картинок",
+      "body": "Открой «Автомодерация → API для изображений». Выбери модель с поддержкой изображений, добавь отдельный ключ, укажи канал и суточный лимит запросов. Подтверди внешнюю обработку и проверь подключение. Для разговорного ИИ и текстовой модерации есть отдельные настройки."
+    },
+    "en": {
+      "title": "Separate API for image moderation",
+      "body": "Open Automod → Image API. Choose a vision-capable model, add a separate key, pick the channel and set a daily request limit. Approve external processing and test the connection. Chat AI and text moderation have separate settings."
+    },
+    "page": "automod-image-api",
+    "related": [
+      "ai-moderation",
+      "ai-api"
+    ]
+  },
+  {
+    "key": "economy-audit",
+    "keywords": [
+      "журнал экономики",
+      "история начислений",
+      "сверка баланса",
+      "откуда монеты",
+      "контрольная точка",
+      "economy journal",
+      "balance reconciliation",
+      "transaction history"
+    ],
+    "ru": {
+      "title": "Журнал экономики и сверка баланса",
+      "body": "В «Экономика → Журнал» найди участника и операции по валюте сервера. Контрольная точка запоминает баланс для сверки последующих начислений. DARK Coins платформы ведутся отдельно от монет и кристаллов Discord-сервера."
+    },
+    "en": {
+      "title": "Economy journal and balance reconciliation",
+      "body": "In Economy → Journal, find the member and the entries for your server currency. A checkpoint records the balance for reconciling later transactions. Platform DARK Coins are separate from Discord-server coins and crystals."
+    },
+    "page": "economy-journal",
+    "related": [
+      "economy",
+      "dark-coins"
+    ]
+  },
+  {
+    "key": "dark-coins",
+    "keywords": [
+      "dark coins",
+      "платформенные монеты",
+      "купить dark coins",
+      "кошелек платформы",
+      "кошелёк платформы",
+      "platform wallet",
+      "buy dark coins"
+    ],
+    "ru": {
+      "title": "DARK Coins и кошелёк платформы",
+      "body": "Открой кошелёк платформы DARK, чтобы посмотреть баланс, историю и доступные способы пополнения. Монеты используются для функций платформы, например продвижения в каталоге. У каждой системы экономики свой баланс. Если оплата не появилась, проверь историю заказа и обратись через страницу «Поддержка»."
+    },
+    "en": {
+      "title": "DARK Coins and the platform wallet",
+      "body": "Open the DARK platform wallet for your balance, transaction history and available payment methods. The currency is used for platform features such as directory promotions. Each economy has its own balance. For missing payments, check the order history and use Support."
+    },
+    "related": [
+      "support-pack",
+      "economy"
+    ]
+  },
+  {
+    "key": "message-scheduling",
+    "keywords": [
+      "запланировать сообщение",
+      "отложенное сообщение",
+      "расписание сообщений",
+      "конструктор сообщений",
+      "schedule a message",
+      "scheduled messages",
+      "message builder"
+    ],
+    "ru": {
+      "title": "Конструктор и отложенные сообщения",
+      "body": "В «Вебхуках» выбери доступный канал и составь сообщение в редакторе. Проверь предпросмотр, особенно вложения и упоминания, затем отправь или создай запланированную запись. Проверка доставки зависит от прав Discord и настроек вебхука."
+    },
+    "en": {
+      "title": "Message builder and scheduled messages",
+      "body": "In Webhooks, choose an available channel and compose the message. Preview it, especially attachments and mentions, then send it or create a schedule. Delivery depends on Discord permissions and webhook settings."
+    },
+    "page": "webhooks",
+    "related": [
+      "webhooks",
+      "integrations"
+    ]
+  },
+  {
+    "key": "custom-code",
+    "keywords": [
+      "свой код",
+      "код сервера",
+      "quickjs",
+      "скрипты сервера",
+      "custom code",
+      "server scripts",
+      "javascript sandbox"
+    ],
+    "ru": {
+      "title": "Свои скрипты и автоматизация",
+      "body": "В «Свои команды → Код» создать сценарий можно на JavaScript или из блоков. Выбери события и проверь результат на тестовых данных. Скрипты запускаются в песочнице с доступными в редакторе действиями и лимитами. У обычных правил есть свои условия и история срабатываний."
+    },
+    "en": {
+      "title": "Server scripts and automation",
+      "body": "In Custom Commands → Code, create a script in JavaScript or from blocks. Choose the events and test with sample data. Scripts run in a sandbox using the actions and limits listed in the editor. Standard rules have their own conditions and run history."
+    },
+    "page": "custom-code",
+    "related": [
+      "custom-commands",
+      "events"
+    ]
+  },
+  {
+    "key": "raid-protection",
+    "keywords": [
+      "анти рейд",
+      "антирейд",
+      "набег на сервер",
+      "массовый вход",
+      "локдаун",
+      "lockdown",
+      "raid protection",
+      "raid alert"
+    ],
+    "ru": {
+      "title": "Антирейд и изоляция сервера",
+      "body": "В настройках наказаний проверь защиту от массовых входов и разрешённые исключения. Для ручной изоляции используй `/lockdown`. `/diagnostics` перечислит недостающие права. После инцидента проверь журнал действий модераторов и состояние изоляции."
+    },
+    "en": {
+      "title": "Raid protection and lockdown",
+      "body": "Check mass-join protection and allowed exceptions in Punishment Settings. Use `/lockdown` for manual lockdown. `/diagnostics` lists missing permissions. After the incident, check the moderation log and lockdown status."
+    },
+    "page": "moderation-settings",
+    "related": [
+      "moderation",
+      "diagnostics"
+    ]
+  },
+  {
+    "key": "incoming-hooks",
+    "page": "webhooks-inbound",
+    "keywords": [
+      "входящие вебхуки",
+      "входящий вебхук",
+      "inbound webhook",
+      "incoming webhook",
+      "получать события github"
+    ],
+    "ru": {
+      "title": "Входящие вебхуки",
+      "body": "Открой «Вебхуки → Входящие». Выбери канал, настрой карту полей и проверь пример JSON. Скопируй адрес в настройки отправляющего сервиса. Если источник умеет подписывать запросы, настрой проверку подписи. Адрес и секрет хранятся как учётные данные."
+    },
+    "en": {
+      "title": "Incoming webhooks",
+      "body": "Open Webhooks → Incoming. Choose a channel, map the fields and test sample JSON. Copy the address to the sending service’s settings. If the sender supports signed requests, configure signature verification. Treat the address and secret as credentials."
+    },
+    "related": [
+      "outgoing-hooks",
+      "external-api"
+    ]
+  },
+  {
+    "key": "outgoing-hooks",
+    "page": "webhooks-outbound",
+    "keywords": [
+      "исходящие вебхуки",
+      "исходящий вебхук",
+      "outbound webhook",
+      "outgoing webhook",
+      "отправить события на сайт"
+    ],
+    "ru": {
+      "title": "Исходящие вебхуки",
+      "body": "Открой «Вебхуки → Исходящие». Укажи HTTPS-адрес своего сервиса, выбери события и отправь тест. Сохрани секрет и проверь подпись запроса на приёмнике. Для ошибок смотри историю доставки и повтори тест после исправления адреса или ответа сервиса."
+    },
+    "en": {
+      "title": "Outgoing webhooks",
+      "body": "Open Webhooks → Outgoing. Enter your service’s HTTPS address, choose events, and send a test. Keep the secret and verify incoming signatures on your service. For errors, check delivery history and retest after correcting the address or response."
+    },
+    "related": [
+      "incoming-hooks",
+      "external-api"
+    ]
+  },
+  {
+    "key": "external-api",
+    "page": "api-keys",
+    "keywords": [
+      "внешний api бота",
+      "ключ внешнего api",
+      "api для сайта",
+      "external api keys",
+      "dashboard api keys",
+      "read only api"
+    ],
+    "ru": {
+      "title": "Ключи API для интеграций",
+      "body": "Открой «Вебхуки → API-ключи» и выбери нужные области доступа. Скопируй новый ключ один раз и храни на своём сервере. При потере отзови ключ и создай новый. Этот ключ нужен для интеграций Dark-Bot, а API-ключи поставщиков ИИ настраиваются в своих разделах."
+    },
+    "en": {
+      "title": "Integration API keys",
+      "body": "Open Webhooks → API keys and select the needed scopes. Copy the new key once and store it on your server. Revoke a lost key and create a replacement. This key is for Dark-Bot integrations. AI provider keys are configured in their respective sections."
+    },
+    "related": [
+      "integrations",
+      "ai-api"
+    ]
+  },
+  {
+    "key": "ai-budget",
+    "page": "chat-ai",
+    "setting": {
+      "ru": "Суточный лимит токенов для ключа (UTC)",
+      "en": "Daily token limit for this key (UTC)"
+    },
+    "keywords": [
+      "лимит токенов",
+      "лимит токенов на ключ",
+      "суточный лимит токенов",
+      "расход токенов",
+      "суточный лимит для ключ",
+      "daily token budget",
+      "daily token limit",
+      "token limit",
+      "token usage",
+      "token limit per key"
+    ],
+    "ru": {
+      "title": "Суточные лимиты и расход токенов ИИ",
+      "body": "В «ИИ-собеседнике → Внешний API для разговора» проверь общий лимит за сутки и лимит конкретного ключа. Оба сбрасываются по UTC. После запроса резерв сверяется со статистикой провайдера. Если API не отдаёт статистику, резерв сохраняется. Для изображений лимит задаётся в запросах."
+    },
+    "en": {
+      "title": "Daily AI limits and token usage",
+      "body": "In Chat AI → External API for conversations, check the overall daily limit and the limit for the selected key. Both reset on UTC. After a request, the reservation is reconciled with provider usage. If usage is missing, the reserved amount remains. Image limits count requests."
+    },
+    "related": [
+      "ai-api",
+      "ai-troubleshooting",
+      "image-api"
+    ]
+  },
+  {
+    "key": "context-menus",
+    "keywords": [
+      "контекстное меню",
+      "меню сообщения",
+      "меню участника",
+      "приложения сообщения",
+      "context menu",
+      "message apps",
+      "member apps",
+      "ban picture",
+      "allow picture",
+      "mark helpful"
+    ],
+    "ru": {
+      "title": "Команды в меню «Приложения» Discord",
+      "body": "Открой меню сообщения или участника и выбери «Приложения». Discord покажет команды, доступные в этом месте. У команды могут быть дополнительные требования к правам и включённым модулям."
+    },
+    "en": {
+      "title": "Commands in the Discord Apps menu",
+      "body": "Open the menu on a message or member and choose Apps. Discord lists the commands available there. Commands can require additional permissions and enabled modules."
+    },
+    "related": [
+      "reports",
+      "moderation",
+      "ai-moderation"
+    ]
   }
 ]

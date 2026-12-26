@@ -66,6 +66,54 @@ const { makeInteraction, makeUser } = require('./mock');
     assert(embed.author.icon_url === 'attachment://wave.png' && fs.existsSync(reply.files[0]), 'mascot avatar');
     assert(reply.allowedMentions.parse.length === 0, 'no pings');
   });
+  await test('Dusk resolves commands, exact panel settings and follow-ups from product sources', async () => {
+    const mascot = require('../bot/modules/mascot');
+    const product = require('../bot/modules/productKnowledge');
+    const panel = require('../bot/modules/panelKnowledge');
+    for (const [page] of panel.pages()) assert(product.get('dark-page-' + page)?.body, 'page guide: ' + page);
+    const command = await mascot.ask('/модерация предупреждение', { lang: 'en', commandLang: 'ru' });
+    assert(command.article.title === '/модерация предупреждение' && command.article.body.includes('required'), 'command options and localized naming');
+    assert(product.get(command.article.slug, 'en', 'ru').title === command.article.title, 'deep command topic can reopen');
+    const setting = await mascot.ask('Where can I change the command language?', { lang: 'en' });
+    assert(setting.article.page === 'settings' && setting.article.setting === 'Command language', 'index finds the actual field');
+    const followup = await mascot.ask('where do i find it?', { lang: 'en', previous: setting.article.slug, previousSetting: setting.article.setting });
+    assert(followup.article.setting === 'Command language', 'follow-up keeps the anchor');
+    const together = await mascot.ask('Как пользоваться вебхуками и проверять логи?');
+    assert(together.article.slug === 'dark-webhooks' && together.sections[0]?.slug === 'dark-logs', 'both questions get an answer');
+    const current = await mascot.ask('What is the current version?', { lang: 'en' });
+    assert(current.article.body.includes(require('../version.json').bot), 'release comes from current files');
+    assert((await mascot.ask('Что нового?')).article?.slug === 'dark-updates' && !product.findFor('Что нового?'), 'short release question is specific to Dusk');
+    assert((await mascot.ask('Что добавили в последнем обновлении?')).article?.slug === 'dark-updates', 'inflected release question');
+    assert((await mascot.ask('Где настроить лимит токенов?')).article?.slug === 'dark-ai-budget', 'token limit points to its guide');
+    assert((await mascot.ask('Почему бот выдал предупреждение, но не удалил сообщение?')).article?.slug === 'dark-automod', 'failed deletion points to automod');
+    const context = await mascot.ask('Где контекстное меню?', { commandLang: 'ru' });
+    assert(context.article.body.includes('Пожаловаться на участника'), 'current Discord context menu inventory');
+    const outside = await mascot.ask('Сколько спутников у Нептуна?', { previous: setting.article.slug });
+    assert(!outside.article && outside.topics.length, 'context is not forced onto unrelated questions');
+  });
+
+  await test('Dusk can open topic buttons and limits private server diagnostics to administrators', async () => {
+    const { PermissionFlagsBits } = require('discord.js');
+    const create = (admin) => {
+      const i = makeInteraction({ options: { question: 'Почему не работают логи?' } });
+      i.guildId = i.guild.id;
+      i.locale = 'ru';
+      i.memberPermissions = { has: (permission) => admin && permission === PermissionFlagsBits.ManageGuild };
+      return i;
+    };
+    const command = cmds.get('assistant');
+    const viewer = create(false);
+    await command.execute(viewer);
+    assert(!viewer._replies[0].embeds[0].toJSON().fields, 'ordinary member receives general help');
+    const admin = create(true);
+    await command.execute(admin);
+    assert(admin._replies[0].embeds[0].toJSON().fields?.some((item) => item.name === 'На этом сервере'), 'administrator sees server status');
+    const button = create(false);
+    button.customId = 'dusk:dark-page-settings';
+    button.deferUpdate = async () => { button.deferred = true; };
+    await command.handleTopicButton(button);
+    assert(button.deferred && button._replies[0].embeds[0].toJSON().description.includes('В веб-панели'), 'topic button replaces the answer');
+  });
   await test('/help answers', async () => { assert((await run('help'))._replies.length > 0, 'help'); });
 
   results.forEach((r) => console.log(r.ok ? '✅' : '❌', r.l, r.ok ? '' : '\n   ' + r.e));

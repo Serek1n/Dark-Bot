@@ -19,10 +19,11 @@ const KEEP_DAYS = 30;
 const TICKET_WINDOW_MS = 24 * 3600 * 1000;
 const PRODUCT_VOTE = 'wiki_product_vote';
 
-function productVoteButtons(slug, source = 'p') {
+function productVoteButtons(slug, source = 'p', lang) {
+  const { t } = require('../../i18n');
   return [new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId(`${PREFIX}${source}:${slug}:1`).setLabel('Помогло').setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId(`${PREFIX}${source}:${slug}:-1`).setLabel('Не помогло').setStyle(ButtonStyle.Secondary)
+    new ButtonBuilder().setCustomId(`${PREFIX}${source}:${slug}:1`).setLabel(lang ? t('Помогло', lang) : 'Помогло').setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId(`${PREFIX}${source}:${slug}:-1`).setLabel(lang ? t('Не помогло', lang) : 'Не помогло').setStyle(ButtonStyle.Secondary)
   )];
 }
 

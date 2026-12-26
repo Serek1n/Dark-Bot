@@ -1,5 +1,33 @@
 [
  {
+  "bot": "4.40.0",
+  "panel": "4.40.0",
+  "codename": "Alpenglow",
+  "date": "2026-12-26",
+  "botChanges": [
+   "Даск объясняет команды, параметры и меню Discord.",
+   "В ответе можно открыть связанную тему кнопкой.",
+   "Справка включает текущий выпуск и новые сценарии диагностики."
+  ],
+  "panelChanges": [
+   "Даск находит поля настроек и ведёт прямо к ним.",
+   "Уточняющие вопросы сохраняют тему.",
+   "Статус настроек виден с учётом прав пользователя."
+  ],
+  "en": {
+   "botChanges": [
+    "Dusk explains commands, options, and Discord context menus.",
+    "Open related topics from buttons in the answer.",
+    "Help includes the current release and new troubleshooting guides."
+   ],
+   "panelChanges": [
+    "Dusk finds settings and links directly to the right field.",
+    "Follow-up questions keep the topic.",
+    "Server status respects the viewer’s permissions."
+   ]
+  }
+ },
+ {
   "bot": "4.39.1",
   "panel": "4.39.1",
   "codename": "Basalt",

@@ -23,12 +23,13 @@
             <p>Спрашивайте о командах, модулях и настройках панели.</p>
           </div>
         </div>
+        <div class="mascot-answer" aria-live="polite" aria-atomic="true" data-mascot-answer hidden></div>
         <div class="mascot-topics" data-mascot-topics>
           <button type="button" data-topic="dark-start">Начало работы</button>
           <button type="button" data-topic="dark-webhooks">Вебхуки</button>
           <button type="button" data-topic="dark-giveaways">Розыгрыши</button>
+          <button type="button" data-topic="dark-updates">Обновления</button>
         </div>
-        <div class="mascot-answer" aria-live="polite" aria-atomic="true" data-mascot-answer hidden></div>
       </div>
       <form class="mascot-form" action="/dashboard<%= locals.guild ? '/' + locals.guild.id : '' %>/assistant" data-page="<%= locals.active || '' %>" method="post" data-no-guard>
         <label class="sr-only" for="mascot-question">Вопрос о Dark-Bot</label>

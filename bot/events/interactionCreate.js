@@ -66,7 +66,8 @@ function gatedModule(interaction) {
   const m = (name) => require(`../modules/${name}`);
   if (m('lfg').isLfgComponent(interaction) || m('tournaments').isTournamentComponent(interaction) || m('meetPlanner').isMeetComponent(interaction)
     || m('forumBoard').isBoardComponent(interaction) || m('helpQueues').isQueueComponent(interaction)) return 'groups';
-  if (m('onboarding').isOnboardComponent(interaction) || m('wiki').isWikiComponent(interaction)) return 'onboarding';
+  if (m('onboarding').isOnboardComponent(interaction) ||
+      (m('wiki').isWikiComponent(interaction) && !interaction.customId.startsWith('wiki:d:'))) return 'onboarding';
   return null;
 }
 
@@ -165,6 +166,11 @@ module.exports = {
     }
     if (require('../modules/reports').isReportComponent(interaction)) {
       try { await require('../modules/reports').handleReportComponent(interaction); } catch (err) { logger.error('Report action failed:', err); await tellFailed(interaction); }
+      return;
+    }
+    if (interaction.isButton?.() && interaction.customId?.startsWith('dusk:')) {
+      try { await require('../commands/utility/assistant').handleTopicButton(interaction); }
+      catch (err) { logger.error('Dusk topic failed:', err); await tellFailed(interaction); }
       return;
     }
     // the buttons of «Сбор групп и очереди» and «Тур новичка и база знаний»: nothing happens while the module is switched off
