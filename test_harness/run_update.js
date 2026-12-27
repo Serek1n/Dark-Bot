@@ -18,6 +18,9 @@ fs.writeFileSync(path.join(bin, 'pm2'), `#!/bin/sh
 echo "pm2 $*" >> "$PWD/data/calls.log"
 case "$1" in
   describe) [ -f "$PWD/data/pm2-started" ] && exit 0 || exit 1 ;;
+  stop)
+    echo "stopped version $(cat "$PWD/VERSION")" >> "$PWD/data/calls.log"
+    if [ "$FAKE_STOP_FAIL" = yes ]; then exit 1; fi ;;
   restart|start)
     touch "$PWD/data/pm2-started"
     if [ ! -f "$PWD/BROKEN" ]; then node -e "require('fs').writeFileSync('data/status.json', JSON.stringify({pid:1,readyAt:Date.now()+5,bot:'x',panel:'x',channel:'release',tag:'Dark#1',guilds:1}))"; fi ;;
@@ -75,8 +78,23 @@ test('a server still on beta moves to main: the release runs, beta is gone, a co
 
 test('the next update takes the newest main ("main" as a word works too)', () => {
   fs.writeFileSync(path.join(work, 'VERSION'), 'main-2\n'); git(work, 'commit', '-qam', 'main 2'); git(work, 'push', '-q', 'origin', 'main');
+  const log = path.join(server, 'data', 'calls.log');
+  const before = fs.readFileSync(log, 'utf8').length;
   const r = run(); assert.strictEqual(r.status, 0, r.stdout + r.stderr); assert.strictEqual(version(), 'main-2');
+  const calls = fs.readFileSync(log, 'utf8').slice(before);
+  assert.match(calls, /pm2 stop dark-bot\nstopped version main-1\nnpm ci/);
   assert.strictEqual(run('main').status, 0); assert.strictEqual(version(), 'main-2');
+});
+
+test('a process that cannot be stopped prevents checkout and installation', () => {
+  const log = path.join(server, 'data', 'calls.log');
+  const before = fs.readFileSync(log, 'utf8').length;
+  fs.writeFileSync(path.join(work, 'VERSION'), 'not-deployed\n');
+  git(work, 'commit', '-qam', 'not deployed'); git(work, 'push', '-q', 'origin', 'main');
+  const r = runWith({ FAKE_STOP_FAIL: 'yes' });
+  assert.notStrictEqual(r.status, 0);
+  assert.strictEqual(version(), 'main-2');
+  assert.doesNotMatch(fs.readFileSync(log, 'utf8').slice(before), /npm ci|pm2 restart/);
 });
 
 test('a Discord-ready process does not pass deployment when the enabled panel is down', () => {

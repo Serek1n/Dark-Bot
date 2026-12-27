@@ -1,5 +1,25 @@
 [
  {
+  "bot": "4.40.4",
+  "panel": "4.40.4",
+  "codename": "Basalt",
+  "date": "2026-12-27",
+  "botChanges": [
+   "Обновление останавливает бота до замены кода и установки зависимостей."
+  ],
+  "panelChanges": [
+   "Изменения в панели требуют свежего подтверждения прав через Discord."
+  ],
+  "en": {
+   "botChanges": [
+    "Updates stop the bot before replacing code and installing dependencies."
+   ],
+   "panelChanges": [
+    "Dashboard writes require fresh confirmation of permissions from Discord."
+   ]
+  }
+ },
+ {
   "bot": "4.40.3",
   "panel": "4.40.3",
   "codename": "Basalt",

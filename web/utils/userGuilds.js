@@ -1,6 +1,6 @@
 // The list of the user's servers used to be frozen at the moment of login: a new server or a renamed one
 // never showed up until the user logged in again. Here it is re-read from Discord with the user's own
-// token (refreshed when it expires) and kept in the session; on any failure the saved list is used.
+// token (refreshed when it expires) and kept in the session; read-only callers can reuse the saved list.
 const axios = require('axios');
 const { encrypt, decrypt } = require('../../db/crypto');
 const slimGuilds = (guilds) => guilds.map((g) => ({ id: g.id, name: g.name, icon: g.icon, owner: Boolean(g.owner), permissions: g.permissions }));
@@ -24,10 +24,10 @@ async function refreshAccessToken(user) {
 const fetchGuilds = (token) => api.get('/users/@me/guilds', { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.data);
 
 /** Returns the freshest list of the user's guilds and stores it in req.user (and so in the session). */
-async function refreshUserGuilds(req, { force = false } = {}) {
+async function refreshUserGuilds(req, { force = false, requireFresh = false } = {}) {
   const user = req.user;
-  if (!user) return [];
-  if (!force && user.guildsAt && Date.now() - user.guildsAt < MIN_INTERVAL) return user.guilds || [];
+  if (!user) return requireFresh ? null : [];
+  if (!requireFresh && !force && user.guildsAt && Date.now() - user.guildsAt < MIN_INTERVAL) return user.guilds || [];
   try {
     let guilds;
     try {
@@ -36,15 +36,15 @@ async function refreshUserGuilds(req, { force = false } = {}) {
       if (err?.response?.status !== 401) throw err;
       guilds = await fetchGuilds(await refreshAccessToken(user)); // the token expired: renew it once
     }
-    if (Array.isArray(guilds)) {
-      user.guilds = slimGuilds(guilds);
-      user.guildsAt = Date.now();
-      user.guildsOkAt = Date.now();
-    }
+    if (!Array.isArray(guilds)) throw new TypeError('Invalid Discord guild list');
+    user.guilds = slimGuilds(guilds);
+    user.guildsAt = Date.now();
+    user.guildsOkAt = user.guildsAt;
+    return user.guilds;
   } catch {
-    user.guildsAt = Date.now(); // keep the saved list and do not hammer Discord
+    user.guildsAt = Date.now(); // keep the saved list and do not hammer Discord on page loads
+    return requireFresh ? null : user.guilds || [];
   }
-  return user.guilds || [];
 }
 
 /** True when the saved list of servers was last confirmed by Discord too long ago (or never since login). */

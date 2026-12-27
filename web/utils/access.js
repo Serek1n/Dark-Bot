@@ -226,15 +226,15 @@ async function grantedScopes(guildId, userId, roles) {
  * What this person may do on this server: { full, scopes: Set, member, reason }.
  * guild: the entry of the user's own list of servers ({ owner, permissions }), when known.
  */
-async function resolve(guildId, userId, { guild = null, settings = null } = {}) {
+async function resolve(guildId, userId, { guild = null, settings = null, verifiedGuild = false } = {}) {
   const ownerIds = (process.env.BOT_OWNER_IDS || '').split(',').map((s) => s.trim()).filter(Boolean);
   if (ownerIds.includes(userId)) return { full: true, scopes: new Set(SCOPE_KEYS), reason: 'bot-owner' };
   let perms = 0n; try { perms = BigInt(guild?.permissions || 0); } catch { perms = 0n; }
   const strict = Boolean(settings?.panelStrict);
   if (guild?.owner || (perms & ADMINISTRATOR)) return { full: true, scopes: new Set(SCOPE_KEYS), reason: guild?.owner ? 'owner' : 'admin' };
   const member = await memberInfo(guildId, userId);
-  if (member && (member.owner || member.admin)) return { full: true, scopes: new Set(SCOPE_KEYS), member, reason: member.owner ? 'owner' : 'admin' };
-  if (!strict && ((perms & MANAGE_GUILD) || member?.manage)) return { full: true, scopes: new Set(SCOPE_KEYS), member, reason: 'manage' };
+  if (!verifiedGuild && member && (member.owner || member.admin)) return { full: true, scopes: new Set(SCOPE_KEYS), member, reason: member.owner ? 'owner' : 'admin' };
+  if (!strict && ((perms & MANAGE_GUILD) || (!verifiedGuild && member?.manage))) return { full: true, scopes: new Set(SCOPE_KEYS), member, reason: 'manage' };
   if (!member) return { full: false, scopes: new Set(), member: null, reason: 'none' };
   const scopes = await grantedScopes(guildId, userId, member.roles);
   return { full: false, scopes, member, reason: scopes.size ? 'granted' : 'none' };

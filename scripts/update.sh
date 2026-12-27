@@ -96,9 +96,9 @@ update_ytdlp() {
 restart_bot() {
   say "Перезапуск $NAME"
   if pm2 describe "$NAME" >/dev/null 2>&1; then
-    pm2 restart "$NAME" --update-env || { pm2 delete "$NAME"; start_bot; }
+    pm2 restart "$NAME" --update-env || { pm2 delete "$NAME" && start_bot; } || return 1
   else
-    start_bot
+    start_bot || return 1
   fi
   pm2 save >/dev/null 2>&1 || true
 }
@@ -130,9 +130,21 @@ wait_ready() {
   return 1
 }
 
+# Stop the managed process before replacing files it might still load.
+stop_bot() {
+  command -v pm2 >/dev/null || return 1
+  if pm2 describe "$NAME" >/dev/null 2>&1; then
+    say "Останавливаю $NAME перед заменой кода"
+    pm2 stop "$NAME" || return 1
+  fi
+}
+
+DEPLOY_STARTED=0
 # Puts the code at <branch> <commit> on disk, installs and restarts; returns the result of wait_ready.
 deploy() {
   local branch="$1" commit="$2" since
+  stop_bot || { echo "Не удалось остановить $NAME. Код и зависимости не изменены." >&2; return 1; }
+  DEPLOY_STARTED=1
   git checkout -f -B "$branch" "$commit" || return 1
   install_deps || return 1
   since=$(node -e "console.log(Date.now())")
@@ -203,9 +215,10 @@ if deploy "$BRANCH" "$TARGET"; then
   exit 0
 fi
 
-say "Новая версия не запустилась за $WAIT_SECONDS с. Последние строки лога:"
+if [ "$DEPLOY_STARTED" = 0 ]; then exit 1; fi
+say "Новая версия не запустилась. Последние строки лога:"
 pm2 logs "$NAME" --lines 30 --nostream || true
-if [ -n "$PREV_COMMIT" ] && [ "$PREV_COMMIT" != "$(current_commit)" ]; then
+if [ -n "$PREV_COMMIT" ]; then
   say "Возвращаю прежнюю версию: $PREV_BRANCH @ ${PREV_COMMIT:0:7}"
   if deploy "$PREV_BRANCH" "$PREV_COMMIT"; then
     echo "Бот снова работает на прежней версии. Пришлите лог выше — разберёмся с новой."

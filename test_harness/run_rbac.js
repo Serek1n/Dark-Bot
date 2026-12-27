@@ -29,7 +29,12 @@ const ROLES = [{ id: G, name: '@everyone', position: 0 }, { id: R_MOD, name: 'М
 const stub = (rel, exports) => { const f = require.resolve(path.join('..', 'web', rel)); require.cache[f] = { id: f, filename: f, loaded: true, exports }; };
 let current = OWNER;
 stub('middleware/ensureAuth.js', { ensureAuth: (q, s, n) => { q.user = { id: current, guildsOkAt: Date.now(), guildsAt: Date.now() }; n(); }, signedIn: (q, s, n) => n() });
-stub('utils/userGuilds.js', { refreshUserGuilds: async () => [{ id: G, name: 'Night Owls', icon: null, ...people[current].list }], isStale: () => false, MAX_STALE: 3600_000 });
+let discordUnavailable = false;
+stub('utils/userGuilds.js', {
+  refreshUserGuilds: async (_req, { requireFresh = false } = {}) => discordUnavailable && requireFresh
+    ? null : [{ id: G, name: 'Night Owls', icon: null, ...people[current].list }],
+  isStale: () => false, MAX_STALE: 3600_000
+});
 stub('discordApi.js', {
   isHidden: () => false, getBotGuildIds: async () => new Set([G]), getBotGuilds: async () => new Map([[G, { id: G, name: 'Night Owls', icon: null }]]),
   getGuild: async (id) => ({ id, name: 'Night Owls', icon: null }), getGuildChannels: async () => [{ id: '800000000000000001', name: 'общий', type: 0 }], getGuildRoles: async () => ROLES,
@@ -58,6 +63,22 @@ stub('botBridge.js', { getClient: () => ({ guilds: { cache: new Map([[G, guild]]
   const form = (body) => { const f = new URLSearchParams(); for (const [k, v] of Object.entries(body)) [].concat(v).forEach((x) => f.append(k, x)); return f.toString(); };
   const post = (p, body = {}) => fetch(base + p, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: form(body) });
   const patch = (p, body) => fetch(base + p, { method: 'PATCH', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(body) });
+
+  await test('panel writes require a fresh Discord permission check', async () => {
+    as(ADMIN);
+    const previous = people[ADMIN].list.permissions;
+    try {
+      people[ADMIN].list.permissions = '0';
+      assert.strictEqual((await post(`/${G}/economy/grant`, { userId: NOBODY, amount: '1000' })).status, 403);
+      people[ADMIN].list.permissions = previous;
+      discordUnavailable = true;
+      assert.strictEqual((await post(`/${G}/economy/grant`, { userId: NOBODY, amount: '1000' })).status, 503);
+      assert.strictEqual((await get(`/${G}/economy`)).status, 200);
+    } finally {
+      discordUnavailable = false;
+      people[ADMIN].list.permissions = previous;
+    }
+  });
 
   await test('every address of the panel that opens a server needs a scope (none is left to «anyone who got in»)', async () => {
     const missing = []; let seen = 0;

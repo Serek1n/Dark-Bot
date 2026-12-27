@@ -49,6 +49,7 @@ async function ensureGuildAccess(req, res, next) {
   }
 
   let guild = null;
+  const write = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
   if (ownerIds.includes(req.user.id)) {
     const present = await getBotGuildIds();
     if (!present.has(guildId)) {
@@ -56,9 +57,15 @@ async function ensureGuildAccess(req, res, next) {
     }
     req.guildAccess = { manageable: true, viaOwnerOverride: true };
   } else {
-    // The rights are re-read from Discord (at most every 20 s per user), so an admin who lost the role loses the panel quickly,
-    // not after the 3 days the session lasts. If Discord cannot confirm them for an hour, the user has to sign in again.
-    const fresh = await refreshUserGuilds(req);
+    // Require Discord to confirm guild permissions for every write, including when a session still has an older result.
+    const fresh = await refreshUserGuilds(req, { requireFresh: write });
+    if (fresh === null) {
+      const message = 'Discord не подтвердил права на сервере. Повторите попытку позже.';
+      if (String(req.get('accept') || '').includes('application/json') || /\/api\//.test(req.originalUrl || '')) {
+        return res.status(503).json({ ok: false, error: message });
+      }
+      return res.status(503).render('error', { message });
+    }
     if (isStale(req.user)) {
       return res.status(401).render('error', { message: 'Не удалось подтвердить ваши права на сервере. Выйдите из панели и войдите снова.' });
     }
@@ -74,12 +81,10 @@ async function ensureGuildAccess(req, res, next) {
 
   // who he is on this server: full access, or the scopes given to him and his roles
   const settings = await getSettings(guildId).catch(() => null);
-  const a = await access.resolve(guildId, req.user.id, { guild, settings });
+  const a = await access.resolve(guildId, req.user.id, { guild, settings, verifiedGuild: write && Boolean(guild) });
   a.userId = req.user.id;
-  // Discord's list of the user's servers could not be refreshed just now (it is kept up to an hour): the bot itself, which
-  // is on that server, has read the member's rights right now (access.memberInfo) — an admin who lost the role does not
-  // keep the panel meanwhile.
-  if (guild && a.full && a.reason === 'manage' && Date.now() - (Number(req.user.guildsOkAt) || 0) > 2 * 60 * 1000 && a.member && !a.member.manage && !a.member.admin) {
+  // Read-only requests may use the saved list during an outage. Prefer newer member information for Manage Server.
+  if (!write && guild && a.full && a.reason === 'manage' && Date.now() - (Number(req.user.guildsOkAt) || 0) > 2 * 60 * 1000 && a.member && !a.member.manage && !a.member.admin) {
     a.full = false; a.scopes = new Set();
   }
   if (!a.full && !a.scopes.size) return res.status(403).render('error', { message: 'У вас нет доступа к панели этого сервера. Его выдают владелец или администраторы на странице «Права доступа».' });
