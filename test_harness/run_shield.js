@@ -123,7 +123,9 @@ fs.mkdirSync('./data', { recursive: true });
     ['limit_req_zone  $binary_remote_addr zone=dark_pages', 'zone=dark_total', 'limit_conn dark_conn', 'client_header_timeout', 'client_body_timeout', 'proxy_set_header X-Forwarded-For $remote_addr', 'zone=dark_auth'].forEach((s) => assert(n.includes(s), s));
     // writes limited per address, junk methods and requests by IP closed in nginx, small bodies except the four uploads
     ['zone=dark_write', 'map $request_method $dark_write_key', 'return 405', 'default_server', 'ssl_reject_handshake on', 'return 444', 'server_tokens off', 'client_max_body_size 1m', 'http2_max_concurrent_streams'].forEach((s) => assert(n.includes(s), s));
-    assert(/leveling\/import\$ \{\s*client_max_body_size 26m/.test(n) && /community\/upload\|settings\/import\)\$ \{\s*client_max_body_size 9m/.test(n), 'upload limits');
+    assert(/leveling\/import\$ \{\s*client_max_body_size 26m/.test(n), 'level import limit');
+    assert(/community\/upload\$ \{\s*client_max_body_size 9m/.test(n), 'community upload limit');
+    assert(/settings\/import\/\?\$ \{\s*client_max_body_size 7m/.test(n), 'settings import form limit');
     assert(/location = \/designs\/media \{\s*client_max_body_size 26m/.test(n), 'the upload of a design picture or video: 26 MB, not the 1 MB of the forms');
   });
 
