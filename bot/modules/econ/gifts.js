@@ -2,23 +2,37 @@
 // (/gift redeem). An admin can issue a batch of codes from the panel — paid by the treasury, or as new money for a contest.
 const crypto = require('crypto');
 const { Op, QueryTypes } = require('sequelize');
-const { sequelize, inTransaction, EconomyGift } = require('../../../db');
+const { sequelize, inTransaction, EconomyGift, GuildSettings, MemberProfile } = require('../../../db');
 const ledger = require('./ledger');
 const wallet = require('../wallet');
+const config = require('./config');
+const { isNewbie, sentToday } = require('./pay');
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I: easy to read aloud and type
 const makeCode = () => `DARK-${Array.from({ length: 4 }, () => ALPHABET[crypto.randomInt(ALPHABET.length)]).join('')}-${Array.from({ length: 4 }, () => ALPHABET[crypto.randomInt(ALPHABET.length)]).join('')}`;
 const normalize = (s) => String(s || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
 
-/** A member's code, paid from his balance. Returns { code } or { error: 'funds' | 'limit' | 'min' }. */
-function create(guildId, userId, amount, p) {
+/** A member's code, paid from his balance and counted in the daily transfer budget. */
+function create(guildId, userId, amount, p, member) {
   // under the same lock as /pay of this member: the coins he sends today (pay + codes) are counted without a race
-  return require('../../utils/lock').withLock(`pay:${guildId}:${userId}`, () => createNow(guildId, userId, amount, p));
+  return require('../../utils/lock').withLock(`pay:${guildId}:${userId}`, () => createNow(guildId, userId, amount, p, member));
 }
-async function createNow(guildId, userId, amount, p) {
-  if (amount < p.minAmount) return { error: 'min' };
+async function createNow(guildId, userId, amount, p, member) {
+  if (!Number.isSafeInteger(amount) || amount < p.minAmount) return { error: 'min' };
   // the count of today's codes is read INSIDE the transaction that makes the new one: two commands at once can't both pass
   return inTransaction(async (t) => {
+    const settings = await GuildSettings.findByPk(guildId, { transaction: t });
+    if (config.isOn(settings, 'protect')) {
+      const protect = config.params(settings, 'protect');
+      const profile = await MemberProfile.findOne({ where: { guildId, userId }, attributes: ['level'], transaction: t });
+      if ((protect.newbieDays > 0 && !member?.joinedTimestamp && !member?.joinedAt) || isNewbie(member, profile?.level, protect)) {
+        return { error: 'newbie', days: protect.newbieDays, level: protect.newbieLevel };
+      }
+      if (protect.payDailyLimit > 0) {
+        const left = Math.max(0, protect.payDailyLimit - await sentToday(guildId, userId, t));
+        if (amount > left) return { error: 'transferlimit', left };
+      }
+    }
     const made = await EconomyGift.count({ where: { guildId, creatorId: userId, createdAt: { [Op.gte]: new Date(`${ledger.day()}T00:00:00Z`) } }, transaction: t });
     if (made >= p.maxPerDay) return { error: 'limit' };
     if ((await wallet.spend(guildId, userId, 'balance', amount, t)) === null) return { error: 'funds' };

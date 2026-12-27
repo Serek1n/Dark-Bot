@@ -8,10 +8,14 @@ const { clampInt, snowflake, saved, getSettings } = require('../../utils/common'
 const { roleGuard } = require('../../utils/roles');
 const { pickChannels, noPerm } = require('../../utils/channels');
 const { getClient } = require('../../botBridge');
+const { allows, forbidden } = require('../../utils/access');
+const { memberProblem } = require('../../utils/members');
 
 const router = express.Router();
 const ach = () => require('../../../bot/modules/achievements');
 const MAX_OWN = 100; // a server's own achievements
+const economyScopes = ['economy.manage'];
+const paysCurrency = (reward) => reward?.coins > 0 || reward?.crystals > 0;
 
 async function base(req, page) {
   const { guildId } = req.params;
@@ -91,6 +95,11 @@ router.post('/:guildId/achievements/save', ensureGuildAccess, async (req, res) =
   if (condType === 'role' && !condRoleId) return res.redirect(`/dashboard/${guildId}/${back}invalid=1`);
   // a reward role must be one the bot may give and this admin may hand out
   const rewardRoleId = snowflake(b.rewardRoleId);
+  const rewardCoins = clampInt(b.rewardCoins, 0, 1e7, 0);
+  const rewardCrystals = clampInt(b.rewardCrystals, 0, 1e6, 0);
+  if ((rewardCoins || rewardCrystals || row?.rewardCoins || row?.rewardCrystals) && !allows(req.access, economyScopes)) {
+    return forbidden(req, res, economyScopes);
+  }
   if (rewardRoleId && rewardRoleId !== row?.rewardRoleId && (await roleGuard(guildId, req.user?.id)).check(rewardRoleId)) return res.redirect(`/dashboard/${guildId}/${back}rolenotallowed=1`);
   const fields = {
     name,
@@ -102,8 +111,8 @@ router.post('/:guildId/achievements/save', ensureGuildAccess, async (req, res) =
     condType,
     condValue: ['role', 'manual'].includes(condType) ? 0 : clampInt(b.condValue, 1, 1e9, 1),
     condRoleId,
-    rewardCoins: clampInt(b.rewardCoins, 0, 1e7, 0),
-    rewardCrystals: clampInt(b.rewardCrystals, 0, 1e6, 0),
+    rewardCoins,
+    rewardCrystals,
     rewardRoleId,
     enabled: b.enabled === 'on',
     hidden: b.hidden === 'on'
@@ -117,6 +126,7 @@ router.post('/:guildId/achievements/:id/delete', ensureGuildAccess, async (req, 
   const { guildId } = req.params;
   const row = await Achievement.findOne({ where: { id: Number(req.params.id) || 0, guildId } });
   if (row) {
+    if ((row.rewardCoins || row.rewardCrystals) && !allows(req.access, economyScopes)) return forbidden(req, res, economyScopes);
     await sequelize.transaction(async (t) => {
       await MemberAchievement.destroy({ where: { guildId, key: `c${row.id}` }, transaction: t });
       await row.destroy({ transaction: t });
@@ -158,6 +168,10 @@ router.post('/:guildId/achievements/grant', ensureGuildAccess, async (req, res) 
   const settings = await getSettings(guildId);
   const a = (await ach().catalog(guildId, settings)).find((x) => x.key === req.body.key);
   if (!userId || !a) return res.redirect(saved(guildId, 'achievements-members', 'invalid'));
+  if (paysCurrency(a.reward) && !allows(req.access, economyScopes)) return forbidden(req, res, economyScopes);
+  const problem = await memberProblem(guildId, userId);
+  if (problem) return res.redirect(saved(guildId, 'achievements-members', 'invalid'));
+  if (a.reward?.roleId && (await roleGuard(guildId, req.user?.id)).check(a.reward.roleId)) return res.redirect(saved(guildId, 'achievements-members', 'rolenotallowed'));
   const guildObj = getClient()?.guilds?.cache?.get(guildId);
   const got = await ach().grant(guildObj || { id: guildId }, userId, a, req.user?.id || null);
   if (got && guildObj) {
@@ -171,7 +185,10 @@ router.post('/:guildId/achievements/revoke', ensureGuildAccess, async (req, res)
   const { guildId } = req.params;
   const userId = snowflake(req.body.userId);
   if (!userId) return res.redirect(saved(guildId, 'achievements-members', 'invalid'));
-  await ach().revoke(guildId, userId, String(req.body.key || '').slice(0, 40));
+  const key = String(req.body.key || '').slice(0, 40);
+  const row = /^c\d+$/.test(key) && await Achievement.findOne({ where: { guildId, id: Number(key.slice(1)) } });
+  if ((row?.rewardCoins || row?.rewardCrystals) && !allows(req.access, economyScopes)) return forbidden(req, res, economyScopes);
+  await ach().revoke(guildId, userId, key);
   res.redirect(`/dashboard/${guildId}/achievements-members?user=${userId}&taken=1`);
 });
 

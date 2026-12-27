@@ -5,6 +5,7 @@ const { MemberProfile, LevelRole } = require('../../../db');
 const { clampInt, snowflake, saved, getSettings } = require('../../utils/common');
 
 const { pickChannels, noPerm } = require('../../utils/channels');
+const { roleGuard } = require('../../utils/roles');
 const router = express.Router();
 
 // ---- Leveling: one module, its tabs (Начисление · Награды и роли · Множители · Уведомления и топ · Данные и участники) ----
@@ -17,7 +18,7 @@ router.get(TABS.map((t) => '/:guildId/' + t), ensureGuildAccess, async (req, res
   const q = req.query;
   if (q.adjusted && snowflake(q.u)) {
     const users = await getUsers([q.u]);
-    adjusted = { name: users[q.u]?.name || q.u, from: clampInt(q.from, 0, 1000, 0), to: clampInt(q.to, 0, 1000, 0), roles: ['ok', 'fail', 'none'].includes(q.roles) ? q.roles : 'none' };
+    adjusted = { name: users[q.u]?.name || q.u, from: clampInt(q.from, 0, 1000, 0), to: clampInt(q.to, 0, 1000, 0), roles: ['ok', 'fail', 'blocked', 'none'].includes(q.roles) ? q.roles : 'none' };
   }
   const rolesPart = tab === 'leveling-rewards' ? await require('./levelRoles').levelRolesData(req.params.guildId, req.user?.id) : { roles: [], levelRoles: [], sync: null };
   const publicUrl = `${(process.env.WEB_BASE_URL || '').replace(/\/+$/, '')}/top/${req.params.guildId}`;
@@ -57,11 +58,17 @@ router.post('/:guildId/leveling/adjust', ensureGuildAccess, async (req, res) => 
       if (member && !member.user?.bot) {
         const { add, remove } = computeAdjustRoleChanges(levelRoles, result.level, member.roles || [], settings.levelRolesReplace, result.level < result.previousLevel);
         const reason = { headers: { 'X-Audit-Log-Reason': encodeURIComponent('Уровень изменён администратором') } };
-        let failed = false;
-        const critical = await require('../../utils/roles').criticalRoleIds(guildId); // never a role that gives control over the server
-        for (const id of add) { if (critical.has(id)) { failed = true; continue; } await botApi.put(`/guilds/${guildId}/members/${userId}/roles/${id}`, null, reason).catch(() => { failed = true; }); }
-        for (const id of remove) await botApi.delete(`/guilds/${guildId}/members/${userId}/roles/${id}`, reason).catch(() => { failed = true; });
-        roles = failed ? 'fail' : 'ok';
+        const guard = await roleGuard(guildId, req.user?.id);
+        let failed = false; let blocked = false;
+        for (const id of add) {
+          if (guard.check(id)) { blocked = true; continue; }
+          await botApi.put(`/guilds/${guildId}/members/${userId}/roles/${id}`, null, reason).catch(() => { failed = true; });
+        }
+        for (const id of remove) {
+          if (guard.check(id)) { blocked = true; continue; }
+          await botApi.delete(`/guilds/${guildId}/members/${userId}/roles/${id}`, reason).catch(() => { failed = true; });
+        }
+        roles = failed ? 'fail' : blocked ? 'blocked' : 'ok';
       }
     }
   } catch (err) {

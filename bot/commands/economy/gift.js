@@ -20,9 +20,11 @@ module.exports = {
     const p = config.params(settings, 'gifts');
     if (interaction.options.getSubcommand() === 'create') {
       const amount = interaction.options.getInteger('amount', true);
-      const r = await gifts.create(guildId, interaction.user.id, amount, p);
+      const r = await gifts.create(guildId, interaction.user.id, amount, p, interaction.member);
       if (r.error === 'min') return say(embeds.error(`Код можно сделать на сумму от ${p.minAmount} ${settings.currencyName}.`));
       if (r.error === 'limit') return say(embeds.error(`Сегодня вы уже сделали ${p.maxPerDay} кодов — это предел на сутки.`));
+      if (r.error === 'transferlimit') return say(embeds.error(`Сегодня для переводов и подарков осталось ${r.left} ${settings.currencyName}.`));
+      if (r.error === 'newbie') return say(embeds.error(`Подарочные коды можно создавать, когда пробудете на сервере ${r.days} дн. и дорастёте до ${r.level} уровня.`));
       if (r.error) return say(embeds.error('Недостаточно средств.'));
       return say(embeds.success(`Код на **${amount} ${settings.currencyName}**:\n\`${r.code}\`\n\nОтдайте его кому угодно: подарок заберёт тот, кто первым введёт \`/gift redeem\`. Деньги уже списаны с вашего баланса.`));
     }

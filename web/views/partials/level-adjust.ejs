@@ -7,6 +7,7 @@
     <div class="hint c-accent mb-8" role="status">
       <%= adjusted.name %>: уровень <%= adjusted.from %> → <%= adjusted.to %>.
       <%= adjusted.roles === 'ok' ? 'Роли обновлены.' : adjusted.roles === 'fail' ? 'Роли обновить не удалось: проверьте, что роль бота стоит выше ролей за уровни.' : '' %>
+      <% if (adjusted.roles === 'blocked') { %>Некоторые роли пропущены из-за прав или иерархии Discord.<% } %>
     </div>
   <% } %>
   <div class="fld">

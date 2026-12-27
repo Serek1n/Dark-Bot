@@ -148,6 +148,21 @@ fs.mkdirSync('./data', { recursive: true });
     assert((batch.codes || []).length === 3 || batch.error === 'treasury', JSON.stringify(batch).slice(0, 80));
     if (batch.codes) assert(await treas() === before - 30, 'treasury paid');
   });
+  await test('gift creation shares the UTC transfer budget and checks the sender’s newcomer status', async () => {
+    await setMode({ mode: 'custom', f_gifts: 'on', f_protect: 'on', p_protect_payDailyLimit: '100', p_protect_newbieDays: '3', p_protect_newbieLevel: '2' });
+    const s = await settings(); const p = config.params(s, 'gifts');
+    await wallet('gift-sender', 300); await wallet('gift-target', 0); await wallet('gift-fresh', 300, 5);
+    const sender = old('gift-sender'); const target = old('gift-target');
+    assert((await gifts.create(G, 'gift-fresh', 60, p, fresh('gift-fresh'))).error === 'newbie', 'newcomer refused');
+    assert(await bal('gift-fresh') === 300, 'refusal preserves balance');
+    const [transfer, gift] = await Promise.all([
+      pay.pay(s, G, sender, target, 'balance', 60), gifts.create(G, sender.id, 60, p, sender)
+    ]);
+    assert(Number(transfer.ok) + Number(Boolean(gift.code)) === 1 && await bal(sender.id) === 240, 'only one debit fits');
+    assert(await pay.sentToday(G, sender.id) === 60, 'each debit counts');
+    assert(Boolean((await gifts.create(G, sender.id, 40, p, sender)).code), 'the remaining budget can be used');
+    assert(!(await pay.pay(s, G, sender, target, 'balance', 1)).ok, 'a successful gift uses up the shared budget');
+  });
   await test('work: paid once per cooldown, more for higher level', async () => {
     await setMode({ mode: 'custom', f_work: 'on', p_work_min: '10', p_work_max: '10', p_work_perLevel: '5', p_work_cooldownMin: '60' });
     await wallet('w', 0, 4);

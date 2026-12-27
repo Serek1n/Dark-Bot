@@ -44,6 +44,7 @@ const lastSaid = (i) => textOf(i.out.replies.at(-1));
 
   const settings = await GuildSettings.create({ guildId: G, currencyName: 'монет', questConfig: JSON.stringify({ enabled: false }) }); // quests pay for duels: off, the bets are checked to the coin
   const cfg = { ...mc.read(settings, 'fun'), bets: true, betMin: 1, betMax: 1000, dailyWinCap: 0, taxPct: 10 };
+  mc.write(settings, 'fun', cfg); await settings.save();
   const setBalance = async (id, n) => { const [p] = await MemberProfile.findOrCreate({ where: { guildId: G, userId: id }, defaults: { guildId: G, userId: id } }); await p.update({ balance: n }); };
   const bal = async (id) => Number((await MemberProfile.findOne({ where: { guildId: G, userId: id } }))?.balance || 0);
   const idOf = (payload, action) => { const all = JSON.stringify(payload); const m = new RegExp(`pvp:${action}:([0-9a-f]+)`).exec(all); return m && m[1]; };
@@ -115,6 +116,10 @@ const lastSaid = (i) => textOf(i.out.replies.at(-1));
     await press(B, `pvp:accept:${id}`);
     assert(await bal(A) === 60 && await bal(B) === 60, 'held from both');
     assert(await EconomyHold.count({ where: { toId: `pvp:${id}`, status: 'escrow' } }) === 2, 'two escrow rows');
+    const later = new Date(Date.now() + 31 * 60_000);
+    assert(await pvp.recoverEscrows({ now: later, expiredOnly: true }) === 0, 'live game keeps both expired bets');
+    const extended = await EconomyHold.findAll({ where: { toId: `pvp:${id}`, status: 'escrow' } });
+    assert(extended.length === 2 && extended.every((h) => +h.releaseAt > +later), 'live bets get a fresh deadline');
     const m1 = await press(A, `pvp:move:${id}:paper`);
     assert(m1.out.replies[0].flags && /зафиксирован/.test(lastSaid(m1)), 'ephemeral confirmation');
     const third = await press(C, `pvp:move:${id}:rock`); assert(/не участвуете/.test(lastSaid(third)), 'a third member cannot move');
@@ -127,6 +132,13 @@ const lastSaid = (i) => textOf(i.out.replies.at(-1));
     assert(m.state === 'done' && !m.held, 'done');
     const again = await pvp.payout({ ...m, held: true }, A);
     assert(!again.prize && await bal(A) === 136, 'a second payout pays nothing');
+    await settings.update({ economyEnabled: false });
+    try { assert(/Ставки в мини-играх/.test(lastSaid(await press(A, `pvp:again:${id}`))), 'rematch checks current economy settings'); }
+    finally { await settings.update({ economyEnabled: true }); }
+    const rematch = await press(A, `pvp:again:${id}`);
+    const newId = idOf(rematch.out.replies[0], 'accept');
+    assert(newId && newId !== id, 'an eligible rematch gets its own invitation');
+    await press(B, `pvp:decline:${newId}`);
   });
   await test('a draw returns both bets', async () => {
     await setBalance(A, 50); await setBalance(B, 50);
@@ -208,6 +220,19 @@ const lastSaid = (i) => textOf(i.out.replies.at(-1));
     assert(await pvp.recoverEscrows({ expiredOnly: true }) === 1 && await bal(A) === 125 && await bal(B) === 100, 'expired only');
     assert(await pvp.recoverEscrows() === 1 && await bal(B) === 115, 'all on start');
     assert(await pvp.recoverEscrows() === 0, 'nothing twice');
+  });
+  await test('a duel with a missing escrow leaves the leaderboard untouched', async () => {
+    await setBalance(A, 100); await setBalance(B, 100);
+    const id = await duel('rps', 20);
+    await press(B, `pvp:accept:${id}`);
+    await EconomyHold.update({ status: 'returned' }, { where: { guildId: G, toId: `pvp:${id}`, fromId: A } });
+    const stats = () => MiniGameStats.findAll({ where: { guildId: G, game: 'rps' }, raw: true, order: [['id', 'ASC']] });
+    const before = JSON.stringify(await stats());
+    await press(A, `pvp:move:${id}:rock`);
+    const result = await press(B, `pvp:move:${id}:scissors`);
+    assert(/Ставка не рассчитана/.test(textOf(result.out.edits[0])), 'settlement failure is shown');
+    assert(JSON.stringify(await stats()) === before, 'a missing bet does not become a recorded loss');
+    await pvp.recoverEscrows();
   });
   await test('the duel card: a PNG with both players, with and without avatars', async () => {
     const lc = require('../bot/modules/lookCards');

@@ -101,11 +101,12 @@ router.post('/:guildId/settings/import', ensureGuildAccess, async (req, res) => 
   try {
     P.checkSettingsRoles(r.values, guard);
     await db.inTransaction(async (transaction) => {
-      await P.applyCollections(db, guildId, r, keys, req.user.id, transaction, guard);
+      await P.applyCollections(db, guildId, r, keys, req.user.id, transaction, guard, req.access);
       settings.set(r.values);
       await settings.save({ transaction });
     });
   } catch (err) {
+    if (err.requiredScope) return require('../../utils/access').forbidden(req, res, [err.requiredScope]);
     if (err.importError) return res.redirect(saved(guildId, 'settings', err.importError));
     throw err;
   }

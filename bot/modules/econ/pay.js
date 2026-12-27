@@ -16,9 +16,9 @@ function isNewbie(member, level, p) {
 }
 
 /** Coins a member has sent today (UTC day), by /pay and gift codes. */
-async function sentToday(guildId, userId) {
+async function sentToday(guildId, userId, transaction) {
   const rows = await sequelize.query("SELECT COALESCE(-SUM(amount), 0) AS s FROM economy_tx WHERE guildId = ? AND userId = ? AND currency = 'coins' AND kind IN ('pay_out', 'hold_out', 'gift_out') AND createdAt >= ?",
-    { replacements: [guildId, userId, new Date(`${ledger.day()}T00:00:00Z`)], type: QueryTypes.SELECT });
+    { replacements: [guildId, userId, new Date(`${ledger.day()}T00:00:00Z`)], type: QueryTypes.SELECT, transaction });
   return Number(rows[0]?.s || 0);
 }
 

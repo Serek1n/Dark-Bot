@@ -1,17 +1,28 @@
 // Manual level changes: the calculation, the roles that follow, and the panel route.
 process.env.DATABASE_PATH = './data/test_adjust.sqlite';
 const fs = require('fs'); const path = require('path');
+const { PermissionFlagsBits: P } = require('discord.js');
 fs.mkdirSync('./data', { recursive: true });
 ['', '-shm', '-wal'].forEach((x) => fs.rmSync(process.env.DATABASE_PATH + x, { force: true }));
-const calls = []; let memberRoles = []; let failPut = false; let memberExists = true;
+const G = '777000000000000001'; const U = '111111111111111111'; const ACTOR = '222222222222222222'; const BOT = '333333333333333333';
+process.env.DISCORD_CLIENT_ID = BOT;
+const calls = []; let memberRoles = []; let failPut = false; let memberExists = true; let actorPosition = 3;
 const botApi = {
-  get: async (u) => { calls.push(['GET', u]); if (u.includes('/members/')) { if (!memberExists) throw new Error('404'); return { data: { user: { id: '111111111111111111', bot: false }, roles: memberRoles } }; } return { data: {} }; },
+  get: async (u) => {
+    calls.push(['GET', u]);
+    if (u.endsWith('/' + BOT)) return { data: { user: { id: BOT }, roles: ['RB'] } };
+    if (u.endsWith('/' + ACTOR)) return { data: { user: { id: ACTOR }, roles: ['RA'] } };
+    const member = { user: { id: U, bot: false }, roles: memberRoles };
+    if (u.endsWith('/members')) return { data: memberExists ? [member] : [] };
+    if (u.includes('/members/')) { if (!memberExists) throw new Error('404'); return { data: member }; }
+    return { data: { roles: [{ id: 'R5', position: 1 }, { id: 'R10', position: 2 }, { id: 'RA', position: actorPosition }, { id: 'RB', position: 4, permissions: P.ManageRoles.toString() }] } };
+  },
   put: async (u) => { calls.push(['PUT', u]); if (failPut) throw new Error('403'); return {}; },
   delete: async (u) => { calls.push(['DELETE', u]); return {}; }
 };
 const stub = (rel, exports) => { const f = require.resolve(path.join('..', 'web', rel)); require.cache[f] = { id: f, filename: f, loaded: true, exports }; };
 stub('middleware/ensureAuth.js', { ensureAuth: (q, s, n) => n() });
-stub('middleware/ensureGuildAccess.js', { ensureGuildAccess: (q, s, n) => n() });
+stub('middleware/ensureGuildAccess.js', { ensureGuildAccess: (q, s, n) => { q.user = { id: ACTOR }; n(); } });
 stub('discordApi.js', { getBotGuildIds: async () => [], getGuildChannels: async () => [], getGuildRoles: async () => [], getGuild: async (id) => ({ id, name: 'T', icon: null }), getUsers: async (ids) => Object.fromEntries(ids.map((i) => [i, { name: 'Нова', avatar: '' }])), botApi });
 const express = require('express');
 (async () => {
@@ -21,7 +32,6 @@ const express = require('express');
   const results = [];
   const test = async (l, f) => { try { await f(); results.push({ l, ok: true }); } catch (e) { results.push({ l, ok: false, e: e.stack.split('\n').slice(0, 3).join(' | ') }); } };
   const assert = (c, m) => { if (!c) throw new Error(m); };
-  const G = '777000000000000001'; const U = '111111111111111111';
 
   await test('calculation: add, remove, set land at the start of the level; xp stays chat + voice', async () => {
     const mid = { xp: L.totalXpForLevel(5) + 300, chatXp: 1000, voiceXp: L.totalXpForLevel(5) + 300 - 1000 };
@@ -91,6 +101,23 @@ const express = require('express');
     const before = await db.MemberProfile.count();
     const r = await post({ userId: 'abc', mode: 'add', amount: '1' });
     assert(r.headers.get('location').includes('baduser') && (await db.MemberProfile.count()) === before, 'rejected');
+  });
+  await test('adjustment and bulk sync leave roles at the moderator’s level untouched', async () => {
+    memberRoles = []; actorPosition = 1; calls.length = 0;
+    try {
+      const r = await post({ userId: U, mode: 'set', amount: '6' });
+      assert(r.headers.get('location').includes('roles=blocked') && (await prof()).level === 6, 'role refusal is reported without losing the level update');
+      await fetch(base + '/level-roles/sync', { method: 'POST', redirect: 'manual' });
+      const { levelRolesData } = require('../web/routes/dashboard/levelRoles');
+      let state;
+      for (let i = 0; i < 30; i++) {
+        state = (await levelRolesData(G, ACTOR)).sync;
+        if (state && !state.running) break;
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      assert(state?.done === 1 && state.failed === 1 && state.blockedReason, 'bulk sync shows the role refusal');
+      assert(!calls.some(([method]) => method === 'PUT' || method === 'DELETE'), 'no role was changed');
+    } finally { actorPosition = 3; }
   });
   await test('page shows the form, the result line and a prefilled id', async () => {
     let html = await (await fetch(base + `/leveling-data?adjusted=1&u=${U}&from=3&to=6&roles=ok&user=${U}`)).text();

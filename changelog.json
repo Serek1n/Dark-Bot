@@ -1,5 +1,31 @@
 [
  {
+  "bot": "4.40.3",
+  "panel": "4.40.3",
+  "codename": "Basalt",
+  "date": "2026-12-27",
+  "botChanges": [
+   "Подарочные коды и переводы используют общий суточный лимит.",
+   "При защите экономики новички не могут выпускать подарочные коды.",
+   "Активная дуэль сохраняет ставки, а реванш учитывает текущие настройки."
+  ],
+  "panelChanges": [
+   "Валютные награды за достижения требуют доступа к экономике.",
+   "Ручная выдача ролей за уровни учитывает права и иерархию."
+  ],
+  "en": {
+   "botChanges": [
+    "Gift codes and transfers share the same daily limit.",
+    "Economy protection restricts gift code creation for newcomers.",
+    "Active duels keep their bets. Rematches use current settings."
+   ],
+   "panelChanges": [
+    "Achievement currency rewards require economy access.",
+    "Manual level-role changes respect permissions and role hierarchy."
+   ]
+  }
+ },
+ {
   "bot": "4.40.2",
   "panel": "4.40.2",
   "codename": "Basalt",

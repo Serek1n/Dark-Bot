@@ -21,7 +21,7 @@ const RPS = { rock: ['🪨', 'Камень'], scissors: ['✂️', 'Ножниц
 const BEATS = { rock: 'scissors', scissors: 'paper', paper: 'rock' };
 const TITLES = { rps: 'Камень, ножницы, бумага', coinflip: 'Монетка', dice: 'Кубики', tictactoe: 'Крестики-нолики', blackjack: 'Блэкджек' };
 const PREFIX = 'pvp';
-const MATCH_TTL_MS = 30 * 60 * 1000; // a held bet older than this has no live match any more
+const MATCH_TTL_MS = 30 * 60 * 1000; // time before the recovery job checks a held bet
 
 let rand = (n) => crypto.randomInt(n); // tests make it predictable
 const matches = new Map(); // id -> match
@@ -105,9 +105,10 @@ async function payout(m, winnerId) {
   if (!m.bet || !m.held) return {};
   const { inTransaction, EconomyHold } = db();
   const r = await inTransaction(async (t) => {
-    const holds = await EconomyHold.findAll({ where: { toId: holdKey(m), status: 'escrow' }, transaction: t });
-    if (!holds.length) return {};
-    const [n] = await EconomyHold.update({ status: winnerId ? 'paid' : 'returned' }, { where: { toId: holdKey(m), status: 'escrow' }, transaction: t });
+    const where = { guildId: m.guildId, toId: holdKey(m), status: 'escrow' };
+    const holds = await EconomyHold.findAll({ where, transaction: t });
+    if (holds.length !== 2 || ![m.a, m.b].every((player) => holds.some((h) => h.fromId === player.id && Number(h.amount) === m.bet))) return {};
+    const [n] = await EconomyHold.update({ status: winnerId ? 'paid' : 'returned' }, { where, transaction: t });
     if (n !== holds.length) throw new Error('escrow changed meanwhile');
     if (!winnerId) {
       for (const h of holds) await ledger().give(m.guildId, h.fromId, 'balance', h.amount, 'pvp_refund', { note: m.game }, t);
@@ -129,12 +130,22 @@ async function recoverEscrows({ now = new Date(), expiredOnly = false } = {}) {
   const where = { status: 'escrow', toId: { [Op.like]: 'pvp:%' }, ...(expiredOnly ? { releaseAt: { [Op.lte]: now } } : {}) };
   const rows = await EconomyHold.findAll({ where, limit: 500 });
   let n = 0;
-  for (const h of rows) {
-    if (matches.has(String(h.toId).replace(/^pvp:/, '')) && !expiredOnly) continue;
-    await inTransaction(async (t) => {
-      const [changed] = await EconomyHold.update({ status: 'returned' }, { where: { id: h.id, status: 'escrow' }, transaction: t });
-      if (changed) { await ledger().give(h.guildId, h.fromId, 'balance', h.amount, 'pvp_refund', { note: 'restart' }, t); n++; }
-    }).catch((err) => logger.warn(`PvP escrow return ${h.id}: ${err.message}`));
+  const groups = new Map(rows.map((h) => [`${h.guildId}:${h.toId}`, h]));
+  for (const { guildId, toId } of groups.values()) {
+    const id = toId.slice(4);
+    n += await withLock(id, () => inTransaction(async (t) => {
+      const current = matches.get(id);
+      const held = { guildId, toId, status: 'escrow' };
+      if (current?.guildId === guildId && current.state === 'play') {
+        if (expiredOnly) await EconomyHold.update({ releaseAt: new Date(now.getTime() + MATCH_TTL_MS) }, { where: held, transaction: t });
+        return 0;
+      }
+      if (expiredOnly && !(await EconomyHold.count({ where: { ...held, releaseAt: { [Op.lte]: now } }, transaction: t }))) return 0;
+      const bets = await EconomyHold.findAll({ where: held, transaction: t });
+      await EconomyHold.update({ status: 'returned' }, { where: held, transaction: t });
+      for (const bet of bets) await ledger().give(guildId, bet.fromId, 'balance', bet.amount, 'pvp_refund', { note: 'restart' }, t);
+      return bets.length;
+    })).catch((err) => { logger.warn(`PvP escrow return ${id}: ${err.message}`); return 0; });
   }
   return n;
 }
@@ -226,7 +237,7 @@ function moneyLine(m, money, winner) {
   if (!m.bet) return '';
   if (money.refunded) return `\n↩️ Ставки по ${m.bet} ${m.cur} вернулись обоим.`;
   if (money.prize) return `\n💰 ${who(winner)} получает **${money.prize}** ${m.cur}${money.tax ? ` (налог в казну ${money.tax})` : ''}.`;
-  return '';
+  return '\nСтавка не рассчитана. Результат не записан в статистику.';
 }
 
 /** The result of a duel: the text, the picture of both players (when «Оформление» asks for it) and «Реванш». */
@@ -375,6 +386,7 @@ async function endBlackjack(m, outcome, pre = '') {
 async function settleDuel(m, winner, text, card) {
   finish(m);
   const money = await payout(m, winner ? winner.id : null).catch((err) => { logger.error(`PvP payout ${m.id}:`, err); return {}; });
+  if (m.bet && !money.prize && !money.refunded) return resultPayload(m, `${text}${moneyLine(m, money, winner)}`, card);
   for (const p of [m.a, m.b]) {
     const outcome = !winner ? 'draw' : p.id === winner.id ? 'win' : 'lose';
     const net = !m.bet ? 0 : outcome === 'draw' ? 0 : outcome === 'win' ? (money.prize || 0) - m.bet : -m.bet;
@@ -429,11 +441,15 @@ async function handle(interaction) {
     const isA = me === m.a.id; const isB = Boolean(m.b) && me === m.b.id;
     if (action === 'again') {
       if (!isA && !isB) return say('Реванш могут начать только игроки этой партии.');
+      if (m.state !== 'done' || !m.b) return say('Эта игра ещё не закончилась.');
+      const settings = await require('./leveling').getOrCreateSettings(m.guildId);
+      const cfg = require('../utils/moduleConfig').read(settings, 'fun');
+      if (!cfg.pvp || !require('../utils/features').isEnabled(settings, 'fun')) return say('Дуэли на этом сервере выключены.');
       const other = isA ? m.b : m.a;
-      if (m.bet) { const why = await moneyRefusal(m.guildId, [me, other.id], m.cfg, m.bet, { currencyName: m.cur }); if (why) return say(`Реванш не начать: ${why}`); }
-      const n = newMatch({ game: m.game, guildId: m.guildId, guildName: m.guildName, channelId: m.channelId, bet: m.bet, opts: m.opts, cfg: m.cfg, look: m.look, cur: m.cur, accent: m.accent, a: isA ? m.a : m.b, b: other });
+      if (m.bet) { const why = await moneyRefusal(m.guildId, [me, other.id], cfg, m.bet, settings); if (why) return say(`Реванш не начать: ${why}`); }
+      const n = newMatch({ game: m.game, guildId: m.guildId, guildName: m.guildName, channelId: m.channelId, bet: m.bet, opts: m.opts, cfg, look: m.look, cur: settings.currencyName || m.cur, accent: m.accent, a: isA ? m.a : m.b, b: other });
       n.edit = editOf(interaction);
-      arm(n, m.cfg.pvpInviteSec || 60, async () => { if (n.state !== 'invite') return; finish(n); await n.edit({ content: '', embeds: [embeds.info(`⌛ ${who(n.b)} не ответил(а) на реванш.`)], components: [], allowedMentions: { parse: [] } }); });
+      arm(n, cfg.pvpInviteSec || 60, async () => { if (n.state !== 'invite') return; finish(n); await n.edit({ content: '', embeds: [embeds.info(`⌛ ${who(n.b)} не ответил(а) на реванш.`)], components: [], allowedMentions: { parse: [] } }); });
       return interaction.reply(invitePayload(n));
     }
     if (m.state === 'done') return interaction.update({ components: [] }).catch(() => {});

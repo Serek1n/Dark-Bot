@@ -64,7 +64,7 @@
       <div class="hint" role="status">
         <% if (sync.running) { %>Идёт выдача: <%= sync.done %> из <%= sync.total %> (обновите страницу).
         <% } else if (sync.error) { %>Ошибка: <%= sync.error %>
-        <% } else { %>Готово: обработано <%= sync.done %><% if (sync.failed) { %>, не удалось: <%= sync.failed %> (проверьте, что роль бота выше выдаваемых)<% } %>.
+        <% } else { %>Готово: обработано <%= sync.done %><% if (sync.failed) { %>, не удалось: <%= sync.failed %> (<%= sync.blockedReason ? (typeof __t === 'function' ? __t(sync.blockedReason) : sync.blockedReason) : 'проверьте, что роль бота выше выдаваемых' %>)<% } %>.
         <% } %>
       </div>
     <% } %>

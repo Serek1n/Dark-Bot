@@ -168,6 +168,16 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     assert(JSON.parse(acc.scopes).includes('tickets.manage') && acc.updatedBy === 'ADMIN' && acc.presetId === null);
   });
 
+  await test('importing achievements with currency requires economy access', async () => {
+    access = { full: false, scopes: new Set(['settings.core', 'leveling.manage']) };
+    const file = { format: 'dark-settings/2', settings: {}, names: { roles: {}, channels: {} },
+      collections: { achievements: [{ name: 'Премия', condType: 'manual', rewardCoins: 50 }] } };
+    try {
+      const r = await post('/settings/import', { json: JSON.stringify(file), mapDone: '1', confirm: '1', apply_achievements: 'on' });
+      assert.strictEqual(r.status, 403);
+      assert(!(await db.Achievement.findOne({ where: { guildId: G, name: 'Премия' } })));
+    } finally { access = owner; }
+  });
   await test('panel: an old file of version 1 still loads', async () => {
     const r = await post('/settings/import', { json: JSON.stringify({ format: 'dark-settings/1', settings: { welcomeMessage: 'Старый файл' }, names: { channels: {}, roles: {} } }), confirm: '1' });
     assert(r.status === 302 && r.headers.get('location').includes('importdone=1'));

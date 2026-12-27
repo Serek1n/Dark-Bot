@@ -168,7 +168,8 @@ fs.mkdirSync('./data', { recursive: true });
     const app = express();
     app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views'));
     app.use(express.urlencoded({ extended: true }));
-    app.use((req, res, next) => { req.user = { id: '700000000000000001', username: 'admin' }; next(); });
+    let access = { full: true, scopes: new Set() };
+    app.use((req, res, next) => { req.user = { id: '700000000000000001', username: 'admin' }; req.access = access; next(); });
     require('../web/modules');
     app.use('/dashboard', require('../web/routes/dashboard/achievements'));
     app.use((err, req, res, next) => res.status(500).send(String(err.stack)));
@@ -190,6 +191,17 @@ fs.mkdirSync('./data', { recursive: true });
       assert(r.headers.get('location').includes('saved'), r.headers.get('location'));
       const row = await db.Achievement.findOne({ where: { guildId: G, name: 'Полуночник' } });
       assert(row && row.condValue === 100 && row.rewardCrystals === 5 && row.rarity === 'epic', JSON.stringify(row));
+      const target = '700000000000000101';
+      access = { full: false, scopes: new Set(['leveling.manage']) };
+      r = await post('/achievements/save', { name: 'Делегат', condType: 'manual', rewardCoins: '100' });
+      assert(r.status === 403 && !(await db.Achievement.findOne({ where: { guildId: G, name: 'Делегат' } })), 'currency setup requires economy access');
+      r = await post('/achievements/grant', { userId: target, key: `c${row.id}` });
+      assert(r.status === 403 && !(await keys(target)).includes(`c${row.id}`), 'rewarded grant requires economy access');
+      access = { full: true, scopes: new Set() };
+      require('../web/botBridge').setClient({ isReady: () => true, guilds: { cache: new Map([[G, guild]]) } });
+      const outsider = '700000000000000999';
+      r = await post('/achievements/grant', { userId: outsider, key: `c${row.id}` });
+      assert(r.headers.get('location').includes('invalid') && !(await keys(outsider)).length, 'grant requires a real server member');
       assert((await (await fetch(`${base}/achievements-edit?id=${row.id}`)).text()).includes('Полуночник'), 'edit page');
       r = await fetch(`${base}/achievements/card/c${row.id}.png`);
       assert(r.status === 200 && r.headers.get('content-type') === 'image/png', 'card png');
@@ -205,7 +217,7 @@ fs.mkdirSync('./data', { recursive: true });
       await post('/achievements/settings', { achievementsNotify: 'dm', achievementsBalanceGoal: '777', achievementsChannelId: '' });
       const s = await db.GuildSettings.findOne({ where: { guildId: G } });
       assert(s.achievementsNotify === 'dm' && s.achievementsBalanceGoal === 777, 'settings');
-    } finally { server.close(); }
+    } finally { require('../web/botBridge').setClient(null); server.close(); }
   });
 
   for (const r of results) console.log(`${r.ok ? '✅' : '❌'} ${r.l}${r.ok ? '' : `\n   ${r.e}`}`);

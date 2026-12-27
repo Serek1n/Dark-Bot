@@ -202,7 +202,7 @@ function checkItem(key, item, guard) {
 }
 
 /** Loads the chosen lists: an item updates the one with the same key or is added. Returns { key: { added, changed } }. */
-async function applyCollections(db, guildId, result, keys, by, t, guard) {
+async function applyCollections(db, guildId, result, keys, by, t, guard, access) {
   const done = {};
   for (const c of COLLECTIONS) {
     if (!keys.includes(c.key) || !result.collections[c.key]) continue;
@@ -214,7 +214,12 @@ async function applyCollections(db, guildId, result, keys, by, t, guard) {
       const fill = Object.fromEntries(Object.entries(c.fill || {}).map(([f]) => [f, by]));
       const r = here.get(keyOf(c, it));
       // Validate the effective item: a partial update can retain a role or code from the old row.
-      checkItem(c.key, { ...r?.dataValues, ...it }, guard);
+      const effective = { ...r?.dataValues, ...it };
+      if (c.key === 'achievements' && (effective.rewardCoins || effective.rewardCrystals || r?.rewardCoins || r?.rewardCrystals)
+          && !mayLoad(access, 'economy.manage')) {
+        throw Object.assign(new Error('Недостаточно прав.'), { requiredScope: 'economy.manage' });
+      }
+      checkItem(c.key, effective, guard);
       if (r) {
         // A toggle or partial file must never lend another person's code the importer's permissions.
         const edited = c.key === 'scripts' ? Object.hasOwn(it, 'code') : c.key !== 'customCommands' || Object.hasOwn(it, 'actionsJson');
