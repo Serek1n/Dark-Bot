@@ -8,7 +8,7 @@ const {
 const embeds = require('../utils/embeds');
 const logger = require('../utils/logger');
 const { isEnabled, disabledText } = require('../utils/features');
-const { memberHasPermission } = require('../utils/permissions');
+const { memberHasPermission, mayManageWebhooks } = require('../utils/permissions');
 const { fetchAvatar } = require('../utils/safeImage');
 const { getOrCreateSettings } = require('./leveling');
 
@@ -44,9 +44,10 @@ function panelPayload() {
 }
 
 /** Webhooks this bot created: only those it can show a link for and is allowed to remove (the log webhook is left alone). */
-async function ownWebhooks(guild, settings) {
+async function ownWebhooks(guild, settings, member) {
   const all = await guild.fetchWebhooks();
-  return [...all.values()].filter((w) => w.owner?.id === guild.client.user.id && w.id !== settings?.logWebhookId);
+  return [...all.values()].filter((w) => w.owner?.id === guild.client.user.id && w.id !== settings?.logWebhookId &&
+    mayManageWebhooks(member, guild.channels.cache.get(w.channelId)));
 }
 
 /** The framed message (same look as the control panel) shown to the person who just created a webhook. */
@@ -91,7 +92,7 @@ async function gate(i) {
   if (!memberHasPermission(i.member, 'ManageWebhooks')) fail('Нужно право «Управлять вебхуками».');
   const me = guild.members?.me;
   if (me && !me.permissions.has(PermissionFlagsBits.ManageWebhooks)) fail('У бота нет права «Управлять вебхуками». Выдайте его роли бота и повторите.');
-  return { guild, settings };
+  return { guild, settings, member: i.member };
 }
 
 const who = (i) => i.user?.tag || i.user?.username || 'участник';
@@ -107,8 +108,8 @@ async function showStep(i, kind, ctx) {
   if (kind === 'create') {
     return i.reply({ content: 'В каком канале создать вебхук?', components: [rowOf(new ChannelSelectMenuBuilder().setCustomId(`${PREFIX}c:create`).setPlaceholder('Выберите канал').setChannelTypes(...CHANNEL_TYPES))], ...ephemeral });
   }
-  if (kind === 'list') return i.reply({ embeds: [listEmbed(await ownWebhooks(ctx.guild, ctx.settings))], ...ephemeral });
-  const hooks = await ownWebhooks(ctx.guild, ctx.settings);
+  if (kind === 'list') return i.reply({ embeds: [listEmbed(await ownWebhooks(ctx.guild, ctx.settings, ctx.member))], ...ephemeral });
+  const hooks = await ownWebhooks(ctx.guild, ctx.settings, ctx.member);
   if (!hooks.length) return reply(i, 'Вебхуков, созданных этим ботом, пока нет. Сначала создайте — кнопка ➕.');
   const text = { send: 'От чьего имени написать?', edit: 'Какой вебхук изменить?', delete: 'Какой вебхук удалить?' }[kind];
   if (!text) fail('Неизвестная кнопка.');
@@ -117,7 +118,7 @@ async function showStep(i, kind, ctx) {
 }
 
 async function findHook(ctx, id) {
-  const hook = (await ownWebhooks(ctx.guild, ctx.settings)).find((w) => w.id === id);
+  const hook = (await ownWebhooks(ctx.guild, ctx.settings, ctx.member)).find((w) => w.id === id);
   if (!hook) fail('Такого вебхука уже нет среди созданных этим ботом. Откройте список заново.');
   return hook;
 }
@@ -144,9 +145,15 @@ async function afterChoice(i, kind, id, ctx) {
   return fail('Неизвестное действие.');
 }
 
-async function createHook(i, ctx, channelId) {
+async function selectableChannel(ctx, channelId) {
   const channel = ctx.guild.channels?.cache?.get?.(channelId) || await ctx.guild.channels?.fetch?.(channelId).catch(() => null);
   if (!channel || typeof channel.createWebhook !== 'function') fail('В этом канале нельзя создать вебхук.');
+  if (!mayManageWebhooks(ctx.member, channel)) fail('Недостаточно прав.');
+  return channel;
+}
+
+async function createHook(i, ctx, channelId) {
+  const channel = await selectableChannel(ctx, channelId);
   const name = i.fields.getTextInputValue('name').trim();
   if (!name) fail('Имя вебхука не может быть пустым.');
   const url = (i.fields.getTextInputValue('avatar') || '').trim();
@@ -165,8 +172,6 @@ async function sendThrough(i, ctx, id) {
   if (!framed && text.length > 2000) fail('Обычным текстом можно не больше 2000 символов. Включите рамку (да) или сократите текст.');
   const title = (i.fields.getTextInputValue('title') || '').trim();
   const layout = (i.fields.getTextInputValue('layout') || '').trim();
-  const channel = ctx.guild.channels.cache.get(hook.channelId);
-  if (!channel?.permissionsFor(i.member)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ManageWebhooks])) fail('Недостаточно прав.');
   const body = layout ? require('./archive').payload(text, layout) : framed ? { embeds: [embeds.baseEmbed().setDescription(text.slice(0, 4000)).setTitle(title || null)] } : { content: text };
   await hook.send({ ...body, username, allowedMentions: { parse: [] } }); // no @everyone through a webhook
   return reply(i, `Сообщение отправлено от имени **${username || hook.name}** в <#${hook.channelId}>.`, true);
@@ -201,6 +206,7 @@ async function handleWebhookComponent(i) {
     if (type === 'c' && kind === 'create') { // channel chosen: ask for the name and the picture
       const channelId = (i.values || [])[0];
       if (!channelId) fail('Выберите канал.');
+      await selectableChannel(ctx, channelId);
       return await i.showModal(new ModalBuilder().setCustomId(`${PREFIX}m:create:${channelId}`).setTitle('Новый вебхук').addComponents(
         input('name', 'Имя (до 32 символов)', { required: true, max: 32, placeholder: 'Например: Новости' }),
         input('avatar', 'Ссылка на аватарку (https://…)', { max: 500, placeholder: 'Пусто — аватарка бота' })));

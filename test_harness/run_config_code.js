@@ -39,6 +39,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     assert.deepStrictEqual(back, JSON.parse(JSON.stringify(file)));
     assert.throws(() => P.parseFile('просто: [текст'), /не файл настроек/);
     assert.throws(() => P.parseFile('x'.repeat(2 * 1024 * 1024 + 1)), /2 МБ/);
+    assert.throws(() => P.parseFile(JSON.stringify({ value: 'я'.repeat(1024 * 1024) })), { status: 413 });
     // a YAML tag of code is not run, the file is refused
     assert.throws(() => P.parseFile('a: !!js/function "function(){}"'), /не файл настроек/);
   });
@@ -106,7 +107,9 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
   stub('botBridge.js', { getClient: () => ({ guilds: { cache: new Map([[G, guild]]) } }), settingsChanged: () => {} });
   require('../web/modules');
   const express = require('express');
-  const app = express(); app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views')); app.use(express.urlencoded({ extended: true }));
+  const app = express(); app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views'));
+  app.use(/^\/dashboard\/\d+\/settings\/import\/?$/, express.urlencoded({ extended: true, limit: '7mb' }));
+  app.use(express.urlencoded({ extended: true }));
   app.use('/dashboard', require('../web/routes/dashboard/features'));
   app.use('/dashboard', require('../web/routes/dashboard/customCommands'));
   app.use('/dashboard', require('../web/routes/dashboard/customCode'));
@@ -122,6 +125,12 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     assert(y.headers.get('content-type').includes('yaml') && y.headers.get('content-disposition').includes('.yaml'));
     const f = yaml.load(await y.text());
     assert(f.format === 'dark-settings/2' && f.collections.achievements[0].name === 'Первый шаг');
+  });
+  await test('settings import reports the decoded file limit as HTTP 413', async () => {
+    const file = JSON.stringify({ value: 'я'.repeat(1024 * 1024) });
+    const response = await post('/settings/import', { json: file });
+    assert.strictEqual(response.status, 413);
+    assert.match(await response.text(), /Файл больше 2 МБ/);
   });
 
   await test('panel: a YAML file shows what would change and writes nothing; loading merges the chosen lists, deletes nothing', async () => {

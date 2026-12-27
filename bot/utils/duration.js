@@ -6,6 +6,8 @@ const WEEK = 7 * DAY;
 
 const MONTH = 30 * DAY;
 const YEAR = 365 * DAY;
+const MAX_DURATION = 10 * YEAR;
+const validDuration = (ms) => Number.isSafeInteger(ms) && ms > 0 && ms <= MAX_DURATION ? ms : null;
 
 // Units in English and Russian, short and long (as Lacuna's duration argument, plus months and Russian words).
 function unitMs(unit) {
@@ -25,7 +27,7 @@ function unitMs(unit) {
 function parseDuration(input) {
   const text = String(input ?? '').trim().toLowerCase();
   if (!text) return null;
-  if (/^\d+$/.test(text)) return Number(text) > 0 ? Number(text) * MINUTE : null; // "30" means 30 minutes
+  if (/^\d+$/.test(text)) return validDuration(Number(text) * MINUTE); // "30" means 30 minutes
   const re = /(\d+(?:[.,]\d+)?)\s*([a-zа-яё]+)/giu; // fractions too: 0.5h, 1,5д
   let total = 0;
   let rest = text;
@@ -38,15 +40,15 @@ function parseDuration(input) {
   }
   if (rest.replace(/[\s,]+/g, '') !== '') return null; // something that is not part of a duration
   total = Math.round(total);
-  return total > 0 && Number.isSafeInteger(total) ? total : null;
+  return validDuration(total);
 }
 
 /** 90_000_000 -> "1 д 1 ч". */
 function formatDuration(ms) {
   let left = Math.max(0, Math.round(ms / 1000));
-  if (!left) return '0 с';
-  const parts = [];
   const en = require('../../i18n').currentLang() === 'en';
+  if (!left) return en ? '0s' : '0 с';
+  const parts = [];
   for (const [size, label] of en ? [[604800, 'w'], [86400, 'd'], [3600, 'h'], [60, 'min'], [1, 's']] : [[604800, 'нед'], [86400, 'д'], [3600, 'ч'], [60, 'мин'], [1, 'с']]) {
     const n = Math.floor(left / size);
     if (n) { parts.push(`${n} ${label}`); left -= n * size; }

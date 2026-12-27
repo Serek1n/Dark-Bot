@@ -76,7 +76,7 @@ on('messageCreate', async (message) => {
   if (!cfg || cfg.threadIds.has(message.channelId) || (message.webhookId && message.webhookId === cfg.webhookId)) return;
   L.remember(message);
   if (L.skipped(cfg, { channel: message.channel, member: message.member, isBot: message.author?.bot || message.webhookId })) return;
-  if (cfg.archive && !cfg.disabled.has('messages')) await require('../modules/archive').capture(message, cfg.archive).catch((err) => require('../utils/logger').warn(err.message));
+  if (cfg.archive && !cfg.disabled.has('messages')) await require('../modules/archive').capture(message, cfg.archive).catch((err) => require('../utils/logger').error('Archive capture failed:', err.message));
   if (message.attachments.size && (await L.isOn(message.guild.id, 'files'))) {
     await L.log(message.guild.id, 'files', (base) =>
       base(COLORS.create)
@@ -105,7 +105,7 @@ on('messageUpdate', async (oldMessage, newMessage) => {
   L.remember(newMessage);
   if (L.skipped(cfg, { channel: newMessage.channel, member: newMessage.member || newMessage.guild.members?.cache?.get(authorId), isBot: newMessage.author?.bot || newMessage.webhookId || cached?.isBot })) return;
   if (before !== after && before !== null && before !== undefined) {
-    if (cfg.archive && !cfg.disabled.has('messages') && newMessage.author) await require('../modules/archive').capture(newMessage, cfg.archive).catch((err) => require('../utils/logger').warn(err.message));
+    if (cfg.archive && !cfg.disabled.has('messages') && newMessage.author) await require('../modules/archive').capture(newMessage, cfg.archive).catch((err) => require('../utils/logger').error('Archive capture failed:', err.message));
     await L.log(guildId, 'messages', (base) =>
       base(COLORS.edit)
         .setTitle('Сообщение изменено')

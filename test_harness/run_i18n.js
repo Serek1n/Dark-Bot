@@ -49,7 +49,10 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
 
   await test('texts built from parts are translated: templates, joined lines, glued phrases; names stay', async () => {
     const t = (s) => i18n.toEnglish(s, true);
-    assert.strictEqual(t('Розыгрыш №5 начался в <#1> и закончится через 1 д.'), 'Giveaway #5 has started in <#1> and ends in 1 д.'.replace(' д', ' д'));
+    const { formatDuration } = require('../bot/utils/duration');
+    const enDuration = (ms) => i18n.runWith({ lang: 'en' }, () => formatDuration(ms));
+    assert.strictEqual(enDuration(0), '0s');
+    assert.strictEqual(t(`Розыгрыш №5 начался в <#1> и закончится через ${enDuration(86400000)}.`), 'Giveaway #5 has started in <#1> and ends in 1 d.');
     assert.strictEqual(t('Уровень <@1>: 3 → **5**.\nРоли за уровни обновлены.'), 'Level of <@1>: 3 → **5**.\nLevel roles updated.');
     assert.strictEqual(t('Добро пожаловать, <@1>, на сервере **Клуб**!'), 'Welcome, <@1>, to **Клуб**!', 'the server name stays');
     assert.strictEqual(t('⚠️ <@1>, сообщение удалено: запрещённое слово. Выдано: мут на 10 мин.'), '⚠️ <@1>, your message was deleted: a banned word. Given: mute for 10 min.');

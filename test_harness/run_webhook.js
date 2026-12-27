@@ -58,6 +58,17 @@ const { PermissionFlagsBits } = require('discord.js');
     const out = await run('list');
     assert(out.includes('discord.com/api/webhooks/1/tok') && !out.includes('webhooks/2/') && !out.includes('webhooks/LOG/'), out);
   });
+  await test('webhook operations respect the member’s channel permissions', async () => {
+    const before = [created.length, deleted.length, sent.length];
+    channel.denied = true;
+    try {
+      assert(!(await run('list')).includes('webhooks/1/tok'), 'list hides the link');
+      assert((await run('create', { name: 'News' })).includes('Недостаточно прав'), 'create checks the channel');
+      await run('delete', { id: '1' });
+      await run('send', { id: '1', text: 'message' });
+      assert([created.length, deleted.length, sent.length].join() === before.join(), 'no writes without channel permissions');
+    } finally { channel.denied = false; }
+  });
   await test('delete: only own webhooks; foreign and log webhooks are protected', async () => {
     assert((await run('delete', { id: '2' })).includes('Такого вебхука нет') && (await run('delete', { id: 'LOG' })).includes('Такого вебхука нет') && !deleted.length, 'protected');
     assert((await run('delete', { id: '1' })).includes('удалён') && deleted.length === 1 && deleted[0][0] === '1', 'own deleted');

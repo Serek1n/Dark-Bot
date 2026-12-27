@@ -182,6 +182,17 @@ const owOf = (g, id) => { const o = g.channels.cache.get(id).permissionOverwrite
     ar._reset();
     for (let i = 0; i < 6; i++) assert(await ar.onJoin(member(i), settings, t0 + i * 6000) === null, `slow join ${i}`);
   });
+  await test('anti-raid alert leaves invite settings alone', async () => {
+    ar._reset();
+    const g = fakeGuild({ channels: [] });
+    let changes = 0;
+    g.disableInvites = async () => { changes++; };
+    const alert = { ...settings.get({ plain: true }) };
+    mc.write(alert, 'mod', { raidAction: 'alert', raidPauseInvites: true });
+    assert(await ar.trigger(g, alert, 'test'), 'the alert was sent');
+    assert(changes === 0 && !(await ld.stateOf(G)).active, 'alert leaves the server state untouched');
+    ar._reset();
+  });
   await test('anti-raid: the same message in many channels — deleted everywhere, a timeout; a moderator is not touched', async () => {
     ar._reset();
     mc.write(settings, 'mod', { antiRaid: true, spamChannels: 3 });

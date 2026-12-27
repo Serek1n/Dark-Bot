@@ -50,7 +50,7 @@ router.get('/:guildId/settings/export', ensureGuildAccess, async (req, res) => {
   res.set('Content-Disposition', `attachment; filename="dark-settings-${req.params.guildId}.json"`);
   res.send(JSON.stringify(file, null, 2));
 });
-router.post('/:guildId/settings/import', express.urlencoded({ extended: true, limit: '3mb' }), ensureGuildAccess, async (req, res) => {
+router.post('/:guildId/settings/import', ensureGuildAccess, async (req, res) => {
   const { guildId } = req.params;
   const { getGuildChannels, getGuildRoles } = require('../../discordApi');
   const P = require('../../utils/portability');
@@ -61,7 +61,10 @@ router.post('/:guildId/settings/import', express.urlencoded({ extended: true, li
       file = require('../../../bot/modules/attestations').verify('build', file.token);
       if (!file) return res.redirect(saved(guildId, 'settings', 'invalid'));
     }
-  } catch { return res.redirect(saved(guildId, 'settings', 'invalid')); }
+  } catch (err) {
+    if (err.status === 413) return res.status(413).render('error', { message: err.message });
+    return res.redirect(saved(guildId, 'settings', 'invalid'));
+  }
   const [settings, channels, roles] = await Promise.all([getSettings(guildId), getGuildChannels(guildId).catch(() => []), getGuildRoles(guildId).catch(() => [])]);
   const attributes = settings.constructor.rawAttributes;
   // step 1: what has no match here — a person picks a channel or a role for each before anything is written

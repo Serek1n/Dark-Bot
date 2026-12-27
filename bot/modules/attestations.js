@@ -12,8 +12,12 @@ function verify(kind, token) {
   if (extra.length || !tag) return null;
   const expected = createHmac('sha256', process.env.ATTESTATION_KEY).update(body).digest('base64url');
   if (Buffer.byteLength(tag) !== expected.length || !timingSafeEqual(Buffer.from(tag), Buffer.from(expected))) return null;
-  const obj = JSON.parse(Buffer.from(body, 'base64url'));
-  return obj.kind === kind ? obj.data : null;
+  try {
+    const obj = JSON.parse(Buffer.from(body, 'base64url'));
+    return obj?.kind === kind ? obj.data ?? null : null;
+  } catch {
+    return null;
+  }
 }
 function build(file, includeScripts = false) {
   // A build is a closed list. Never transfer accounts, permissions, webhook URLs or shop delivery messages.

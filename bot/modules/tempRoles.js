@@ -1,6 +1,6 @@
 // Temporary roles: /temprole gives a role until a moment, the scheduler takes it away then (also after a restart).
 const { Op } = require('sequelize');
-const { TempRole } = require('../../db');
+const { TempRole, ModLog, CaseNote, inTransaction } = require('../../db');
 const { createScheduler, poke } = require('../utils/scheduler');
 const logger = require('../utils/logger');
 
@@ -69,15 +69,21 @@ async function removeWithCase(guild, row, { byId, reason = null } = {}) {
   return require('../utils/modlog').recordAndAnnounce(guild, { userId: row.userId, moderatorId: byId, action: 'untemprole', reason: `<@&${row.roleId}>: ${reason || 'снята модератором'}${row.caseNumber ? ` (дело #${row.caseNumber})` : ''}` });
 }
 /** A longer (or shorter) term from now or from its end, written in the case. */
-async function extendWithCase(row, ms, byId) {
-  const old = row.expiresAt;
-  const expiresAt = new Date(Math.max(Date.now(), new Date(row.expiresAt).getTime()) + ms);
-  await row.update({ expiresAt });
-  if (row.caseNumber) {
-    const { ModLog, CaseNote } = require('../../db');
-    await ModLog.update({ expiresAt }, { where: { guildId: row.guildId, caseNumber: row.caseNumber } }).catch(() => {});
-    await CaseNote.create({ guildId: row.guildId, caseNumber: row.caseNumber, authorId: byId, kind: 'duration', text: `Срок продлён: ${new Date(old).toISOString().slice(0, 16).replace('T', ' ')} → ${expiresAt.toISOString().slice(0, 16).replace('T', ' ')} (UTC)` }).catch(() => {});
-  }
+async function extendWithCase(row, ms, byId, { fromNow = false } = {}) {
+  const expiresAt = await inTransaction(async (transaction) => {
+    const current = await TempRole.findByPk(row.id, { transaction });
+    if (!current) throw new Error('Временная роль не найдена.');
+    const old = new Date(current.expiresAt);
+    const now = Date.now();
+    const until = new Date((fromNow ? now : Math.max(now, old.getTime())) + ms);
+    await current.update({ expiresAt: until }, { transaction });
+    if (current.caseNumber) {
+      const stamp = (date) => date.toISOString().slice(0, 16).replace('T', ' ');
+      await ModLog.update({ expiresAt: until }, { where: { guildId: current.guildId, caseNumber: current.caseNumber }, transaction });
+      await CaseNote.create({ guildId: current.guildId, caseNumber: current.caseNumber, authorId: byId, kind: 'duration', text: `Срок продлён: ${stamp(old)} → ${stamp(until)} (UTC)` }, { transaction });
+    }
+    return until;
+  });
   poke('temproles');
   return expiresAt;
 }

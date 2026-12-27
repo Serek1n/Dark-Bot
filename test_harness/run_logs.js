@@ -343,6 +343,27 @@ WebhookClient.prototype.send = capture;
       S.invalidate(G);
     }
   });
+  await test('archive keeps all ten attachments within the component budget', async () => {
+    const archive = require('../bot/modules/archive');
+    const archiveGuild = { id: 'TEST_ARCHIVE', members: {} };
+    const sent = [];
+    const dest = {
+      id: 'DEST', guild: archiveGuild,
+      permissionOverwrites: { cache: new Map([[archiveGuild.id, { deny: { has: () => true }, allow: { has: () => false } }]]) },
+      send: async (data) => {
+        sent.push(data);
+        return { id: 'snapshot-' + sent.length, url: 'https://discord.com/channels/1/2/3' };
+      }
+    };
+    archive.connect({ guilds: { cache: new Map([[archiveGuild.id, { channels: { cache: new Map([[dest.id, dest]]) } }]]) } });
+    const attachments = Array.from({ length: 10 }, (_, n) => ({ url: 'https://cdn.discordapp.com/attachments/1/' + n, name: n + '.txt', size: 42 }));
+    await archive.capture({ guild: archiveGuild, channelId: 'SRC', id: 'MSG', author: { id: 'U', username: 'name' }, content: 'archive body', createdTimestamp: Date.now(), attachments }, { sources: ['SRC'], messages: dest.id, days: 7 });
+    const parts = sent.slice(1);
+    assert(parts.length === 2 && parts.every((data) => data.components.length <= 10), 'the archive splits the upload');
+    assert(parts.flatMap((data) => data.files).length === 10 && parts[0].components[0].content === 'archive body', 'text and all files are preserved');
+    assert(await db.GuildRecord.count({ where: { guildId: archiveGuild.id, kind: 'snapshot' } }) === 3, 'all messages get retention records');
+    archive.connect(null);
+  });
   await test('log settings share concurrent reads, reload after invalidation and recover from a database error', async () => {
     const findOne = db.GuildSettings.findOne;
     let queries = 0;

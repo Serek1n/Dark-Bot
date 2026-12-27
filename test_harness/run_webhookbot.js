@@ -65,6 +65,16 @@ const axios = require('axios');
     const o = await press('wh:list'); const t = said(o);
     assert(t.includes('webhooks/1/tok') && !t.includes('webhooks/2/') && !t.includes('webhooks/LOG/') && t.includes('"flags":64'), t);
   });
+  await test('panel hides links and checks the channel again before an action', async () => {
+    channel.denied = true;
+    try {
+      assert(!said(await press('wh:list')).includes('webhooks/1/tok'), 'link hidden');
+      assert((await press('wh:c:create', { values: ['C1'] })).modals.length === 0, 'restricted channel does not open a modal');
+      const count = created.length;
+      await press('wh:m:create:C1', { fields: { name: 'News' } });
+      assert(created.length === count && !deleted.length, 'restricted channel unchanged');
+    } finally { channel.denied = false; }
+  });
   await test('no right to manage webhooks: nothing opens and nothing changes', async () => {
     for (const id of ['wh:list', 'wh:create', 'wh:s:delete', 'wh:y:delete:1', 'wh:m:send:1']) { const o = await press(id, { can: false, values: ['1'], fields: { text: 'x' } }); assert(said(o).includes('Управлять вебхуками') && !o.modals.length, id); }
     assert(!deleted.length && !sent.length, 'untouched');

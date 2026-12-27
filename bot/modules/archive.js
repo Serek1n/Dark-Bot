@@ -4,6 +4,7 @@ const { GuildRecord } = require('../../db');
 const records = require('../utils/records');
 const { withLock } = require('../utils/lock');
 const silent = { allowedMentions: { parse: [] } };
+const MAX_COMPONENTS = 10;
 let client;
 const connect = (bot) => { client = bot; };
 const channel = (guildId, id) => client?.guilds.cache.get(guildId)?.channels.cache.get(id);
@@ -21,7 +22,7 @@ function payload(text, layout = 'text') {
       return { type: 12, items: [{ media: { url: part } }] };
     throw new Error('text / line / Discord CDN URL');
   });
-  if (components.length > 10 || components.filter((c) => c.type === 10).length !== 1) throw new Error('Use text once');
+  if (components.length > MAX_COMPONENTS || components.filter((c) => c.type === 10).length !== 1) throw new Error('Use text once');
   return { ...silent, flags: MessageFlags.IsComponentsV2, components };
 }
 async function capture(message, config) {
@@ -57,15 +58,18 @@ async function capture(message, config) {
       const metaFiles = assets.filter((a) => !files.some((f) => f.attachment === a.url))
         .map((a) => a.name + ' · ' + a.size + ' B');
       const body = [message.content, ...metaFiles].filter(Boolean).join('\n') || '—';
-      for (let i = 0; i < body.length;) {
+      let fileIndex = 0;
+      for (let i = 0; i < body.length || fileIndex < files.length;) {
         let end = i + 4000;
         if (/[\uD800-\uDBFF]/.test(body[end - 1])) end--;
-        const data = payload(body.slice(i, end));
-        if (!i && files.length) files.forEach((f, index) => {
-          f.name = index + '-' + f.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-80);
+        const data = i < body.length ? payload(body.slice(i, end)) : { ...silent, flags: MessageFlags.IsComponentsV2, components: [] };
+        const batch = files.slice(fileIndex, fileIndex + MAX_COMPONENTS - data.components.length);
+        batch.forEach((f, index) => {
+          f.name = (fileIndex + index) + '-' + f.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-80);
           data.components.push({ type: 13, file: { url: 'attachment://' + f.name } });
         });
-        await keep(await dest.send({ ...data, files: i ? [] : files }));
+        await keep(await dest.send({ ...data, files: batch }));
+        fileIndex += batch.length;
         i = end;
       }
     });

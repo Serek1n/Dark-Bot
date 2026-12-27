@@ -1,5 +1,35 @@
 [
  {
+  "bot": "4.40.2",
+  "panel": "4.40.2",
+  "codename": "Basalt",
+  "date": "2026-12-27",
+  "botChanges": [
+   "Правка сроков наказаний и ролей проверяет права и иерархию.",
+   "Срок и запись в журнале сохраняются вместе.",
+   "Архив сохраняет сообщения с десятью вложениями.",
+   "Антирейд в режиме оповещения сохраняет приглашения.",
+   "Команды вебхуков учитывают права в канале."
+  ],
+  "panelChanges": [
+   "Импорт настроек учитывает размер файла в байтах и объясняет отказ.",
+   "Проверка подписанного файла отклоняет нечитаемые данные."
+  ],
+  "en": {
+   "botChanges": [
+    "Changing case deadlines checks permissions and role hierarchy.",
+    "Deadline changes and case notes are saved together.",
+    "The archive preserves messages with ten attachments.",
+    "Anti-raid alert mode leaves invites enabled if they were enabled.",
+    "Webhook commands respect channel permissions."
+   ],
+   "panelChanges": [
+    "Settings import measures file size in bytes and explains a rejection.",
+    "Signed-file verification rejects unreadable data."
+   ]
+  }
+ },
+ {
   "bot": "4.40.1",
   "panel": "4.40.1",
   "codename": "Alpenglow",

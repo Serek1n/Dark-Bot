@@ -61,7 +61,9 @@ app.use(express.static(path.join(__dirname, 'public'), {
 // the bot's own line icons (its application emojis, bot/modules/appEmojis.js) for the previews of «Оформление»
 app.use('/app-emoji', express.static(path.join(__dirname, '..', 'bot', 'assets', 'emoji'), { maxAge: '7d' }));
 // a settings file loaded in «Базовые настройки» may be larger than any form; everything else keeps the small limit
-app.use(/^\/dashboard\/\d+\/settings\/import$/, express.urlencoded({ extended: true, limit: '2mb' }));
+const settingsImportPath = /^\/dashboard\/\d+\/settings\/import\/?$/;
+// Form encoding can use three bytes per input byte. The decoded file has its own 2 MiB limit.
+app.use(settingsImportPath, express.urlencoded({ extended: true, limit: '7mb' }));
 // the forms with the card constructor's layouts (one JSON field, up to four cards of 60 elements) are larger
 app.use(/^\/(designs\/(new|draft\/\w+\.png|layout\/\w+\.png)|dashboard\/\d+\/appearance-cards(\/\w+\.png)?)$/, express.urlencoded({ extended: true, limit: '600kb' }));
 const formBody = express.urlencoded({ extended: true, limit: '100kb' });
@@ -224,6 +226,7 @@ app.use('/top', require('./routes/publicTop')); // public leaderboards (only whe
 app.use((req, res, next) => res.status(404).render('error', { message: 'Страница не найдена.' }));
 app.use((err, req, res, next) => {
   // Form problems (too large, unreadable) are the visitor's, not the server's: say what happened with the right status.
+  if (err.type === 'entity.too.large' && settingsImportPath.test(req.path)) return res.status(413).render('error', { message: 'Файл больше 2 МБ.' });
   if (err.type === 'entity.too.large') return res.status(413).render('error', { message: 'Слишком много данных в форме. Сократите текст или список и попробуйте снова.' });
   if (err.status >= 400 && err.status < 500 && err.expose) return res.status(err.status).render('error', { message: 'Не удалось прочитать отправленную форму. Обновите страницу и повторите.' });
   logger.error('Web error:', err.isAxiosError ? `${err.message} (${err.response?.status || 'нет ответа'})` : err); // an axios error holds request URLs, which can contain webhook tokens

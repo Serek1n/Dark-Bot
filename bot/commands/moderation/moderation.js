@@ -419,35 +419,61 @@ module.exports = {
     }
 
     if (sub === 'duration') {
+      if (!memberHasPermission(interaction.member, 'ModerateMembers')) return denyPermission(interaction, 'давать тайм-аут участникам');
       const number = interaction.options.getInteger('number');
       const text = interaction.options.getString('duration').trim();
       const ms = /^0+$/.test(text) ? null : (parseDuration(text) || false);
       if (ms === false) return fail(interaction, `Не понял срок. ${DURATION_HELP}.`);
-      const { RolePunishment, TempRole } = require('../../../db');
+      await interaction.deferReply(ephemeral);
+      const { RolePunishment, TempRole, CaseNote, inTransaction } = require('../../../db');
+      const fetchTarget = (id) => guild.members.fetch({ user: id, force: true });
       const row = await RolePunishment.findOne({ where: { guildId: guild.id, caseNumber: number, active: true } });
       if (row) {
-        const target = await memberOf({ id: row.userId });
-        const hErr = target && hierarchyError(interaction.member, target);
+        if (!memberHasPermission(interaction.member, 'ManageRoles')) return denyPermission(interaction, 'Управлять ролями');
+        const target = await fetchTarget(row.userId).catch(() => null);
+        if (!target) return fail(interaction, 'Участник не найден.');
+        const hErr = hierarchyError(interaction.member, target);
         if (hErr) return fail(interaction, hErr);
-        await row.update({ expiresAt: null });
-        const until = await require('../../modules/punishments').extend(row, ms, interaction.user.id);
-        return interaction.reply({ embeds: [embeds.success(`Срок по делу #${number}: ${until ? `до <t:${Math.floor(until.getTime() / 1000)}:f>` : 'до снятия'}.`)], ...ephemeral });
+        const until = await require('../../modules/punishments').extend(row, ms, interaction.user.id, { fromNow: true });
+        return done(interaction, { embeds: [embeds.success(`Срок по делу #${number}: ${until ? `до <t:${Math.floor(until.getTime() / 1000)}:f>` : 'до снятия'}.`)] });
       }
       const ban = await ModLog.findOne({ where: { guildId: guild.id, caseNumber: number, action: 'ban', active: true } });
       if (ban) {
         if (!memberHasPermission(interaction.member, 'BanMembers')) return denyPermission(interaction, 'Банить участников');
-        const was = ban.expiresAt;
-        await ban.update({ expiresAt: ms ? new Date(Date.now() + ms) : null, duration: ms, active: Boolean(ms) });
-        if (!ms) await ban.update({ active: false }); // permanent now: nothing to lift
+        if (ms && ms > MAX_BAN_MS) return fail(interaction, 'Временный бан — не дольше 5 лет. Для бессрочного не указывайте срок.');
+        if (ban.userId === interaction.user.id) return fail(interaction, 'Нельзя применить это к самому себе.');
+        if (ban.userId === guild.ownerId) return fail(interaction, 'Нельзя применить это к владельцу сервера.');
+        let target;
+        try { target = await fetchTarget(ban.userId); }
+        catch (err) { if (Number(err.code) !== 10007) return fail(interaction, 'Не удалось проверить иерархию ролей.'); }
+        const hErr = hierarchyError(interaction.member, target);
+        if (hErr) return fail(interaction, hErr);
+        const expiresAt = ms ? new Date(Date.now() + ms) : null;
+        const stamp = (date) => date ? new Date(date).toISOString().slice(0, 16).replace('T', ' ') : 'навсегда';
+        const updated = await inTransaction(async (transaction) => {
+          const current = await ModLog.findOne({ where: { id: ban.id, active: true }, transaction });
+          if (!current) return false;
+          const was = current.expiresAt;
+          await current.update({ expiresAt, duration: ms, active: Boolean(ms) }, { transaction });
+          await CaseNote.create({ guildId: guild.id, caseNumber: number, authorId: interaction.user.id, kind: 'duration', text: `Срок бана изменён: ${stamp(was)} → ${stamp(expiresAt)} (UTC)` }, { transaction });
+          return true;
+        });
+        if (!updated) return fail(interaction, 'По этому делу нет действующего наказания со сроком (мут ролью, карантин, ограничение, временный бан или роль).');
         require('../../utils/scheduler').poke('mod');
-        await require('../../../db').CaseNote.create({ guildId: guild.id, caseNumber: number, authorId: interaction.user.id, kind: 'duration', text: `Срок бана изменён: ${was ? new Date(was).toISOString().slice(0, 16).replace('T', ' ') : 'навсегда'} → ${ms ? new Date(Date.now() + ms).toISOString().slice(0, 16).replace('T', ' ') : 'навсегда'} (UTC)` });
-        return interaction.reply({ embeds: [embeds.success(`Срок бана по делу #${number}: ${ms ? `до <t:${Math.floor((Date.now() + ms) / 1000)}:f>` : 'навсегда'}.`)], ...ephemeral });
+        return done(interaction, { embeds: [embeds.success(`Срок бана по делу #${number}: ${expiresAt ? `до <t:${Math.floor(expiresAt.getTime() / 1000)}:f>` : 'навсегда'}.`)] });
       }
       const tr = await TempRole.findOne({ where: { guildId: guild.id, caseNumber: number } });
       if (tr && ms) {
-        await tr.update({ expiresAt: new Date() });
-        const until = await require('../../modules/tempRoles').extendWithCase(tr, ms, interaction.user.id);
-        return interaction.reply({ embeds: [embeds.success(`Временная роль по делу #${number}: до <t:${Math.floor(until.getTime() / 1000)}:f>.`)], ...ephemeral });
+        if (!memberHasPermission(interaction.member, 'ManageRoles')) return denyPermission(interaction, 'Управлять ролями');
+        const { roleRefusal, MAX_MS } = require('./temprole');
+        if (ms < 60_000 || ms > MAX_MS) return fail(interaction, 'Срок — от минуты до года, например: 30m, 2h, 7d.');
+        const [target, role] = await Promise.all([fetchTarget(tr.userId).catch(() => null), guild.roles.fetch(tr.roleId, { force: true }).catch(() => null)]);
+        if (!target) return fail(interaction, 'Участник не найден.');
+        if (!role) return fail(interaction, 'Роль не найдена.');
+        const hErr = hierarchyError(interaction.member, target) || roleRefusal(guild, interaction.member, role);
+        if (hErr) return fail(interaction, hErr);
+        const until = await require('../../modules/tempRoles').extendWithCase(tr, ms, interaction.user.id, { fromNow: true });
+        return done(interaction, { embeds: [embeds.success(`Временная роль по делу #${number}: до <t:${Math.floor(until.getTime() / 1000)}:f>.`)] });
       }
       return fail(interaction, 'По этому делу нет действующего наказания со сроком (мут ролью, карантин, ограничение, временный бан или роль).');
     }

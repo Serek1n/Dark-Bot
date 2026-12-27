@@ -4,6 +4,11 @@ function memberHasPermission(member, flag) {
   return member.permissions.has(PermissionsBitField.Flags[flag]);
 }
 
+function mayManageWebhooks(member, channel) {
+  const { ViewChannel, ManageWebhooks } = PermissionsBitField.Flags;
+  return Boolean(channel?.permissionsFor?.(member)?.has([ViewChannel, ManageWebhooks]));
+}
+
 function isModerator(member) {
   return (
     memberHasPermission(member, 'ModerateMembers') ||
@@ -50,4 +55,4 @@ async function panelHierarchyError(guild, actorId, targetId) {
   return hierarchyError(actor, target);
 }
 
-module.exports = { memberHasPermission, isModerator, isAdmin, hierarchyError, panelHierarchyError };
+module.exports = { memberHasPermission, mayManageWebhooks, isModerator, isAdmin, hierarchyError, panelHierarchyError };

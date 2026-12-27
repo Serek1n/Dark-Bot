@@ -44,7 +44,7 @@ async function exportCollections(db, guildId, access) {
 /** A file's text (JSON or YAML) as an object. Throws a user error when it is neither. */
 function parseFile(text) {
   const raw = String(text || '');
-  if (raw.length > 2 * 1024 * 1024) throw Object.assign(new Error('Файл больше 2 МБ.'), { user: true });
+  if (Buffer.byteLength(raw, 'utf8') > 2 * 1024 * 1024) throw Object.assign(new Error('Файл больше 2 МБ.'), { user: true, status: 413 });
   try { return JSON.parse(raw); } catch { /* not JSON: YAML */ }
   try {
     // the default schema of js-yaml 4 makes plain data only (no functions, no custom tags)

@@ -2,7 +2,7 @@
 // (anyone who has it can post), so every answer here is visible only to the person who asked.
 const { SlashCommandBuilder, PermissionFlagsBits, ChannelType, MessageFlags } = require('discord.js');
 const embeds = require('../../utils/embeds');
-const { memberHasPermission } = require('../../utils/permissions');
+const { memberHasPermission, mayManageWebhooks } = require('../../utils/permissions');
 const { getOrCreateSettings } = require('../../modules/leveling');
 const { panelPayload, ownWebhooks, listEmbed, createdEmbed, explain } = require('../../modules/webhookPanel');
 
@@ -71,6 +71,7 @@ module.exports = {
 
       if (sub === 'create') {
         const channel = interaction.options.getChannel('channel', true);
+        if (!mayManageWebhooks(interaction.member, channel)) return fail(interaction, 'Недостаточно прав.');
         const name = interaction.options.getString('name', true).trim();
         if (!name) return fail(interaction, 'Имя вебхука не может быть пустым.');
         if (typeof channel.createWebhook !== 'function') return fail(interaction, 'В этом канале нельзя создать вебхук.');
@@ -88,11 +89,11 @@ module.exports = {
       }
 
       if (sub === 'list') {
-        return interaction.reply({ embeds: [listEmbed(await ownWebhooks(guild, settings))], ...ephemeral });
+        return interaction.reply({ embeds: [listEmbed(await ownWebhooks(guild, settings, interaction.member))], ...ephemeral });
       }
 
       const id = interaction.options.getString('id', true).trim();
-      const hook = (await ownWebhooks(guild, settings)).find((w) => w.id === id);
+      const hook = (await ownWebhooks(guild, settings, interaction.member)).find((w) => w.id === id);
       if (!hook) return fail(interaction, 'Такого вебхука нет среди созданных этим ботом. ID можно посмотреть в `/webhook list`.');
 
       if (sub === 'delete') {
@@ -109,8 +110,6 @@ module.exports = {
       if (!framed && text.length > 2000) return fail(interaction, 'Обычным текстом можно не больше 2000 символов.');
       const title = interaction.options.getString('title') || null;
       const layout = interaction.options.getString('layout')?.trim();
-      const target = guild.channels.cache.get(hook.channelId);
-      if (!target?.permissionsFor(interaction.member)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ManageWebhooks])) return fail(interaction, 'Недостаточно прав.');
       const body = layout ? require('../../modules/archive').payload(text, layout) : framed ? { embeds: [embeds.baseEmbed().setDescription(text.slice(0, 4000)).setTitle(title)] } : { content: text };
       await hook.send({ ...body, username, avatarURL, allowedMentions: { parse: [] } }); // no @everyone through a webhook
       return interaction.reply({ embeds: [embeds.success(`Сообщение отправлено от имени **${username || hook.name}** в <#${hook.channelId}>.`)], ...ephemeral });

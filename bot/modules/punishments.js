@@ -7,7 +7,7 @@
 // comes back (onRejoin). Which roles: GuildSettings.modConfig (bot/utils/moduleConfig.js «mod»).
 const { Op } = require('sequelize');
 const { PermissionFlagsBits: P, ChannelType } = require('discord.js');
-const { RolePunishment, ModLog, CaseNote, MemberSnapshot } = require('../../db');
+const { RolePunishment, ModLog, CaseNote, MemberSnapshot, inTransaction } = require('../../db');
 const mc = require('../utils/moduleConfig');
 const logger = require('../utils/logger');
 const { formatDuration } = require('../utils/duration');
@@ -156,14 +156,21 @@ async function lift(guild, row, { by, reason = null, announce = true } = {}) {
 }
 
 /** A new end of a running punishment (null: until lifted). The change is written in its case. */
-async function extend(row, ms, by) {
-  const old = row.expiresAt;
-  const expiresAt = ms ? new Date(Math.max(Date.now(), new Date(row.expiresAt || Date.now()).getTime()) + ms) : null;
-  await row.update({ expiresAt });
-  if (row.caseNumber) {
-    await ModLog.update({ expiresAt, duration: ms ? (expiresAt.getTime() - Date.now()) : null }, { where: { guildId: row.guildId, caseNumber: row.caseNumber } }).catch(() => {});
-    await CaseNote.create({ guildId: row.guildId, caseNumber: row.caseNumber, authorId: by, kind: 'duration', text: `Срок изменён: ${old ? new Date(old).toISOString().slice(0, 16).replace('T', ' ') : 'до снятия'} → ${expiresAt ? expiresAt.toISOString().slice(0, 16).replace('T', ' ') : 'до снятия'} (UTC)` });
-  }
+async function extend(row, ms, by, { fromNow = false } = {}) {
+  const expiresAt = await inTransaction(async (transaction) => {
+    const current = await RolePunishment.findByPk(row.id, { transaction });
+    if (!current?.active) throw refusal('У участника нет такого действующего наказания.');
+    const old = current.expiresAt;
+    const now = Date.now();
+    const until = ms ? new Date((fromNow || !old ? now : Math.max(now, new Date(old).getTime())) + ms) : null;
+    const stamp = (date) => date ? new Date(date).toISOString().slice(0, 16).replace('T', ' ') : 'до снятия';
+    await current.update({ expiresAt: until }, { transaction });
+    if (current.caseNumber) {
+      await ModLog.update({ expiresAt: until, duration: until ? until.getTime() - now : null }, { where: { guildId: current.guildId, caseNumber: current.caseNumber }, transaction });
+      await CaseNote.create({ guildId: current.guildId, caseNumber: current.caseNumber, authorId: by, kind: 'duration', text: `Срок изменён: ${stamp(old)} → ${stamp(until)} (UTC)` }, { transaction });
+    }
+    return until;
+  });
   if (expiresAt) poke('rolepun');
   return expiresAt;
 }

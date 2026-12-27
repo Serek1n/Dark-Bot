@@ -1,4 +1,7 @@
 {
+ "Не удалось проверить иерархию ролей.": "Could not verify the role hierarchy.",
+ "Роль не найдена.": "Role not found.",
+ "Временная роль не найдена.": "Temporary role not found.",
  "Меню участника — {0}.\nМеню сообщения — {1}.": "Member menu — {0}.\nMessage menu — {1}.",
  "На этом сервере": "On this server",
  "Статья не найдена.": "Article not found.",
@@ -6632,8 +6635,7 @@
  "Анти-рейд: одно сообщение во многих каналах": "Anti-raid: one message in many channels",
  "{0} участников рассылают одно сообщение по каналам": "{0} members are spreading one message across channels",
  "Похоже на рейд": "Looks like a raid",
- "{0}\nТревожный режим не включён (так настроено). Включить: /lockdown on{1}": "{0}\nPanic mode was not turned on (as configured). Turn on: /lockdown on{1}",
- "\nПриглашения на сервер приостановлены.": "\nInvites to the server are paused.",
+ "{0}\nТревожный режим не включён (так настроено). Включить: /lockdown on": "{0}\nPanic mode was not turned on (as configured). Turn on: /lockdown on",
  "Анти-рейд: {0}": "Anti-raid: {0}",
  "Канал жалоб": "Report channel",
  "Канал апелляций": "Appeal channel",

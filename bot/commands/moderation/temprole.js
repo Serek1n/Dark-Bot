@@ -23,6 +23,7 @@ function roleRefusal(guild, me, role) {
 
 module.exports = {
   roleRefusal,
+  MAX_MS,
   data: new SlashCommandBuilder()
     .setName('temprole')
     .setDescription('Роли на время: выдать, снять, продлить, список')

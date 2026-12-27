@@ -65,6 +65,49 @@ const { makeUser, makeInteraction } = require('./mock');
     assert(parseDuration('3 часа') === 10800000 && parseDuration('15') === 900000 && parseDuration('1w') === 604800000, 'words');
     assert(parseDuration('abc') === null && parseDuration('0') === null && parseDuration('10x') === null && parseDuration('1h abc') === null && parseDuration('') === null, 'junk');
     assert(formatDuration(90000000) === '1 д 1 ч' && formatDuration(45000) === '45 с', 'format');
+    assert(parseDuration('10y') === 315360000000 && parseDuration('10y1d') === null, 'the duration boundary includes compound terms');
+    assert(parseDuration('5256001') === null && parseDuration('9'.repeat(310)) === null, 'bare minutes have the same finite limit');
+  });
+
+  await test('case duration changes preserve access checks and dating rules for each type', async () => {
+    const { PermissionFlagsBits: P } = require('discord.js');
+    const initial = new Date(Date.now() + 86400000);
+    const roleCase = await createCase(G.id, { userId: 'V1', moderatorId: 'MOD', action: 'role_mute', expiresAt: initial });
+    const roleRow = await db.RolePunishment.create({ guildId: G.id, userId: 'V1', roleId: 'R', kind: 'role_mute', expiresAt: initial, caseNumber: roleCase.caseNumber });
+    const ban = await createCase(G.id, { userId: 'ABSENT', moderatorId: 'MOD', action: 'ban', expiresAt: initial, active: true });
+    const tempCase = await createCase(G.id, { userId: 'V2', moderatorId: 'MOD', action: 'temprole', expiresAt: initial });
+    const tempRow = await db.TempRole.create({ guildId: G.id, userId: 'V2', roleId: 'T', expiresAt: initial, caseNumber: tempCase.caseNumber });
+    const change = (entry, extra = {}) => run('duration', { number: entry.caseNumber, duration: '2h' }, extra);
+    const moderateOnly = { ...modMember, permissions: { has: (flag) => flag === P.ModerateMembers } };
+    const fetchMember = G.members.fetch;
+    const fetchRole = G.roles.fetch;
+    G.roles.fetch = async () => role('T', 1);
+    G.members.fetch = (input) => input.user === 'ABSENT'
+      ? Promise.reject(Object.assign(new Error('Unknown Member'), { code: 10007 })) : fetchMember(input);
+    try {
+      for (const [entry, model] of [[roleCase, roleRow], [ban, ban], [tempCase, tempRow]]) {
+        assert(text(await change(entry, { member: moderateOnly })).includes('нужно право'), 'permission is required for case ' + entry.caseNumber);
+        assert(+(await model.reload()).expiresAt === +initial, 'refusal preserves the previous deadline');
+        await change(entry);
+        assert(Math.abs(+(await model.reload()).expiresAt - Date.now() - 7200000) < 5000, 'deadline is set from now');
+      }
+      const before = +roleRow.expiresAt;
+      const peer = { ...modMember, roles: { highest: role('Peer', 1) } };
+      assert(text(await change(roleCase, { member: peer })).includes('не ниже вашей'), 'the target must be below the moderator');
+      G.members.fetch = async () => { throw new Error('test Discord failure'); };
+      assert(text(await change(roleCase)).includes('Участник не найден'), 'the target is required for a role punishment');
+      assert(text(await change(ban)).includes('Не удалось проверить иерархию ролей'), 'a Discord failure is not proof of absence');
+      G.members.fetch = fetchMember;
+      const write = db.CaseNote.create;
+      db.CaseNote.create = async () => { throw new Error('test journal failure'); };
+      try { await require('node:assert').rejects(() => change(roleCase), /test journal failure/); }
+      finally { db.CaseNote.create = write; }
+      assert(+(await roleRow.reload()).expiresAt === before && +(await roleCase.reload()).expiresAt === before, 'failed journal write rolls back both rows');
+    } finally {
+      G.members.fetch = fetchMember;
+      G.roles.fetch = fetchRole;
+      await roleRow.destroy(); await ban.destroy(); await tempRow.destroy();
+    }
   });
 
   // ================= case numbers =================
