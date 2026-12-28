@@ -92,7 +92,10 @@ async function createRoomFor(newState, settings, trigger) {
     }
     // his own room still exists: back into it, no second room
     const own = await TempVoiceChannel.findOne({ where: { guildId: guild.id, ownerId: member.id } });
-    const ownChannel = own && (await guild.channels.fetch(own.channelId).catch(() => null));
+    const ownChannel = own && await guild.channels.fetch(own.channelId).catch((err) => {
+      if (require('../utils/discordErrors').isGone(err)) return null;
+      throw err;
+    });
     if (own && ownChannel) { await newState.setChannel(ownChannel).catch(moveFailed); return ownChannel; }
     if (own && !ownChannel) { await own.destroy().catch(() => {}); forgetTempRoom(own.channelId); }
     const wait = (lastCreate.get(key) || 0) + Math.max(0, Number(settings.tempVoiceCooldownSec) || 0) * 1000 - Date.now();

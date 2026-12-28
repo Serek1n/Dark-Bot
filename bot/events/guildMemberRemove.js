@@ -2,14 +2,15 @@ const { AttachmentBuilder } = require('discord.js');
 const { getOrCreateSettings } = require('../modules/leveling');
 const { fillTemplate } = require('./guildMemberAdd');
 const { saveSnapshot } = require('../modules/memberRestore');
+const { eventStep } = require('../utils/eventStep');
 
 module.exports = {
   name: 'guildMemberRemove',
   async execute(member) {
     if (!member?.guild || member.user?.bot) return;
     try { require('../../web/utils/access').forget(member.guild.id, member.id); } catch { /* the panel is not in this process */ } // no panel access after leaving
-    require('../modules/serverStats').onLeave(member); // «Статистика сервера»: who left today
-    await saveSnapshot(member); // roles and nickname, to give them back if he returns
+    void eventStep('Member leave statistics', () => require('../modules/serverStats').onLeave(member));
+    await eventStep('Save member snapshot', () => saveSnapshot(member));
     const settings = await getOrCreateSettings(member.guild.id);
     await require('../modules/scripts').onLeave(member, settings).catch(() => {}); // «Код»: scripts «a member left»
     if (!settings || !settings.welcomeEnabled || !settings.leaveChannelId) return;

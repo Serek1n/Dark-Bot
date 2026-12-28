@@ -165,6 +165,7 @@ class GuildQueue {
     this.playing = null;
     this.currentProcess = null;
     this.idleTimer = null;
+    this.closed = false;
     this.paused = false;
     /** Tracks that already played (most recent last), for the "previous" button. */
     this.history = [];
@@ -258,6 +259,7 @@ class GuildQueue {
     // music really plays: whatever started the idle timer, it is not idle any more
     this.player.on(AudioPlayerStatus.Playing, () => { if (!this.paused) this._clearIdleTimer(); });
     this.player.on(AudioPlayerStatus.Idle, () => {
+      if (this.closed) return;
       this._killCurrentProcess();
       // Remember what just played, so the "previous" button can bring it back
       // (not when it was re-queued by "previous" itself).
@@ -273,6 +275,7 @@ class GuildQueue {
       this.playNext().catch((err) => logger.error('playNext error', err));
     });
     this.player.on('error', (err) => {
+      if (this.closed) return;
       logger.error('AudioPlayer error', err);
       this._killCurrentProcess();
       this.playing = null;
@@ -445,11 +448,13 @@ class GuildQueue {
    * waits (up to PAUSE_LIMIT_MS in all). Nobody in the channel, or nothing left to play: it leaves and says which.
    */
   _startIdleTimer() {
+    if (this.closed) return;
     const since = this._idleSince || Date.now(); // a re-armed wait keeps counting from its start
     this._clearIdleTimer();
     this._idleSince = since;
     this.idleTimer = setTimeout(() => {
       this.idleTimer = null;
+      if (this.closed || getQueue(this.guildId) !== this) return;
       const people = this.listeners();
       const waited = Date.now() - this._idleSince;
       const status = this.player.state.status;
@@ -490,6 +495,7 @@ class GuildQueue {
   }
 
   async _playNextNow(interaction = null) {
+    if (this.closed) return;
     if (this.player.state.status !== AudioPlayerStatus.Idle && this.playing) {
       // a /play that waited for another start: a playlist's reply becomes the card, a track's reply says it is queued
       if (interaction && this.playlist) await this._showPanel(interaction);
@@ -511,6 +517,7 @@ class GuildQueue {
     try {
       // a track known only by name (Spotify, Apple Music, an imported playlist) is found on YouTube just before it plays
       if (next.lazy) Object.assign(next, await resolveLazy(next));
+      if (this.closed) return;
       let resource;
       if (next.source === 'youtube' || next.source === 'soundcloud') {
         // Both go through yt-dlp: it keeps up with the sites, play-dl's SoundCloud needs a key that expires.
@@ -522,6 +529,7 @@ class GuildQueue {
         });
       } else {
         const stream = await playdl.stream(next.url);
+        if (this.closed) { stream.stream.destroy(); return; }
         resource = createAudioResource(stream.stream, {
           inputType: stream.type || StreamType.Arbitrary,
           inlineVolume: true
@@ -536,6 +544,7 @@ class GuildQueue {
       await this._showPanel(interaction);
     } catch (err) {
       this._killCurrentProcess();
+      if (this.closed) return;
       logger.error('Failed to start track', next.url, err);
       this._warnSkip(next.title);
       await this._playNextNow(interaction); // the next one, in the same turn of the queue
@@ -591,6 +600,7 @@ class GuildQueue {
   }
 
   stopAndDestroy(note = 'Воспроизведение остановлено.') {
+    this.closed = true;
     this._clearIdleTimer();
     this._stopProgress();
     this.loop = 'off';

@@ -418,20 +418,38 @@ async function onMemberRemove(member) {
 }
 
 /** «Проверить всех»: every link of the cluster — the target role exactly for those with the source role. */
+async function listMembers(guild) {
+  const members = [];
+  let after;
+  for (;;) {
+    const limit = Math.min(1000, RECONCILE_MAX + 1 - members.length);
+    const page = await guild.members.list({ limit, after, cache: false }).catch(() => {
+      throw new ClusterError('Discord не вернул список участников. Повторите проверку позже.');
+    });
+    const batch = [...page.values()];
+    members.push(...batch);
+    if (members.length > RECONCILE_MAX) throw new ClusterError('Проверка всех участников доступна для серверов до 5000 участников.');
+    if (batch.length < limit) return members;
+    const cursor = batch.at(-1)?.id;
+    if (!cursor || cursor === after) throw new ClusterError('Discord не вернул список участников. Повторите проверку позже.');
+    after = cursor;
+  }
+}
+
 async function reconcile({ client, clusterId, userId }) {
   const c = await db().ServerCluster.findByPk(clusterId);
   if (!c) throw new ClusterError('Кластер не найден.');
   if (String(c.ownerId) !== String(userId) || !ownsGuild(client, c.hubGuildId, userId)) throw new ClusterError('Проверять связи может только владелец кластера.');
   return withLock(`cluster:sync:${c.id}`, async () => {
     const res = { added: 0, removed: 0 };
-    for (const link of linksOf(c)) {
-      const src = guildOf(client, link.fromGuild); const dst = guildOf(client, link.toGuild);
-      if (!src || !dst) continue;
-      const srcAll = await src.members.fetch({ limit: RECONCILE_MAX }).catch(() => null);
-      const dstAll = await dst.members.fetch({ limit: RECONCILE_MAX }).catch(() => null);
-      if (!srcAll || !dstAll) continue;
-      const holders = new Set([...srcAll.values()].filter((m) => m.roles.cache.has(link.fromRole)).map((m) => m.id));
-      for (const m of dstAll.values()) {
+    const links = linksOf(c).filter((link) => guildOf(client, link.fromGuild) && guildOf(client, link.toGuild));
+    const guildIds = new Set(links.flatMap((link) => [link.fromGuild, link.toGuild]));
+    const byGuild = new Map();
+    // Load every full list before changing a role. A failed page says nothing about who holds the source role.
+    for (const guildId of guildIds) byGuild.set(guildId, await listMembers(guildOf(client, guildId)));
+    for (const link of links) {
+      const holders = new Set(byGuild.get(link.fromGuild).filter((m) => m.roles.cache.has(link.fromRole)).map((m) => m.id));
+      for (const m of byGuild.get(link.toGuild)) {
         if (m.user?.bot) continue;
         const want = holders.has(m.id); const now = m.roles.cache.has(link.toRole);
         if (want !== now) { const r = await setLinkedRole(client, link, m.id, want, c.id); if (r === 'added') res.added++; if (r === 'removed') res.removed++; }

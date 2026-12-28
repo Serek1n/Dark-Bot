@@ -11,6 +11,7 @@ const logger = require('../utils/logger');
 
 const MODES = ['off', 'instant', 'moderator'];
 const STRICT = ['off', 'notify', 'kick'];
+const processStartedAt = new Date(Date.now() - process.uptime() * 1000);
 const db = () => require('../../db');
 const bridge = () => require('../../web/botBridge').getClient();
 const ap = () => require('./appeals');
@@ -82,7 +83,14 @@ async function issue(guildId, userId, { kind = null, caseNumber = null, by = nul
   }
   const inv = await inviteFor(c, `Апелляция: личное приглашение для ${userId}`, client);
   const values = { appealGuildId: c.guildId, status: 'issued', inviteCode: inv.code, expiresAt: new Date(Date.now() + c.hours * 3600000), approvedBy: by, decidedAt: new Date() };
-  if (pass) { await pass.update({ ...values, kind: pass.kind || kind, caseNumber: pass.caseNumber || caseNumber }); return pass; }
+  if (pass) {
+    try { await pass.update({ ...values, kind: pass.kind || kind, caseNumber: pass.caseNumber || caseNumber }); }
+    catch (e) {
+      if (inv.delete) await inv.delete('Не удалось сохранить пропуск на сервер апелляций').catch(() => {});
+      throw e;
+    }
+    return pass;
+  }
   return AppealGuildPass.create({ guildId, userId, kind, caseNumber, ...values });
 }
 
@@ -156,13 +164,23 @@ async function decide(passId, guildId, moderatorId, decision, reason = '', { cli
   const settings = await require('./leveling').getOrCreateSettings(pass.guildId);
   if (decision === 'approve') {
     try { await issue(pass.guildId, pass.userId, { by: moderatorId, settings, client, pass }); } catch (e) {
-      await pass.update({ status: 'requested', approvedBy: null, decidedAt: null });
+      await AppealGuildPass.update({ status: 'requested', approvedBy: null, decidedAt: null, decisionReason: null }, { where: { id: pass.id, status: 'approving' } });
       throw e;
     }
   }
   await tellUser(pass, guild, client);
   await markRequest(pass, client, moderatorId);
   return pass;
+}
+
+// Discord invitations are sent after the issued pass is saved. An unfinished decision can be reviewed again.
+async function releaseStuck(before = processStartedAt) {
+  const { AppealGuildPass } = db();
+  const [reset] = await AppealGuildPass.update(
+    { status: 'requested', approvedBy: null, decidedAt: null, decisionReason: null },
+    { where: { status: 'approving', [Op.or]: [{ decidedAt: null }, { decidedAt: { [Op.lt]: before } }] } }
+  );
+  return reset;
 }
 
 /** The decision in the person's DMs (the site shows it too). */
@@ -311,4 +329,4 @@ async function showOnce(pass) {
   return Date.now() - new Date(pass.shownAt).getTime() < 30 * 60000;
 }
 
-module.exports = { MODES, STRICT, cfgOf, check, inviteUrl, live, issue, eligible, request, decide, onJoin, linkAppeal, closeFor, passesOf, showOnce };
+module.exports = { MODES, STRICT, cfgOf, check, inviteUrl, live, issue, eligible, request, decide, releaseStuck, onJoin, linkAppeal, closeFor, passesOf, showOnce };

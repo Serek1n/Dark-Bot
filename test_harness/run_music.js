@@ -290,6 +290,20 @@ async function main() {
     assert.strictEqual(player.ytDlpAudioArgs('https://www.youtube.com/watch?v=x')[1], 'bestaudio');
   });
 
+  await run('stopping an old queue cannot arm an idle timer or disconnect a new queue', async () => {
+    const { AudioPlayerStatus } = require('@discordjs/voice');
+    const guildId = 'g-replaced';
+    const old = player.getOrCreateQueue(guildId, vc, fakeTextChannel());
+    old.player.stop = () => old.player.emit(AudioPlayerStatus.Idle);
+    player.destroyQueue(guildId);
+    const current = player.getOrCreateQueue(guildId, vc, fakeTextChannel());
+    try {
+      await old.playNext();
+      assert.strictEqual(old.idleTimer, null);
+      assert.strictEqual(player.getQueue(guildId), current);
+    } finally { player.destroyQueue(guildId); }
+  });
+
   await run('a SoundCloud track is played through yt-dlp (not through play-dl, which needs an expiring key)', async () => {
     require('fs').rmSync('/tmp/fake-ytdlp-audio.log', { force: true });
     const t = fakeTextChannel();

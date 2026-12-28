@@ -249,6 +249,10 @@ const express = require('express');
   });
   await test('moderator mode: let in → a one-use invite in the DM, the request message closed; then the join is legit', async () => {
     const pass = await AppealGuildPass.findOne({ where: { guildId: S.GID, userId: 'U7' } }); dms.length = 0;
+    await pass.update({ status: 'approving', approvedBy: 'MOD', decidedAt: new Date(Date.now() - 60000) });
+    assert(await AG.releaseStuck(new Date()) === 1, 'startup finds the interrupted decision');
+    await pass.reload();
+    assert(pass.status === 'requested' && pass.approvedBy === null && pass.modMessageId, 'review is available again');
     await press(`apass:ok:${pass.id}`, 'MOD');
     await pass.reload();
     assert(pass.status === 'issued' && pass.inviteCode && pass.approvedBy === 'MOD', JSON.stringify(pass.toJSON()));

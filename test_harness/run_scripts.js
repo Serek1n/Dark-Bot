@@ -140,7 +140,7 @@ function makeMessage(guild, channel, member, content) {
     const t = await db.GuildScript.create({ guildId: G, updatedBy: member.id, name: 'Часы', trigger: 'timer', key: '5', channelId: channel.id, code: 'reply("тик")' });
     assert.strictEqual(scripts.normalize(t).every, 60, 'less than 10 minutes is not allowed');
     const client = { guilds: { cache: new Map([[G, guild]]) } };
-    assert.strictEqual(await scripts.runTimers(client), 1);
+    assert.deepStrictEqual(await Promise.all([scripts.runTimers(client), scripts.runTimers(client)]), [1, 0]);
     assert.strictEqual(await scripts.runTimers(client), 0, 'not again before the interval');
     await scripts._test.flush();
     const row = await db.GuildScript.findOne({ where: { name: 'Привет' } });
@@ -154,6 +154,27 @@ function makeMessage(guild, channel, member, content) {
     let n = 0;
     for (let k = 0; k < scripts.LIMITS.RUNS_PER_MIN + 5; k++) n += (await scripts.run(scripts.normalize(bad), { guild }, {})).skipped ? 1 : 0;
     assert(n >= 5, 'over the runs a minute');
+  });
+
+  await test('sending to a thread checks the bot thread permission before calling Discord', async () => {
+    const { ChannelType, PermissionsBitField } = require('discord.js');
+    let canSendInThread = false;
+    let messages = 0;
+    const thread = { ...channel, type: ChannelType.PublicThread, isThread: () => true,
+      permissionsFor: (viewer) => new PermissionsBitField(
+        viewer === guild.members.me && !canSendInThread ? ['ViewChannel', 'SendMessages'] : ['ViewChannel', 'SendMessagesInThreads']
+      ),
+      send: async () => { messages++; }
+    };
+    const context = { guild, author: member, channel: thread, script: { id: 'test-thread' } };
+    const effects = [{ type: 'reply', message: { content: 'Текст в ветке' } }];
+    const denied = await scripts._test.applyEffects(effects, context);
+    assert.strictEqual(denied.errors[0]?.code, 'no_access');
+    assert.strictEqual(messages, 0);
+    canSendInThread = true;
+    const allowed = await scripts._test.applyEffects(effects, context);
+    assert.deepStrictEqual(allowed.done, ['reply']);
+    assert.strictEqual(messages, 1);
   });
 
   await test('blocks: texts and IDs cannot break out of their strings; the server builds the code', async () => {

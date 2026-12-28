@@ -3,6 +3,7 @@ const { getOrCreateSettings } = require('../modules/leveling');
 const logger = require('../utils/logger');
 const { renderWelcomeCard } = require('../modules/welcomeCard');
 const { restoreMember } = require('../modules/memberRestore');
+const { eventStep } = require('../utils/eventStep');
 
 /** {user} {name} {server} {count} -> text. `mention` is false for people who already left (no ping). */
 /** Welcome / goodbye text: the old short forms plus the full set of templates ({ member.* }, { guild.* }, functions). */
@@ -21,24 +22,26 @@ module.exports = {
   name: 'guildMemberAdd',
   fillTemplate,
   async execute(member) {
-    require('../modules/serverStats').onJoin(member); // «Статистика сервера»: who came today
-    require('../modules/darkCoins').onMemberJoined(member.guild.id, member.id).catch(() => {}); // came from the catalog: a DARK Coins reward for the server
-    require('../modules/communityAds').onMemberJoined(member.guild.id, member.id).catch(() => {}); // came from an ad of another server: the advertiser pays
-    require('../modules/reports').joinAlert(member).catch(() => {}); // someone with reports joined: a note for the moderators
-    await restoreMember(member); // returning member: roles and nickname come back (works even when the welcome message is off)
-    await require('../modules/punishments').onRejoin(member); // a mute by role, quarantine or restriction still running is given again
-    await require('../modules/appealGuild').onJoin(member).catch((err) => logger.warn('Appeal server check failed:', err.message)); // on an appeal server: a pass, a punishment, or a stranger
+    void eventStep('Member join statistics', () => require('../modules/serverStats').onJoin(member));
+    void eventStep('Catalog join reward', () => require('../modules/darkCoins').onMemberJoined(member.guild.id, member.id));
+    void eventStep('Community ad join reward', () => require('../modules/communityAds').onMemberJoined(member.guild.id, member.id));
+    void eventStep('Member join report', () => require('../modules/reports').joinAlert(member));
+    await eventStep('Restore member snapshot', () => restoreMember(member));
+    await eventStep('Restore member punishment', () => require('../modules/punishments').onRejoin(member));
+    await eventStep('Appeal server check', () => require('../modules/appealGuild').onJoin(member));
     const settings = await getOrCreateSettings(member.guild.id);
     await require('../modules/antiRaid').onJoin(member, settings).catch((err) => logger.warn(`Anti-raid join check failed: ${err.message}`)); // a flood of joins: the alarm mode
     await require('../modules/customCommands').onJoin(member, settings).catch((err) => logger.warn(`Custom join rules failed: ${err.message}`)); // rules «a member joined»
     await require('../modules/scripts').onJoin(member, settings).catch((err) => logger.warn(`Join scripts failed: ${err.message}`)); // «Код»: scripts «a member joined»
-    if (settings?.automodEnabled && (settings.automodNicknames || settings.automodDehoist)) await require('../modules/automod').checkMemberName(member, settings);
+    if (settings?.automodEnabled && (settings.automodNicknames || settings.automodDehoist)) {
+      await eventStep('Check member nickname', () => require('../modules/automod').checkMemberName(member, settings));
+    }
     if (!settings || !settings.welcomeEnabled) return;
 
-    if (settings.autoRoleId) {
+    if (settings.autoRoleId) void eventStep('Add autorole', async () => {
       const role = member.guild.roles.cache.get(settings.autoRoleId);
-      if (role && require('../utils/safeRole').canSelfGive(role, member.guild)) member.roles.add(role).catch((err) => logger.warn('Failed to add autorole:', err.message));
-    }
+      if (role && require('../utils/safeRole').canSelfGive(role, member.guild)) await member.roles.add(role);
+    });
 
     if (settings.welcomeChannelId) {
       const channel = await member.guild.channels.fetch(settings.welcomeChannelId).catch(() => null);

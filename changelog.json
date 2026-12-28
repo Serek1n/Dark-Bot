@@ -1,5 +1,31 @@
 [
  {
+  "bot": "4.40.17",
+  "panel": "4.40.17",
+  "codename": "Basalt",
+  "date": "2026-12-28",
+  "botChanges": [
+   "Прерванное решение о пропуске возвращается на рассмотрение после запуска.",
+   "Сбой одного действия при входе или выходе участника не прерывает остальные.",
+   "Таймеры скриптов не пересекаются, а отправка проверяет права ветки.",
+   "Остановленная очередь музыки не отключает новую сессию."
+  ],
+  "panelChanges": [
+   "Проверка связанных ролей загружает участников кластера страницами."
+  ],
+  "en": {
+   "botChanges": [
+    "Interrupted appeal pass decisions return for review on restart.",
+    "A failed join or leave action no longer blocks the other actions.",
+    "Script timers do not overlap, and sending checks thread permissions.",
+    "An old music queue cannot disconnect a new session."
+   ],
+   "panelChanges": [
+    "Linked role checks fetch cluster members page by page."
+   ]
+  }
+ },
+ {
   "bot": "4.40.16",
   "panel": "4.40.16",
   "codename": "Basalt",

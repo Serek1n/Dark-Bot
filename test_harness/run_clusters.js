@@ -28,6 +28,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     const ch = { id: chId, parentId: null, send: async (p) => { sent.push({ guild: id, ...p }); } };
     const g = { id, name, ownerId, client, canBan: true,
       members: { me: { permissions: { has: () => g.canBan } },
+        list: async ({ limit, after }) => new Map([...g.people].sort(([a], [b]) => a.localeCompare(b)).filter(([id]) => !after || id > after).slice(0, limit)),
         fetch: async (q) => { if (q && typeof q === 'object') return new Map(g.people); const m = g.people.get(String(q)); if (!m) throw new Error('Unknown Member'); return m; } },
       people: new Map(),
       roles: { cache: new Map() },
@@ -280,6 +281,15 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     // «Проверить всех»: someone given the role by hand without VIP loses it; a VIP holder gets it
     const X = '400000000000000062'; const Y = '400000000000000063';
     const handX = person(B, X, [CLOSED]); person(A, Y, [VIP]); const y = person(B, Y);
+    // The source-role holder below is past the first Discord REST page.
+    for (let k = 0; k < 1000; k++) person(A, String(300000000000000000n + BigInt(k)));
+    const source = guilds.get(A).members;
+    const list = source.list;
+    try {
+      source.list = (opts) => opts.after ? Promise.reject(new Error('Discord unavailable')) : list(opts);
+      await assert.rejects(cl.reconcile({ client, clusterId: c2.id, userId: OWNER }), /не вернул список участников/);
+      assert(handX._set.has(CLOSED) && !y._set.has(CLOSED), 'a missing page prevents all role changes');
+    } finally { source.list = list; }
     const r = await cl.reconcile({ client, clusterId: c2.id, userId: OWNER });
     assert.deepStrictEqual(r, { added: 1, removed: 1 }, JSON.stringify(r));
     assert(!handX._set.has(CLOSED) && y._set.has(CLOSED));

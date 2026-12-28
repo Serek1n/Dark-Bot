@@ -310,7 +310,7 @@ async function applyEffects(effects, ctx) {
         if (!channel?.isTextBased?.()) { err(t, 'no_channel', t === 'reply' ? 'отвечать некуда: у этого события нет канала — выберите канал или используйте send' : 'в этот канал нельзя писать'); continue; }
         if (!canUseChannel(author, channel)) { err(t, 'no_access', 'Автор не может писать в этот канал.'); continue; }
         const me = guild.members.me;
-        if (me && channel.permissionsFor && !channel.permissionsFor(me)?.has(PermissionFlagsBits.SendMessages)) { err(t, 'no_access', `у бота нет права писать в #${channel.name}`); continue; }
+        if (me && channel.permissionsFor && !canUseChannel(me, channel)) { err(t, 'no_access', `у бота нет права писать в #${channel.name}`); continue; }
         if (t === 'reply' && ctx.message && !script.personaName) {
           const { ephemeral, ...rest } = payload;
           await ctx.message.reply(rest);
@@ -473,22 +473,29 @@ async function handleButton(interaction) {
 }
 
 /** Timer scripts that are due. */
+let timersRunning = false;
 async function runTimers(client, now = Date.now()) {
-  const rows = await db().GuildScript.findAll({ where: { trigger: 'timer', enabled: true } });
-  let n = 0;
-  for (const row of rows) {
-    const s = normalize(row);
-    if (s.lastRunAt && now - s.lastRunAt < s.every * 60_000) continue;
-    const guild = client.guilds.cache.get(s.guildId);
-    if (!guild) continue;
-    const settings = await require('./leveling').getOrCreateSettings(s.guildId);
-    if (!on(settings)) continue;
-    await row.update({ lastRunAt: new Date(now) }, { hooks: false }); // before the run: a crash does not make it run every minute
-    const channel = s.channelId ? guild.channels.cache.get(s.channelId) : null;
-    await run(s, { guild, channel }, eventOf('timer', { guild, channel, prefix: settings.prefix || '!' })).catch((e) => logger.warn(`Timer script ${s.id} failed: ${e.message}`));
-    n++;
+  if (timersRunning) return 0;
+  timersRunning = true;
+  try {
+    const rows = await db().GuildScript.findAll({ where: { trigger: 'timer', enabled: true } });
+    let n = 0;
+    for (const row of rows) {
+      const s = normalize(row);
+      if (s.lastRunAt && now - s.lastRunAt < s.every * 60_000) continue;
+      const guild = client.guilds.cache.get(s.guildId);
+      if (!guild) continue;
+      const settings = await require('./leveling').getOrCreateSettings(s.guildId);
+      if (!on(settings)) continue;
+      await row.update({ lastRunAt: new Date(now) }, { hooks: false }); // reserve the scheduled time before running effects
+      const channel = s.channelId ? guild.channels.cache.get(s.channelId) : null;
+      await run(s, { guild, channel }, eventOf('timer', { guild, channel, prefix: settings.prefix || '!' })).catch((e) => logger.warn(`Timer script ${s.id} failed: ${e.message}`));
+      n++;
+    }
+    return n;
+  } finally {
+    timersRunning = false;
   }
-  return n;
 }
 let timerLoop = null;
 function start(client) {

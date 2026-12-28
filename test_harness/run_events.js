@@ -104,6 +104,20 @@ async function main() {
     }
   });
 
+  await run('guildMemberAdd: a failed punishment restore does not block the welcome message', async () => {
+    const guild = makeGuild({ id: 'guild_join_partial' });
+    const welcome = makeChannel('wc-partial');
+    guild._channelsById.set(welcome.id, welcome);
+    await GuildSettings.create({ guildId: guild.id, welcomeChannelId: welcome.id, welcomeMessage: 'Привет {user}!' });
+    const punishments = require('../bot/modules/punishments');
+    const onRejoin = punishments.onRejoin;
+    try {
+      punishments.onRejoin = async () => { throw new Error('test restore failure'); };
+      await guildMemberAdd.execute(makeMember('returning', guild));
+      if (!welcome._sent[0]?.content?.includes('<@returning>')) throw new Error('welcome was skipped');
+    } finally { punishments.onRejoin = onRejoin; }
+  });
+
   // ===== voiceStateUpdate =====
   await run('voiceStateUpdate: leaving an emptied temp channel deletes it', async () => {
     const guild = makeGuild({ id: 'guild_voice1' });
@@ -138,10 +152,17 @@ async function main() {
     const member = makeMember('m1', guild, { displayName: 'Вася' });
     let movedTo = null;
     const newState = makeVoiceState({ guild, channelId: 'trigger1', channel: triggerChan, member, setChannel: async (ch) => { movedTo = ch; } });
-    const oldState = makeVoiceState({ guild, channelId: null });
+    const oldState = makeVoiceState({ guild, channelId: 'old-room' });
+    await TempVoiceChannel.create({ guildId: guild.id, channelId: 'old-room', ownerId: 'another-owner' });
+    const fetch = guild.channels.fetch;
+    guild.channels.fetch = async (id) => {
+      if (id === 'old-room') throw new Error('test Discord outage');
+      return fetch(id);
+    };
     await voiceStateUpdate.execute(oldState, newState);
     if (!movedTo) throw new Error('member was not moved into the newly created channel');
     if (movedTo.name !== 'Комната Вася') throw new Error('channel name template was not applied, got: ' + movedTo.name);
+    if (!await TempVoiceChannel.findOne({ where: { channelId: 'old-room' } })) throw new Error('room lost during an outage');
   });
 
   // ===== messageReactionAdd (the reaction roles module is removed: a reaction never touches roles) =====
