@@ -28,12 +28,14 @@
         <summary>Как проверить подпись</summary>
         <p class="hint">Каждый запрос — POST с JSON <code>{ "id", "event", "guildId", "at", "data" }</code>. В заголовке <code>x-dark-signature</code> стоит <code>t=&lt;время в секундах&gt;,v1=&lt;подпись&gt;</code>. Подпись — HMAC-SHA256 от строки <code>&lt;t&gt;.&lt;тело запроса&gt;</code> по вашему секрету, в шестнадцатеричном виде. Сравните её со своей и отклоняйте запросы старше 5 минут. Заголовок <code>x-dark-delivery</code> — номер доставки: при повторе он тот же.</p>
         <p class="hint">Отвечайте кодом 2xx за 5 секунд. Иначе бот повторит ещё два раза: через 10 и через 60 секунд. Неотправленные доставки переживают перезапуск бота и уходят после него (не позже чем через сутки). После <%= disableAfter %> неудачных доставок подряд вебхук выключится сам. Перенаправления не выполняются.</p>
+        <p class="hint">После перезапуска событие может прийти повторно. Используйте номер доставки для проверки повторов. При переполнении очереди новые события учитываются в счётчике пропусков.</p>
       </details>
 
       <% hooks.forEach((h) => { const t = tested && tested.id === h.id ? tested : null; %>
       <div class="card set-section" id="out-<%= h.id %>">
         <h2><%= h.name %> <span class="muted">· <%= h.host %><%= h.enabled ? '' : ' · выключен' %></span></h2>
         <p class="hint mt-0">Доставлено: <%= h.sent %><%= h.failures ? ' · неудач подряд: ' + h.failures : '' %> · события: <%= h.list.map(evTitle).join(', ') %></p>
+        <% if (h.queueDrops) { %><p class="hint">Пропущено при переполнении очереди: <%= h.queueDrops %></p><% } %>
         <% if (h.disabledReason) { %><p class="hint"><%= h.disabledReason %></p><% } %>
         <% if (t) { %><p class="hint" role="status">Проверка: <%= t.ok ? 'адрес ответил ' + t.status + ' за ' + t.ms + ' мс' : 'не доставлено — ' + t.error %>.</p><% } %>
         <details>

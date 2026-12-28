@@ -1,5 +1,29 @@
 [
  {
+  "bot": "4.40.18",
+  "panel": "4.40.18",
+  "codename": "Basalt",
+  "date": "2026-12-28",
+  "botChanges": [
+   "Очистка данных разных модулей выполняется отдельными фоновыми задачами."
+  ],
+  "panelChanges": [
+   "Тестовый вход принимает ключ через форму /auth/demo.",
+   "Режим «Смотреть как» меняется через отправку формы.",
+   "Исходящие вебхуки показывают пропуски при переполнении очереди."
+  ],
+  "en": {
+   "botChanges": [
+    "Each module cleanup runs as a separate background job."
+   ],
+   "panelChanges": [
+    "Test access uses the key entry form at /auth/demo.",
+    "View as mode changes when its form is submitted.",
+    "Outgoing webhooks report events skipped when the queue is full."
+   ]
+  }
+ },
+ {
   "bot": "4.40.17",
   "panel": "4.40.17",
   "codename": "Basalt",

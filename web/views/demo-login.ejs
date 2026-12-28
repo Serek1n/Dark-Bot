@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('partials/head', { title: 'Тестовый доступ' }) %></head>
+<body>
+  <main class="error-page">
+    <%- include('partials/page-tools') %>
+    <h1>Тестовый доступ</h1>
+    <form method="post" action="/auth/demo" class="form-stack">
+      <label for="demo-key">Ключ тестового доступа</label>
+      <input id="demo-key" type="password" name="key" autocomplete="off" required />
+      <button class="btn btn-primary" type="submit">Войти</button>
+    </form>
+    <%- include('partials/site-footer') %>
+  </main>
+</body>
+</html>

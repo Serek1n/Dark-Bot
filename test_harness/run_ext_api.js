@@ -249,6 +249,15 @@ async function until(fn, ms = 3000) { const end = Date.now() + ms; while (Date.n
     assert(out.logOf(on).length <= out.LOG_KEEP && out.logOf(on).some((x) => x.error === 'адрес ведёт во внутреннюю сеть'));
   });
 
+  await test('outgoing: an overflow is counted on the affected webhook', async () => {
+    const before = (await db.OutboundHook.findByPk(hook.id)).queueDrops;
+    out._tune({ maxQueue: 0 });
+    try {
+      assert.strictEqual(await out.dispatch('ticket.closed', { guildId: G, ticketId: 99 }), 0);
+      assert.strictEqual((await db.OutboundHook.findByPk(hook.id)).queueDrops, before + 1);
+    } finally { out._tune({ maxQueue: null }); }
+  });
+
   await test('outgoing: a delivery waiting for its retry survives a restart; finished ones leave the table; older than a day are dropped', async () => {
     await until(async () => (await db.OutboundDelivery.count()) === 0);
     assert.strictEqual(await db.OutboundDelivery.count(), 0, 'delivered and finally failed deliveries are not kept');
@@ -323,7 +332,7 @@ async function until(fn, ms = 3000) { const end = Date.now() + ms; while (Date.n
 
     await db.OutboundHook.destroy({ where: { name: ['Второй', 'Третий'] } }); out.forget(G);
     html = await page('/webhooks-outbound');
-    for (const x of ['Сайт клана', 'hooks.example', 'Как проверить подпись', 'x-dark-signature', 'Новый исходящий вебхук', 'Обращение закрыто']) assert(html.includes(x), x);
+    for (const x of ['Сайт клана', 'hooks.example', 'Как проверить подпись', 'x-dark-signature', 'Новый исходящий вебхук', 'Обращение закрыто', 'Пропущено при переполнении очереди: 1']) assert(html.includes(x), x);
     assert(!html.includes('token=abc'), 'the full address is not shown');
     const ob = new URLSearchParams({ name: 'Игровой сервер', url: 'https://game.example/in' }); ob.append('events', 'tournament.finished');
     r = await fetch(base + '/webhooks-outbound', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: ob.toString() });

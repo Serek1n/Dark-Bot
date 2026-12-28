@@ -110,7 +110,7 @@ fs.mkdirSync('./data', { recursive: true });
     eq(fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.startsWith('lab-')).length : 0, 0, 'copies removed');
   });
 
-  await test('the page and «Смотреть как»: owners only, GET only, the strip, Support Pack shown as asked, a guest', async () => {
+  await test('the page and «Смотреть как»: owners switch by POST, the strip, Support Pack shown as asked, a guest', async () => {
     const express = require('express'); const app = express();
     app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views'));
     app.use(express.urlencoded({ extended: true }));
@@ -118,7 +118,7 @@ fs.mkdirSync('./data', { recursive: true });
     let who = OWNER; const session = {};
     app.use((q, r, nx) => { q.session = session; if (who) { q.user = { id: who, username: 'u' }; } q.isAuthenticated = () => Boolean(q.user); r.locals.user = q.user || null; q.access = { full: true, scopes: new Set(), reason: 'owner' }; r.locals.guilds = []; r.locals.access = { full: true, scopes: [] }; nx(); });
     const VA = require('../web/middleware/viewAs');
-    app.get('/platform/view-as', VA.setViewAs);
+    app.post('/platform/view-as', VA.setViewAs);
     app.use(VA.viewAs);
     app.use('/platform', require('../web/routes/platform'));
     app.use('/support-pack', require('../web/routes/support'));
@@ -127,6 +127,7 @@ fs.mkdirSync('./data', { recursive: true });
     app.use((err, req, res, next) => res.status(500).send(String(err.stack)));
     const srv = app.listen(0); const base = `http://127.0.0.1:${srv.address().port}`;
     const get = (u) => fetch(base + u, { redirect: 'manual' });
+    const view = (as) => fetch(base + '/platform/view-as', { method: 'POST', redirect: 'manual', body: new URLSearchParams({ as, back: '/support-pack' }) });
     try {
       let html = await (await get('/platform?tab=lab')).text();
       assert(/Скрытые функции/.test(html) && /data-feature="sp"/.test(html) && /id="lab-ads_join"/.test(html) && /Смотреть как/.test(html), 'the tab: ' + html.slice(0, 300));
@@ -135,29 +136,31 @@ fs.mkdirSync('./data', { recursive: true });
       html = await (await get(loc.replace('#report', ''))).text();
       assert(/Отчёт: Подборка обмена рекламой/.test(html) && /lab-embed/.test(html), 'the report on the page');
       // «Смотреть как» — with Support Pack: the strip, the active status on every page; POST stays real
-      r = await get('/platform/view-as?as=active&back=%2Fsupport-pack'); eq(r.headers.get('location'), '/support-pack', 'back to the page');
+      await get('/platform/view-as?as=active&back=%2Fsupport-pack');
+      eq(session.viewAs, undefined, 'GET cannot switch the mode');
+      r = await view('active'); eq(r.headers.get('location'), '/support-pack', 'back to the page');
       html = await (await get('/support-pack')).text();
       assert(/class="viewas-bar"/.test(html) && /data-sp="active"/.test(html), 'simulated: with Support Pack');
       html = await (await get(`/dashboard/${G.H}/community`)).text();
       assert(/data-sp="active"/.test(html) && !/value="partner"[^>]* disabled/.test(html), 'the panel as with Support Pack');
       r = await fetch(`${base}/dashboard/${G.H}/community/ads`, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ tariff: 'partner', channelId: CH, categories: 'gaming' }) });
       assert(/err=/.test(r.headers.get('location')), 'saving uses the real state: ' + r.headers.get('location'));
-      await get('/platform/view-as?as=alumni&back=%2Fsupport-pack');
+      await view('alumni');
       html = await (await get(`/communities/${C.H.id}`)).text();
       assert(/Support Alumni/.test(html) && /viewas-bar/.test(html), 'alumni badge');
-      await get('/platform/view-as?as=guest&back=%2Fsupport-pack');
+      await view('guest');
       html = await (await get('/support-pack')).text();
       assert(/войдите через Discord/.test(html) && /viewas-bar/.test(html), 'as a guest');
       html = await (await get('/platform?tab=lab')).text(); // /platform for a guest: 404 or sign-in, not the tab
       assert(!/data-feature="sp"/.test(html), 'a guest does not see the platform');
-      r = await get('/platform/view-as?as=off&back=%2Fsupport-pack');
+      r = await view('off');
       html = await (await get('/support-pack')).text();
       assert(!/viewas-bar/.test(html) && /data-sp="none"/.test(html), 'off: the real state');
       // not an owner: no mode, no tab
       who = ADM.H; session.viewAs = 'active';
       html = await (await get('/support-pack')).text();
       assert(!/viewas-bar/.test(html) && /data-sp="none"/.test(html), 'a mode in the session of a non-owner does nothing');
-      eq((await get('/platform/view-as?as=active')).status, 404, 'not for others');
+      eq((await view('active')).status, 404, 'not for others');
       eq((await get('/platform?tab=lab')).status, 404, 'the platform is hidden');
     } finally { srv.close(); }
     eq(await sp.isActive(ADM.H), false, 'nothing written');

@@ -13,7 +13,7 @@
         <span><%= f.state %></span>
         <span class="lab-links">
           <% if (f.link) { %><a href="<%= f.link %>">Открыть</a><% } %>
-          <% (f.view || []).forEach((v) => { %><a href="/platform/view-as?as=<%= v %>&amp;back=<%= encodeURIComponent(f.link && !f.link.startsWith('/platform') ? f.link : '/support-pack') %>">Смотреть: <%= L.VIEWS[v] %></a><% }) %>
+          <% (f.view || []).forEach((v) => { %><form method="post" action="/platform/view-as"><input type="hidden" name="back" value="<%= f.link && !f.link.startsWith('/platform') ? f.link : '/support-pack' %>" /><button class="btn btn-secondary btn-sm" type="submit" name="as" value="<%= v %>">Смотреть: <%= L.VIEWS[v] %></button></form><% }) %>
           <% (f.lab || []).forEach((k) => { %><a href="#lab-<%= k %>">Песочница: <%= S[k].title %></a><% }) %>
         </span>
       </div>
@@ -24,7 +24,7 @@
 <div class="card pf-sec" id="view-as">
   <h2>Смотреть как</h2>
   <p class="hint pf-note">Только для просмотра и только для вас: страницы открываются так, как их видит гость или владелец сервера без Support Pack, с ним или Support Alumni (у всех серверов сразу). Сохранение и оплата работают с настоящими данными. Сверху страницы — полоса с кнопкой «Выключить».</p>
-  <form method="get" action="/platform/view-as" class="form-stack lab-viewas">
+  <form method="post" action="/platform/view-as" class="form-stack lab-viewas">
     <label for="lab_as" class="lab-l1">Режим</label><label for="lab_back" class="lab-l2">Страница</label>
     <select id="lab_as" name="as" class="lab-s1"><% Object.entries(L.VIEWS).forEach(([k, l]) => { %><option value="<%= k %>" <%= lab.viewAs === k ? 'selected' : '' %>><%= l %></option><% }) %></select>
     <select id="lab_back" name="back" class="lab-s2">
@@ -34,7 +34,7 @@
     </select>
     <button class="btn lab-go" type="submit">Открыть</button>
   </form>
-  <% if (lab.viewAs) { %><p class="lab-now">Сейчас включено: <b><%= L.VIEWS[lab.viewAs] %></b> · <a href="/platform/view-as?as=off&amp;back=%2Fplatform%3Ftab%3Dlab">выключить</a></p><% } %>
+  <% if (lab.viewAs) { %><form class="lab-now" method="post" action="/platform/view-as"><span>Сейчас включено: <b><%= L.VIEWS[lab.viewAs] %></b></span> <input type="hidden" name="back" value="/platform?tab=lab" /><button class="btn btn-secondary btn-sm" type="submit" name="as" value="off">Выключить</button></form><% } %>
   <p class="hint">Панель сервера откроется, только если у вас есть доступ к этому серверу.</p>
 </div>
 

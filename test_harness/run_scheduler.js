@@ -101,6 +101,30 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     assert.strictEqual(await db.inTransaction(async () => 'next'), 'next', 'the queue still works');
     await sleep(80); assert.strictEqual(await late, 'late', 'a callback after the commit runs');
   }
+  // Maintenance is independent of the meet timer and each cleanup has its own scheduler.
+  {
+    const jobs = [
+      ['meetPlanner', 'prune'], ['forumBoard', 'prune'], ['kudos', 'prune'],
+      ['inboundHooks', 'prune'], ['apiKeys', 'sweep'], ['outboundHooks', 'prune']
+    ].map(([name, method]) => ({ name, method, owner: require(`../bot/modules/${name}`) }));
+    const done = [];
+    for (const job of jobs) {
+      job.original = job.owner[job.method];
+      job.owner[job.method] = () => {
+        done.push(job.name);
+        if (job.name === 'meetPlanner') throw new Error('test meet cleanup failure');
+      };
+    }
+    const { stopAll } = require('../bot/utils/scheduler');
+    try {
+      require('../bot/modules/maintenance').startMaintenance({});
+      for (let i = 0; i < 10 && done.length < jobs.length; i++) await sleep(20);
+      assert.deepStrictEqual(done.sort(), jobs.map(({ name }) => name).sort(), 'all cleanup jobs run despite a failure');
+    } finally {
+      await stopAll();
+      for (const { owner, method, original } of jobs) owner[method] = original;
+    }
+  }
   console.log('scheduler OK');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

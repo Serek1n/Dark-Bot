@@ -343,18 +343,23 @@ const ejs = require('ejs');
   await test('test access for the payment provider: only with a long DEMO_LOGIN_KEY, a separate user without servers, not an owner', async () => {
     const auth = require('../web/routes/auth');
     const app2 = express(); app2.set('view engine', 'ejs'); app2.set('views', path.join(__dirname, '..', 'web', 'views'));
+    app2.use(express.urlencoded({ extended: false }));
     let logged = null;
     app2.use((q, r, n) => { q.session = { regenerate: (cb) => cb() }; q.login = (u, cb) => { logged = u; cb(); }; n(); });
     app2.use('/auth', auth);
     const sv = app2.listen(0); const b = `http://127.0.0.1:${sv.address().port}`;
+    const login = (key) => fetch(`${b}/auth/demo`, { method: 'POST', redirect: 'manual', body: new URLSearchParams({ key }) });
     try {
       delete process.env.DEMO_LOGIN_KEY;
-      assert((await fetch(`${b}/auth/demo/anything-anything-anything-1`, { redirect: 'manual' })).status === 404, 'off without a key');
+      assert((await fetch(`${b}/auth/demo`, { redirect: 'manual' })).status === 404, 'off without a key');
       process.env.DEMO_LOGIN_KEY = 'short';
-      assert((await fetch(`${b}/auth/demo/short`, { redirect: 'manual' })).status === 404, 'a short key never works');
+      assert((await login('short')).status === 404, 'a short key never works');
       process.env.DEMO_LOGIN_KEY = 'k'.repeat(32);
-      assert((await fetch(`${b}/auth/demo/${'x'.repeat(32)}`, { redirect: 'manual' })).status === 404 && !logged, 'a wrong key');
-      const ok = await fetch(`${b}/auth/demo/${'k'.repeat(32)}`, { redirect: 'manual' });
+      assert((await fetch(`${b}/auth/demo/${'k'.repeat(32)}`, { redirect: 'manual' })).status === 404 && !logged, 'a key in the URL cannot log in');
+      const form = await fetch(`${b}/auth/demo`);
+      assert(form.status === 200 && form.headers.get('cache-control') === 'no-store' && (await form.text()).includes('type="password"'), 'private form');
+      assert((await login('x'.repeat(32))).status === 404 && !logged, 'a wrong key');
+      const ok = await login('k'.repeat(32));
       assert(ok.status === 302 && ok.headers.get('location') === '/wallet' && logged && logged.demo && !logged.guilds.length, 'signed in as the test user');
       assert(!coins.isPlatformOwner(logged.id) && logged.id !== OWNER, 'not an owner');
     } finally { sv.close(); delete process.env.DEMO_LOGIN_KEY; }

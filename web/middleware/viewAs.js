@@ -8,7 +8,8 @@ const LABEL = { guest: 'гость (не вошёл)', none: 'без Support Pac
 const safeBack = (v) => (typeof v === 'string' && /^\/(?!\/)[\w\-./?=&%#]{0,300}$/.test(v) ? v : '/platform?tab=lab');
 
 function strip(mode, back) {
-  return `<div class="viewas-bar" role="status"><span><b>Смотреть как:</b> ${LABEL[mode]}. Это симуляция для владельца платформы — данные не меняются.</span><a class="btn btn-secondary btn-sm" href="/platform/view-as?as=off&amp;back=${encodeURIComponent(back)}">Выключить</a></div>`;
+  const target = safeBack(back).replace(/&/g, '&amp;');
+  return `<div class="viewas-bar" role="status"><span><b>Смотреть как:</b> ${LABEL[mode]}. Это симуляция для владельца платформы — данные не меняются.</span><form method="post" action="/platform/view-as"><input type="hidden" name="back" value="${target}"><button class="btn btn-secondary btn-sm" type="submit" name="as" value="off">Выключить</button></form></div>`;
 }
 
 function viewAs(req, res, next) {
@@ -35,11 +36,11 @@ function viewAs(req, res, next) {
   return sp().viewAs.run({ sp: mode }, next);
 }
 
-/** GET /platform/view-as?as=…&back=… — turns the mode on or off (owners only), then back to the page. */
+/** Changes the simulated view from a same-site form, then goes back to the selected page. */
 function setViewAs(req, res) {
-  const back = safeBack(req.query.back);
+  const back = safeBack(req.body?.back);
   if (!isOwner(req.user?.id)) return res.status(404).render('error', { message: 'Страница не найдена.' });
-  const as = String(req.query.as || '');
+  const as = req.body?.as;
   if (req.session) req.session.viewAs = MODES.includes(as) ? as : null;
   res.redirect(back);
 }

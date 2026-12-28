@@ -83,6 +83,7 @@ module.exports = {
     require('../modules/outboundHooks').start(); // outgoing webhooks: events of the bus to the servers' own https addresses
     require('../modules/auctions').start(client); // perk auctions: the end of bidding, held bids after a restart
     require('../modules/meetPlanner').start(client); // /meet: reminders before the chosen time, closing old polls
+    require('../modules/maintenance').startMaintenance(client);
     require('../modules/tournaments').startJobs(client); // tournaments: ended ones are deleted after 30 days
     require('../modules/onboarding').startJobs(); // the newcomer tour and the knowledge base: old tries and reads deleted
     require('../modules/spaces').startSpaceJobs(client); // project spaces: idle ones warned and deleted; idle threads and channels tidied

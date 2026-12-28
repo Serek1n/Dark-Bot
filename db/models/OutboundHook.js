@@ -17,6 +17,7 @@ module.exports = (sequelize) => {
       failures: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 }, // failed deliveries in a row
       disabledReason: { type: DataTypes.STRING(200), allowNull: true },
       sent: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+      queueDrops: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
       log: { type: DataTypes.TEXT, allowNull: false, defaultValue: '[]' },
       createdBy: { type: DataTypes.STRING, allowNull: true }
     },

@@ -96,8 +96,9 @@ app.use(panelI18n.panelLanguage); // English pages for English viewers
 app.use(require('./middleware/shield')); // a flood of requests must not take the bot down with the panel (limits, shedding, micro-cache)
 // For an outside monitor (UptimeRobot and the like): 200 while the panel answers, the database opens and the bot is on Discord.
 app.get('/metrics', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
   const token = process.env.METRICS_TOKEN;
-  if (!token || token.length < 24 || req.headers.authorization !== 'Bearer ' + token) return res.sendStatus(404);
+  if (!token || token.length < 24 || !require('./security').matchesSecret(req.headers.authorization, 'Bearer ' + token)) return res.sendStatus(404);
   const sample = await require('../bot/utils/records').get('0', 'runtime');
   if (!sample) return res.sendStatus(503);
   res.type('text/plain').send(Object.entries(sample).map(([k, v]) => 'dark_' + k + ' ' + Number(v)).join('\n') + '\n');
@@ -174,7 +175,8 @@ app.use(async (req, res, next) => {
   next();
 });
 app.use('/designs', require('./routes/designs')); // the design gallery: looks of the bot and themes of the panel
-app.get('/platform/view-as', require('./middleware/viewAs').setViewAs); // «Смотреть как» on/off (owners only)
+app.get('/platform/view-as', (req, res) => res.set('Allow', 'POST').sendStatus(405));
+app.post('/platform/view-as', require('./middleware/viewAs').setViewAs);
 app.use(require('./middleware/viewAs').viewAs); // … and the pages shown that way (GET only)
 app.use(require('./middleware/platformQueue')); // «Платформа DARK» with the moderation queue for its owners
 

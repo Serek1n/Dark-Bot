@@ -1,6 +1,14 @@
 // Start-up checks of the panel's secrets.
 const WEAK = new Set(['change-me', 'changeme', 'secret', 'password', '']);
 const { MIN_SECRET_LENGTH } = require('../db/crypto');
+const { timingSafeEqual } = require('node:crypto');
+
+function matchesSecret(given, expected) {
+  if (typeof given !== 'string' || typeof expected !== 'string') return false;
+  const value = Buffer.from(given);
+  const secret = Buffer.from(expected);
+  return value.length === secret.length && timingSafeEqual(value, secret);
+}
 
 /** Throws when the session secret is missing, a known placeholder or too short to be safe. */
 function requireSessionSecret(env = process.env) {
@@ -11,4 +19,4 @@ function requireSessionSecret(env = process.env) {
   return s;
 }
 
-module.exports = { requireSessionSecret };
+module.exports = { requireSessionSecret, matchesSecret };

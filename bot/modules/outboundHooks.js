@@ -27,7 +27,7 @@ const TIMEOUT_MS = 5000;
 const MAX_ANSWER = 4096;
 let RETRY_MS = [10_000, 60_000];
 const DISABLE_AFTER = 10;
-const LOG_KEEP = 20;
+const LOG_KEEP = 80;
 
 const EVENTS = () => require('../utils/domainEvents').EVENTS;
 const sign = (secret, t, body) => crypto.createHmac('sha256', String(secret)).update(`${t}.${body}`).digest('hex');
@@ -204,6 +204,8 @@ const KEEP_MS = 24 * 3600 * 1000;
 const queue = [];
 let running = 0;
 let dropped = 0;
+let admitting = 0;
+let queueLimit = MAX_QUEUE;
 function pump() {
   while (running < CONCURRENCY && queue.length) {
     const job = queue.shift();
@@ -237,17 +239,24 @@ async function dispatch(event, e, now = Date.now()) {
   const list = (await hooksOf(String(e.guildId))).filter((h) => h.events.has(event));
   let n = 0;
   for (const h of list) {
-    if (queue.length >= MAX_QUEUE) { dropped++; continue; }
+    if (queue.length + admitting >= queueLimit) {
+      dropped++;
+      await db().OutboundHook.increment('queueDrops', { where: { id: h.id } }).catch((err) => logger.warn(`[outbound] cannot record queue overflow: ${err.message}`));
+      continue;
+    }
     if (overMinute(h.id, now)) {
       await note(h.id, { at: new Date(now).toISOString(), event, status: 0, error: `больше ${PER_MINUTE} доставок в минуту — пропущено` }, null);
       continue;
     }
     const p = payload(event, e, new Date(now));
     const job = { hookId: h.id, event, delivery: p.id, body: JSON.stringify(p), tries: 0 };
-    const row = await db().OutboundDelivery.create({ hookId: h.id, event, delivery: p.id, body: job.body, tries: 0, dueAt: new Date(now) }).catch((err) => { logger.warn(`[outbound] cannot keep a delivery: ${err.message}`); return null; });
-    job.rowId = row?.id || null;
-    queue.push(job);
-    n++;
+    admitting++;
+    try {
+      const row = await db().OutboundDelivery.create({ hookId: h.id, event, delivery: p.id, body: job.body, tries: 0, dueAt: new Date(now) }).catch((err) => { logger.warn(`[outbound] cannot keep a delivery: ${err.message}`); return null; });
+      job.rowId = row?.id || null;
+      queue.push(job);
+      n++;
+    } finally { admitting--; }
   }
   pump();
   return n;
@@ -297,5 +306,5 @@ module.exports = {
   HookError, MAX_FREE, MAX_SP, PER_MINUTE, DISABLE_AFTER, RETRY_MS, LOG_KEEP, checkUrl, cleanEvents, create, update, setEnabled, rotate, remove,
   dispatch, resume, prune, ping, start, KEEP_MS, sign, payload, eventsOf, logOf, limitFor, forget,
   _setTransport: (fn) => { transport = fn || axiosTransport; }, _state: () => ({ queue: queue.length, running, dropped }), _reset: () => { queue.length = 0; minute.clear(); cache.clear(); },
-  _tune: ({ retry } = {}) => { if (retry) RETRY_MS = retry; }
+  _tune: ({ retry, maxQueue } = {}) => { if (retry) RETRY_MS = retry; if (maxQueue !== undefined) queueLimit = maxQueue ?? MAX_QUEUE; }
 };
