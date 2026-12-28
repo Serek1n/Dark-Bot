@@ -49,7 +49,7 @@
             <div class="fld"><label for="scPName">Имя</label><input type="text" id="scPName" name="personaName" maxlength="80" value="<%= F.personaName || '' %>" placeholder="Помощник" /></div>
             <div class="fld"><label for="scPAva">Аватар (ссылка https://)</label><input type="url" id="scPAva" name="personaAvatar" maxlength="500" value="<%= F.personaAvatar || '' %>" placeholder="https://…/avatar.png" /></div>
           </div>
-          <small class="hint">Ответы придут через вебхук канала с этим именем и картинкой, с пометкой «Приложение». Боту нужно право «Управлять вебхуками»; без него ответит сам Dark.</small>
+          <small class="hint">Публичные ответы могут приходить через вебхук канала с этим именем и картинкой. Для этого боту нужно право «Управлять вебхуками». Личные ответы отправляет Dark.</small>
         </details>
 
         <div class="cv-seg sc-modes" role="group" aria-label="Как писать">
@@ -179,7 +179,7 @@
         </details>
         <details><summary>Что код может сделать</summary>
           <ul>
-            <li><code>reply(сообщение)</code> — ответить там, где случилось событие (у кнопки — ответ на нажатие, <code>ephemeral: true</code> — виден только нажавшему)</li>
+            <li><code>reply(сообщение)</code> — ответить там, где случилось событие. У кнопки <code>ephemeral: true</code> скрывает этот и последующие ответы от остальных участников.</li>
             <li><code>send(ID канала, сообщение)</code> — написать в другой канал этого сервера; <code>dm(сообщение)</code> — в личные сообщения участнику события</li>
             <li><code>addRole(ID роли)</code>, <code>removeRole(ID роли, ID участника?)</code> — только роли ниже роли бота и без опасных прав</li>
             <li><code>react('👍')</code>, <code>deleteMessage()</code> — реакция на сообщение-команду, удалить его</li>

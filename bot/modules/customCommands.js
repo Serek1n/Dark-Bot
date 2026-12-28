@@ -212,12 +212,16 @@ async function runActionsDetailed(rule, ctx) {
       else await member.roles.remove(a.takeRole, `Своя команда: ${rule.key || rule.kind}`).then(() => done.push('takeRole')).catch((err) => fail('takeRole', 'discord', err));
     }
   }
-  if (user && (a.xp > 0 || a.coins > 0)) {
-    try {
-      if (a.xp > 0) await require('./leveling').grantBonusXp(guild.id, user.id, a.xp, settings);
-      if (a.coins > 0) await require('./econ/ledger').give(guild.id, user.id, 'balance', a.coins, 'command', { note: rule.key || rule.kind });
-      done.push('reward');
-    } catch (err) { logger.warn(`Custom command reward failed: ${err.message}`); fail('reward', 'error', err); }
+  if (a.xp > 0 || a.coins > 0) {
+    if (!user || user.bot || (rule.kind === 'event' && !EVENT_TRIGGERS[rule.key]?.member)) {
+      fail('reward', 'no_recipient');
+    } else {
+      try {
+        if (a.xp > 0) await require('./leveling').grantBonusXp(guild.id, user.id, a.xp, settings);
+        if (a.coins > 0) await require('./econ/ledger').give(guild.id, user.id, 'balance', a.coins, 'command', { note: rule.key || rule.kind });
+        done.push('reward');
+      } catch (err) { logger.warn(`Custom command reward failed: ${err.message}`); fail('reward', 'error', err); }
+    }
   }
   if (a.thread && message?.channel?.threads?.create) {
     const { ChannelType } = require('discord.js');

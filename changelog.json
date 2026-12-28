@@ -1,5 +1,27 @@
 [
  {
+  "bot": "4.40.7",
+  "panel": "4.40.7",
+  "codename": "Basalt",
+  "date": "2026-12-28",
+  "botChanges": [
+   "Правила «Свои команды» начисляют награду только участнику.",
+   "Личные ответы кнопок сценариев остаются личными."
+  ],
+  "panelChanges": [
+   "Редактор объясняет, когда применяется имя и аватар сценария."
+  ],
+  "en": {
+   "botChanges": [
+    "Custom command rules award rewards only to members.",
+    "Private script button replies stay private."
+   ],
+   "panelChanges": [
+    "The editor explains when the script name and avatar are used."
+   ]
+  }
+ },
+ {
   "bot": "4.40.6",
   "panel": "4.40.6",
   "codename": "Basalt",

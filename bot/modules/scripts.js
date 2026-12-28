@@ -224,7 +224,7 @@ async function webhookOf(channel) {
   }
   return hooks.get(target.id);
 }
-async function sendTo(channel, payload, script) {
+async function sendTo(channel, payload, script, fallback = (message) => channel.send(message)) {
   const { ephemeral, ...rest } = payload;
   if (script.personaName) {
     const hook = await webhookOf(channel);
@@ -234,7 +234,7 @@ async function sendTo(channel, payload, script) {
       } catch (err) { if (err?.code === 10015) hooks.delete((channel.parent || channel).id); /* removed: a new one next time; any refusal — the bot writes itself */ }
     }
   }
-  return channel.send(rest);
+  return fallback(rest);
 }
 
 // ---- doing what the code asked ----
@@ -274,6 +274,7 @@ async function applyEffects(effects, ctx) {
   const top = owner ? Infinity : author?.roles?.highest?.position ?? 0;
   const done = []; const errors = [];
   let messages = 0; let answered = false;
+  let privateReply = Boolean(ctx.interaction?.message?.flags?.has(MessageFlags.Ephemeral));
   const err = (action, code, detail) => errors.push({ action, code, detail });
   for (const fx of (Array.isArray(effects) ? effects : []).slice(0, LIMITS.EFFECTS)) {
     const t = fx?.type;
@@ -288,11 +289,17 @@ async function applyEffects(effects, ctx) {
           const { ephemeral, ...rest } = payload;
           await u.send(rest); done.push('dm'); continue;
         }
-        if (t === 'reply' && ctx.interaction && !answered) {
+        if (t === 'reply' && ctx.interaction) {
           if (!canUseChannel(author, ctx.interaction.channel)) { err(t, 'no_access', 'Автор не может писать в этот канал.'); continue; }
           const i = ctx.interaction; const { ephemeral, ...rest } = payload;
-          const p = { ...rest, ...(ephemeral ? { flags: MessageFlags.Ephemeral } : {}) };
-          if (i.deferred || i.replied) await i.followUp(p); else await i.reply(p);
+          privateReply ||= ephemeral || Boolean(i.ephemeral);
+          if (script.personaName && !privateReply) {
+            if (!i.deferred && !i.replied && !answered) await i.deferUpdate();
+            await sendTo(i.channel, payload, script, (message) => i.followUp(message));
+          } else {
+            const p = { ...rest, ...(privateReply ? { flags: MessageFlags.Ephemeral } : {}) };
+            if (answered || i.deferred || i.replied) await i.followUp(p); else await i.reply(p);
+          }
           answered = true; done.push('reply'); continue;
         }
         let channel = null;

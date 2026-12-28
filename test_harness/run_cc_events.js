@@ -63,6 +63,20 @@ function fakeClient() {
     assert.strictEqual(await cc.onEvent({ name: 'voice.ended', guildId: G, userId: '200000000000000099', seconds: 60, depth: 0 }, f.client), 0);
   });
 
+  await test('rewards go to the participant and never to the bot during memberless events', async () => {
+    await clean(); const f = fakeClient();
+    const channelId = '300000000000000001';
+    await rule('lfg.started', { reply: true, channelId, xp: 12, coins: 25 }, { response: 'Группа собрана' });
+    await rule('ticket.opened', { reply: false, xp: 12, coins: 25 });
+    await cc.onEvent({ name: 'lfg.started', guildId: G }, f.client);
+    assert.strictEqual(f.sent[0].p.content, 'Группа собрана');
+    assert.strictEqual(await db.MemberProfile.findOne({ where: { guildId: G, userId: BOT } }), null);
+    await cc.onEvent({ name: 'ticket.opened', guildId: G, userId: U }, f.client);
+    const profile = await db.MemberProfile.findOne({ where: { guildId: G, userId: U } });
+    assert.strictEqual(profile.xp, 12);
+    assert.strictEqual(profile.balance, 25);
+  });
+
   await test('the module off, the rule off, an unknown event: nothing', async () => {
     await clean(); const f = fakeClient();
     const r = await rule('modcase.created', { reply: true, channelId: '300000000000000001' }, { response: 'Дело #{event.case}' });

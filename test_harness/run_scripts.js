@@ -100,7 +100,7 @@ function makeMessage(guild, channel, member, content) {
 
   await test('persona: answers go through a webhook with the script name; buttons run the script again', async () => {
     scripts._test.reset(); sent.length = 0;
-    const s = await db.GuildScript.create({ guildId: G, updatedBy: member.id, name: 'Кнопки', trigger: 'command', key: 'menu', personaName: 'Помощник', code: 'if (event.type === "button") reply({ content: "нажато " + event.button.id, ephemeral: true });\nelse reply({ content: "меню", buttons: [{ label: "Да", id: "yes", style: "success" }, { label: "Сайт", url: "https://example.com" }] });' });
+    const s = await db.GuildScript.create({ guildId: G, updatedBy: member.id, name: 'Кнопки', trigger: 'command', key: 'menu', personaName: 'Помощник', code: 'if (event.type === "button") { reply({ content: "нажато " + event.button.id, ephemeral: event.button.id === "yes" }); reply("продолжение"); }\nelse reply({ content: "меню", buttons: [{ label: "Да", id: "yes", style: "success" }, { label: "Сайт", url: "https://example.com" }] });' });
     const m = makeMessage(guild, channel, member, '!menu');
     await scripts.onMessage(m, settings);
     const hook = sent.find((x) => x.ch === 'hook');
@@ -108,11 +108,25 @@ function makeMessage(guild, channel, member, content) {
     const row = hook.p.components[0].toJSON();
     assert.strictEqual(row.components[0].custom_id, `scr:${s.id}:yes`); assert.strictEqual(row.components[1].url, 'https://example.com/');
     const replies = [];
-    const i = { isButton: () => true, customId: `scr:${s.id}:yes`, guildId: G, guild, member, user: member.user, channel, message: { id: 'm1' }, reply: async (p) => { replies.push(p); i.replied = true; }, deferUpdate: async () => {} };
+    const i = { isButton: () => true, customId: `scr:${s.id}:yes`, guildId: G, guild, member, user: member.user, channel, message: { id: 'm1' }, reply: async (p) => { replies.push(p); i.replied = true; }, followUp: async (p) => { replies.push(p); }, deferUpdate: async () => { i.deferred = true; } };
     const lv = require('../bot/modules/leveling'); const st = await lv.getOrCreateSettings(G); st.customCommandsEnabled = true; await st.save();
     assert(scripts.isScriptButton(i));
     await scripts.handleButton(i);
-    assert.strictEqual(replies[0].content, 'нажато yes'); assert(replies[0].flags, 'hidden answer');
+    const { MessageFlags } = require('discord.js');
+    assert.deepStrictEqual(replies.map((p) => [p.content, p.flags]), [['нажато yes', MessageFlags.Ephemeral], ['продолжение', MessageFlags.Ephemeral]]);
+    assert.strictEqual(sent.length, 1, 'private answers never go through a channel webhook');
+    scripts._test.reset();
+    Object.assign(i, { customId: `scr:${s.id}:public`, replied: false, deferred: false });
+    await scripts.handleButton(i);
+    assert.strictEqual(i.deferred, true, 'public persona answers acknowledge the interaction');
+    assert.deepStrictEqual(sent.slice(1).map(({ ch, p }) => [ch, p.username, p.content]), [
+      ['hook', 'Помощник', 'нажато public'], ['hook', 'Помощник', 'продолжение']
+    ]);
+    scripts._test.reset();
+    Object.assign(i, { replied: false, deferred: false, message: { id: 'm2', flags: { has: (flag) => flag === MessageFlags.Ephemeral } } });
+    await scripts.handleButton(i);
+    assert.deepStrictEqual(replies.slice(2).map((p) => p.flags), [MessageFlags.Ephemeral, MessageFlags.Ephemeral]);
+    assert.strictEqual(sent.length, 3, 'a private button cannot direct a reply through a public webhook');
   });
 
   await test('limits: store size, runs per minute, join and timer triggers, counters', async () => {

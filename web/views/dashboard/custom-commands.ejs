@@ -157,7 +157,7 @@
 
       <% const OUT = { ok: ['Выполнено', 'badge-unban'], partial: ['Частично', 'badge-warn'], failed: ['Ошибка', 'badge-ban'], skipped: ['Пропущено', 'badge-mute'], delayed: ['Отложено', 'badge-automod'] };
          const ACT = { all: 'всё правило', reply: 'ответ', giveRole: 'выдать роль', takeRole: 'снять роль', reward: 'опыт и монеты', thread: 'ветка' };
-         const ERR = { nochannel: 'канал для ответа не найден', send: 'Discord не дал отправить сообщение', norole: 'роль удалена', unsafe: 'роль выше роли бота или с опасными правами', discord: 'Discord отказал', error: 'ошибка начисления', nomember: 'участник ушёл с сервера' };
+         const ERR = { nochannel: 'канал для ответа не найден', send: 'Discord не дал отправить сообщение', norole: 'роль удалена', unsafe: 'роль выше роли бота или с опасными правами', discord: 'Discord отказал', error: 'ошибка начисления', nomember: 'участник ушёл с сервера', no_recipient: 'у награды нет получателя' };
          const WHY = { roles: 'нет нужной роли', notRoles: 'есть исключённая роль', channel: 'другой канал', balance: 'мало монет', ratelimit: 'больше 60 срабатываний в минуту на сервер', queuefull: 'слишком много отложенных срабатываний', ruleoff: 'правило выключено или удалено' };
          const whyText = (r) => { const x = String(r.reason || ''); if (x.startsWith('else:')) return 'ветка «иначе»: ' + (WHY[x.slice(5)] || x.slice(5)); if (x.startsWith('delay:')) return 'выполнится через ' + x.slice(6) + ' мин'; if (x === 'delay') return 'после задержки'; return WHY[x] || x; };
          const ruleById = new Map(rules.map((r) => [r.id, r]));
