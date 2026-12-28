@@ -344,8 +344,12 @@ async function until(fn, ms = 3000) { const end = Date.now() + ms; while (Date.n
     assert.strictEqual((await form('/api-keys', { name: 'Взлом', scopes: 'economy.write', dailyLimit: '10000000', days: '0' })).status, 403);
     perms = '8';
     const access = require('../web/utils/access');
-    assert.deepStrictEqual(access.scopeFor('POST', '/api-keys/3/delete'), ['access.manage']);
-    assert.deepStrictEqual(access.scopeFor('GET', '/webhooks-outbound'), ['access.manage']);
+    const delegated = { full: false, scopes: new Set(['access.manage']) };
+    for (const [method, page] of [['POST', '/api-keys/3/delete'], ['GET', '/webhooks-outbound']]) {
+      const need = access.scopeFor(method, page);
+      assert.deepStrictEqual(need, [], 'requires full access');
+      assert(!access.allows(delegated, need), 'a delegated access manager is denied');
+    }
     assert.strictEqual(require('../web/modules').moduleOfPage('api-keys').key, 'webhooks');
   });
 
