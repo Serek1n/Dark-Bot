@@ -1,4 +1,5 @@
 {
+ "Не удалось удалить все каналы пространства. Повторите попытку.": "Some project space channels could not be deleted. Try again.",
  "приглашения": "invites",
  "Тревожный режим снят. Каналов восстановлено: {0}.": "Lockdown lifted. Channels restored: {0}.",
  "Каналов восстановлено: {0}. Осталось операций: {1}. Бот попробует снова через минуту.\n{2}": "Channels restored: {0}. Operations remaining: {1}. The bot will retry in a minute.\n{2}",

@@ -16,17 +16,20 @@ const assert = require('assert');
 
   await test('temporary roles: a role the bot cannot take away is put off, the rows behind it are still done', async () => {
     const tempRoles = require('../bot/modules/tempRoles');
-    for (let i = 0; i < 55; i++) await db.TempRole.create({ guildId: G, userId: '81' + String(i).padStart(16, '0'), roleId: 'STUCK', expiresAt: past(), givenBy: 'x' });
+    const originalExpiry = past();
+    for (let i = 0; i < 55; i++) await db.TempRole.create({ guildId: G, userId: '81' + String(i).padStart(16, '0'), roleId: 'STUCK', expiresAt: originalExpiry, givenBy: 'x' });
     const good = await db.TempRole.create({ guildId: G, userId: '820000000000000001', roleId: 'FINE', expiresAt: past(), givenBy: 'x' });
     let removedFine = 0;
     const member = (roleId) => ({ roles: { cache: { has: (id) => id === roleId }, remove: async (id) => { if (id === 'STUCK') throw new Error('Missing Permissions'); removedFine++; } }, send: async () => {} });
     const guild = { id: G, name: 'T', roles: { cache: new Map() }, members: { fetch: async (id) => member(id.startsWith('82') ? 'FINE' : 'STUCK') } };
     const client = { guilds: { cache: new Map([[G, guild]]) } };
-    await tempRoles.tick(client); // 50 stuck rows: each one is moved 10 minutes ahead
+    await tempRoles.tick(client); // 50 stuck rows: each one is scheduled for a retry
     await tempRoles.tick(client); // the rest, the good one among them
     assert.strictEqual(removedFine, 1, 'the role behind the stuck ones was taken away');
     assert.strictEqual(await db.TempRole.count({ where: { id: good.id } }), 0, 'its row is gone');
-    assert.strictEqual(await db.TempRole.count({ where: { roleId: 'STUCK', expiresAt: { [require('sequelize').Op.lte]: new Date() } } }), 0, 'no stuck row is due right now');
+    const stalled = await db.TempRole.findAll({ where: { roleId: 'STUCK' } });
+    assert.strictEqual(stalled.length, 55);
+    assert(stalled.every((row) => row.expiresAt.getTime() === originalExpiry.getTime() && row.retryAt > new Date()), 'retries preserve the original expiry');
   });
 
   await test('temporary bans: a server the bot has left does not hold the queue', async () => {

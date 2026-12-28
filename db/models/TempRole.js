@@ -9,6 +9,7 @@ module.exports = (sequelize) => {
       userId: { type: DataTypes.STRING, allowNull: false },
       roleId: { type: DataTypes.STRING, allowNull: false },
       expiresAt: { type: DataTypes.DATE, allowNull: false },
+      retryAt: { type: DataTypes.DATE, allowNull: true },
       givenBy: { type: DataTypes.STRING, allowNull: true },
       reason: { type: DataTypes.STRING, allowNull: true },
       caseNumber: { type: DataTypes.INTEGER, allowNull: true } // the case of /temprole give (ModLog)

@@ -138,18 +138,29 @@ async function setAccess(interaction, user, grant) {
 
 /** Deletes the channels of a space and its row. */
 async function destroy(guild, space, reason) {
-  const { category, text, voice } = guild ? channelsOf(guild, space) : {};
-  for (const ch of [voice, text, category].filter(Boolean)) await ch.delete(reason).catch((err) => logger.warn(`Space channel ${ch.id} was not deleted: ${err.message}`));
+  if (!guild || guild.available === false) return false;
+  for (const id of [space.voiceId, space.textId, space.categoryId].filter(Boolean)) {
+    try {
+      const channel = guild.channels.cache.get(id) || await guild.channels.fetch(id);
+      if (channel) await channel.delete(reason);
+    } catch (err) {
+      if (Number(err.code) === 10003) continue;
+      logger.warn(`Space channel ${id} was not deleted: ${err.message}`);
+      return false;
+    }
+  }
   await space.destroy();
+  return true;
 }
 
 async function deleteSpace(interaction) {
   const { space, error } = await ownSpace(interaction);
   if (error) return say(interaction, embeds.error(error));
   const usedInside = [space.textId, space.voiceId].includes(interaction.channelId);
-  // the reply goes first: after the channel is gone there is nowhere to answer
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const removed = await destroy(interaction.guild, space, `Пространство удалил ${interaction.user.tag || interaction.user.id}`);
+  if (!removed) return say(interaction, embeds.error('Не удалось удалить все каналы пространства. Повторите попытку.')).catch(() => {});
   await say(interaction, embeds.success(`Пространство «${space.name}» удалено.`)).catch(() => {});
-  await destroy(interaction.guild, space, `Пространство удалил ${interaction.user.tag || interaction.user.id}`);
   return usedInside;
 }
 
@@ -188,7 +199,15 @@ async function sweepSpaces(client, now = Date.now()) {
     const guild = client.guilds.cache.get(space.guildId);
     if (!guild) continue; // the bot is not on that server now: leave the space alone
     const { category, text, voice } = channelsOf(guild, space);
-    if (!category && !text && !voice) { await space.destroy(); deleted++; continue; } // deleted by hand
+    if (!category && !text && !voice) {
+      const ids = [space.categoryId, space.textId, space.voiceId].filter(Boolean);
+      const existing = await Promise.all(ids.map((id) => guild.channels.fetch(id).catch((err) => {
+        if (Number(err.code) === 10003) return null;
+        return undefined;
+      })));
+      if (existing.every((channel) => channel === null)) { await space.destroy(); deleted++; }
+      continue;
+    }
     if (!cfgs.has(guild.id)) cfgs.set(guild.id, spaceConfig(await getOrCreateSettings(guild.id)));
     const cfg = cfgs.get(guild.id);
     const last = lastActivity(guild, space, now);
@@ -197,7 +216,7 @@ async function sweepSpaces(client, now = Date.now()) {
     }
     if (!cfg.idleDays) continue;
     if (space.warnedAt) {
-      if (now - new Date(space.warnedAt).getTime() >= GRACE) { await destroy(guild, space, `Пространство без активности ${cfg.idleDays} дн.`); deleted++; }
+      if (now - new Date(space.warnedAt).getTime() >= GRACE && await destroy(guild, space, `Пространство без активности ${cfg.idleDays} дн.`)) deleted++;
       continue;
     }
     if (now - last < cfg.idleDays * DAY) continue;

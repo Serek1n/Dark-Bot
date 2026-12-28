@@ -361,8 +361,10 @@ async function claim(guild, member) {
 }
 
 async function removeRoom(ctx) {
+  await ctx.channel.delete('Владелец удалил личную комнату').catch((err) => {
+    if (Number(err.code) !== 10003) throw err;
+  });
   await ctx.rec.destroy();
-  await ctx.channel.delete('Владелец удалил личную комнату');
   return 'Комната удалена.';
 }
 

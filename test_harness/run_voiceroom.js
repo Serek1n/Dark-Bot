@@ -164,6 +164,11 @@ const { PermissionsBitField, PermissionFlagsBits: P, ButtonStyle } = require('di
   });
   await test('delete asks for confirmation first, then removes the room and its record', async () => {
     const w = await world(); const ask = await press(w, w.owner, 'vr:delete'); assert(txt(ask.replies[0].components[0].toJSON()).includes(`vr:y:delete:${w.channel.id}`) && !w.log.deleted, 'asks');
+    const remove = w.channel.delete;
+    w.channel.delete = async () => { throw Object.assign(new Error('Discord refused'), { code: 50013 }); };
+    const failed = await press(w, w.owner, `vr:y:delete:${w.channel.id}`);
+    assert(!said(failed).includes('Комната удалена.') && await TempVoiceChannel.findOne({ where: { channelId: w.channel.id } }), 'record kept for retry');
+    w.channel.delete = remove;
     const out = await press(w, w.owner, `vr:y:delete:${w.channel.id}`); assert(w.log.deleted && !await TempVoiceChannel.findOne({ where: { channelId: w.channel.id } }) && said(out).includes('удалена'), 'deleted');
     assert(said(await press(w, w.owner, `vr:y:delete:${w.channel.id}`)).includes('уже удалена'), 'pressed twice');
   });

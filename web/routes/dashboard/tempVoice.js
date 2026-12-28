@@ -238,7 +238,9 @@ router.post('/:guildId/temp-voice/spaces/:id(\\d+)/delete', ensureGuildAccess, a
   // the channels are deleted by the bot: while it is offline the space stays as it is, so no channels are left behind
   const guild = require('../../botBridge').getClient()?.guilds?.cache?.get(guildId);
   if (space && !guild) return res.redirect(`/dashboard/${guildId}/temp-voice-spaces?invalid=1&err=offline`);
-  if (space) await require('../../../bot/modules/spaces').destroy(guild, space, 'Пространство удалено в веб-панели');
+  if (space && !await require('../../../bot/modules/spaces').destroy(guild, space, 'Пространство удалено в веб-панели')) {
+    return res.redirect(`/dashboard/${guildId}/temp-voice-spaces?invalid=1`);
+  }
   res.redirect(saved(guildId, 'temp-voice-spaces', 'deleted'));
 });
 

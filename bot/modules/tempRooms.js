@@ -33,7 +33,9 @@ async function sweepTempRooms(client) {
       const channel = await guild.channels.fetch(row.channelId).catch((err) => (err?.code === 10003 || err?.status === 404 ? null : undefined));
       if (channel === undefined) continue; // Discord did not answer: decide next time
       if (channel && channel.members?.size > 0) continue;
-      if (channel) await channel.delete('Пустая временная комната').catch(() => {});
+      if (channel) await channel.delete('Пустая временная комната').catch((err) => {
+        if (Number(err.code) !== 10003) throw err;
+      });
       await row.destroy();
       forgetTempRoom(row.channelId);
       removed++;
@@ -140,7 +142,12 @@ async function createRoomFor(newState, settings, trigger) {
     // The member may already have left the trigger channel: then the new room would stay empty forever.
     const moved = await newState.setChannel(channel).then(() => true).catch(moveFailed);
     if (!moved) {
-      await channel.delete('Владелец вышел до переноса в комнату').catch(() => {});
+      try { await channel.delete('Владелец вышел до переноса в комнату'); } catch (err) {
+        if (Number(err.code) !== 10003) {
+          logger.warn(`Empty temporary room ${channel.id} was not deleted: ${err.message}`);
+          return null;
+        }
+      }
       await TempVoiceChannel.destroy({ where: { channelId: channel.id } }).catch(() => {});
       forgetTempRoom(channel.id);
       return null;

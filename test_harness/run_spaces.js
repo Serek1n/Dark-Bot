@@ -35,7 +35,7 @@ function makeWorld() {
   const guild = { id: G, systemChannelId: SYS, roles: { everyone: { id: G }, cache: new Map([[STAFF, { id: STAFF }]]) },
     members: { me: { permissions: { has: () => true } }, fetch: async (id) => members.get(id) || null },
     channels: { cache, create: async (o) => mkChannel(String(900000000000000000n + BigInt(++seq)), { name: o.name, type: o.type, parentId: o.parent || null, permissionOverwrites: o.permissionOverwrites }),
-      fetchActiveThreads: async () => ({ threads }) } };
+      fetch: async (id) => channels.get(id) || null, fetchActiveThreads: async () => ({ threads }) } };
   const client = { user: { id: 'BOT' }, guilds: { cache: new Map([[G, guild]]) } };
   return { guild, client, channels, members, threads, mkChannel, member };
 }
@@ -158,6 +158,23 @@ const last = (out) => text(out.replies[out.replies.length - 1]);
     const s = await db.ProjectSpace.create({ guildId: G, ownerId: OTHER, name: 'x', categoryId: '1', textId: '2', voiceId: '3' });
     const r = await sp.sweepSpaces(world.client);
     assert(r.deleted === 1 && !(await db.ProjectSpace.findByPk(s.id)));
+  });
+
+  await test('a failed channel deletion keeps the space and its remaining channels for retry', async () => {
+    const category = world.mkChannel('900000000000000101');
+    const textChannel = world.mkChannel('900000000000000102', { parentId: category.id });
+    const voice = world.mkChannel('900000000000000103', { parentId: category.id });
+    const saved = await db.ProjectSpace.create({ guildId: G, ownerId: OWNER, name: 'Retry', categoryId: category.id, textId: textChannel.id, voiceId: voice.id });
+    const removeText = textChannel.delete;
+    textChannel.delete = async () => { throw Object.assign(new Error('Discord refused'), { code: 50013 }); };
+    const { i, out } = slash(world, OWNER, textChannel.id);
+    await sp.deleteSpace(i);
+    assert(last(out).includes('Не удалось удалить все каналы пространства.'));
+    assert(await db.ProjectSpace.findByPk(saved.id));
+    assert(world.channels.has(category.id) && world.channels.has(textChannel.id) && !world.channels.has(voice.id));
+    textChannel.delete = removeText;
+    assert(await sp.destroy(world.guild, saved, 'retry'));
+    assert(!(await db.ProjectSpace.findByPk(saved.id)) && !world.channels.has(category.id) && !world.channels.has(textChannel.id));
   });
 
   await test('cleanup: idle threads archived (and locked), excluded channels and pinned posts kept, at most 20 a run', async () => {

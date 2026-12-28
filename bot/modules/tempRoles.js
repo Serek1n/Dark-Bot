@@ -9,8 +9,8 @@ const logger = require('../utils/logger');
 async function give(guild, member, role, ms, byId) {
   const expiresAt = new Date(Date.now() + ms);
   const [row, created] = await TempRole.findOrCreate({ where: { guildId: guild.id, userId: member.id, roleId: role.id }, defaults: { expiresAt, givenBy: byId } });
-  const before = created ? null : { expiresAt: row.expiresAt, givenBy: row.givenBy };
-  if (!created) await row.update({ expiresAt, givenBy: byId }); // given again: the new end counts
+  const before = created ? null : { expiresAt: row.expiresAt, retryAt: row.retryAt, givenBy: row.givenBy };
+  if (!created) await row.update({ expiresAt, retryAt: null, givenBy: byId }); // given again: the new end counts
   try {
     await member.roles.add(role, `Временная роль до ${expiresAt.toISOString()}`);
   } catch (err) {
@@ -30,14 +30,14 @@ async function giveOrExtend(guild, member, roleId, ms, byId, reason) {
   const row = await TempRole.findOne({ where: { guildId: guild.id, userId: member.id, roleId } });
   if (row && member.roles.cache.has(roleId)) {
     const expiresAt = new Date(Math.max(new Date(row.expiresAt).getTime(), Date.now()) + ms);
-    await row.update({ expiresAt });
+    await row.update({ expiresAt, retryAt: null });
     poke('temproles');
     return { expiresAt, extended: true };
   }
   const expiresAt = new Date(Date.now() + ms);
   // the term first, then the role (see give): a crash in between never leaves the role for good
-  const before = row ? { expiresAt: row.expiresAt, givenBy: row.givenBy } : null;
-  const stored = row ? await row.update({ expiresAt, givenBy: byId }) : await TempRole.create({ guildId: guild.id, userId: member.id, roleId, expiresAt, givenBy: byId });
+  const before = row ? { expiresAt: row.expiresAt, retryAt: row.retryAt, givenBy: row.givenBy } : null;
+  const stored = row ? await row.update({ expiresAt, retryAt: null, givenBy: byId }) : await TempRole.create({ guildId: guild.id, userId: member.id, roleId, expiresAt, givenBy: byId });
   try {
     await member.roles.add(roleId, reason);
   } catch (err) {
@@ -76,7 +76,7 @@ async function extendWithCase(row, ms, byId, { fromNow = false } = {}) {
     const old = new Date(current.expiresAt);
     const now = Date.now();
     const until = new Date((fromNow ? now : Math.max(now, old.getTime())) + ms);
-    await current.update({ expiresAt: until }, { transaction });
+    await current.update({ expiresAt: until, retryAt: null }, { transaction });
     if (current.caseNumber) {
       const stamp = (date) => date.toISOString().slice(0, 16).replace('T', ' ');
       await ModLog.update({ expiresAt: until }, { where: { guildId: current.guildId, caseNumber: current.caseNumber }, transaction });
@@ -101,12 +101,12 @@ async function tellEnded(member, guild, roleId) {
 }
 
 const RETRY_MS = 10 * 60 * 1000;
-const later = (row, ms = RETRY_MS) => row.update({ expiresAt: new Date(Date.now() + ms) }).catch(() => {});
+const later = (row, ms = RETRY_MS) => TempRole.update({ retryAt: new Date(Date.now() + ms) }, { where: { id: row.id, expiresAt: row.expiresAt } });
 
 /** The member has left with a role that has now ended: it must not come back with him as a role for good. */
 async function dropFromSnapshot(row) {
   const { MemberSnapshot } = require('../../db');
-  const snap = await MemberSnapshot.findOne({ where: { guildId: row.guildId, userId: row.userId } }).catch(() => null);
+  const snap = await MemberSnapshot.findOne({ where: { guildId: row.guildId, userId: row.userId } });
   if (!snap) return;
   let ids = []; try { ids = JSON.parse(snap.roleIds || '[]'); } catch { ids = []; }
   if (ids.includes(row.roleId)) await snap.update({ roleIds: JSON.stringify(ids.filter((id) => id !== row.roleId)) });
@@ -119,16 +119,25 @@ async function dropFromSnapshot(row) {
  */
 async function tick(client) {
   const { isGone } = require('../utils/discordErrors');
-  const due = await TempRole.findAll({ where: { expiresAt: { [Op.lte]: new Date() } }, limit: 50 });
-  for (const row of due) {
-    await row.reload().catch(() => null);
-    if (new Date(row.expiresAt).getTime() > Date.now()) continue; // prolonged in the meantime (bought again)
+  const now = new Date();
+  const due = await TempRole.findAll({
+    where: { expiresAt: { [Op.lte]: now }, [Op.or]: [{ retryAt: null }, { retryAt: { [Op.lte]: now } }] },
+    order: [['expiresAt', 'ASC'], ['id', 'ASC']],
+    limit: 50
+  });
+  for (const dueRole of due) {
+    const row = await TempRole.findByPk(dueRole.id);
+    if (!row || new Date(row.expiresAt).getTime() > Date.now() || (row.retryAt && new Date(row.retryAt).getTime() > Date.now())) continue;
     const guild = client.guilds.cache.get(row.guildId);
     if (!guild) { await later(row, 60 * 60 * 1000); continue; } // not connected to this server right now: ask again in an hour
     let member = null;
     try { member = await guild.members.fetch(row.userId); } catch (err) {
       if (!isGone(err)) { logger.warn(`temprole fetch: ${err.message}`); await later(row); continue; } // could not ask: later
-      await dropFromSnapshot(row).catch(() => {}); // he has left: his saved roles lose this one
+      try { await dropFromSnapshot(row); } catch (failure) {
+        logger.warn(`temprole snapshot: ${failure.message}`);
+        await later(row);
+        continue;
+      }
       await row.destroy();
       continue;
     }
@@ -145,9 +154,19 @@ async function tick(client) {
 }
 
 let scheduler = null;
+async function nextDue() {
+  const [expires, retries] = await Promise.all([
+    TempRole.min('expiresAt', { where: { retryAt: null } }),
+    TempRole.min('retryAt')
+  ]);
+  if (!expires) return retries;
+  if (!retries) return expires;
+  return Math.min(new Date(expires).getTime(), new Date(retries).getTime());
+}
+
 function startTempRoleScheduler(client) {
   if (scheduler) scheduler.stop();
-  scheduler = createScheduler({ name: 'temproles', nextDue: () => TempRole.min('expiresAt'), run: () => tick(client) }).start();
+  scheduler = createScheduler({ name: 'temproles', nextDue, run: () => tick(client) }).start();
 }
 
 module.exports = { give, giveWithCase, removeWithCase, extendWithCase, giveOrExtend, termOf, tick, startTempRoleScheduler, wake: () => scheduler?.wake?.() };
