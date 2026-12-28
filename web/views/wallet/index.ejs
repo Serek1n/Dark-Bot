@@ -108,7 +108,7 @@
           <div><dt>Получено</dt><dd><%= fmt(refStats.earned) %></dd></div>
           <div><dt>Ждёт проверки</dt><dd><%= fmt(refStats.waiting) %></dd></div>
         </dl>
-        <p class="hint m-0">Не больше <%= REF.perMonth %> наград за серверы в месяц (осталось <%= refStats.leftThisMonth %>). Не засчитываются: свои аккаунты, люди, которые уже пользовались Dark, аккаунты Discord младше <%= REF.minAccountDays %> дней и серверы, где бот уже был.</p>
+        <p class="hint m-0">Не больше <%= REF.perMonth %> наград за серверы в месяц (осталось <%= refStats.leftThisMonth %>). Не засчитываются переход по своей ссылке с того же аккаунта, аккаунты, которые уже пользовались Dark, аккаунты Discord младше <%= REF.minAccountDays %> дней и серверы, где бот уже был.</p>
       </div>
       <% if (tg) { %>
       <div class="card">

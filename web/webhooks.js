@@ -33,7 +33,7 @@ function v2(content, layout) {
   return { flags, components };
 }
 const send = (hook, { content, username, avatarUrl, framed, title, layout }) =>
-  axios.post(`https://discord.com/api/v10/webhooks/${hook.id}/${hook.token}${layout ? '?with_components=true' : ''}`, { ...(layout ? v2(content, layout) : framed ? { embeds: [frame(title, content)] } : { content }), ...(username ? { username } : {}), ...(avatarUrl ? { avatar_url: avatarUrl } : {}), allowed_mentions: { parse: [] } }, { timeout: 10000 });
+  axios.post(`https://discord.com/api/v10/webhooks/${hook.id}/${hook.token}${layout ? '?with_components=true' : ''}`, { ...(layout ? v2(content, layout) : framed ? { embeds: [frame(title, content)] } : { content }), ...(username ? { username } : {}), ...(avatarUrl ? { avatar_url: avatarUrl } : {}), allowed_mentions: { parse: [] } }, { timeout: 10000, maxRedirects: 0 });
 
 // Russian text for a Discord error; `explainKey` gives the short code used in links.
 const { errorKey: explainKey, errorText: explain } = require('../bot/utils/discordErrors');

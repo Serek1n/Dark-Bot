@@ -12,7 +12,7 @@
       </div>
 
       <% if (!settings.levelingEnabled) { %>
-        <div class="callout mb-16">Уровни сейчас <b>выключены</b>, поэтому бонусы не действуют. Включить: <a class="c-accent" href="/dashboard/<%= guild.id %>/features">страница «Функции»</a>.</div>
+        <div class="callout mb-16">Уровни сейчас <b>выключены</b>, поэтому бонусы не действуют. <% if ((locals.M || global.__darkModules).canOpen(locals.access, 'features')) { %>Включить: <a class="c-accent" href="/dashboard/<%= guild.id %>/features">страница «Функции»</a>.<% } %></div>
       <% } %>
 
 

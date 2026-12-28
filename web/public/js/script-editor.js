@@ -246,7 +246,7 @@
     body.set('type', type); body.set('text', type === 'button' ? '' : text); body.set('button', type === 'button' ? text : '');
     body.set('channelId', form.querySelector('[name="channelId"]').value);
     runBtn.disabled = true; out.textContent = 'Выполняю…';
-    fetch(form.getAttribute('action') + '/test', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body.toString() })
+    fetch(form.getAttribute('action') + '/test', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'fetch' }, body: body.toString() })
       .then(function (r) { return r.json(); })
       .then(function (r) {
         out.textContent = '';

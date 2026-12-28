@@ -95,21 +95,26 @@ router.post('/:guildId/webhooks/:id/delete', webhookLimit, ensureGuildAccess, ne
 
 router.post('/:guildId/webhooks/:id/send', webhookLimit, ensureGuildAccess, needWebhookRights, needFeatureOn, async (req, res) => {
   const guildId = req.params.guildId;
-  const framed = req.body.style !== 'plain';
-  const content = String(req.body.content || '').trim().slice(0, framed ? 4000 : 2000);
-  if (!content) return res.redirect(saved(guildId, 'webhooks', 'invalid'));
+  const test = req.body.intent === 'test';
+  const framed = !test && req.body.style !== 'plain';
+  const content = test ? null : String(req.body.content || '').trim().slice(0, framed ? 4000 : 2000);
+  if (!test && !content) return res.redirect(saved(guildId, 'webhooks', 'invalid'));
   const settings = await GuildSettings.findByPk(guildId);
   try {
     const hook = (await webhooks.listOwn(guildId, BOT_ID(), settings?.logWebhookId)).find((w) => w.id === req.params.id);
     if (!hook) return res.redirect(saved(guildId, 'webhooks', 'invalid'));
-    if (!req.guildAccess?.owner) {
+    if (!req.guildAccess?.owner && !(test && req.guildAccess?.viaOwnerOverride)) {
       const [guild, member, channel] = await Promise.all(['/guilds/' + guildId, '/guilds/' + guildId + '/members/' + req.user.id, '/channels/' + hook.channel_id].map((path) => botApi.get(path).then((r) => r.data)));
       const perms = require('../../utils/channels').permsFromRest(guildId, guild, member, channel);
       const required = (1n << 29n) | (1n << 10n);
       if (channel.guild_id !== guildId || member.user?.id !== req.user.id || (perms !== null && (perms & required) !== required)) return res.sendStatus(403);
     }
-    const layout = req.body.style === 'v2' ? String(req.body.layout || 'text').slice(0, 500) : '';
-    await webhooks.send(hook, { content, framed, layout, title: String(req.body.title || '').trim().slice(0, 256), username: String(req.body.username || '').trim().slice(0, 80) || null });
+    if (test) {
+      await webhooks.send(hook, translatePayload({ content: 'Тестовая запись вебхука.' }, langOf(guildId, hook.channel_id)));
+    } else {
+      const layout = req.body.style === 'v2' ? String(req.body.layout || 'text').slice(0, 500) : '';
+      await webhooks.send(hook, { content, framed, layout, title: String(req.body.title || '').trim().slice(0, 256), username: String(req.body.username || '').trim().slice(0, 80) || null });
+    }
     res.redirect(webhookPage(guildId, 'whsent'));
   } catch (err) {
     res.redirect(webhookPage(guildId, 'whfail', webhooks.explainKey(err)));

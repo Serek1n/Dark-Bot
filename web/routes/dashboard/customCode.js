@@ -4,12 +4,14 @@ const express = require('express');
 const { ensureGuildAccess } = require('../../middleware/ensureGuildAccess');
 const { getGuild, getGuildChannels, getGuildRoles } = require('../../discordApi');
 const { saved, getSettings } = require('../../utils/common');
+const { rateLimit } = require('../../middleware/rateLimit');
 
 const router = express.Router();
 const sc = () => require('../../../bot/modules/scripts');
 const db = () => require('../../../db');
 const SNOW = /^\d{15,25}$/;
 const PAGE = 'custom-code';
+const testLimit = rateLimit({ windowMs: 60_000, max: 10, message: 'Слишком много проверок кода. Подождите минуту.' });
 
 const TRIGGER_TEXT = { media: 'OCR / QR', board: 'Board · owner', command: 'Команда', message: 'Любое сообщение', join: 'Вход на сервер', leave: 'Выход с сервера', timer: 'По таймеру' };
 
@@ -121,7 +123,7 @@ router.post('/:guildId/custom-code/store/clear', ensureGuildAccess, async (req, 
 });
 
 // «Проверить»: runs the code on a made-up event from the person in the panel; nothing is sent and nothing is stored
-router.post('/:guildId/custom-code/test', ensureGuildAccess, async (req, res) => {
+router.post('/:guildId/custom-code/test', ensureGuildAccess, testLimit, async (req, res) => {
   const guildId = req.params.guildId;
   const settings = await getSettings(guildId);
   let code = String(req.body.code || '');
@@ -131,7 +133,7 @@ router.post('/:guildId/custom-code/test', ensureGuildAccess, async (req, res) =>
   const text = String(req.body.text || '').slice(0, 2000);
   const guild = await getGuild(guildId).catch(() => ({ id: guildId, name: '' }));
   const live = require('../../botBridge').getClient()?.guilds.cache.get(guildId);
-  const member = live?.members.cache.get(req.user.id) || null;
+  const member = live?.members?.cache?.get(req.user.id) || null;
   const channel = SNOW.test(String(req.body.channelId || '')) ? (await getGuildChannels(guildId).catch(() => [])).find((c) => c.id === req.body.channelId) || null : null;
   const prefix = settings.prefix || '!';
   const words = text.startsWith(prefix) ? text.slice(prefix.length).trim().split(/\s+/) : [];

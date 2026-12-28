@@ -65,7 +65,7 @@
         <% if (publicOn) { %>
           <p class="set-help"><a href="/top/<%= guild.id %>" target="_blank" rel="noopener">Открыть публичный рейтинг</a></p>
         <% } else { %>
-          <p class="set-help">Публичный рейтинг сервера сейчас выключен — его включают в <a href="<%= base %>/leveling-notify#public-top">«Уровни → Уведомления и топ»</a>.</p>
+          <p class="set-help">Публичный рейтинг сервера сейчас выключен. <% if ((locals.M || global.__darkModules).canOpen(locals.access, 'leveling-notify')) { %><a href="<%= base %>/leveling-notify#public-top">«Уровни → Уведомления и топ»</a><% } %></p>
         <% } %>
         <button class="btn" type="submit" data-save>Сохранить оформление страниц</button>
       </form>

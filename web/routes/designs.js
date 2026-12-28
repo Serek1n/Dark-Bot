@@ -54,15 +54,8 @@ router.get('/', async (req, res) => {
 // the cards of a bot design, drawn by the bot's own code with sample data (kept ten minutes: a design does not change)
 const previews = new Map();
 const drawing = new Map(); // key → the drawing in progress
-async function draw(data, kind) {
-  const look = D().lookOf(data);
-  const colors = require('../../bot/modules/appearance').palette(look, { watermark: 'Ваш сервер' });
-  const sample = { username: 'Участник', avatarURL: null };
-  if (kind === 'profile') return require('../../bot/modules/rankCard').renderRankCard({ ...sample, level: 12, xpIntoLevel: 340, xpNeeded: 900, balance: 1520, crystals: 7, messageCount: 812, voiceSeconds: 41000, chatXp: 5040, voiceXp: 3010, rank: 3, totalMembers: 120, currencyName: 'монеты', crystalName: 'кристаллы', colors });
-  if (kind === 'levelup') return require('../../bot/modules/lookCards').renderLevelUpCard({ ...sample, level: 12, oldLevel: 11, reward: '+3 кристаллы · роль Актив', format: look.targets.levelUp.format, headline: look.targets.levelUp.headline, colors });
-  if (kind === 'leave') return require('../../bot/modules/welcomeCard').renderWelcomeCard({ ...sample, serverName: 'Ваш сервер', memberCount: 127, format: look.targets.leave.format, headline: look.targets.leave.headline, leave: true, colors });
-  return require('../../bot/modules/welcomeCard').renderWelcomeCard({ ...sample, serverName: 'Ваш сервер', memberCount: 128, format: look.targets.welcome.format, headline: look.targets.welcome.headline, colors });
-}
+const { renderPreview } = require('../../bot/modules/designPreview');
+const draw = (data, kind) => renderPreview(kind, D().lookOf(data));
 const CARDS = ['profile', 'levelup', 'welcome', 'leave'];
 // ---- making a design: every part by hand, with a live preview; a server's look or a design can be the start ----
 const draftLimit = rateLimit({ windowMs: 60 * 1000, max: 90, message: 'Слишком много запросов. Подождите минуту.' });
@@ -138,9 +131,8 @@ router.post('/layout/:kind.png', signedIn, layoutLimit, async (req, res) => {
   const look = D().lookOf(D().botFromForm(req.body || {}));
   const layout = look.layouts[kind];
   if (!layout) return res.status(204).end();
-  const welcomeBg = kind === 'welcome' ? look.targets.welcome?.bgImageUrl : null;
   try {
-    const png = await L.sketch(kind, layout, require('../../bot/modules/appearance').palette(look, { watermark: 'Ваш сервер', bgImageUrl: welcomeBg }));
+    const png = await renderPreview(kind, look, layout);
     res.set('Content-Type', 'image/png').set('Cache-Control', 'no-store').send(png);
   } catch { res.status(500).end(); }
 });

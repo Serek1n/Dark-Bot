@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const { eventStep } = require('../utils/eventStep');
 
 function loadEvents(client) {
   const eventsDir = path.join(__dirname, '..', 'events');
@@ -9,10 +10,11 @@ function loadEvents(client) {
     const loaded = require(path.join(eventsDir, file));
     // A file may export one event or a list of them (the log events live in one file).
     for (const event of Array.isArray(loaded) ? loaded : [loaded]) {
+      const handle = (...args) => eventStep(`Discord event ${event.name} (${file})`, () => event.execute(...args, client));
       if (event.once) {
-        client.once(event.name, (...args) => event.execute(...args, client));
+        client.once(event.name, handle);
       } else {
-        client.on(event.name, (...args) => event.execute(...args, client));
+        client.on(event.name, handle);
       }
     }
   }

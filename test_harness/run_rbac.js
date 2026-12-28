@@ -162,8 +162,21 @@ stub('botBridge.js', { getClient: () => ({ guilds: { cache: new Map([[G, guild]]
     assert(api.status === 403 && (await api.json()).missing.includes('economy.manage'), 'the API answers JSON 403 with the missing scope');
     const html = await (await get(`/${G}/moderation-reports`)).text();
     assert(!html.includes(`/dashboard/${G}/economy"`) && html.includes('id="panel-access"') && !html.includes('data-mod-switch="economy"'), 'no economy in the menu, no module switches');
+    assert(!html.includes(`href="/dashboard/${G}/features"`) && html.includes('У вас нет права переключать этот модуль'), 'the reader sees the module state without the settings link');
     const list = await (await get('/')).text();
     assert(list.includes(`/dashboard/${G}`), 'the server is in his list');
+  });
+
+  await test('testing code in the panel has a per-user limit', async () => {
+    as(OWNER);
+    for (let i = 0; i < 10; i++) {
+      const result = await post(`/${G}/custom-code/test`, { code: 'reply("check")' });
+      assert.strictEqual(result.status, 200);
+      assert((await result.json()).ok);
+    }
+    const limited = await post(`/${G}/custom-code/test`, { code: 'reply("check")' });
+    assert.strictEqual(limited.status, 429);
+    assert(Number(limited.headers.get('retry-after')) > 0);
   });
 
   await test('escalation: a member with «Права доступа» gives only what he has, never «Права доступа», never to a role not below his', async () => {

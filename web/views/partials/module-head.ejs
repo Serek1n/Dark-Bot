@@ -18,7 +18,7 @@
        ? [...parts.filter((m) => !st(m.key).on), ...(st(main.key).switchable && !mainState.on && parts.some((m) => (m.depends || []).includes(main.key)) ? [main] : [])]
        : switchable.filter((m) => !st(m.key).on);
      const offAll = off.length > 0; %>
-  <div class="mh-crumbs"><% if (main.system) { %><span><%= groupTitle %></span><% } else { %><a href="/dashboard/<%= guild.id %>/features">Модули</a> › <span><%= groupTitle %></span><% } %></div>
+  <div class="mh-crumbs"><% if (main.system || !M.canOpen(locals.access, 'features')) { %><span><%= groupTitle %></span><% } else { %><a href="/dashboard/<%= guild.id %>/features">Модули</a> › <span><%= groupTitle %></span><% } %></div>
   <span class="mh-icon<%= mainState.on ? ' is-on' : '' %>"><%- M.icon(main.key, 24) %></span>
   <div class="mh-side">
     <% if (switchable.length === 1) { const m = switchable[0], s = st(m.key); %>
@@ -28,6 +28,8 @@
       <% switchable.forEach((m) => { const s = st(m.key); %>
         <label class="mh-sw-named"><span><%= m.title %></span><span class="mod-sw sm"><input type="checkbox" data-mod-switch="<%= m.key %>" data-mod-title="<%= m.title %>" data-mod-reload<%= s.on ? ' checked' : '' %> aria-label="<%= m.title %>"></span></label>
       <% }) %>
+    <% } else if (!main.system && main.field) { %>
+      <span class="mh-pill<%= mainState.on ? '' : ' off' %>" title="У вас нет права переключать этот модуль"><%= mainState.on ? 'Включён' : 'Выключен' %></span>
     <% } else if (!main.system) { %>
       <span class="mh-pill">Всегда включён</span>
     <% } %>

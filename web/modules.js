@@ -230,7 +230,7 @@ const isOn = (settings, m) => (m.field ? Boolean(settings && settings[m.field]) 
 /** The menu's view of the modules for one server: groups with their modules and on/off. */
 function moduleState(settings) {
   const list = MODULES.map((m) => ({ key: m.key, title: m.title, desc: m.desc, group: m.group, page: m.page, pages: m.pages, system: m.system,
-    switchable: Boolean(m.field), on: isOn(settings, m), depends: m.depends, commands: m.commands, partOf: m.partOf, keywords: m.keywords }));
+    configurable: Boolean(m.field), switchable: Boolean(m.field), on: isOn(settings, m), depends: m.depends, commands: m.commands, partOf: m.partOf, keywords: m.keywords }));
   // the parts of a module are in `list` (for their switches) but have no card and are not counted on their own
   const top = list.filter((m) => !m.partOf);
   for (const m of top) m.parts = list.filter((x) => x.partOf === m.key);

@@ -111,14 +111,21 @@ function nearest(list, emb) {
   return best;
 }
 async function remember(guildId, kind, category, emb, addedBy) {
-  const { ImageModExample } = db();
-  const list = await examples(guildId);
-  const same = nearest(list.filter((x) => x.kind === kind), emb);
-  if (same && same.sim > 0.98) return { ok: true, already: true };
-  if ((await ImageModExample.count({ where: { guildId } })) >= EXAMPLES_MAX) return { ok: false, why: 'full' };
-  await ImageModExample.create({ guildId, kind, category, emb: typeof emb === 'string' ? emb : toB64(emb), addedBy: addedBy || null });
+  const { ImageModExample, inTransaction } = db();
+  const encoded = typeof emb === 'string' ? emb : toB64(emb);
+  const vector = fromB64(encoded);
+  const result = await inTransaction(async (transaction) => {
+    const saved = await ImageModExample.findAll({ where: { guildId }, attributes: ['id', 'kind', 'category', 'emb'], raw: true, transaction });
+    const sameKind = saved.filter((item) => item.kind === kind);
+    if (sameKind.some((item) => item.emb === encoded)) return { ok: true, already: true };
+    const same = nearest(sameKind.map((item) => ({ ...item, v: fromB64(item.emb) })), vector);
+    if (same && same.sim > 0.98) return { ok: true, already: true };
+    if (saved.length >= EXAMPLES_MAX) return { ok: false, why: 'full' };
+    await ImageModExample.create({ guildId, kind, category, emb: encoded, addedBy: addedBy || null }, { transaction });
+    return { ok: true };
+  });
   memCache.delete(guildId);
-  return { ok: true };
+  return result;
 }
 async function forget(guildId) {
   const n = await db().ImageModExample.destroy({ where: { guildId } });
@@ -400,6 +407,11 @@ async function handleLearnButton(interaction) {
     return interaction.update(view(ev, { thresholdNow: now, memory: Boolean(cfg.memory), votes }));
   }
 
+  return withLock(`image-learn-action:${ev.id}`, () => learnAction(interaction, act, ev, votes, tell, log));
+}
+
+async function learnAction(interaction, act, ev, votes, tell, log) {
+  await ev.reload();
   if (!ev.verdict) return tell('Сначала ответьте «Верно» или «Ошибка».', 'info');
   const done = doneOf(ev);
   if (done.has(act)) return tell('Это уже сделано.', 'info');
@@ -415,8 +427,10 @@ async function handleLearnButton(interaction) {
     if (!r.ok) return tell(`Память полна (${EXAMPLES_MAX} примеров). Очистите её в панели: «Автомодерация» → «Картинки (ИИ)».`);
   }
   done.add(act);
-  ev.done = [...done].join(',');
-  await ev.save();
+  const { ImageModEvent } = db();
+  const [updated] = await ImageModEvent.update({ done: [...done].join(',') }, { where: { id: ev.id, done: ev.done } });
+  if (!updated) return tell('Состояние проверки изменилось. Нажмите ещё раз.', 'info');
+  await ev.reload();
   log({ ban: 'Добавлена в запрещённые', allow: 'Добавлена в разрешённые', membad: 'Запомнена как нарушение', memok: 'Запомнена как нормальная' }[act], [`<@${interaction.user.id}>`]);
   return interaction.update(view(ev, { thresholdNow: now, memory: Boolean(cfg.memory), votes }));
 }

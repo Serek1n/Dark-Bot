@@ -12,9 +12,11 @@
    const modHref = (m) => (m.page ? `/dashboard/${gid}/${m.page}` : `/dashboard/${gid}?m=${m.key}`);
    const initial = String(guild.name || '?').trim().charAt(0).toUpperCase();
    const offTitle = 'Выключить модуль', onTitle = 'Включить модуль', coreTitle = 'Этот модуль нельзя выключить', always = 'всегда';
+   const noSwitch = 'У вас нет права переключать этот модуль', readOn = 'включён', readOff = 'выключен';
    const modSwitch = (m, cls) => m.switchable
      ? '<label class="mod-sw' + (cls ? ' ' + cls : '') + '" title="' + (m.on ? offTitle : onTitle) + '"><input type="checkbox" data-mod-switch="' + m.key + '" data-mod-title="' + m.title + '"' + (m.on ? ' checked' : '') + ' aria-label="' + m.title + '"></label>'
-     : '<span class="mod-core" title="' + coreTitle + '">' + always + '</span>'; %>
+     : m.configurable ? '<span class="mod-core" title="' + noSwitch + '">' + (m.on ? readOn : readOff) + '</span>'
+       : '<span class="mod-core" title="' + coreTitle + '">' + always + '</span>'; %>
 <a class="skip-link" href="#main">Перейти к содержимому</a>
 <header class="topbar" id="topbar" data-guild="<%= gid %>" data-page-mods="<%= curMods.map((m) => m.key).join(' ') %>">
   <div class="tb-row">

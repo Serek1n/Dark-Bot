@@ -87,6 +87,10 @@
                   <summary>Показать ссылку</summary>
                   <input type="text" readonly value="https://discord.com/api/webhooks/<%= h.id %>/<%= h.token %>" data-select-all />
                 </details>
+                <form method="post" action="/dashboard/<%= guild.id %>/webhooks/<%= h.id %>/send" data-no-guard>
+                  <input type="hidden" name="intent" value="test" />
+                  <button class="btn btn-secondary btn-sm" type="submit">Проверить вебхук</button>
+                </form>
                 <details>
                   <summary>Отправить сообщение</summary>
                   <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/webhooks/<%= h.id %>/send" data-no-guard>

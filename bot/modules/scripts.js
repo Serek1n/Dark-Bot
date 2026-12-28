@@ -15,6 +15,9 @@
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits, MessageFlags, ChannelType } = require('discord.js');
 const path = require('path');
 const logger = require('../utils/logger');
+const { withLock } = require('../utils/lock');
+const { create: createWorker } = require('../utils/modelThread');
+const { registerStopHook } = require('../utils/scheduler');
 
 const TRIGGERS = ['command', 'message', 'join', 'leave', 'timer', 'media', 'board'];
 const LIMITS = Object.freeze({
@@ -26,15 +29,29 @@ const DANGEROUS = ['Administrator', 'ManageGuild', 'ManageRoles', 'ManageChannel
 const SNOW = /^\d{15,25}$/;
 
 // ---- the sandbox thread ----
-const threads = Array.from({ length: Math.min(4, Math.max(1, Number(process.env.SCRIPT_THREADS) || 2)) }, () => require('../utils/modelThread').create({
-  file: path.join(__dirname, 'scriptWorker.js'), idleMs: 10 * 60_000, jobMs: 5000, memoryMb: 128,
-  error: (msg) => Object.assign(new Error(`песочница: ${msg}`), { code: 'ESANDBOX' })
-}));
+const sandboxError = (msg) => Object.assign(new Error(`песочница: ${msg}`), { code: 'ESANDBOX' });
+function sandbox(name, maxPending) {
+  const worker = createWorker({
+    file: path.join(__dirname, 'scriptWorker.js'), idleMs: 10 * 60_000, jobMs: 5000, memoryMb: 128, error: sandboxError
+  });
+  let pending = 0;
+  let stopped = false;
+  return ({ guildId, ...job }) => {
+    if (stopped || pending >= maxPending) return Promise.reject(sandboxError('очередь занята, повторите позже'));
+    pending++;
+    registerStopHook(name, () => { stopped = true; worker.stop(); });
+    return withLock(name, () => {
+      if (stopped) throw sandboxError('поток модели остановился');
+      return worker.run(job);
+    }).finally(() => { pending--; });
+  };
+}
+const threads = Array.from({ length: Math.min(4, Math.max(1, Number(process.env.SCRIPT_THREADS) || 2)) }, (_, index) => sandbox(`scripts:run:${index}`, 32));
+const runTest = sandbox('scripts:check', 8);
 let runCode = (job) => {
   const key = String(job.guildId);
-  delete job.guildId;
   const hash = [...key].reduce((n, c) => (31 * n + c.charCodeAt(0)) >>> 0, 0);
-  return threads[hash % threads.length].run(job);
+  return threads[hash % threads.length](job);
 };
 
 // ---- the scripts of a server (kept in memory, cleared when the panel saves) ----
@@ -511,6 +528,7 @@ function start(client) {
   });
   timerLoop = setInterval(() => runTimers(client).catch((e) => logger.warn(`Timer scripts failed: ${e.message}`)), 60_000);
   timerLoop.unref?.();
+  registerStopHook('scripts:timers', () => { clearInterval(timerLoop); timerLoop = null; });
 }
 
 /**
@@ -518,7 +536,7 @@ function start(client) {
  */
 async function dryRun(guildId, code, event) {
   const store = await storeSnapshot(guildId);
-  const r = await runCode({ guildId, code, event, store, limits: { ms: LIMITS.MS, memoryMb: LIMITS.MEMORY_MB, effects: LIMITS.EFFECTS } });
+  const r = await runTest({ guildId, code, event, store, limits: { ms: LIMITS.MS, memoryMb: LIMITS.MEMORY_MB, effects: LIMITS.EFFECTS } });
   const checks = [];
   if (r.ok) {
     for (const fx of r.effects) {
@@ -532,7 +550,7 @@ async function dryRun(guildId, code, event) {
 
 /** Is the code at least valid JavaScript? (the panel says so before saving) → null or the error. */
 async function syntaxError(code) {
-  const r = await runCode({ guildId: 0, code: `return; ${code}`, event: {}, store: {}, limits: { ms: 30, memoryMb: 4, effects: 1 } }).catch((e) => ({ ok: false, error: e.message }));
+  const r = await runTest({ guildId: 0, code: `return; ${code}`, event: {}, store: {}, limits: { ms: 30, memoryMb: 4, effects: 1 } }).catch((e) => ({ ok: false, error: e.message }));
   return r.ok ? null : r.error;
 }
 

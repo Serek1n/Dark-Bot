@@ -12,7 +12,12 @@ const botApi = {
   delete: async (u) => { calls.push(['DELETE', u]); hooks = hooks.filter((h) => !u.endsWith('/' + h.id)); return {}; }
 };
 stub('middleware/ensureAuth.js', { ensureAuth: (q, s, n) => n() });
-stub('middleware/ensureGuildAccess.js', { ensureGuildAccess: (q, s, n) => { q.guildAccess = { owner: true }; n(); } });
+let platformOwner = false;
+stub('middleware/ensureGuildAccess.js', { ensureGuildAccess: (q, s, n) => {
+  q.user = { id: 'outside-owner' };
+  q.guildAccess = platformOwner ? { viaOwnerOverride: true } : { owner: true };
+  n();
+} });
 stub('discordApi.js', {
   getBotGuildIds: async () => [], getGuildChannels: async () => [{ id: '123456789012345678', name: 'новости', type: 0 }, { id: '123456789012345679', name: 'категория', type: 4 }],
   getGuildRoles: async () => [], getGuild: async (id) => ({ id, name: 'T', icon: null }), getUsers: async () => ({}), botApi
@@ -108,6 +113,16 @@ const express = require('express');
     }
     axios.get = async () => ({ data: Buffer.from('x'), headers: { 'content-type': 'text/html' } });
     let err = null; await webhooks.fetchAvatar('https://93.184.216.34/a').catch((e) => { err = e; }); assert(err && err.message.includes('PNG'), 'non-image');
+  });
+  await test('a platform owner can run the fixed webhook test without a Discord member lookup', async () => {
+    platformOwner = true;
+    try {
+      const before = sent.length;
+      assert(loc(await post('/H5/send', { intent: 'test', content: '@everyone', username: 'Override' })).includes('whsent=1'), 'test sent');
+      assert(sent.length === before + 1 && sent.at(-1)[1].content === 'Тестовая запись вебхука.' && sent.at(-1)[1].username === undefined, 'fixed message, ignores form content');
+      assert(loc(await post('/H2/send', { intent: 'test' })).includes('invalid=1') && sent.length === before + 1, 'foreign webhook refused');
+      assert(loc(await post('/H5/send', { content: 'regular' })).includes('whfail=1') && sent.length === before + 1, 'regular send still checks channel rights');
+    } finally { platformOwner = false; }
   });
   await test('the page works when Discord refuses the list (no right) and the feature page links here', async () => {
     const saveGet = botApi.get; botApi.get = async () => { throw Object.assign(new Error('x'), { response: { status: 403, data: {} } }); };

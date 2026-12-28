@@ -1083,8 +1083,13 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     assert(ev.emb, 'CLIP\'s numbers kept with the memory on'); assert.strictEqual(learn.fromB64(ev.emb).length, 512);
     const ok = press(ev.id, 'ok'); await learn.handleLearnButton(ok.i);
     assert.deepStrictEqual(idsOf(ok.updates[0]), ['ban', 'membad', 'show']);
-    const mem = press(ev.id, 'membad'); await learn.handleLearnButton(mem.i);
+    const mem = press(ev.id, 'membad'); const duplicate = press(ev.id, 'membad');
+    await Promise.all([learn.handleLearnButton(mem.i), learn.handleLearnButton(duplicate.i)]);
+    assert.strictEqual(mem.updates.length + duplicate.updates.length, 1, 'one action updates the review');
+    assert.strictEqual(mem.replies.length + duplicate.replies.length, 1, 'the other action is already done');
     assert.deepStrictEqual(await learn.counts(G), { bad: 1, ok: 0 });
+    const similar = await learn.remember(G, 'bad', ev.category, ev.emb, 'MOD2');
+    assert.deepStrictEqual(similar, { ok: true, already: true });
     // gore off: the AI would let it through, the memory removes it
     imageMod._test.cache.clear();
     const noGore = await ensureSettings({ sexual: false, violence: false, selfHarm: true, memory: true });

@@ -207,7 +207,7 @@
 
         <div class="card" id="images">
           <h2>Картинки (ИИ)<span class="sub">Нейросеть смотрит картинки в сообщениях</span></h2>
-          <p><a href="/dashboard/<%= guild.id %>/automod-image-api">Настроить API для изображений</a></p>
+          <% if ((locals.M || global.__darkModules).canOpen(locals.access, 'automod-image-api')) { %><p><a href="/dashboard/<%= guild.id %>/automod-image-api">Настроить API для изображений</a></p><% } %>
           <% const ago = (t) => { if (!t) return ''; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'только что' : m < 60 ? m + ' мин назад' : Math.round(m / 60) + ' ч назад'; }; %>
           <% if (!imgStatus.configured) { %>
             <div class="callout callout-warn">Локальные модели недоступны. На сервере бота нужно выполнить <code>npm install</code>.</div>

@@ -1,5 +1,33 @@
 [
  {
+  "bot": "4.40.20",
+  "panel": "4.40.20",
+  "codename": "Basalt",
+  "date": "2026-12-28",
+  "botChanges": [
+   "Повторное нажатие в ИИ-модерации сохраняет один обучающий пример.",
+   "Проверка кода в панели выполняется отдельно от рабочих скриптов."
+  ],
+  "panelChanges": [
+   "Предпросмотр дизайнов рисуется в отдельном потоке.",
+   "Панель показывает доступные разделы и верный статус модулей.",
+   "Владелец платформы может отправить штатный тест вебхука бота.",
+   "Условия реферальной программы поясняют проверку аккаунта."
+  ],
+  "en": {
+   "botChanges": [
+    "Repeated AI moderation clicks save a single training example.",
+    "Dashboard script checks run separately from live scripts."
+   ],
+   "panelChanges": [
+    "Design previews render on a worker thread.",
+    "The dashboard shows accessible pages and accurate module status.",
+    "The platform owner can send the bot’s fixed webhook test message.",
+    "Referral terms explain how the bot checks accounts."
+   ]
+  }
+ },
+ {
   "bot": "4.40.19",
   "panel": "4.40.19",
   "codename": "Basalt",
