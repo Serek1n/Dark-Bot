@@ -17,6 +17,19 @@ const file = path.join(__dirname, '..', '..', 'data', 'commands.hash');
 const LANGS = ['auto', 'ru', 'en'];
 const langOf = (v) => (LANGS.includes(v) ? v : 'auto');
 const jsonOf = (c) => ({ ...c.data.toJSON() });
+const MAX_BY_TYPE = { 1: 100, 2: 5, 3: 5 };
+
+function checkLimits(bodies) {
+  const counts = {};
+  for (const body of bodies) {
+    const type = body.type || 1;
+    counts[type] = (counts[type] || 0) + 1;
+    if (counts[type] > MAX_BY_TYPE[type]) {
+      throw new Error(`Discord command quota exceeded (type ${type}, limit ${MAX_BY_TYPE[type]})`);
+    }
+  }
+  return bodies;
+}
 
 /** One command for a server whose command language is lang. */
 function bodyFor(json, lang) {
@@ -30,13 +43,13 @@ function bodyFor(json, lang) {
 }
 
 /** The commands of one server, in its language. */
-const guildBodies = (commands, lang) => [...commands.values()].map((c) => bodyFor(jsonOf(c), langOf(lang)));
+const guildBodies = (commands, lang) => checkLimits([...commands.values()].map((c) => bodyFor(jsonOf(c), langOf(lang))));
 
 /** The global set: only the commands that work in DMs, only in DMs, names by the member's Discord language. */
 function globalBodies(commands) {
   const { localizeCommand } = require('../../i18n/discord');
   const names = require('../../i18n/commandNames');
-  return [...commands.values()].filter((c) => c.dmAllowed).map((c) => names.englishFirst(names.localizeNames(localizeCommand({ ...jsonOf(c), contexts: [1] }))));
+  return checkLimits([...commands.values()].filter((c) => c.dmAllowed).map((c) => names.englishFirst(names.localizeNames(localizeCommand({ ...jsonOf(c), contexts: [1] })))));
 }
 
 const fingerprint = (bodies) => crypto.createHash('sha256').update(JSON.stringify(bodies)).digest('hex');
@@ -121,8 +134,9 @@ async function syncCommands(client, options = {}) {
 /** Every minute: a command language changed in the panel reaches Discord. */
 function watch(client, every = 60 * 1000) {
   if (timer) clearInterval(timer);
-  timer = setInterval(() => syncCommands(client).catch((err) => logger.warn(`Commands were not registered: ${err.message}`)), every);
+  timer = setInterval(() => { if (!running) syncCommands(client).catch((err) => logger.warn(`Commands were not registered: ${err.message}`)); }, every);
   timer.unref?.();
+  require('../utils/scheduler').registerStopHook('command-sync', () => { clearInterval(timer); timer = null; return running; });
   return timer;
 }
 

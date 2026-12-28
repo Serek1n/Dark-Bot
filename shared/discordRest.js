@@ -9,6 +9,7 @@
 // The reason for the audit log is read from config.headers['X-Audit-Log-Reason'].
 const axios = require('axios');
 const discordClient = require('./discordClient');
+const { setTimeout: delay } = require('node:timers/promises');
 
 const API = 'https://discord.com/api/v10';
 
@@ -52,7 +53,18 @@ function createBotApi(getClient = discordClient.getClient) {
     const client = getClient();
     if (!client?.rest || typeof client.rest[method] !== 'function') {
       const ax = viaAxios();
-      return method === 'get' || method === 'delete' ? ax[method](url, config) : ax[method](url, body, config);
+      const request = () => method === 'get' || method === 'delete' ? ax[method](url, config) : ax[method](url, body, config);
+      let remainingWaitMs = 8000;
+      for (let attempt = 0; ; attempt++) {
+        try { return await request(); }
+        catch (err) {
+          const seconds = Number(err?.response?.data?.retry_after ?? err?.response?.headers?.['retry-after']);
+          const waitMs = Math.max(50, Math.ceil(seconds * 1000));
+          if (err?.response?.status !== 429 || attempt >= 2 || !Number.isFinite(seconds) || seconds < 0 || waitMs > remainingWaitMs) throw err;
+          remainingWaitMs -= waitMs;
+          await delay(waitMs, undefined, { signal: config?.signal });
+        }
+      }
     }
     const { route, query } = split(url, config?.params);
     const options = { query: query.size ? query : undefined, reason: reasonOf(config) };

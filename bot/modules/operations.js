@@ -42,6 +42,7 @@ function start(client) {
     } catch (e) { require('../utils/logger').warn('Metrics: ' + e.message); }
   }, 5000);
   timer.unref();
+  require('../utils/scheduler').registerStopHook('operations', () => { clearInterval(timer); timer = null; lag.disable(); });
 }
 async function observationStatus(guildId, now = Date.now()) {
   const mode = await records.get(guildId, 'observation');

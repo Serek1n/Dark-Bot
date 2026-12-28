@@ -131,6 +131,44 @@ const assert = require('assert');
     } finally { bridge.setClient(null); }
   });
 
+  await test('standalone Discord REST waits only for short explicit rate limits', async () => {
+    const axios = require('axios');
+    const original = axios.create;
+    let attempts = 0;
+    let status = 429;
+    let seconds = 0.05;
+    axios.create = () => ({ get: async () => {
+      attempts++;
+      if (attempts === 1) throw Object.assign(new Error('Discord request failed'), { response: { status, data: { retry_after: seconds } } });
+      return { data: { id: 'okay' } };
+    } });
+    try {
+      const { createBotApi } = require('../shared/discordRest');
+      const api = createBotApi(() => null);
+      assert.strictEqual((await api.get('/users/@me')).data.id, 'okay');
+      assert.strictEqual(attempts, 2);
+      attempts = 0;
+      seconds = 20;
+      await assert.rejects(api.get('/users/@me'), /Discord request failed/);
+      assert.strictEqual(attempts, 1, 'long waits are returned to the caller');
+      attempts = 0;
+      status = 502;
+      await assert.rejects(api.get('/users/@me'), /Discord request failed/);
+      assert.strictEqual(attempts, 1, 'generic errors are not retried');
+    } finally { axios.create = original; }
+  });
+
+  await test('the command plan rejects oversized Discord command sets before sending', async () => {
+    const { guildBodies } = require('../bot/modules/commandSync');
+    const set = new Map(Array.from({ length: 101 }, (_, index) => {
+      const name = `test_${index}`;
+      return [name, { data: { toJSON: () => ({ name, description: 'Test' }) } }];
+    }));
+    assert.throws(() => guildBodies(set, 'en'), /quota exceeded/);
+    set.delete('test_100');
+    assert.strictEqual(guildBodies(set, 'en').length, 100);
+  });
+
   await test('the stylesheet: parts in a fixed order, one file for the browser, scales instead of loose numbers', async () => {
     const styles = require('../web/styles');
     const names = styles.parts();

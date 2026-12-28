@@ -1,5 +1,33 @@
 [
  {
+  "bot": "4.40.21",
+  "panel": "4.40.21",
+  "codename": "Basalt",
+  "date": "2026-12-28",
+  "botChanges": [
+   "Сбой одного модуля при запуске не мешает поднять остальные.",
+   "Логи скрывают секреты во вложенных данных.",
+   "Планировщики регистрации команд и логов останавливаются вместе с ботом.",
+   "Автодополнение отвечает в срок, а устаревшие кнопки показывают ошибку."
+  ],
+  "panelChanges": [
+   "Проверка прав личного ИИ-ключа сообщает о временном сбое Discord.",
+   "При коротком ограничении частоты панель повторяет запрос к Discord."
+  ],
+  "en": {
+   "botChanges": [
+    "A failed module no longer blocks the rest of bot startup.",
+    "Logs redact secrets inside nested data.",
+    "Command registration and log jobs stop with the bot.",
+    "Autocomplete responds on time and expired buttons show an error."
+   ],
+   "panelChanges": [
+    "Personal AI key access checks report temporary Discord failures.",
+    "The dashboard retries requests after short Discord rate limits."
+   ]
+  }
+ },
+ {
   "bot": "4.40.20",
   "panel": "4.40.20",
   "codename": "Basalt",

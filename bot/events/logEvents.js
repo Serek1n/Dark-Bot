@@ -644,9 +644,13 @@ handlers.push({
   once: true,
   execute: safe('clientReady', async (client) => {
     L.setAvatar(client.user?.displayAvatarURL?.({ extension: 'png', size: 256 })); // the webhook posts with the bot's avatar
-    await loadMembersForLogs(client);
+    const { oneAtATime, registerStopHook } = require('../utils/scheduler');
+    const load = oneAtATime(() => loadMembersForLogs(client), (err) => logger.warn(`Log members: ${err.message}`));
     // A forum connected later in the panel is picked up here (the panel is another process).
-    setInterval(() => loadMembersForLogs(client).catch(() => {}), 60_000).unref?.();
+    const timer = setInterval(load, 60_000);
+    timer.unref?.();
+    registerStopHook('log-members', () => clearInterval(timer));
+    await load();
   })
 });
 handlers.push({ name: 'guildCreate', execute: safe('guildCreate', async (guild) => loadMembersForLogs(guild.client)) });

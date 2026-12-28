@@ -99,9 +99,12 @@ async function purgeExpired(client, now = Date.now()) {
 }
 
 function startGuildBackup(client) {
-  const run = () => reconcile(client).then(() => purgeExpired(client)).catch((err) => logger.error('Guild backup error:', err));
+  const { oneAtATime, registerStopHook } = require('../utils/scheduler');
+  const run = oneAtATime(() => reconcile(client).then(() => purgeExpired(client)), (err) => logger.error('Guild backup error:', err));
   run();
-  setInterval(run, CHECK_MS).unref?.();
+  const timer = setInterval(run, CHECK_MS);
+  timer.unref?.();
+  registerStopHook('guild-backup', () => clearInterval(timer));
 }
 
 module.exports = { RETENTION_DAYS, markLeft, restore, reconcile, purgeExpired, startGuildBackup };

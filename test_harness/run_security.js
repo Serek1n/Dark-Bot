@@ -187,6 +187,11 @@ const express = require('express');
     assert(!redact(hook).includes('Ab1-Ab1-'), 'webhook link'); assert(!redact(new Error('failed ' + hook)).includes('Ab1-Ab1-'), 'inside an error');
     assert(!redact('Bot ' + 'x'.repeat(40)).includes('xxxxxxxx'), 'bot token');
     assert(redact('обычное сообщение') === 'обычное сообщение' && redact(42) === 42, 'normal text untouched');
+    const config = { response: { status: 503, headers: { Authorization: 'test-auth-header' }, entries: [{ refreshToken: 'test-short-token', info: hook }] } };
+    config.cause = config;
+    const out = JSON.stringify(redact(config));
+    assert(!out.includes('test-auth-header') && !out.includes('test-short-token') && !out.includes('Ab1-Ab1-'), 'nested secrets are hidden');
+    assert(out.includes('503') && out.includes('<circular>') && config.response.headers.Authorization === 'test-auth-header', 'keeps other values and does not mutate input');
   });
   await test('panel audit: one log line per change with the user and the path, without the form contents', async () => {
     const logger = require('../bot/utils/logger'); const lines = []; const real = logger.info; logger.info = (...a) => lines.push(a.join(' '));

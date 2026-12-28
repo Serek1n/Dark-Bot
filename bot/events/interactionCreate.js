@@ -61,6 +61,27 @@ const tellFailed = async (interaction) => { // the person sees why nothing happe
   else await interaction.reply(payload).catch(() => {});
 };
 
+async function autocomplete(interaction, command) {
+  const respond = interaction.respond.bind(interaction);
+  let answered = false;
+  interaction.respond = async (choices) => {
+    if (answered) return;
+    answered = true;
+    await respond(choices);
+  };
+  let timer;
+  const deadline = new Promise((resolve) => {
+    timer = setTimeout(resolve, 2200);
+    timer.unref?.();
+  });
+  try { await Promise.race([Promise.resolve().then(() => command?.autocomplete?.(interaction)), deadline]); }
+  catch (err) { logger.warn('Autocomplete error:', err.message); }
+  finally {
+    clearTimeout(timer);
+    await interaction.respond([]).catch(() => {});
+  }
+}
+
 /** The switchable module a button or form belongs to (bot/utils/features.js), or null. */
 function gatedModule(interaction) {
   const m = (name) => require(`../modules/${name}`);
@@ -76,14 +97,13 @@ module.exports = {
   async execute(interaction) {
     // Consent can be withdrawn even after a role, cooldown or module setting changed.
     if (interaction.isCommand?.() || interaction.isAutocomplete?.()) require('../../i18n/commandNames').normalize(interaction, interaction.client.commands);
+    if (interaction.isAutocomplete?.()) return autocomplete(interaction, interaction.client.commands.get(interaction.commandName));
     if (interaction.guildId && interaction.commandName === 'stage' && interaction.options?.getSubcommand?.(false) === 'notes' &&
         interaction.options.getString('action') === 'withdraw' && interaction.isChatInputCommand()) return require('../modules/minutes').command(interaction);
-    // too many presses from one person: told once, the rest ignored (autocomplete is typing, it is not counted)
-    if (!interaction.isAutocomplete?.()) {
-      const verdict = require('../utils/interactionGuard').check(interaction.user?.id || 'unknown');
-      if (verdict === 'tell') return interaction.reply({ embeds: [embeds.info('Слишком часто. Подождите несколько секунд и попробуйте снова.')], flags: MessageFlags.Ephemeral }).catch(() => {});
-      if (verdict === 'drop') return;
-    }
+    // Too many presses from one person: warn once, then ignore the remaining presses.
+    const verdict = require('../utils/interactionGuard').check(interaction.user?.id || 'unknown');
+    if (verdict === 'tell') return interaction.reply({ embeds: [embeds.info('Слишком часто. Подождите несколько секунд и попробуйте снова.')], flags: MessageFlags.Ephemeral }).catch(() => {});
+    if (verdict === 'drop') return;
     if (interaction.isChatInputCommand() || interaction.isContextMenuCommand()) {
       const command = interaction.client.commands.get(interaction.commandName);
       if (!command) return;
@@ -348,15 +368,6 @@ module.exports = {
       return;
     }
 
-    if (interaction.isAutocomplete()) {
-      const command = interaction.client.commands.get(interaction.commandName);
-      if (command?.autocomplete) {
-        try {
-          await command.autocomplete(interaction);
-        } catch (err) {
-          logger.error('Autocomplete error:', err);
-        }
-      }
-    }
+    if (interaction.isMessageComponent?.() || interaction.isModalSubmit?.()) return tellFailed(interaction);
   }
 };

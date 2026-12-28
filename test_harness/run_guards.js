@@ -78,12 +78,34 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     const G = '777000000000000403';
     const k = await keys.create(G, '300000000000000001', { name: 'Сайт', scopes: ['members.read'], dailyLimit: 10, days: 0 });
     await Promise.all(Array.from({ length: 8 }, () => keys.authenticate(`Bearer ${k.key}`, '1.1.1.1')));
-    let uses = 0; for (let i = 0; i < 100 && uses < 8; i++) { await new Promise((r) => { setTimeout(r, 20); }); uses = (await db.ApiKey.findByPk(k.row.id)).uses; }
-    assert.strictEqual(uses, 8);
+    await keys.flushUsage();
+    assert.strictEqual((await db.ApiKey.findByPk(k.row.id)).uses, 8);
     const id = require('../bot/modules/identity'); const was = id.findShared;
     const client = { guilds: { cache: new Map([[G, { members: { fetch: async () => { await new Promise((r) => { setTimeout(r, 120); }); throw new Error('Unknown Member'); } } }]]) } };
     const time = async (link) => { id.findShared = async () => link; const t = Date.now(); await assert.rejects(keys.byLink(client, G, id.KINDS[0], 'x'), /не найден/); return Date.now() - t; };
     try { const a = await time(null); const b = await time({ userId: '400000000000000001' }); assert(a >= 390 && b >= 390, `${a} / ${b}`); } finally { id.findShared = was; }
+  });
+
+  await test('Discord autocomplete falls back before the deadline and suppresses a late response', async () => {
+    const { execute } = require('../bot/events/interactionCreate');
+    const responses = [];
+    let release;
+    const paused = new Promise((resolve) => { release = resolve; });
+    const command = { autocomplete: async (interaction) => {
+      await paused;
+      return interaction.respond([{ name: 'Late', value: 'late' }]);
+    } };
+    const interaction = { commandName: 'help', isAutocomplete: () => true,
+      client: { commands: new Map([['help', command]]) },
+      respond: async (choices) => { responses.push(choices); } };
+    const keepAlive = setTimeout(release, 3000);
+    try {
+      await execute(interaction);
+      assert.deepStrictEqual(responses, [[]]);
+      release();
+      await new Promise(setImmediate);
+      assert.deepStrictEqual(responses, [[]], 'does not respond twice');
+    } finally { clearTimeout(keepAlive); release(); }
   });
 
   await test('a new encryption key: a check writes nothing, a wrong old key changes nothing, then everything reads with the new one', async () => {

@@ -20,6 +20,7 @@ async function cached(key, ttlMs, loader) {
     if (cache.size > 500) {
       const now = Date.now();
       for (const [k, v] of cache) if (v.expires < now) cache.delete(k);
+      while (cache.size > 500) cache.delete(cache.keys().next().value);
     }
     return value;
   })().finally(() => inflight.delete(key));

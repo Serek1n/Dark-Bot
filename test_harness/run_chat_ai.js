@@ -1215,9 +1215,16 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     const change = (data, user) => fetch(url, {
       method: 'POST', redirect: 'manual', headers: { 'x-test-user': user }, body: new URLSearchParams(data)
     });
-    const memberCheck = { fetch: async (id) => id === SP_OWNER ? { id } : null };
+    let unavailable = false;
+    const memberCheck = { fetch: async ({ user }) => {
+      if (unavailable) throw new Error('test Discord outage');
+      return user === SP_OWNER ? { id: user } : null;
+    } };
     bridge.setClient({ guilds: { cache: new Map([[G, { members: memberCheck }]]) } });
     try {
+      unavailable = true;
+      assert.strictEqual((await change(key, SP_OWNER)).status, 503);
+      unavailable = false;
       assert.strictEqual((await change(key, SP_OWNER)).status, 302);
       assert.strictEqual((await change(key, OWNER)).status, 403);
       const state = await records.get(G, 'provider', SP_OWNER);

@@ -46,7 +46,6 @@ function create({ file, isolated = process.env.MODEL_PROCESSES === '1' && /^(?:i
     return new Promise((resolve, reject) => {
       const id = ++seq;
       const timer = setTimeout(() => { pending.delete(id); reject(error(`не ответила за ${waitText(jobMs)}`)); stop(); }, jobMs);
-      timer.unref?.();
       pending.set(id, { resolve, reject, timer });
       try { get().postMessage({ id, ...job }, transfer); }
       catch (err) { clearTimeout(timer); pending.delete(id); reject(err); return; }

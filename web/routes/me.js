@@ -50,7 +50,17 @@ router.get('/', signedIn, async (req, res) => {
 router.post('/provider', signedIn, limit, express.urlencoded({ extended: false }), async (req, res) => {
   const guildId = req.body.guildId;
   if (typeof guildId !== 'string' || !/^\d{15,25}$/.test(guildId)) return res.sendStatus(400);
-  if (req.body.remove !== 'yes' && !await client()?.guilds.cache.get(guildId)?.members.fetch(req.user.id).catch(() => null)) return res.sendStatus(403);
+  if (req.body.remove !== 'yes') {
+    const bot = client();
+    if (!bot) return res.sendStatus(503);
+    const guild = bot.guilds.cache.get(guildId);
+    if (!guild) return res.sendStatus(403);
+    try { if (!await guild.members.fetch({ user: req.user.id, force: true })) return res.sendStatus(403); }
+    catch (err) {
+      if (Number(err?.code ?? err?.rawError?.code) === 10007) return res.sendStatus(403);
+      return res.sendStatus(503);
+    }
+  }
   try { await aiProviders.configure(guildId, req.user.id, req.body); }
   catch (err) {
     if (err instanceof RangeError) return res.status(400).render('error', { message: 'Проверьте поставщика, ключ, модель, суточный лимит и настройку DATA_KEY.' });

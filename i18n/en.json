@@ -7,6 +7,7 @@
  "включён": "on",
  "Не больше ⟦0⟧ наград за серверы в месяц (осталось ⟦1⟧). Не засчитываются переход по своей ссылке с того же аккаунта, аккаунты, которые уже пользовались Dark, аккаунты Discord младше ⟦2⟧ дней и серверы, где бот уже был.": "Up to ⟦0⟧ server rewards per month (⟦1⟧ left). Rewards exclude using your own link with the same account, accounts that already used Dark, Discord accounts younger than ⟦2⟧ days, and servers that already had the bot.",
  "Войти": "Sign in",
+ "<скрыто>": "<redacted>",
  "Проверить вебхук": "Test webhook",
  "Тестовая запись вебхука.": "Webhook test message.",
  "Укажите ссылку Apple Music.": "Enter an Apple Music link.",
