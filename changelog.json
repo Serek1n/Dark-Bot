@@ -1,5 +1,23 @@
 [
  {
+  "bot": "4.40.10",
+  "panel": "4.40.10",
+  "codename": "Basalt",
+  "date": "2026-12-28",
+  "botChanges": [],
+  "panelChanges": [
+   "Изменение расписаний вебхуков требует права управления вебхуками.",
+   "Меню скрывает исходящие вебхуки и API-ключи от пользователей без доступа."
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "Managing webhook schedules requires permission to manage webhooks.",
+    "The menu hides outgoing webhooks and API keys from users without access."
+   ]
+  }
+ },
+ {
   "bot": "4.40.9",
   "panel": "4.40.9",
   "codename": "Basalt",

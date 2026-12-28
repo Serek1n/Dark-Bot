@@ -19,6 +19,7 @@ const CHANNEL_TYPES = [0, 2, 5, 13, 15, 16];
 const { ZONES, zoneOf } = require('../../../shared/zones');
 
 const rights = require('../../utils/rights').panelRights;
+const webhookRightText = 'Отправка через вебхук требует права «Управлять вебхуками» на этом сервере.';
 
 const who = (req) => req.user?.id || null;
 // errors go back as text for the page; an English viewer gets them in English
@@ -32,7 +33,7 @@ const parse = (v, fallback) => { try { const x = JSON.parse(v); return x && type
 function readTarget(req, raw) {
   const t = raw && typeof raw === 'object' ? raw : {};
   const mode = t.mode === 'webhook' ? 'webhook' : 'channel';
-  if (mode === 'webhook' && !rights(req).webhooks) throw new kit.KitError('Отправка через вебхук требует права «Управлять вебхуками» на этом сервере.', 'forbidden');
+  if (mode === 'webhook' && !rights(req).webhooks) throw new kit.KitError(webhookRightText, 'forbidden');
   return { mode, webhookId: String(t.webhookId || ''), url: String(t.url || '').trim(), channelId: String(t.channelId || ''), threadId: String(t.threadId || '').trim(), threadName: String(t.threadName || '').trim().slice(0, 100) };
 }
 /** The message without what the person may not do: @everyone only with the right for it. */
@@ -172,6 +173,7 @@ router.post('/:guildId/messages/schedule', toolLimit, ensureGuildAccess, json, a
     const id = clampInt(req.body.id, 0, 2147483647, 0);
     const existing = id ? await ScheduledMessage.findOne({ where: { id, guildId } }) : null;
     if (id && !existing) throw new kit.KitError('Запись не найдена.');
+    if (existing && !mayManageSchedule(req, existing)) throw new kit.KitError(webhookRightText, 'forbidden');
     if (!id && await ScheduledMessage.count({ where: { guildId } }) >= sched.MAX_PER_GUILD) throw new kit.KitError(`Можно запланировать не больше ${sched.MAX_PER_GUILD} сообщений.`);
     const msg = readMessage(req, req.body.message);
     const target = readTarget(req, req.body.target);
@@ -197,10 +199,14 @@ router.post('/:guildId/messages/schedule', toolLimit, ensureGuildAccess, json, a
 async function scheduleRow(req) {
   return ScheduledMessage.findOne({ where: { id: clampInt(req.params.id, 1, 2147483647, 0), guildId: req.params.guildId } });
 }
+function mayManageSchedule(req, row) {
+  return parse(row.target, {}).mode !== 'webhook' || rights(req).webhooks;
+}
 router.post('/:guildId/messages/schedule/:id/toggle', ensureGuildAccess, async (req, res) => {
   const { guildId } = req.params;
   const row = await scheduleRow(req);
   if (!row) return res.redirect(saved(guildId, 'webhooks', 'invalid'));
+  if (!mayManageSchedule(req, row)) return res.status(403).render('error', { message: webhookRightText });
   if (row.enabled) await row.update({ enabled: false });
   else {
     const next = sched.nextRun(parse(row.rule, null), row.timezone);
@@ -212,6 +218,7 @@ router.post('/:guildId/messages/schedule/:id/toggle', ensureGuildAccess, async (
 });
 router.post('/:guildId/messages/schedule/:id/delete', ensureGuildAccess, async (req, res) => {
   const row = await scheduleRow(req);
+  if (row && !mayManageSchedule(req, row)) return res.status(403).render('error', { message: webhookRightText });
   if (row) await row.destroy();
   res.redirect(saved(req.params.guildId, 'webhooks', 'deleted') + '#schedule');
 });
@@ -219,7 +226,7 @@ router.post('/:guildId/messages/schedule/:id/test', sendLimit, ensureGuildAccess
   const { guildId } = req.params;
   const row = await scheduleRow(req);
   if (!row) return res.redirect(saved(guildId, 'webhooks', 'invalid'));
-  if (parse(row.target, {}).mode === 'webhook' && !rights(req).webhooks) return res.redirect(saved(guildId, 'webhooks', 'msgnoright') + '#schedule');
+  if (!mayManageSchedule(req, row)) return res.redirect(saved(guildId, 'webhooks', 'msgnoright') + '#schedule');
   try {
     await sched.sendEntry(row, { everyoneOk: rights(req).everyone }); // a test never pings @everyone on somebody else's right
     res.redirect(saved(guildId, 'webhooks', 'msgtest') + '#schedule');

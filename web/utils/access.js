@@ -136,8 +136,8 @@ const RULES = [
   R(READ, /^\/webhooks$/, ['messages.send', 'webhooks.manage']),
   R(WRITE, /^\/webhooks(\/|$)/, 'webhooks.manage'),
   R(ANY, /^\/webhooks-inbound(\/|$)/, 'webhooks.manage'),
-  // outgoing webhooks and API keys send the server's data out or move its coins: the routes also demand full access
-  R(ANY, /^\/(webhooks-outbound|api-keys)(\/|$)/, 'access.manage'),
+  // outgoing webhooks and API keys also demand the administrator or owner check in their routes
+  R(ANY, /^\/(webhooks-outbound|api-keys)(\/|$)/, []),
   R(ANY, /^\/messages(\/|$)/, 'messages.send'),
   // events of the community
   R(ANY, /^\/giveaways(\/|$)/, 'giveaways.manage'),

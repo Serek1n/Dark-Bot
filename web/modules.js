@@ -244,6 +244,7 @@ function moduleState(settings) {
 // ---- «Права доступа»: what a member with delegated rights sees (res.locals.access: { full, scopes }) ----
 /** May this viewer open this page? */
 function canOpen(access, page) {
+  if (access?.reason === 'manage' && (page === 'webhooks-outbound' || page === 'api-keys')) return false;
   if (!access || access.full) return true;
   const need = require('./utils/access').scopeFor('GET', page === 'overview' ? '' : '/' + page);
   return Boolean(need && need.some((x) => access.scopes.includes(x)));
@@ -254,12 +255,12 @@ const accessForClient = () => { const A = require('./utils/access'); return { ru
 const canSwitch = (access) => !access || access.full || access.scopes.includes('settings.core');
 /** The menu's view of the modules for this viewer: only the modules with a page he may open, only those pages. */
 function forViewer(state, access) {
-  if (!access || access.full) return state;
+  if (!access || (access.full && access.reason !== 'manage')) return state;
   const keep = (m) => { const pages = m.pages.filter((p) => canOpen(access, p)); return pages.length ? { ...m, pages, page: pages[0], switchable: m.switchable && canSwitch(access) } : null; };
   const groups = state.groups.map((g) => ({ ...g, modules: g.modules.map(keep).filter(Boolean) })).filter((g) => g.modules.length);
   const system = { ...state.system, modules: state.system.modules.map(keep).filter(Boolean) };
   const list = state.list.map((m) => ({ ...m, switchable: m.switchable && canSwitch(access) }));
-  return { ...state, list, groups, system, limited: true };
+  return { ...state, list, groups, system, limited: !access.full };
 }
 
 /** Modules that depend on this one (the ones offered to switch off with it). */

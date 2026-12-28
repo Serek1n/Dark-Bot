@@ -10,7 +10,7 @@ const records = require('../../../bot/utils/records');
 const limit = rateLimit({ windowMs: 60_000, max: 12 });
 
 const readable = (req, page) => Boolean(req.params.guildId && pages().has(page) &&
-  canOpen({ full: req.access?.full, scopes: [...(req.access?.scopes || [])] }, page));
+  canOpen({ full: req.access?.full, scopes: [...(req.access?.scopes || [])], reason: req.access?.reason }, page));
 
 async function panelContext(req, article, lang, settings) {
   const page = article?.page;

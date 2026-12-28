@@ -173,12 +173,14 @@
                     </div>
                     <% if (s.lastError) { %><div class="msg-error">Последняя ошибка: <%= s.lastError %></div><% } %>
                   </div>
+                  <% if (target.mode !== 'webhook' || rights.webhooks) { %>
                   <div class="msg-item-actions">
                     <button type="button" class="btn btn-secondary" data-edit-schedule="<%= s.id %>">Изменить</button>
                     <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/messages/schedule/<%= s.id %>/test" data-no-guard><button type="submit" class="btn btn-secondary">Тест</button></form>
                     <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/messages/schedule/<%= s.id %>/toggle" data-no-guard><button type="submit" class="btn btn-secondary"><%= s.enabled ? 'Выключить' : 'Включить' %></button></form>
                     <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/messages/schedule/<%= s.id %>/delete" data-no-guard data-confirm="Удалить запись «<%= s.name %>»?" data-confirm-ok="Удалить"><button type="submit" class="btn btn-danger">Удалить</button></form>
                   </div>
+                  <% } %>
                 </div>
               <% }) %>
             </div>

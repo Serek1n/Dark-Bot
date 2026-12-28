@@ -266,6 +266,29 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     assert((await form(`/schedule/${row.id}/delete`)).includes('deleted') && !(await db.ScheduledMessage.findByPk(row.id)));
   });
 
+  await test('changing a webhook schedule requires webhook rights, while channel schedules stay editable', async () => {
+    const hook = await db.ScheduledMessage.create({ guildId: G, name: 'Webhook schedule', target: '{"mode":"webhook"}' });
+    const channel = await db.ScheduledMessage.create({ guildId: G, name: 'Channel schedule', target: '{"mode":"channel"}' });
+    const prior = access;
+    access = { manageable: true, owner: false, permissions: '0' };
+    const change = (id, action) => fetch(`${base}/schedule/${id}/${action}`, { method: 'POST', redirect: 'manual' });
+    try {
+      assert.strictEqual((await change(hook.id, 'toggle')).status, 403);
+      assert.strictEqual((await change(hook.id, 'delete')).status, 403);
+      const edit = await post('/schedule', { id: hook.id, name: 'Changed', target: { mode: 'channel', channelId: CH } });
+      assert(!edit.ok && edit.error.includes('Управлять вебхуками'));
+      assert((await hook.reload()).enabled && hook.name === 'Webhook schedule');
+      const page = await (await fetch(base.replace('/messages', '/webhooks'))).text();
+      assert(!page.includes(`data-edit-schedule="${hook.id}"`) && page.includes(`data-edit-schedule="${channel.id}"`));
+      assert.strictEqual((await change(channel.id, 'toggle')).status, 302);
+      assert.strictEqual((await channel.reload()).enabled, false);
+    } finally {
+      access = prior;
+      await hook.destroy();
+      await channel.destroy();
+    }
+  });
+
   await test('Discord components: checked by Discord\'s rules, sent with the components flag, loaded back for editing', async () => {
     const v2 = { v2: true, components: [{ type: 17, accent_color: '#e3a857', components: [{ type: 10, content: '## Новости' }, { type: 14, divider: true, spacing: 2 }, { type: 12, items: [{ media: { url: 'https://img.example/a.png' }, description: 'Картинка' }] }, { type: 9, components: [{ type: 10, content: 'Подробнее' }], accessory: { type: 2, style: 5, label: 'Сайт', url: 'https://example.com' } }] }, { type: 1, components: [{ type: 2, style: 5, label: 'Правила', url: 'https://example.com/r' }] }] };
     let r = await post('/send', { target: { mode: 'webhook', webhookId: HOOK }, message: { ...v2, username: 'Новости' } });

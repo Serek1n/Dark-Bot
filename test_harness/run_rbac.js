@@ -105,6 +105,14 @@ stub('botBridge.js', { getClient: () => ({ guilds: { cache: new Map([[G, guild]]
     assert(seen > 200, `the server's addresses are all looked at (${seen})`);
     assert(!missing.length, 'no scope: ' + missing.join(', '));
     assert.strictEqual(access.scopeFor('GET', '/something-new'), null, 'an unknown address is refused');
+    const modules = require('../web/modules');
+    for (const page of ['webhooks-outbound', 'api-keys']) {
+      const need = access.scopeFor('GET', '/' + page);
+      assert(!access.allows({ full: false, scopes: new Set(['access.manage']) }, need));
+      assert(!modules.canOpen({ full: false, scopes: ['access.manage'] }, page));
+      assert(!modules.canOpen({ full: true, reason: 'manage', scopes: [] }, page));
+      assert(modules.canOpen({ full: true, reason: 'admin', scopes: [] }, page));
+    }
     // the pictures of automod and «Проверка сервера» need «Основные настройки», not more (a delegated admin is not refused)
     for (const [m, p] of [['POST', '/automod/learn/reset'], ['POST', '/automod/learn/forget'], ['POST', '/automod/banned/1/delete'], ['POST', '/health/fix']]) {
       assert.deepStrictEqual([].concat(access.scopeFor(m, p)), ['settings.core'], `${m} ${p}`);
