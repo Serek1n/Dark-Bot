@@ -33,10 +33,12 @@ fs.mkdirSync('./data', { recursive: true });
   const memberWith = (has, removeErr) => ({ id: 'u', roles: { cache: { has: () => has }, remove: async (r) => { if (removeErr) throw removeErr; removed.push(r); } }, send: async () => {} });
 
   await test('temp role: server not available right now → the term waits an hour, nothing is lost', async () => {
-    const row = await TempRole.create({ guildId: G, userId: 'a1', roleId: 'R1', expiresAt: past() });
+    const expiresAt = past();
+    const row = await TempRole.create({ guildId: G, userId: 'a1', roleId: 'R1', expiresAt });
     await tempRoles.tick(mkClient(null));
     await row.reload();
-    assert(new Date(row.expiresAt) - Date.now() > 50 * 60 * 1000, 'moved by an hour');
+    assert(row.retryAt - Date.now() > 50 * 60 * 1000, 'retry scheduled an hour later');
+    assert(row.expiresAt.getTime() === expiresAt.getTime(), 'the original term stays fixed');
     await row.destroy();
   });
 
@@ -44,7 +46,7 @@ fs.mkdirSync('./data', { recursive: true });
     const a = await TempRole.create({ guildId: G, userId: 'a2', roleId: 'R1', expiresAt: past() });
     await tempRoles.tick(mkClient(guildWith(async () => { throw dErr(0, 500); })));
     await a.reload();
-    assert(new Date(a.expiresAt) > new Date(), 'kept for later');
+    assert(a.retryAt > new Date() && a.expiresAt < new Date(), 'kept for later without extending the role');
     await a.destroy();
     await MemberSnapshot.create({ guildId: G, userId: 'a3', roleIds: JSON.stringify(['R1', 'R2']) });
     await TempRole.create({ guildId: G, userId: 'a3', roleId: 'R1', expiresAt: past() });
@@ -58,7 +60,9 @@ fs.mkdirSync('./data', { recursive: true });
     const a = await TempRole.create({ guildId: G, userId: 'a4', roleId: 'R1', expiresAt: past() });
     await tempRoles.tick(mkClient(guildWith(async () => memberWith(true, dErr(50013, 403)))));
     assert(await TempRole.count({ where: { id: a.id } }) === 1, 'kept');
-    await a.update({ expiresAt: past() });
+    await a.reload();
+    assert(a.retryAt > new Date() && a.expiresAt < new Date(), 'kept for later without extending the role');
+    await a.update({ retryAt: past() });
     await tempRoles.tick(mkClient(guildWith(async () => memberWith(true, dErr(10011)))));
     assert(await TempRole.count({ where: { id: a.id } }) === 0, 'ended');
   });
