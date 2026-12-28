@@ -53,7 +53,7 @@ function apply(payload, b, command, first = true) {
   const kind = command === 'mod' ? 'mod' : '';
   if (Array.isArray(payload.embeds)) payload.embeds.forEach((e) => restyleEmbed(e, b, kind));
   if (typeof payload.content === 'string') payload.content = restyleDates(payload.content, b.dateStyle);
-  if (first && b.ephemeral && INFO_COMMANDS.has(command) && payload.flags === undefined) payload.flags = MessageFlags.Ephemeral;
+  if (first && b.ephemeral && INFO_COMMANDS.has(command) && payload.flags === undefined && payload.ephemeral === undefined) payload.flags = MessageFlags.Ephemeral;
   return payload;
 }
 
@@ -63,10 +63,19 @@ async function wrap(interaction) {
   const b = await forGuild(interaction.guildId);
   if (isDefault(b)) return;
   const name = interaction.commandName;
-  for (const fn of ['reply', 'editReply', 'followUp']) {
+  for (const fn of ['reply', 'deferReply', 'editReply', 'followUp']) {
     const orig = interaction[fn];
     if (typeof orig !== 'function') continue;
-    interaction[fn] = function (p) { return orig.call(this, typeof p === 'string' ? p : apply(p, b, name, fn === 'reply')); };
+    interaction[fn] = function (p) {
+      if (fn === 'deferReply') {
+        if (b.ephemeral && INFO_COMMANDS.has(name) && p?.flags === undefined && p?.ephemeral === undefined) {
+          return orig.call(this, { ...p, flags: MessageFlags.Ephemeral });
+        }
+        return orig.call(this, p);
+      }
+      if (fn === 'reply' && b.ephemeral && INFO_COMMANDS.has(name) && typeof p === 'string') p = { content: p };
+      return orig.call(this, typeof p === 'string' ? p : apply(p, b, name, fn === 'reply'));
+    };
   }
 }
 

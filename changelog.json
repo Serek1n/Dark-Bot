@@ -1,5 +1,29 @@
 [
  {
+  "bot": "4.40.6",
+  "panel": "4.40.6",
+  "codename": "Basalt",
+  "date": "2026-12-28",
+  "botChanges": [
+   "При входе участника бот показывает полное число жалоб за сутки, неделю и всё время.",
+   "Бот сообщает, если наказание уже снято.",
+   "Настройка приватности действует и на отложенные ответы справочных команд."
+  ],
+  "panelChanges": [
+   "Панель показывает результат снятия наказания и возврата ролей после карантина."
+  ],
+  "en": {
+   "botChanges": [
+    "Member join alerts show the full report totals for the last day, week, and all time.",
+    "The bot tells moderators when a punishment was already lifted.",
+    "The privacy setting also applies to deferred replies from informational commands."
+   ],
+   "panelChanges": [
+    "The dashboard shows punishment lift results and restored roles after quarantine."
+   ]
+  }
+ },
+ {
   "bot": "4.40.5",
   "panel": "4.40.5",
   "codename": "Basalt",

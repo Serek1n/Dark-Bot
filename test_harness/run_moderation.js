@@ -476,10 +476,48 @@ const { makeUser, makeInteraction } = require('./mock');
     await setS({ automodAction: 'delete' });
   });
 
+  await test('role punishment lift reports a concurrent closure instead of claiming success', async () => {
+    const row = await db.RolePunishment.create({ guildId: G.id, userId: 'V1', roleId: 'R', kind: 'role_mute' });
+    const punishments = require('../bot/modules/punishments');
+    const lift = punishments.lift;
+    punishments.lift = async (guild, current, options) => {
+      await current.update({ active: false });
+      return lift(guild, current, options);
+    };
+    try {
+      const reply = text(await run('unrolemute', { user: makeUser('V1') }));
+      assert(reply.includes('Это наказание уже не действует.') && !reply.includes('Снято с'), reply);
+    } finally {
+      punishments.lift = lift;
+      await row.destroy();
+    }
+  });
+
+  await test('report join alert counts all complaints and shows only the latest three', async () => {
+    const guildId = 'REPORTS';
+    const targetId = 'TARGET';
+    const original = Date.now();
+    const rows = Array.from({ length: 53 }, (_, i) => ({
+      guildId, targetId, reporterId: 'REPORTER' + i, category: 'other',
+      createdAt: new Date(original - (i < 51 ? 60_000 : (i === 51 ? 2 : 8) * 86400_000))
+    }));
+    await GuildSettings.create({ guildId, reportEnabled: true, reportJoinAlert: true, reportChannelId: 'REPORT_CHANNEL' });
+    await db.Report.bulkCreate(rows);
+    let message;
+    const channel = { send: async (value) => { message = value; } };
+    const guild = { id: guildId, channels: { cache: new Map([['REPORT_CHANNEL', channel]]) } };
+    await require('../bot/modules/reports').joinAlert({ guild, id: targetId });
+    const description = message?.embeds[0].toJSON().description;
+    assert(description?.includes('Всего жалоб: **53** · за сутки: **51** · за 7 дней: **52**'), description);
+    assert(description.split('\n').filter((line) => line.startsWith('#')).length === 3, description);
+  });
+
   // ================= the panel =================
   const app = express();
+  const bridge = require('../web/botBridge');
   app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views'));
   app.use(require('./mock').panelLanguageForTests);
+  app.use((req, res, next) => { req.user = { id: G.ownerId }; next(); });
   app.use(express.urlencoded({ extended: true }));
   app.use('/dashboard', require('../web/routes/dashboard'));
   app.use((err, req, res, next) => res.status(500).send(String(err.stack)));
@@ -487,6 +525,26 @@ const { makeUser, makeInteraction } = require('./mock');
   const base2 = `http://127.0.0.1:${server.address().port}/dashboard/G1`;
   const post = (p, body) => fetch(base2 + p, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body).toString() });
   const S = () => GuildSettings.findByPk('G1');
+  await test('panel role lift shows failures and quarantine restoration counts', async () => {
+    bridge.setClient(client);
+    const row = await db.RolePunishment.create({ guildId: G.id, userId: 'V1', roleId: 'R', kind: 'quarantine' });
+    const punishments = require('../bot/modules/punishments');
+    const lift = punishments.lift;
+    const action = () => post(`/moderation-punishments/role/${row.id}/lift`, {});
+    try {
+      punishments.lift = async () => ({ ok: false });
+      const failure = (await action()).headers.get('location');
+      assert(decodeURIComponent(failure).endsWith('?modfail=Это наказание уже не действует.'), failure);
+      punishments.lift = async () => ({ ok: true, given: ['1', '2'], skipped: ['3'] });
+      const success = (await action()).headers.get('location');
+      const html = await (await fetch(new URL(success, base2))).text();
+      assert(html.includes('Возвращено ролей: <strong>2</strong>') && html.includes('Не удалось вернуть: <strong>1</strong>'), success);
+    } finally {
+      bridge.setClient(null);
+      punishments.lift = lift;
+      await row.destroy();
+    }
+  });
   await test('panel rule preview renders the planned action and refuses a channel outside the server', async () => {
     const original = await S();
     const values = { automodEnabled: original.automodEnabled, automodBannedWords: original.automodBannedWords, automodRules: original.automodRules };

@@ -116,14 +116,19 @@ async function handleReportComponent(i) {
 async function joinAlert(member) {
   const settings = await getOrCreateSettings(member.guild.id);
   if (!settings.reportEnabled || !settings.reportJoinAlert || !settings.reportChannelId) return;
-  const rows = await Report.findAll({ where: { guildId: member.guild.id, targetId: member.id }, order: [['createdAt', 'DESC']], limit: 50 });
+  const where = { guildId: member.guild.id, targetId: member.id };
+  const rows = await Report.findAll({ where, order: [['createdAt', 'DESC'], ['id', 'DESC']], limit: 3 });
   if (!rows.length) return;
   const now = Date.now();
-  const day = rows.filter((r) => now - new Date(r.createdAt).getTime() < 86400_000).length;
-  const week = rows.filter((r) => now - new Date(r.createdAt).getTime() < 7 * 86400_000).length;
-  const last = rows.slice(0, 3).map((r) => `#${r.id} · ${CATEGORIES[r.category] || ''} · <t:${Math.floor(new Date(r.createdAt).getTime() / 1000)}:R>${r.decision ? ' · ' + r.decision : ''}`);
+  const [total, day, week] = await Promise.all([
+    Report.count({ where }),
+    Report.count({ where: { ...where, createdAt: { [Op.gt]: new Date(now - 86400_000) } } }),
+    Report.count({ where: { ...where, createdAt: { [Op.gt]: new Date(now - 7 * 86400_000) } } })
+  ]);
+  if (!total) return;
+  const last = rows.map((r) => `#${r.id} · ${CATEGORIES[r.category] || ''} · <t:${Math.floor(new Date(r.createdAt).getTime() / 1000)}:R>${r.decision ? ' · ' + r.decision : ''}`);
   const channel = member.guild.channels.cache.get(settings.reportChannelId);
-  await channel?.send?.({ embeds: [embeds.baseEmbed(0xff9a5c).setTitle('Зашёл участник с жалобами').setDescription(`<@${member.id}> (${member.user?.tag || member.id})\nВсего жалоб: **${rows.length}** · за сутки: **${day}** · за 7 дней: **${week}**\n\n${last.join('\n')}`)], allowedMentions: { parse: [] } }).catch(() => {});
+  await channel?.send?.({ embeds: [embeds.baseEmbed(0xff9a5c).setTitle('Зашёл участник с жалобами').setDescription(`<@${member.id}> (${member.user?.tag || member.id})\nВсего жалоб: **${total}** · за сутки: **${day}** · за 7 дней: **${week}**\n\n${last.join('\n')}`)], allowedMentions: { parse: [] } }).catch(() => {});
 }
 
 /** After a decision made outside Discord (the panel): the report's message shows it and loses its buttons. */

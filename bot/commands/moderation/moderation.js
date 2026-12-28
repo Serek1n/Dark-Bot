@@ -406,7 +406,8 @@ module.exports = {
       await interaction.deferReply();
       let r;
       try { r = await require('../../modules/punishments').lift(guild, row, { by: interaction.user.id, reason: interaction.options.getString('reason') || 'Снято модератором' }); } catch (err) { return fail(interaction, err.message); }
-      const extra = kind === 'quarantine' && r.ok ? ` Возвращено ролей: ${r.given.length}${r.skipped.length ? `, не удалось: ${r.skipped.length}` : ''}.` : '';
+      if (!r.ok) return fail(interaction, 'Это наказание уже не действует.');
+      const extra = kind === 'quarantine' ? ` Возвращено ролей: ${r.given.length}${r.skipped.length ? `, не удалось: ${r.skipped.length}` : ''}.` : '';
       return done(interaction, { embeds: [embeds.success(`Снято с <@${target.id}>.${extra}`)], allowedMentions: { parse: [] } });
     }
 

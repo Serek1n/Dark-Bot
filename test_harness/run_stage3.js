@@ -130,6 +130,26 @@ const json = (x) => JSON.stringify(x, (k, v) => (typeof v === 'bigint' ? String(
   });
 
   // ---- «where and for whom» before a command ----
+  await test('private information answers also apply to deferred commands without changing explicit options', async () => {
+    await set('brand', { ephemeral: true });
+    branding.forget(G);
+    try {
+      for (const name of ['stats', 'profile', 'top', 'Profile']) {
+        const i = { guildId: G, commandName: name, deferReply: async (p) => p, editReply: async (p) => p };
+        await branding.wrap(i);
+        assert.deepStrictEqual(await i.deferReply({ withResponse: true }), { withResponse: true, flags: MessageFlags.Ephemeral });
+        assert.deepStrictEqual(await i.deferReply({ flags: 0 }), { flags: 0 });
+        assert.deepStrictEqual(await i.editReply({ content: 'ok' }), { content: 'ok' });
+      }
+      const poll = { guildId: G, commandName: 'poll', deferReply: async (p) => p };
+      await branding.wrap(poll);
+      assert.strictEqual(await poll.deferReply(), undefined);
+    } finally {
+      await set('brand', mc.defaults('brand'));
+      branding.forget(G);
+    }
+  });
+
   await test('where and for whom: other channels, excluded roles and the pause answer privately; the command runs where allowed', async () => {
     const s = await getOrCreateSettings(G); mc.writeScope(s, 'polls', { allow: [CH], exceptRoles: [ROLE2], cooldown: 30 }); s.pollsEnabled = true; await s.save();
     let ran = 0;

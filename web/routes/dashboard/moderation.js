@@ -85,7 +85,11 @@ router.get('/:guildId/moderation-punishments', ensureGuildAccess, async (req, re
   const users = await getUsers([...new Set([...bans, ...running, ...permBans].flatMap((l) => [l.userId, l.moderatorId]).concat(rolePuns.flatMap((r) => [r.userId, r.givenBy]), tempRoles.flatMap((t) => [t.userId, t.givenBy])).filter((x) => x && /^\d+$/.test(x)))]);
   const cfg = require('../../../bot/utils/moduleConfig').read(settings, 'mod');
   const roleName = (id) => getClient()?.guilds?.cache?.get(guildId)?.roles?.cache?.get(id)?.name || null;
-  res.render('dashboard/moderation-punishments', base(req, 'moderation-punishments', { guild, settings, bans, mutes: running, permBans, users, rolePuns, tempRoles, cfg, roleName, q, modfail: String(req.query.modfail || '').slice(0, 300) }));
+  const restoredRoles = req.query.lifted === '1' && /^\d+$/.test(req.query.restored || '') ? {
+    given: clampInt(req.query.restored, 0, 250, 0),
+    skipped: clampInt(req.query.skipped, 0, 250, 0)
+  } : null;
+  res.render('dashboard/moderation-punishments', base(req, 'moderation-punishments', { guild, settings, bans, mutes: running, permBans, users, rolePuns, tempRoles, cfg, roleName, q, restoredRoles, modfail: String(req.query.modfail || '').slice(0, 300) }));
 });
 
 // Lifting a running punishment from the panel: the bot does it in Discord and writes the case.
@@ -131,8 +135,15 @@ async function roleAction(req, res, which) {
   if (h) return back(null, h);
   try {
     if (req.params.act === 'lift') {
-      if (which === 'role') await require('../../../bot/modules/punishments').lift(g, row, { by: req.user?.id, reason: String(req.body.reason || '').slice(0, 200) || 'Снято в панели' });
-      else await require('../../../bot/modules/tempRoles').removeWithCase(g, row, { byId: req.user?.id, reason: 'Снята в панели' });
+      if (which === 'role') {
+        const result = await require('../../../bot/modules/punishments').lift(g, row, { by: req.user?.id, reason: String(req.body.reason || '').slice(0, 200) || 'Снято в панели' });
+        if (!result.ok) return back(null, 'Это наказание уже не действует.');
+        if (row.kind === 'quarantine') {
+          return res.redirect(`${saved(guildId, 'moderation-punishments', 'lifted')}&restored=${result.given.length}&skipped=${result.skipped.length}`);
+        }
+      } else {
+        await require('../../../bot/modules/tempRoles').removeWithCase(g, row, { byId: req.user?.id, reason: 'Снята в панели' });
+      }
       return back('lifted');
     }
     const ms = require('../../../bot/utils/duration').parseDuration(String(req.body.duration || ''));

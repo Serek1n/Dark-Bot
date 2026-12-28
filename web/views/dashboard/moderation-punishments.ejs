@@ -13,6 +13,9 @@
       <% const g = '/dashboard/' + guild.id; const when = (d) => fmtDate(d, 'num');
          const person = (id) => { const u = users[id] || { name: id, avatar: '' }; const ea = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); return `<span class="person"><img src="${ea(u.avatar)}" alt="" loading="lazy" /><span>${ea(u.name)}</span></span>`; }; %>
       <% if (locals.modfail) { %><div class="card mod-alert"><p class="m-0"><b>Не получилось:</b> <%= modfail %></p></div><% } %>
+      <% if (locals.restoredRoles) { %>
+        <div class="card" role="status"><p class="m-0">Возвращено ролей: <strong><%= restoredRoles.given %></strong>.<% if (restoredRoles.skipped) { %> Не удалось вернуть: <strong><%= restoredRoles.skipped %></strong>.<% } %></p></div>
+      <% } %>
       <% const KIND = { role_mute: 'Мут ролью', quarantine: 'Карантин', restrict: 'Роль наказания' };
          const prLabel = (id) => ((cfg.punishRoles || []).find((r) => r.roleId === id) || (cfg.restrictRoles || []).find((r) => r.roleId === id) || {}).label;
          const roleLabel = (id) => { const n = roleName(id); return n ? '@' + n : 'удалённая роль'; };
