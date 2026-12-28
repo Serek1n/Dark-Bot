@@ -110,6 +110,22 @@ fs.mkdirSync('./data', { recursive: true });
     await goals.expireDue(new Date(Date.now() + 5000));
     assert((await g2.reload()).status === 'failed' && await bal('a') === 900, 'refunded');
   });
+  await test('goals roll back the last debit if closing fails and recover funded legacy rows', async () => {
+    await wallet('goal-rollback', 50);
+    const fields = { guildId: G, title: 'Проверка', target: 20, endsAt: new Date(Date.now() + 86400000), action: 'boost', boostMult: 2, boostHours: 1 };
+    const goal = await EconomyGoal.create(fields);
+    const write = db.GuildSettings.update;
+    db.GuildSettings.update = async () => { throw new Error('test boost write failure'); };
+    let error;
+    try { await goals.contribute(G, goal.id, 'goal-rollback', 20); } catch (failure) { error = failure; } finally { db.GuildSettings.update = write; }
+    assert(error?.message === 'test boost write failure', error?.message);
+    assert(await bal('goal-rollback') === 50 && (await goal.reload()).raised === 0, 'last payment was rolled back');
+    assert((await goals.contribute(G, goal.id, 'goal-rollback', 20)).goal.status === 'done', 'retry settled once');
+    const legacy = await EconomyGoal.create({ ...fields, raised: 20 });
+    assert(!(await goals.cancel(G, legacy.id)), 'a funded goal cannot be refunded as cancelled');
+    await goals.expireDue();
+    assert((await legacy.reload()).status === 'done', 'scheduler recovers a funded goal before expiry');
+  });
   await test('deals: money frozen, both done → seller paid minus tax; dispute → moderator', async () => {
     await setMode({ mode: 'custom', f_deals: 'on', f_treasury: 'on', p_treasury_dealTax: '10' });
     await wallet('buyer', 500); await wallet('seller', 0);

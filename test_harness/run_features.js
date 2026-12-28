@@ -1,5 +1,6 @@
 // Feature switches: the registry, the command gate, events that must stay silent, and the panel page.
 process.env.DATABASE_PATH = './data/test_features.sqlite';
+process.env.SESSION_SECRET = 'test-secret-for-features-0123456789';
 const fs = require('fs'); const path = require('path');
 fs.mkdirSync('./data', { recursive: true });
 ['', '-shm', '-wal'].forEach((x) => fs.rmSync(process.env.DATABASE_PATH + x, { force: true }));

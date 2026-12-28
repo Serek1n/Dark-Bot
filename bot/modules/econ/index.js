@@ -1,6 +1,6 @@
 // The economy's clock: one scheduler wakes when the next thing is due — a held transfer to deliver, a goal or a pending deal whose
 // time is up, a season's end, and once a day the central bank's snapshot of every server.
-const { GuildSettings, EconomyHold, EconomyGoal, EconomyDeal } = require('../../../db');
+const { GuildSettings, EconomyHold, EconomyDeal } = require('../../../db');
 const { createScheduler } = require('../../utils/scheduler');
 const logger = require('../../utils/logger');
 const pay = require('./pay');
@@ -23,7 +23,7 @@ async function dailySteps(now = new Date()) {
 async function nextDue() {
   const [hold, goal, deal, season] = await Promise.all([
     EconomyHold.min('releaseAt', { where: { status: 'held' } }),
-    EconomyGoal.min('endsAt', { where: { status: 'open' } }),
+    goals.nextDue(),
     EconomyDeal.min('expiresAt', { where: { status: 'pending' } }),
     seasons.nextEnd()
   ]);

@@ -168,9 +168,13 @@ fs.mkdirSync('./data', { recursive: true });
     await SupportPack.create({ userId: C, startedAt: new Date(), until: new Date(+now + 20 * 86400000) });
     const sent = [];
     const ud = require('../bot/modules/userData'); const orig = ud.sendOptionalDm;
-    ud.sendOptionalDm = async (user, msg) => { sent.push({ id: user.id, msg }); return true; };
+    let deliveryAvailable = false;
+    ud.sendOptionalDm = async (user, msg) => { if (!deliveryAvailable) return null; sent.push({ id: user.id, msg }); return true; };
     const client = { users: { fetch: async (id) => ({ id }) } };
     try {
+      assert(await sp.remindEnding(client, now) === 0, 'failed delivery stays pending');
+      assert(!(await SupportPack.findOne({ where: { userId: D } })).remindedUntil, 'no mark is stored on failure');
+      deliveryAvailable = true;
       assert(await sp.remindEnding(client, now) === 1, 'one reminded');
       assert(sent[0].id === D && /заканчивается через 2/.test(sent[0].msg.content) && sent[0].msg.components.length === 1, JSON.stringify(sent[0]));
       assert(await sp.remindEnding(client, now) === 0, 'not twice for the same end date');

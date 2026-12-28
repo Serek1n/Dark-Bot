@@ -48,7 +48,7 @@ async function configure(guildId, owner, body) {
   forgetStatus(guildId, owner);
 }
 function savedProvider(cfg, owner) {
-  const key = crypto.keyStatus() === 'dedicated' && crypto.isEncrypted(cfg.secret) && crypto.decrypt(cfg.secret);
+  const key = process.env.DATA_KEY && crypto.isEncrypted(cfg.secret) && crypto.decrypt(cfg.secret);
   if (!key || !Object.hasOwn(urls, cfg.provider)) throw new ProviderError('credentials');
   if (cfg.provider === 'deepseek' && /^deepseek$/i.test(cfg.model)) throw new ProviderError('deepseek-model');
   return { url: urls[cfg.provider], provider: cfg.provider, model: cfg.model, key, budget: cfg.budget, owner };
@@ -58,7 +58,7 @@ function formState(cfg, { images = false } = {}) {
   return {
     canSave,
     configured: Boolean(cfg),
-    readable: Boolean(canSave && crypto.isEncrypted(cfg?.secret) && crypto.decrypt(cfg.secret)),
+    readable: Boolean(process.env.DATA_KEY && crypto.isEncrypted(cfg?.secret) && crypto.decrypt(cfg.secret)),
     provider: cfg?.provider || 'openai',
     model: cfg?.model || '',
     modelChoices: Object.fromEntries(Object.entries(models).map(([provider, choices]) => [

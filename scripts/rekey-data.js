@@ -10,7 +10,7 @@
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env'), quiet: true });
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { keyOf, seal, open } = require('../db/crypto');
+const { keyOf, seal, open, MIN_SECRET_LENGTH, LEGACY_SECRET_LENGTH } = require('../db/crypto');
 
 const SEALED = /enc:v1:[A-Za-z0-9+/=]+/g; // also inside a JSON text
 const q = (name) => `"${String(name).replace(/"/g, '""')}"`;
@@ -44,8 +44,8 @@ async function rekey(sequelize, oldKey, newKey, { apply = false } = {}) {
 async function main() {
   const apply = process.argv.includes('--apply');
   const oldKey = process.env.OLD_DATA_KEY || ''; const newKey = process.env.DATA_KEY || '';
-  if (oldKey.length < 16) throw new Error('В .env нет OLD_DATA_KEY (прежний ключ).');
-  if (newKey.length < 24) throw new Error('В .env нет нового DATA_KEY или он короче 24 символов.');
+  if (oldKey.length < LEGACY_SECRET_LENGTH) throw new Error('В .env нет OLD_DATA_KEY (прежний ключ).');
+  if (newKey.trim().length < MIN_SECRET_LENGTH) throw new Error('В .env нет нового DATA_KEY или он короче 24 символов.');
   if (oldKey === newKey) throw new Error('OLD_DATA_KEY и DATA_KEY одинаковые: менять нечего.');
   const { sequelize } = require('../db');
   await sequelize.query('PRAGMA busy_timeout = 10000');

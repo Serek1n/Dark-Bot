@@ -17,6 +17,13 @@ fs.mkdirSync('./data', { recursive: true });
 
   const db = require('../db'); await db.init();
   const raw = async (g) => (await db.sequelize.query('SELECT logWebhookToken t FROM guild_settings WHERE guildId = ?', { replacements: [g] }))[0][0]?.t;
+  process.env.DATA_KEY = 'k'.repeat(16);
+  const legacy = c.seal('old secret', c.keyOf(process.env.DATA_KEY));
+  assert.strictEqual(c.decrypt(legacy), 'old secret', 'legacy ciphertext is readable for rotation');
+  assert.throws(() => c.encrypt('new secret'), { code: 'DATA_KEY_REQUIRED' });
+  assert.throws(() => db.GuildSettings.build({ guildId: 'BLOCKED', logWebhookToken: 'new secret' }), { code: 'DATA_KEY_REQUIRED' });
+  assert.strictEqual(await raw('BLOCKED'), undefined);
+  delete process.env.DATA_KEY;
   await db.GuildSettings.create({ guildId: 'G1', logWebhookToken: 'secret-token-1' });
   assert((await raw('G1')).startsWith('enc:v1:'), 'create: stored encrypted');
   assert.strictEqual((await db.GuildSettings.findByPk('G1')).logWebhookToken, 'secret-token-1', 'read back plain');

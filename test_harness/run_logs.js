@@ -1,5 +1,6 @@
 // The "Логи" forum: event handlers -> threads, no duplicates, panel setup and routes. Discord is faked.
 process.env.DATABASE_PATH = './data/test_logs.sqlite';
+process.env.SESSION_SECRET = 'test-secret-for-logs-0123456789';
 const fs = require('fs'); const path = require('path');
 fs.mkdirSync('./data', { recursive: true });
 ['', '-shm', '-wal'].forEach((x) => fs.rmSync(process.env.DATABASE_PATH + x, { force: true }));

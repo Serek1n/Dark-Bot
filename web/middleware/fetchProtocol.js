@@ -10,7 +10,7 @@
 const ERROR_CODES = [
   'achlimit', 'ach_already', 'warn_already', 'invalid', 'nobot', 'revokefail', 'badterm', 'running', 'nomessage', 'rolenotallowed', 'noperm', 'isbot',
   'notmember', 'toomany', 'badchannel', 'badlogin', 'tr_treasury', 'tr_nobody', 'tr_small', 'tr_channel', 'tr_post', 'tr_two',
-  'tr_closed', 'goal_max', 'goal_channel', 'notplaying', 'offline', 'baduser', 'lognoforum', 'logperm', 'ssperm', 'ssmax', 'ssfail',
+  'tr_closed', 'goal_max', 'goal_channel', 'notplaying', 'offline', 'baduser', 'lognoforum', 'logperm', 'logkey', 'ssperm', 'ssmax', 'ssfail',
   'msgfail', 'msgpast', 'msgnoright', 'whfail', 'logfail', 'gwnone', 'gwretry', 'error'
 ];
 const FIELD_TEXT = 'Проверьте это поле';

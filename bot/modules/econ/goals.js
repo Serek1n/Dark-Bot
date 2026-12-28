@@ -2,7 +2,7 @@
 // card shows the progress and the most generous. Reached → the bot does the action (an XP boost for everyone, a role for every
 // contributor, or just the announcement). Time ran out first → everyone gets back what they put in.
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder, TextInputStyle, MessageFlags } = require('discord.js');
-const { Op } = require('sequelize');
+const { Op, col } = require('sequelize');
 const { sequelize, inTransaction, EconomyGoal, EconomyGoalContrib, GuildSettings } = require('../../../db');
 const embeds = require('../../utils/embeds');
 const config = require('./config');
@@ -13,6 +13,7 @@ const logger = require('../../utils/logger');
 const { fmtNum } = require('../../../shared/time');
 
 const PREFIX = 'egoal';
+const reached = () => ({ [Op.gte]: col('target') });
 const fmt = (n) => fmtNum(Number(n || 0));
 const bar = (part, whole) => { const k = whole ? Math.min(10, Math.floor((part / whole) * 10)) : 0; return '█'.repeat(k) + '░'.repeat(10 - k); };
 const unix = (d) => Math.floor(new Date(d).getTime() / 1000);
@@ -96,7 +97,7 @@ async function contribute(guildId, goalId, userId, amount) {
     const goal = await EconomyGoal.findOne({ where: { id: goalId, guildId }, transaction: t });
     if (!goal || goal.status !== 'open' || new Date(goal.endsAt) <= new Date()) return { ok: false, reason: 'closed' };
     const put = Math.min(Math.trunc(amount), goal.target - goal.raised);
-    if (put <= 0) return { ok: false, reason: 'closed' };
+    if (!Number.isSafeInteger(put) || put <= 0) return { ok: false, reason: 'closed' };
     if (userId) {
       if ((await wallet.spend(guildId, userId, 'balance', put, t)) === null) return { ok: false, reason: 'funds' };
       await ledger.record({ guildId, userId, amount: -put, kind: 'goal', note: `#${goal.id}` }, t);
@@ -105,34 +106,43 @@ async function contribute(guildId, goalId, userId, amount) {
       ON CONFLICT (goalId, userId) DO UPDATE SET amount = economy_goal_contribs.amount + excluded.amount`, { replacements: [goal.id, userId || '', put], transaction: t });
     await sequelize.query('UPDATE economy_goals SET raised = raised + ?, updatedAt = ? WHERE id = ?', { replacements: [put, new Date(), goal.id], transaction: t });
     await goal.reload({ transaction: t });
-    return { ok: true, put, goal };
+    const finished = goal.raised >= goal.target && await closeReached(goal, t);
+    return { ok: true, put, goal, finished };
   });
   if (res.ok) {
-    const settings = await GuildSettings.findOne({ where: { guildId } });
-    if (res.goal.raised >= res.goal.target) await complete(res.goal, settings);
-    else await refreshCard(res.goal, settings);
+    try {
+      const settings = await GuildSettings.findOne({ where: { guildId } });
+      if (res.finished) await announceCompletion(res.goal, settings);
+      else await refreshCard(res.goal, settings);
+    } catch (err) {
+      logger.warn(`Goal ${res.goal.id} notification failed: ${err.message}`);
+    }
   }
   return res;
 }
 
-/** The goal is reached: do its action and tell everyone. */
-async function complete(goal, settings) {
-  // «done» and the boost of experience in ONE transaction: a stop in between can no longer close the goal without its boost
+async function closeReached(goal, transaction) {
+  const [changed] = await EconomyGoal.update({ status: 'done' }, { where: { id: goal.id, status: 'open', raised: reached() }, transaction });
+  if (!changed) return false;
   const boost = goal.action === 'boost' && goal.boostMult > 1 && goal.boostHours > 0;
-  const changed = await require('../../../db').inTransaction(async (t) => {
-    const [n] = await EconomyGoal.update({ status: 'done' }, { where: { id: goal.id, status: 'open' }, transaction: t });
-    if (!n) return 0;
-    if (boost) {
-      const fresh = await GuildSettings.findOne({ where: { guildId: goal.guildId }, attributes: ['guildId', 'xpBoostUntil', 'xpBoostMult'], transaction: t });
-      const from = fresh?.xpBoostUntil && new Date(fresh.xpBoostUntil) > new Date() ? new Date(fresh.xpBoostUntil) : new Date();
-      const until = new Date(from.getTime() + goal.boostHours * 3600000);
-      await GuildSettings.update({ xpBoostUntil: until, xpBoostMult: Math.max(goal.boostMult, Number(fresh?.xpBoostMult) || 1) }, { where: { guildId: goal.guildId }, transaction: t });
-    }
-    return n;
-  });
-  if (!changed) return;
+  if (boost) {
+    const fresh = await GuildSettings.findOne({ where: { guildId: goal.guildId }, attributes: ['guildId', 'xpBoostUntil', 'xpBoostMult'], transaction });
+    const from = fresh?.xpBoostUntil && new Date(fresh.xpBoostUntil) > new Date() ? new Date(fresh.xpBoostUntil) : new Date();
+    const until = new Date(from.getTime() + goal.boostHours * 3600000);
+    await GuildSettings.update({ xpBoostUntil: until, xpBoostMult: Math.max(goal.boostMult, Number(fresh?.xpBoostMult) || 1) }, { where: { guildId: goal.guildId }, transaction });
+  }
   goal.status = 'done';
-  if (boost) require('../../../web/botBridge').settingsChanged?.(goal.guildId);
+  return true;
+}
+
+/** Completes reached goals from releases that stored the last contribution before closing the goal. */
+async function complete(goal, settings) {
+  if (await inTransaction((transaction) => closeReached(goal, transaction))) await announceCompletion(goal, settings);
+}
+
+async function announceCompletion(goal, settings) {
+  if (goal.action === 'boost') require('../../../web/botBridge').settingsChanged?.(goal.guildId);
+  if (!settings) return;
   let given = 0;
   if (goal.action === 'role' && goal.roleId) {
     const c = require('../../../web/botBridge').getClient?.();
@@ -152,7 +162,7 @@ async function complete(goal, settings) {
 async function refundAll(goal, status) {
   const settings = await GuildSettings.findOne({ where: { guildId: goal.guildId } });
   const done = await inTransaction(async (t) => {
-    const [changed] = await EconomyGoal.update({ status }, { where: { id: goal.id, status: 'open' }, transaction: t });
+    const [changed] = await EconomyGoal.update({ status }, { where: { id: goal.id, status: 'open', raised: { [Op.lt]: col('target') } }, transaction: t });
     if (!changed) return false;
     const rows = await EconomyGoalContrib.findAll({ where: { goalId: goal.id, amount: { [Op.gt]: 0 } }, transaction: t, raw: true });
     for (const r of rows) {
@@ -172,10 +182,23 @@ async function refundAll(goal, status) {
 
 const cancel = (guildId, id) => EconomyGoal.findOne({ where: { id, guildId, status: 'open' } }).then((g) => (g ? refundAll(g, 'cancelled') : false));
 
-/** Goals whose time is up and that were not reached. */
+/** Wakes immediately for reached goals left open by an older release. */
+async function nextDue() {
+  if (await EconomyGoal.findOne({ where: { status: 'open', raised: reached() }, attributes: ['id'] })) return new Date();
+  return EconomyGoal.min('endsAt', { where: { status: 'open' } });
+}
+
+/** Completes funded goals and refunds those that expired before reaching the target. */
 async function expireDue(now = new Date()) {
-  const due = await EconomyGoal.findAll({ where: { status: 'open', endsAt: { [Op.lte]: now } }, limit: 50 });
-  for (const g of due) await refundAll(g, 'failed').catch((err) => logger.error(`Goal ${g.id} expiry failed:`, err.message));
+  const due = await EconomyGoal.findAll({ where: { status: 'open', [Op.or]: [{ endsAt: { [Op.lte]: now } }, { raised: reached() }] }, limit: 50 });
+  for (const g of due) {
+    try {
+      if (g.raised >= g.target) await complete(g, await GuildSettings.findByPk(g.guildId));
+      else await refundAll(g, 'failed');
+    } catch (err) {
+      logger.error(`Goal ${g.id} settlement failed:`, err.message);
+    }
+  }
   return due.length;
 }
 
@@ -199,4 +222,4 @@ async function handleGoalComponent(interaction) {
   return say(`Вы вложили ${fmt(r.put)} ${settings.currencyName}. ${left ? `До цели осталось ${fmt(left)}.` : 'Цель собрана!'}`, true);
 }
 
-module.exports = { create, contribute, complete, cancel, expireDue, card, refreshCard, isGoalComponent, handleGoalComponent, actionText };
+module.exports = { create, contribute, complete, cancel, nextDue, expireDue, card, refreshCard, isGoalComponent, handleGoalComponent, actionText };

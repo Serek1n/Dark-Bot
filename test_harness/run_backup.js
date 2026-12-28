@@ -1,5 +1,6 @@
 // A server's data survives the bot being removed for 14 days: marking, restoring, purging, the picker note.
 process.env.DATABASE_PATH = './data/test_backup.sqlite';
+process.env.SESSION_SECRET = 'test-secret-for-backup-0123456789';
 const fs = require('fs'); const path = require('path');
 fs.mkdirSync('./data', { recursive: true });
 ['', '-shm', '-wal'].forEach((x) => fs.rmSync(process.env.DATABASE_PATH + x, { force: true }));

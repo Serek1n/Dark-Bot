@@ -1,5 +1,29 @@
 [
  {
+  "bot": "4.40.11",
+  "panel": "4.40.11",
+  "codename": "Basalt",
+  "date": "2026-12-28",
+  "botChanges": [
+   "Проверка права на продление Support Pack и оплата проходят в одной транзакции.",
+   "При сбое доставки напоминание о Support Pack остаётся в очереди.",
+   "Последний взнос и закрытие общей цели сохраняются вместе."
+  ],
+  "panelChanges": [
+   "Новые секреты требуют ключ от 24 символов. Старые можно перешифровать."
+  ],
+  "en": {
+   "botChanges": [
+    "Support Pack eligibility and payment are checked in one transaction.",
+    "Support Pack reminders stay pending after a failed delivery.",
+    "The final contribution and goal completion are saved together."
+   ],
+   "panelChanges": [
+    "New secrets require a key of at least 24 characters. Older keys can be rotated."
+   ]
+  }
+ },
+ {
   "bot": "4.40.10",
   "panel": "4.40.10",
   "codename": "Basalt",

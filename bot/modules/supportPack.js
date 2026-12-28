@@ -30,8 +30,8 @@ const PACKAGES = {
   spp_year: { months: 12, key: 'rubPlusYear', title: 'Support Pack+ на год', plus: true }
 };
 
-async function settings() {
-  const row = await db().PlatformSetting.findOne({ where: { key: 'support_pack' } });
+async function settings(transaction = null) {
+  const row = await db().PlatformSetting.findOne({ where: { key: 'support_pack' }, transaction });
   let saved = {}; try { saved = JSON.parse(row?.value || '{}'); } catch { /* defaults */ }
   const out = {};
   for (const [k, v] of Object.entries(DEFAULTS)) { const n = Math.trunc(Number(saved[k])); out[k] = Number.isFinite(n) && n >= LIMITS[k][0] && n <= LIMITS[k][1] ? n : v; }
@@ -52,6 +52,7 @@ async function setSettings(actorId, values = {}) {
 
 const activeRow = (row, now = new Date()) => Boolean(row && new Date(row.until) > now);
 const plusRow = (row, now = new Date()) => Boolean(row?.plusUntil && new Date(row.plusUntil) > now && activeRow(row, now));
+const coinMonthsLeft = (row, ratio) => ratio ? Math.max(0, Math.floor((row?.rubMonths ?? 0) / ratio) - (row?.coinMonths ?? 0)) : Infinity;
 
 /** { active, alumni, until, since, rubMonths, coinMonths, coinsLeft } — coinsLeft: months that may be paid with coins now. */
 async function status(userId, now = new Date()) {
@@ -60,7 +61,7 @@ async function status(userId, now = new Date()) {
   const row = userId ? await db().SupportPack.findOne({ where: { userId: String(userId) } }) : null;
   const s = await settings();
   if (!row) return { active: false, plus: false, alumni: false, until: null, plusUntil: null, since: null, rubMonths: 0, coinMonths: 0, coinsLeft: s.coinRatio ? 0 : Infinity };
-  const coinsLeft = s.coinRatio ? Math.max(0, Math.floor(row.rubMonths / s.coinRatio) - row.coinMonths) : Infinity;
+  const coinsLeft = coinMonthsLeft(row, s.coinRatio);
   return { active: activeRow(row, now), plus: plusRow(row, now), alumni: !activeRow(row, now), until: row.until, plusUntil: plusRow(row, now) ? row.plusUntil : null, since: row.startedAt, rubMonths: row.rubMonths, coinMonths: row.coinMonths, grantMonths: row.grantMonths, coinsLeft };
 }
 function fakeStatus(f, now) {
@@ -100,6 +101,7 @@ async function ownerHasSp(ownerId, { fresh = false, now = Date.now() } = {}) {
  * plus: the months are SP+ months — they extend Support Pack and SP+ together (SP+ never outlives Support Pack).
  */
 async function extend(userId, months, source, t = null, now = new Date(), { plus = false } = {}) {
+  if (!t) return db().inTransaction((transaction) => extend(userId, months, source, transaction, now, { plus }));
   const { SupportPack } = db();
   const m = Math.trunc(Number(months));
   if (!Number.isSafeInteger(m) || m === 0) throw new SupportError('Неверный срок.');
@@ -126,12 +128,15 @@ async function extend(userId, months, source, t = null, now = new Date(), { plus
 
 /** One month for DARK Coins of the person's own wallet, when his months in rubles allow it. opKey: one form, one month. plus: of SP+. */
 async function buyWithCoins(userId, opKey, { plus = false } = {}) {
-  const s = await settings();
-  const st = await status(userId);
-  if (!(st.coinsLeft >= 1)) throw new SupportError(s.coinRatio ? `За DARK Coins можно продлить один месяц на каждые ${s.coinRatio} мес., оплаченных рублями. Сейчас — нельзя.` : 'Продление за DARK Coins выключено.');
-  const { inTransaction } = db();
+  const { inTransaction, DarkCoinTx, SupportPack } = db();
+  const wallet = String(userId);
+  const paymentKey = `sp:${wallet}:${opKey}`;
   return inTransaction(async (t) => {
-    const { duplicate } = await coins().charge(String(userId), plus ? s.coinPlusMonth : s.coinMonth, { kind: 'sp', opKey: `sp:${userId}:${opKey}`, note: plus ? 'Support Pack+ на месяц' : 'Support Pack на месяц' }, t);
+    if (await DarkCoinTx.findOne({ where: { opKey: paymentKey, userId: wallet }, transaction: t })) return { duplicate: true };
+    const s = await settings(t);
+    const row = await SupportPack.findOne({ where: { userId: wallet }, transaction: t });
+    if (coinMonthsLeft(row, s.coinRatio) < 1) throw new SupportError(`За DARK Coins можно продлить один месяц на каждые ${s.coinRatio} мес., оплаченных рублями. Сейчас — нельзя.`);
+    const { duplicate } = await coins().charge(wallet, plus ? s.coinPlusMonth : s.coinMonth, { kind: 'sp', opKey: paymentKey, note: plus ? 'Support Pack+ на месяц' : 'Support Pack на месяц' }, t);
     if (duplicate) return { duplicate: true };
     await extend(userId, 1, 'coins', t, new Date(), { plus });
     return { duplicate: false };
@@ -186,27 +191,39 @@ function endingSoon(st, now = new Date()) {
  * those who turned such messages off). Returns how many were reminded. Called by the DARK Coins scheduler.
  */
 async function remindEnding(client, now = new Date()) {
+  if (!client?.users?.fetch) return 0;
+  return require('../utils/lock').withLock('support-pack:reminders', () => remindOwners(client, now));
+}
+
+async function remindOwners(client, now) {
   const { SupportPack } = db();
-  const { Op } = require('sequelize');
-  const rows = await SupportPack.findAll({ where: { until: { [Op.gt]: now, [Op.lte]: new Date(now.getTime() + REMIND_DAYS * 86400000) } }, limit: 200 });
+  const where = {
+    until: { [Op.gt]: now, [Op.lte]: new Date(now.getTime() + REMIND_DAYS * 86400000) },
+    [Op.or]: [{ remindedUntil: null }, { remindedUntil: { [Op.ne]: db().sequelize.col('until') } }]
+  };
+  const base = (process.env.WEB_BASE_URL || '').replace(/\/+$/, '');
+  const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+  const components = /^https?:\/\//.test(base) ? [new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Продлить Support Pack').setURL(`${base}/support-pack#buy`))] : [];
+  let after = 0;
   let n = 0;
-  for (const row of rows) {
-    if (row.remindedUntil && new Date(row.remindedUntil).getTime() === new Date(row.until).getTime()) continue;
-    const [changed] = await SupportPack.update({ remindedUntil: row.until }, { where: { id: row.id, until: row.until } });
-    if (!changed) continue;
-    const user = await client?.users?.fetch(row.userId).catch(() => null);
-    if (!user) continue;
-    const base = (process.env.WEB_BASE_URL || '').replace(/\/+$/, '');
-    const left = Math.max(1, Math.ceil((new Date(row.until) - now) / 86400000));
-    const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
-    const components = /^https?:\/\//.test(base) ? [new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Продлить Support Pack').setURL(`${base}/support-pack#buy`))] : [];
-    const sent = await require('./userData').sendOptionalDm(user, {
-      content: `Ваш Support Pack заканчивается через ${require('../../shared/plural').count(left, 'day', 'ru')} — ${require('../../shared/time').fmtDate(row.until, 'num')}. Он не продлевается сам: чтобы продвижение и SP-функции серверов продолжились, продлите его на сайте.`,
-      components
-    });
-    if (sent) n++;
+  while (true) {
+    const rows = await SupportPack.findAll({ where: { ...where, id: { [Op.gt]: after } }, order: [['id', 'ASC']], limit: 200 });
+    if (!rows.length) return n;
+    for (const row of rows) {
+      after = row.id;
+      const user = await client.users.fetch(row.userId).catch(() => null);
+      if (!user) continue;
+      const left = Math.max(1, Math.ceil((new Date(row.until) - now) / 86400000));
+      const sent = await require('./userData').sendOptionalDm(user, {
+        content: `Ваш Support Pack заканчивается через ${require('../../shared/plural').count(left, 'day', 'ru')} — ${require('../../shared/time').fmtDate(row.until, 'num')}. Он не продлевается сам: чтобы продвижение и SP-функции серверов продолжились, продлите его на сайте.`,
+        components
+      });
+      if (sent) {
+        await SupportPack.update({ remindedUntil: row.until }, { where: { id: row.id, until: row.until } });
+        n++;
+      }
+    }
   }
-  return n;
 }
 
 module.exports = { ownerHasSp, ownerCache, REMIND_DAYS, endingSoon, remindEnding, viewAs, SupportError, DEFAULTS, PACKAGES, RETURN_DAYS, MONTH, settings, setSettings, status, isActive, isPlus, tiersOf, extend, buyWithCoins, grant, quote, trialFor, isPackage, isPlusPackage, monthsOf };

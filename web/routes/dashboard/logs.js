@@ -118,6 +118,7 @@ router.post('/:guildId/logs', ensureGuildAccess, async (req, res) => {
     return back('saved');
   }
   try {
+    require('../../../db/crypto').requireWriteKey();
     const result = await setupLogForum(botApi, forumId, {
       webhookId: sameForum ? settings.logWebhookId : null,
       webhookToken: sameForum ? settings.logWebhookToken : null,
@@ -134,7 +135,8 @@ router.post('/:guildId/logs', ensureGuildAccess, async (req, res) => {
   } catch (err) {
     logger.warn(`Log forum setup failed (${guildId}, ${forumId}): ${err.code || err.name}`);
     await save();
-    return back(err.code === 'notforum' ? 'lognoforum' : err.code === 'perm' ? 'logperm' : 'logfail');
+    const flags = { DATA_KEY_REQUIRED: 'logkey', notforum: 'lognoforum', perm: 'logperm' };
+    return back(flags[err.code] || 'logfail');
   }
 });
 
