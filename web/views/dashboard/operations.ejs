@@ -14,7 +14,7 @@ const textChannels = channels.filter(c => c.type === 0); %>
 <% for (const [k,v] of Object.entries(metrics || {})) { %><p><code><%= k %></code> · <%= v %></p><% } %>
 </section>
 <section class="card">
-<h2><%= label('Наблюдение за правилами','Rule observation') %></h2>
+<h2 id="observation"><%= label('Наблюдение за правилами','Rule observation') %></h2>
 <p><%= label('48 часов без наказаний за сообщения и без выполнения действий скриптов. Затем наблюдение остановится. Включите применение правил вручную.','For 48 hours message penalties and script effects are suspended. Observation then stops. Turn enforcement back on manually.') %></p>
 <% if (observation?.expired) { %>
 <p class="callout" role="status">Наблюдение закончилось. Правила всё ещё приостановлены.</p>

@@ -135,15 +135,20 @@ router.get('/:guildId', ensureGuildAccess, async (req, res) => {
   if (observation && (canResumeRules || canOpen('automod'))) attention.push({
     level: 'warn', icon: 'moderation',
     text: observation.expired ? 'Наблюдение закончилось. Правила приостановлены' : observation.endingSoon ? 'Наблюдение скоро закончится. Правила приостановлены' : 'Идёт наблюдение. Правила приостановлены',
-    href: `${g}/${canResumeRules ? 'operations' : 'automod'}`, at: observation.until
+    href: canResumeRules ? `${g}/operations#observation` : null, infoOnly: !canResumeRules, at: observation.until
   });
   if (on('welcome') && settings.welcomeEnabled && !settings.welcomeChannelId && !settings.autoRoleId) attention.push({ level: 'info', icon: 'welcome', text: 'Приветствие включено, но канал не выбран', href: `${g}/welcome` });
   // modules an admin can switch on (not a part of another one, not a system section)
   const offCount = mods ? mods.list.filter((m) => !m.partOf && !m.system && m.switchable && !m.on).length : 0;
   if (offCount) attention.push({ level: 'info', icon: 'modules', text: `Выключено модулей: ${offCount}`, href: `${g}/features` });
+  const healthFixPlan = (healthReport?.items || []).filter((item) => item.fix).map((item) => {
+    const channel = item.channelName || item.fix.channelId;
+    item.fixPreview = require('../../../bot/modules/health').fixDescription(item).replace(/<#\d+>/g, '#' + channel);
+    return item.fixPreview;
+  });
   res.render('dashboard/overview', {
     setupProfiles: require('../../../bot/modules/setupWizard').PROFILES,
-    health: healthReport,
+    health: healthReport, healthFixPlan,
     healthFixed: req.query.fixed !== undefined ? { ok: Number(req.query.fixed) || 0, fail: Number(req.query.failed) || 0, why: String(req.query.why || '').slice(0, 300) } : null,
     attention, logSuccessAt, canResumeRules,
     giveaways,

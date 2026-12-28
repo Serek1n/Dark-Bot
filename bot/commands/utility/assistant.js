@@ -15,7 +15,7 @@ async function optionsFor(interaction) {
 function panelLink(interaction, article) {
   if (!article?.page) return null;
   try {
-    const base = new URL(process.env.WEB_BASE_URL || 'https://darkbot.space');
+    const base = new URL(process.env.WEB_BASE_URL || '');
     if (!['https:', 'http:'].includes(base.protocol)) return null;
     const url = new URL(`/dashboard/${interaction.guildId}${article.page === 'overview' ? '' : '/' + article.page}`, base);
     if (article.setting) url.hash = 'find=' + encodeURIComponent(article.setting);

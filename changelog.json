@@ -1,5 +1,31 @@
 [
  {
+  "bot": "4.40.14",
+  "panel": "4.40.14",
+  "codename": "Basalt",
+  "date": "2026-12-28",
+  "botChanges": [
+   "Диагностика показывает план исправлений перед применением.",
+   "Открытые цели пересчитывают сумму взносов при удалении данных участника.",
+   "Карточка задачи показывает налог и итоговую награду исполнителя."
+  ],
+  "panelChanges": [
+   "Платёжная статистика и воронка считают сутки по UTC.",
+   "Вход через Discord возвращает на выбранную страницу галереи дизайнов."
+  ],
+  "en": {
+   "botChanges": [
+    "Diagnostics shows planned fixes before applying them.",
+    "Open goals recalculate contributions after a member erases their data.",
+    "Task cards show the tax and the worker's net reward."
+   ],
+   "panelChanges": [
+    "Payment reports and funnel counts use UTC days.",
+    "Discord sign-in returns to the selected design gallery page."
+   ]
+  }
+ },
+ {
   "bot": "4.40.13",
   "panel": "4.40.13",
   "codename": "Basalt",

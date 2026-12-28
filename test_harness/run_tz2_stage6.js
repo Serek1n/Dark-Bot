@@ -110,7 +110,10 @@ const owOf = (g, id) => { const o = g.channels.cache.get(id).permissionOverwrite
   });
   await test('health: «fix automatically» forgets a deleted channel and gives the bot the rights in a channel', async () => {
     const g = fakeGuild({ botPerms: ['ManageRoles'], botTop: 30, roles: [{ id: '400000000000000001', name: 'М', position: 5 }], channels: [{ id: '300000000000000002', bot: ['ViewChannel'] }] });
-    const done = await health.autofix(g, settings);
+    const report = await health.inspect(g, settings);
+    assert(report.items.filter((item) => item.fix).map(health.fixDescription).some((entry) => entry.includes('выдать боту права')));
+    assert(await health.autofix(g, settings, null, 'old-plan') === null && settings.modLogChannelId, 'an outdated confirmation cannot mutate settings');
+    const done = await health.autofix(g, settings, null, health.fixPlanId(report.items));
     assert(done.length === 2 && done.every((d) => d.ok), JSON.stringify(done));
     assert(settings.modLogChannelId === null, 'cleared');
     const ow = g.channels.cache.get('300000000000000002').permissionOverwrites.cache.get(BOT);

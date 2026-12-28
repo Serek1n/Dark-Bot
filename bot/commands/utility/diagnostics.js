@@ -6,6 +6,7 @@ const embeds = require('../../utils/embeds');
 const health = require('../../modules/health');
 
 const FIX_ID = 'health:fix';
+const APPLY_PREFIX = 'health:apply:';
 const ICON = { bad: '🔴', warn: '🟡' };
 
 /** The report as a message: the problems (up to 15), what to do with each, the «fix» button when the bot can fix something. */
@@ -36,7 +37,7 @@ function reportPayload(guild, r, done = null, viewerId = null) {
   return { embeds: [e], components, allowedMentions: { parse: [] } };
 }
 
-const isHealthButton = (interaction) => interaction.isButton?.() && interaction.customId === FIX_ID;
+const isHealthButton = (interaction) => interaction.isButton?.() && (interaction.customId === FIX_ID || interaction.customId?.startsWith(APPLY_PREFIX));
 
 async function handleHealthButton(interaction) {
   if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
@@ -45,9 +46,20 @@ async function handleHealthButton(interaction) {
   await interaction.deferUpdate();
   const { getOrCreateSettings } = require('../../modules/leveling');
   const settings = await getOrCreateSettings(interaction.guildId);
-  const done = await health.autofix(interaction.guild, settings);
+  if (interaction.customId === FIX_ID) {
+    const r = await health.inspect(interaction.guild, settings);
+    const items = r.items.filter((i) => i.fix);
+    if (!items.length) return interaction.editReply(reportPayload(interaction.guild, r, null, interaction.user?.id));
+    const plan = items.map((item) => `• ${health.fixDescription(item)}`).join('\n');
+    if (plan.length > 4000) return interaction.editReply({ embeds: [embeds.info('Откройте «Здоровье сервера» в панели, чтобы увидеть весь список изменений.')], components: [] });
+    const confirm = { type: 2, style: ButtonStyle.Danger, custom_id: APPLY_PREFIX + health.fixPlanId(items), label: 'Применить изменения' };
+    return interaction.editReply({ content: null, embeds: [embeds.baseEmbed().setTitle('Запланированные исправления').setDescription(plan)],
+      components: [{ type: 1, components: [confirm] }], allowedMentions: { parse: [] } });
+  }
+  const done = await health.autofix(interaction.guild, settings, null, interaction.customId.slice(APPLY_PREFIX.length));
   const r = await health.inspect(interaction.guild, settings);
-  return interaction.editReply(reportPayload(interaction.guild, r, done, interaction.user?.id));
+  if (!done) return interaction.editReply({ ...reportPayload(interaction.guild, r, null, interaction.user?.id), content: 'Список изменений обновился. Проверьте его ещё раз.' });
+  return interaction.editReply({ ...reportPayload(interaction.guild, r, done, interaction.user?.id), content: null });
 }
 
 module.exports = {

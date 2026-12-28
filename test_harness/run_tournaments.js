@@ -89,6 +89,7 @@ const text = (p) => JSON.stringify(p && p.embeds ? p.embeds.map((e) => (e.toJSON
     r = await press(U[5], `trn:quit:${t.id}`); assert(/не записаны/.test(r.t));
     r = await press(U[1], `trn:start:${t.id}`); assert(/только организатор/.test(r.t));
     r = await press(U[1], `trn:here:${t.id}`); assert(/Перекличка не идёт/.test(r.t));
+    await require('../bot/utils/liveEdit').flushAll();
     assert(/Записались \(5\/8\)/.test(text(ch.msgs.get(t.messageId).payload)));
   });
 

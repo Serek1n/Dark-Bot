@@ -47,6 +47,13 @@ function card(b, settings = null, now = Date.now()) {
   const lines = [];
   if (b.description) lines.push(b.description, '');
   lines.push(`**Награда:** ${fmt(b.reward)} ${coins} — удержана у бота`, `**Автор:** <@${b.authorId}>`);
+  if (LIVE.includes(b.status)) {
+    const rate = rewardTaxRate(settings);
+    if (rate > 0) {
+      const tax = ledger().percent(b.reward, rate);
+      lines.push(`По текущей ставке ${rate}%: налог ${fmt(tax)}, исполнителю ${fmt(b.reward - tax)} ${coins}.`);
+    }
+  }
   if (b.workerId) lines.push(`**Исполнитель:** <@${b.workerId}>`);
   lines.push(`**Статус:** ${STATUS[b.status] || b.status}`);
   if (LIVE.includes(b.status)) lines.push(`**Срок:** ${ts(b.dueAt, 'f')} (${ts(b.dueAt)})`);
@@ -143,11 +150,15 @@ async function create(interaction, opts) {
  * Pays the reward to the worker (to: 'worker') or gives it back to the author (to: 'author'), exactly once. Under the task's
  * lock from the callers. Returns the row with its new status, or null when it was already closed.
  */
+const rewardTaxRate = (settings) => econ().isOn(settings, 'treasury') ? Number(econ().params(settings, 'treasury').dealTax) || 0 : 0;
+
 async function finish(id, to, status, outcome, now = Date.now()) {
   const b = await db.Bounty.findByPk(Number(id));
   if (!b || !LIVE.includes(b.status)) return null;
   const settings = await settingsOf(b.guildId);
+  const rate = rewardTaxRate(settings);
   let paid = 0;
+  let taxTotal = 0;
   await db.inTransaction(async (t) => {
     const [changed] = await db.Bounty.update({ status, outcome: outcome ? String(outcome).slice(0, 200) : null, endedAt: new Date(now) }, { where: { id: b.id, status: { [Op.in]: LIVE } }, transaction: t });
     if (!changed) return;
@@ -156,13 +167,17 @@ async function finish(id, to, status, outcome, now = Date.now()) {
       const [ok] = await db.EconomyHold.update({ status: to === 'worker' ? 'paid' : 'returned' }, { where: { id: h.id, status: 'bounty' }, transaction: t });
       if (!ok) continue;
       if (to === 'worker') {
-        const tax = econ().isOn(settings, 'treasury') ? ledger().percent(h.amount, econ().params(settings, 'treasury').dealTax) : 0;
-        paid = h.amount - tax;
-        if (paid > 0) await ledger().give(b.guildId, b.workerId, 'balance', paid, 'bounty_in', { otherId: b.authorId, note: `#${b.id}${tax ? ` tax:${tax}` : ''}` }, t);
+        const tax = ledger().percent(h.amount, rate);
+        const net = h.amount - tax;
+        paid += net;
+        taxTotal += tax;
+        if (net > 0) await ledger().give(b.guildId, b.workerId, 'balance', net, 'bounty_in', { otherId: b.authorId, note: `#${b.id}${tax ? ` tax:${tax}` : ''}` }, t);
         if (tax > 0) await ledger().treasuryAdd(b.guildId, tax, t);
       } else await ledger().give(b.guildId, b.authorId, 'balance', h.amount, 'bounty_refund', { note: `#${b.id}` }, t);
     }
     if (to === 'worker') {
+      const summary = `Награда ${fmt(paid + taxTotal)}, налог ${rate}%: ${fmt(taxTotal)}. Исполнителю начислено ${fmt(paid)} ${coinName(settings)}.`;
+      await b.update({ outcome: [summary, outcome].filter(Boolean).join(' ').slice(0, 200) }, { transaction: t });
       // the accepted work counts in the usefulness rating (with its fading) and the passport's skills
       await db.Kudos.findOrCreate({ where: { messageId: holdKey(b.id), fromId: b.authorId }, defaults: { guildId: b.guildId, toId: b.workerId, channelId: null, category: 'task', createdAt: new Date(now) }, transaction: t });
     }

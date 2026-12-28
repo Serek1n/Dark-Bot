@@ -88,13 +88,17 @@
         // «Права доступа»: a link to a page this viewer may not open leads nowhere — the number stays, the link goes
         const openHref = (h) => { if (!h) return null; const pg = (h.split(/[?#]/)[0].split('/')[3]) || 'overview'; return M.canOpen(locals.access, pg) ? h : null; };
         kpis.forEach((k) => { k.href = openHref(k.href); });
-        const attOpen = att.filter((a) => openHref(a.href));
+        const attOpen = att.filter((a) => a.infoOnly || openHref(a.href));
         const liveOpen = live.filter((x) => openHref(x.href));
       %>
           <% if (attOpen.length || locals.logSuccessAt) { const att = attOpen; %>
           <div class="hd-attn" role="status">
             <% if (att.length) { %><span class="hd-attn-title">Требует внимания <span class="hp-attn-n"><%= att.length %></span></span><% } %>
-            <% att.forEach((a) => { %><a class="hd-attn-chip <%= a.level %>" href="<%= a.href %>"><span class="hp-attn-ico"><%- M.icon(a.icon, 14) %></span><span><%= a.text %><% if (a.at) { %> · <%= fmtDate(a.at, 'short') %><% } %></span></a><% }) %>
+            <% att.forEach((a) => { %>
+              <% if (a.href) { %><a class="hd-attn-chip <%= a.level %>" href="<%= a.href %>"><% } else { %><span class="hd-attn-chip <%= a.level %>"><% } %>
+                <span class="hp-attn-ico"><%- M.icon(a.icon, 14) %></span><span><%= a.text %><% if (a.at) { %> · <%= fmtDate(a.at, 'short') %><% } %></span>
+              <% if (a.href) { %></a><% } else { %></span><% } %>
+            <% }) %>
             <% if (locals.logSuccessAt) { %><small>Последняя успешная доставка логов <%= fmtDate(logSuccessAt, 'short') %></small><% } %>
             <% if (locals.canResumeRules) { %><form method="post" action="<%= g %>/operations" data-no-guard>
               <button type="submit" class="btn btn-secondary" name="action" value="stop">Применять правила</button>
@@ -127,13 +131,14 @@
           </section>
           <% } %>
 
-          <% const hr = locals.health; if (hr && M.canOpen(locals.access, 'settings')) { const fixable = hr.items.filter((i) => i.fix).length; %>
+          <% const hr = locals.health; if (hr && M.canOpen(locals.access, 'settings')) { const fixes = locals.healthFixPlan || []; %>
           <section class="card hd-health" id="health" aria-labelledby="health-title">
             <div class="hh-head">
               <h2 id="health-title">Здоровье сервера</h2>
               <% if (!hr.items.length) { %><span class="hh-sum ok">Всё в порядке</span><% } else { %><span class="hh-sum <%= hr.bad ? 'bad' : 'warn' %>"><%= hr.bad ? 'Проблем: ' + hr.bad : 'Предупреждений: ' + hr.warn %><%= hr.bad && hr.warn ? ' · предупреждений: ' + hr.warn : '' %></span><% } %>
-              <% if (fixable) { %><form method="post" action="<%= g %>/health/fix" class="form-stack hh-fixall"><button class="btn btn-sm" type="submit">Исправить автоматически (<%= fixable %>)</button></form><% } %>
+              <% if (fixes.length) { %><form method="post" action="<%= g %>/health/fix" class="form-stack hh-fixall" data-confirm="Применить перечисленные исправления?"><button class="btn btn-sm" type="submit">Исправить автоматически (<%= fixes.length %>)</button></form><% } %>
             </div>
+            <% if (fixes.length) { %><details><summary>Что изменит бот</summary><ul><% fixes.forEach((text) => { %><li><%= text %></li><% }) %></ul></details><% } %>
             <% if (locals.healthFixed) { const hf = locals.healthFixed; %><p class="hh-note <%= hf.fail ? 'bad' : 'ok' %>" role="status">Исправлено: <%= hf.ok %>.<% if (hf.fail) { %> Не получилось: <%= hf.fail %> — <%= hf.why %><% } %></p><% } %>
             <% if (!hr.items.length) { %>
               <p class="muted">Бот проверил права, каналы и роли из настроек (<%= hr.checked %>) — всё работает. Та же проверка в Discord: <code>/diagnostics</code>.</p>
@@ -144,7 +149,7 @@
                     <span class="hh-dot" aria-hidden="true"></span>
                     <div class="hh-text"><b><%= i.area %>.</b> <%= i.text.replace(/<#(\d+)>/g, i.channelName ? '#' + i.channelName : '#канал') %><% if (i.steps) { %><small><%= i.steps %></small><% } %></div>
                     <div class="hh-acts">
-                      <% if (i.fix) { %><form class="form-stack" method="post" action="<%= g %>/health/fix"><input type="hidden" name="key" value="<%= i.key %>" /><button class="btn btn-sm btn-secondary" type="submit"><%= i.fix.type === 'clear' ? 'Убрать из настроек' : 'Выдать права' %></button></form><% } %>
+                      <% if (i.fix) { %><form class="form-stack" method="post" action="<%= g %>/health/fix" data-confirm="<%= i.fixPreview %>"><input type="hidden" name="key" value="<%= i.key %>" /><button class="btn btn-sm btn-secondary" type="submit"><%= i.fix.type === 'clear' ? 'Убрать из настроек' : 'Выдать права' %></button></form><% } %>
                       <% if (i.href && M.canOpen(locals.access, i.href)) { %><a class="btn btn-sm btn-secondary" href="<%= g %>/<%= i.href %>">Открыть</a><% } %>
                     </div>
                   </li>

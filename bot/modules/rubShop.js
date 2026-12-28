@@ -258,15 +258,21 @@ async function check(orderId, userId) {
 }
 
 // ---- for the platform's owners (/platform → «Платежи») ----
+function utcDayStart(now, daysBack = 0) {
+  const day = new Date(now);
+  day.setUTCHours(0, 0, 0, 0);
+  day.setUTCDate(day.getUTCDate() - daysBack);
+  return day;
+}
 
 /** Money that came in: rubles and paid orders today, for 7 and 30 days and all the time; the average check. */
 async function stats(now = new Date()) {
   const { RubOrder } = db();
-  const dayStart = new Date(now); dayStart.setHours(0, 0, 0, 0);
+  const dayStart = utcDayStart(now);
   const since = (d) => ({ status: 'paid', paidAt: { [Op.gte]: d } });
   const [today, week, month, total, n, nToday, open, refunds] = await Promise.all([
-    RubOrder.sum('amount', { where: since(dayStart) }), RubOrder.sum('amount', { where: since(new Date(now - 7 * 86400000)) }),
-    RubOrder.sum('amount', { where: since(new Date(now - 30 * 86400000)) }), RubOrder.sum('amount', { where: { status: 'paid' } }),
+    RubOrder.sum('amount', { where: since(dayStart) }), RubOrder.sum('amount', { where: since(utcDayStart(now, 6)) }),
+    RubOrder.sum('amount', { where: since(utcDayStart(now, 29)) }), RubOrder.sum('amount', { where: { status: 'paid' } }),
     RubOrder.count({ where: { status: 'paid' } }), RubOrder.count({ where: since(dayStart) }),
     RubOrder.count({ where: { status: 'created', transactionId: { [Op.ne]: null } } }), RubOrder.count({ where: { status: 'chargeback' } })
   ]);
@@ -280,7 +286,7 @@ async function stats(now = new Date()) {
  */
 async function funnel(days = 30, now = new Date()) {
   const { RubOrder, CheckoutOpen, sequelize } = db();
-  const since = new Date(now - days * 86400000);
+  const since = utcDayStart(now, Math.max(0, Math.trunc(days) - 1));
   const [opens, orders] = await Promise.all([
     CheckoutOpen.findAll({ where: { day: { [Op.gte]: since.toISOString().slice(0, 10) } }, attributes: ['source', [sequelize.fn('SUM', sequelize.col('opened')), 'n']], group: ['source'], raw: true }),
     RubOrder.findAll({ where: { createdAt: { [Op.gte]: since } }, attributes: ['source', 'status', 'amount'], raw: true })

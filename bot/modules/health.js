@@ -160,9 +160,19 @@ async function inspect(guild, settings) {
  * Fixes what the bot can fix itself: the rights in a channel (an overwrite for the bot's own member), a deleted channel or role
  * forgotten in the settings. keys: which problems (all fixable ones by default). Returns [{ key, ok, error? }].
  */
-async function autofix(guild, settings, keys = null) {
+const fixPlanId = (items) => require('node:crypto').createHash('sha256')
+  .update(JSON.stringify(items.filter((i) => i.fix).map((i) => [i.key, i.fix]).sort(([a], [b]) => a.localeCompare(b))))
+  .digest('base64url').slice(0, 20);
+
+function fixDescription(item) {
+  if (item.fix.type === 'clear') return `${item.area}: убрать ссылку на недоступный канал из настроек.`;
+  return `${item.area}: выдать боту права в <#${item.fix.channelId}> — ${permNames.list(item.fix.perms)}.`;
+}
+
+async function autofix(guild, settings, keys = null, approved = null) {
   const { items } = await inspect(guild, settings);
   const todo = items.filter((i) => i.fix && (!keys || keys.includes(i.key)));
+  if (approved !== null && fixPlanId(todo) !== approved) return null;
   const out = [];
   let dirty = false;
   for (const i of todo) {
@@ -205,4 +215,4 @@ function rolesAboveBot(guild) {
   return new Set([...guild.roles.cache.values()].filter((r) => r.position >= top && r.id !== guild.id).map((r) => r.id));
 }
 
-module.exports = { inspect, autofix, rolesInUse, rolesAboveBot, unreachableStaff, STAFF_PERMS, CHANNELS, GUILD_PERMS, AREA };
+module.exports = { inspect, autofix, fixDescription, fixPlanId, rolesInUse, rolesAboveBot, unreachableStaff, STAFF_PERMS, CHANNELS, GUILD_PERMS, AREA };

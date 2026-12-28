@@ -75,7 +75,8 @@ router.get('/', signedIn, ownerOnly, async (req, res) => {
   const PST = ['all', 'paid', 'created', 'canceled', 'chargeback'];
   const pay = { status: PST.includes(String(req.query.ps)) ? String(req.query.ps) : 'all', user: /^\d{15,25}$/.test(String(req.query.pu || '').trim()) ? String(req.query.pu).trim() : '', page: Math.max(0, Math.min(1000, Number(req.query.pp) || 0)) };
   const payWhere = {}; if (pay.status !== 'all') payWhere.status = pay.status; if (pay.user) payWhere.userId = pay.user;
-  const [rubPackages, rubStats, funnel, refTotals, payRows, payTotal] = await Promise.all([rubShop.packages(), rubShop.stats(), rubShop.funnel(30), refOverview(),
+  const payNow = new Date();
+  const [rubPackages, rubStats, funnel, refTotals, payRows, payTotal] = await Promise.all([rubShop.packages(), rubShop.stats(payNow), rubShop.funnel(30, payNow), refOverview(),
     db().RubOrder.findAll({ where: payWhere, order: [['id', 'DESC']], limit: 50, offset: pay.page * 50 }), db().RubOrder.count({ where: payWhere })]);
   Object.assign(users, await getUsers([...new Set(payRows.map((o) => o.userId))].filter((id) => !users[id])).catch(() => ({})));
   // «Скрытые функции»: what is hidden and its state, «Смотреть как», the sandbox and its reports

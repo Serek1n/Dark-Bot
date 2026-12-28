@@ -265,7 +265,7 @@
          const PSL = [['all', 'Все'], ['paid', 'Оплаченные'], ['created', 'Не оплаченные'], ['canceled', 'Отменённые'], ['chargeback', 'Возвраты']];
          const pq = (patch) => { const o = Object.assign({ tab: 'payments', ps: pay.status === 'all' ? '' : pay.status, pu: pay.user, pp: '' }, patch); return '/platform?' + Object.keys(o).filter((k) => o[k] !== '' && o[k] !== null && o[k] !== undefined).map((k) => k + '=' + encodeURIComponent(o[k])).join('&'); }; %>
       <div class="pf-kpis">
-        <div class="pf-kpi"><span>Сегодня</span><b><%= fmt(rubStats.today) %> ₽</b><small><%= rubStats.countToday %> опл.</small></div>
+        <div class="pf-kpi"><span>Сегодня (UTC)</span><b><%= fmt(rubStats.today) %> ₽</b><small><%= rubStats.countToday %> опл.</small></div>
         <div class="pf-kpi"><span>7 дней</span><b><%= fmt(rubStats.week) %> ₽</b></div>
         <div class="pf-kpi"><span>30 дней</span><b><%= fmt(rubStats.month) %> ₽</b></div>
         <div class="pf-kpi"><span>Всего</span><b><%= fmt(rubStats.total) %> ₽</b><small><%= fmt(rubStats.count) %> опл. · средний чек <%= fmt(rubStats.avg) %> ₽</small></div>

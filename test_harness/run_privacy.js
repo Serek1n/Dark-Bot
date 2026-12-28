@@ -44,10 +44,13 @@ fs.rmSync(process.env.MEDIA_DIR, { recursive: true, force: true });
   });
 
   await test('deleting my data: my activity goes, the rating is corrected, moderation records and other people stay', async () => {
+    const goal = await db.EconomyGoal.create({ guildId: G, title: 'Проверка', target: 100, raised: 40, endsAt: new Date(Date.now() + 86400000) });
+    await db.EconomyGoalContrib.bulkCreate([{ goalId: goal.id, userId: ME, amount: 25 }, { goalId: goal.id, userId: OTHER, amount: 15 }]);
     const done = await ud.erase(ME);
     assert(done.MemberProfile === 1 && done.CommunityReview === 1 && done.DarkWallet === 1, JSON.stringify(done));
     assert(!(await db.MemberProfile.findOne({ where: { userId: ME } })) && await db.Warning.count({ where: { userId: ME } }) === 1, 'warning kept');
     assert(await db.MemberProfile.count({ where: { userId: OTHER } }) === 1, 'others untouched');
+    assert((await goal.reload()).raised === 15 && await db.EconomyGoalContrib.count({ where: { goalId: goal.id } }) === 1, 'goal progress matches the remaining contribution');
     const fresh = await db.Community.findByPk(c.id);
     assert(fresh.ratingCount === 0 && fresh.ratingSum === 0, 'rating ' + fresh.ratingSum + '/' + fresh.ratingCount);
   });

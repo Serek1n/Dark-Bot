@@ -3,7 +3,7 @@
 //
 // What is deleted is his own activity: levels and coins on servers, achievements, reminders, playlists, votes, reviews and
 // favourites in the catalog, his DARK Coins wallet. What stays is what other people rely on: moderation records about him
-// (warnings, punishments, reports, appeals — the server's safety; its admins can remove them), deals and gifts with other
+// (warnings, punishments, reports, appeals — the server's safety), deals and gifts with other
 // members, purchases paid for with real money (Telegram orders), and things he set up for a server (they are the server's).
 const { Op } = require('sequelize');
 
@@ -35,7 +35,7 @@ const ERASE = {
 };
 // Kept, and why — shown on the page before deleting.
 const KEPT = [
-  'записи модерации о вас: предупреждения, наказания, жалобы, апелляции и общие вердикты модераторов — они нужны серверу для безопасности, удалить их могут администраторы сервера',
+  'записи модерации о вас: предупреждения, наказания, жалобы, апелляции и общие вердикты модераторов — они сохраняются для безопасности сервера',
   'сделки, подарки и удержания с другими участниками — от них зависят чужие балансы',
   'переходы по рекламе серверов («Обмен рекламой») — по ним рассчитываются оплаты между серверами',
   'Support Pack: срок и сколько месяцев оплачено — это учёт платежей (и статус Support Alumni)',
@@ -88,7 +88,7 @@ async function exportData(userId) {
 /** Deletes the person's own data (see ERASE). Returns the number of deleted rows by table. */
 async function erase(userId, client = null) {
   const id = String(userId); const done = {};
-  const { inTransaction } = db();
+  const { inTransaction, sequelize } = db();
   await db().GuildRecord.destroy({ where: { kind: 'provider', key: id } });
   if (/^\d+$/.test(id)) await db().GuildRecord.destroy({ where: { kind: 'provider_usage', key: { [Op.startsWith]: `${id}:` } } });
   if (/^\d+$/.test(id)) {
@@ -102,7 +102,16 @@ async function erase(userId, client = null) {
   for (const r of reviews) if (await require('./communities').deleteReview(r.communityId, id)) done.CommunityReview = (done.CommunityReview || 0) + 1;
   for (const [name, field] of Object.entries(ERASE)) {
     const M = db()[name]; if (!M || !M.rawAttributes[field]) continue;
-    const n = await inTransaction((t) => M.destroy({ where: { [field]: id }, transaction: t }));
+    const n = await inTransaction(async (transaction) => {
+      if (name === 'EconomyGoalContrib') {
+        await sequelize.query(`UPDATE economy_goals AS goal SET raised = COALESCE(
+          (SELECT SUM(amount) FROM economy_goal_contribs WHERE goalId = goal.id AND userId <> :user), 0),
+          updatedAt = :at WHERE status = 'open'
+          AND EXISTS (SELECT 1 FROM economy_goal_contribs WHERE goalId = goal.id AND userId = :user)`,
+        { replacements: { user: id, at: new Date() }, transaction });
+      }
+      return M.destroy({ where: { [field]: id }, transaction });
+    });
     if (n) done[name] = n;
   }
   const lists = await db().Playlist.findAll({ where: { ownerId: id }, attributes: ['id'], raw: true });

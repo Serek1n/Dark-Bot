@@ -158,6 +158,29 @@ fs.mkdirSync('./data', { recursive: true });
     assert(await CheckoutOpen.count() === 2, 'one row per day and source');
   });
 
+  await test('payments use the same UTC day for opens and orders across a local midnight', async () => {
+    const timeZone = process.env.TZ;
+    process.env.TZ = 'Pacific/Honolulu';
+    const now = new Date('2099-12-20T01:00:00Z');
+    const before = new Date('2099-12-19T23:59:00Z');
+    const after = new Date('2099-12-20T00:01:00Z');
+    const rows = [
+      { userId: D, packageKey: 'sp_month', coins: 0, amount: 25, status: 'paid', source: 'boundary', paidAt: before, createdAt: before },
+      { userId: D, packageKey: 'sp_month', coins: 0, amount: 75, status: 'paid', source: 'boundary', paidAt: after, createdAt: after }
+    ];
+    try {
+      await RubOrder.bulkCreate(rows);
+      await CheckoutOpen.bulkCreate([{ day: '2099-12-19', source: 'boundary', opened: 3 }, { day: '2099-12-20', source: 'boundary', opened: 1 }]);
+      const [stats, funnel] = await Promise.all([rub.stats(now), rub.funnel(1, now)]);
+      assert(stats.today === 75 && stats.countToday === 1, JSON.stringify(stats));
+      assert(funnel.all.opened === 1 && funnel.all.orders === 1 && funnel.all.sum === 75, JSON.stringify(funnel.all));
+    } finally {
+      await RubOrder.destroy({ where: { source: 'boundary' } });
+      await CheckoutOpen.destroy({ where: { source: 'boundary' } });
+      if (timeZone === undefined) delete process.env.TZ; else process.env.TZ = timeZone;
+    }
+  });
+
   // ---- the reminder ----
   await test('Support Pack ending: a notice 3 days before, one private message per end date', async () => {
     const now = new Date();

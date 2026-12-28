@@ -46,6 +46,7 @@ let webServer = null;
 async function main() {
   await init();
   require('../db/crypto').checkKey();
+  if (!process.env.WEB_BASE_URL?.trim()) logger.warn('WEB_BASE_URL is not set. Discord commands cannot link to the dashboard.');
   logger.info('Database ready.');
 
   for (const [name, command] of loadCommands()) {

@@ -208,6 +208,7 @@ fs.mkdirSync('./data', { recursive: true });
   await test('after signing in, «Мои данные» is a place to come back to; other sites never are', () => {
     const { safeNext } = require('../web/routes/auth');
     assert(safeNext('/me') === '/me' && safeNext('/wallet') === '/wallet' && safeNext('//evil.example') === null && safeNext('https://evil.example') === null && safeNext('/me/../x') === null, 'safeNext');
+    assert(safeNext('/designs') === '/designs' && safeNext('/designs/42#use') === '/designs/42#use' && !safeNext('/designs/%2e%2e'), 'design sign-in returns to the allowlisted page');
   });
 
   results.forEach((r) => console.log(r.ok ? '✅' : '❌', r.l, r.ok ? '' : '\n   ' + r.e));

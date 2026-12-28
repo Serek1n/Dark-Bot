@@ -1,6 +1,6 @@
 {
   "name": "dark-bot",
-  "version": "4.40.13",
+  "version": "4.40.14",
   "description": "Discord bot: leveling, economy, moderation, tickets, temp voice, custom commands, music, YouTube/Twitch alerts + web dashboard",
   "main": "bot/index.js",
   "scripts": {

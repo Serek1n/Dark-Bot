@@ -95,6 +95,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
   await test('accepting pays the worker minus the treasury tax, thanks them in the rating and sends the event', async () => {
     const card = (await click('accept', id, AUTHOR)).card;
     assert(/Принята и оплачена/.test(text(card)));
+    assert(/Награда 200, налог 10%: 20.*Исполнителю начислено 180/.test(text(card)), text(card));
     assert.strictEqual(await balance(WORKER), 180, '200 minus 10 % tax');
     assert.strictEqual(await treasury(), 20);
     assert.strictEqual((await hold(id)).status, 'paid');
