@@ -1,5 +1,27 @@
 [
  {
+  "bot": "4.40.13",
+  "panel": "4.40.13",
+  "codename": "Basalt",
+  "date": "2026-12-28",
+  "botChanges": [
+   "Параллельные запросы учитывают общие лимиты голосов, записей и заказов.",
+   "У участника может быть только одно активное место в очереди."
+  ],
+  "panelChanges": [
+   "API-ключ и связанные записи удаляются вместе при отзыве."
+  ],
+  "en": {
+   "botChanges": [
+    "Concurrent requests respect shared limits for votes, records, and orders.",
+    "Each member can hold only one active place in a queue."
+   ],
+   "panelChanges": [
+    "Revoking an API key removes the key and its related records together."
+   ]
+  }
+ },
+ {
   "bot": "4.40.12",
   "panel": "4.40.12",
   "codename": "Basalt",

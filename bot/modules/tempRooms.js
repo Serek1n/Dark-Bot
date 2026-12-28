@@ -2,6 +2,7 @@
 // query) and the clean-up after downtime (a room that emptied while the bot was off would otherwise stay forever).
 const { TempVoiceChannel } = require('../../db');
 const logger = require('../utils/logger');
+const { withLock } = require('../utils/lock');
 
 let known = null;
 let loading = null;
@@ -62,7 +63,7 @@ async function createRoomFor(newState, settings, trigger) {
   const key = `${guild.id}:${member.id}`;
   if (busy.has(key)) return null;
   busy.add(key);
-  try {
+  return withLock(`temp-room-create:${guild.id}`, async () => {
     const room = require('./voiceRoom');
     const notify = (text) => require('./userData').sendOptionalDm(member, { content: `${text}\n— сервер **${guild.name}**` });
     const moveFailed = async (err) => {
@@ -159,7 +160,7 @@ async function createRoomFor(newState, settings, trigger) {
     if (access !== 'open' && room.ACCESS[access]) await room.setAccess({ guild, channel, rec, member }, access).catch(() => {});
     await room.logRoom(guild.id, channel, 'create', { actorId: member.id, details: [channel.type === ChannelType.GuildStageVoice ? 'трибуна' : null, pref ? 'с сохранёнными настройками' : null].filter(Boolean).join(', ') || null });
     return channel;
-  } finally { busy.delete(key); }
+  }).finally(() => busy.delete(key));
 }
 
 /**

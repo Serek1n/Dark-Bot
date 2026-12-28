@@ -1,5 +1,5 @@
 const { SlashCommandBuilder, MessageFlags } = require('discord.js');
-const { Reminder } = require('../../../db');
+const { Reminder, inTransaction } = require('../../../db');
 const embeds = require('../../utils/embeds');
 const { parseDuration, formatDuration } = require('../../utils/duration');
 const { MAX_PENDING, MIN_MS, MAX_MS } = require('../../modules/reminders');
@@ -61,13 +61,16 @@ module.exports = {
     if (sub === 'add') {
       const ms = whenOf(interaction.options.getString('time', true), tz);
       if (!ms || ms < lim.minMs || ms > lim.maxMs) return reply(embeds.error(`Укажите срок от ${formatDuration(lim.minMs)} до ${formatDuration(lim.maxMs)}: например, 30m, 2h, 1d или время 18:30.`));
-      if ((await Reminder.count({ where: { userId } })) >= lim.max) return reply(embeds.error(`У вас уже ${lim.max} напоминаний — это предел. Отмените ненужные: \`/remind cancel\`.`));
       let text = interaction.options.getString('text', true).trim();
       text = cfg.stripMentions ? stripMentions(text) : text.replace(/@(everyone|here)/g, '@​$1');
       // The reminder is posted later in this channel: only if the person may write here himself and the server allows
       // reminders in channels; otherwise it comes to DMs (a read-only channel like #news must not get someone's text).
       const canWrite = !cfg.dmOnly && Boolean(interaction.channel?.permissionsFor?.(interaction.user)?.has?.(['ViewChannel', 'SendMessages']));
-      const row = await Reminder.create({ userId, guildId: interaction.guild?.id || null, channelId: canWrite ? interaction.channelId : null, text, remindAt: new Date(Date.now() + ms) });
+      const row = await inTransaction(async (transaction) => {
+        if ((await Reminder.count({ where: { userId }, transaction })) >= lim.max) return null;
+        return Reminder.create({ userId, guildId: interaction.guild?.id || null, channelId: canWrite ? interaction.channelId : null, text, remindAt: new Date(Date.now() + ms) }, { transaction });
+      });
+      if (!row) return reply(embeds.error(`У вас уже ${lim.max} напоминаний — это предел. Отмените ненужные: \`/remind cancel\`.`));
       require('../../utils/scheduler').poke('reminders');
       return reply(embeds.success(`Напомню через ${formatDuration(ms)} (<t:${unix(row.remindAt)}:f>)${canWrite ? '' : ' в личные сообщения'}. Номер напоминания: ${row.id}.`));
     }

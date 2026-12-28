@@ -353,13 +353,12 @@ async function joinIntent(c, userId, ip) {
 
 /** A vote: one per account per community every 12 hours; accounts younger than 7 days can't vote; a network is limited. */
 async function vote(communityId, userId, ip) {
-  const { Community, CommunityVote } = db();
+  const { Community, CommunityVote, inTransaction } = db();
   const row = await Community.findByPk(Number(communityId));
   if (!row || row.status !== 'published') throw new CommunityError('Сообщество не найдено.');
   if (accountAge(userId) < MIN_ACCOUNT_AGE) throw new CommunityError('Голосовать можно с аккаунта Discord старше 7 дней.');
-  const lock = require('../utils/lock');
-  return lock.withLock(`vote:${userId}`, async () => {
-    const last = await CommunityVote.findOne({ where: { communityId: row.id, userId }, order: [['id', 'DESC']] });
+  const v = await inTransaction(async (transaction) => {
+    const last = await CommunityVote.findOne({ where: { communityId: row.id, userId }, order: [['id', 'DESC']], transaction });
     if (last && Date.now() - new Date(last.createdAt).getTime() < VOTE_EVERY) {
       const next = new Date(new Date(last.createdAt).getTime() + VOTE_EVERY);
       // how long is left, in words — a clock time alone was read in the wrong time zone
@@ -369,12 +368,12 @@ async function vote(communityId, userId, ip) {
       throw new CommunityError(`Вы уже голосовали за это сообщество. Снова можно через ${wait} (в ${fmtDate(next, 'time')} по Москве).`);
     }
     const h = ipHash(ip);
-    if (h && (await CommunityVote.count({ where: { ipHash: h, createdAt: { [Op.gt]: new Date(Date.now() - 3600000) } } })) >= IP_VOTES_PER_HOUR) throw new CommunityError('Слишком много голосов из этой сети. Попробуйте позже.');
-    const v = await CommunityVote.create({ communityId: row.id, userId, ipHash: h });
-    await countStat(row.id, 'votes');
-    await coins().onVote(userId, row.id, v.id).catch(() => {}); // a small DARK Coins reward for the voter (a few a day)
-    return row.reload();
+    if (h && (await CommunityVote.count({ where: { ipHash: h, createdAt: { [Op.gt]: new Date(Date.now() - 3600000) } }, transaction })) >= IP_VOTES_PER_HOUR) throw new CommunityError('Слишком много голосов из этой сети. Попробуйте позже.');
+    return CommunityVote.create({ communityId: row.id, userId, ipHash: h }, { transaction });
   });
+  await countStat(row.id, 'votes');
+  await coins().onVote(userId, row.id, v.id).catch(() => {});
+  return row.reload();
 }
 
 async function report(communityId, userId, reason) {

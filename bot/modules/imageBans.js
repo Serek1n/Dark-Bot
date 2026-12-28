@@ -163,6 +163,10 @@ async function ban(guildId, buf, addedBy, kind = 'ban', { fp: given = null } = {
   // fp: fingerprints made earlier (the AI's removed picture, imageLearn.js); then buf may be null — no preview, no keypoints
   const fp = given?.length ? given : buf ? await fingerprints(buf, { all: true }) : null;
   if (!fp) return { ok: false, why: 'not-a-picture' };
+  return require('../utils/lock').withLock(`image-ban:${guildId}`, () => saveBan(guildId, buf, addedBy, kind, fp));
+}
+
+async function saveBan(guildId, buf, addedBy, kind, fp) {
   const same = await match(guildId, fp, kind);
   if (same) {
     // banned before keypoints were made: banning it again adds them
@@ -172,6 +176,7 @@ async function ban(guildId, buf, addedBy, kind = 'ban', { fp: given = null } = {
     }
     return { ok: true, id: same.id, already: true };
   }
+  if ((await db.BannedImage.count({ where: { guildId, kind } })) >= MAX_PER_GUILD) return { ok: false, why: 'full' };
   // the same picture on the other list moves over: a moderator changed their mind
   const other = await match(guildId, fp, kind === 'ban' ? 'allow' : 'ban');
   // a banned picture's keypoints catch its cut-out and turned copies (imageKeypoints.js); an allowed one needs none
@@ -181,7 +186,6 @@ async function ban(guildId, buf, addedBy, kind = 'ban', { fp: given = null } = {
     forget(guildId);
     return { ok: true, id: other.id, already: false, moved: true };
   }
-  if ((await listOf(guildId, kind)).length >= MAX_PER_GUILD) return { ok: false, why: 'full' };
   const row = await db.BannedImage.create({ guildId, hashes: fp.join(':'), thumb: buf ? await thumbOf(buf) : null, addedBy: addedBy || null, kind, orb });
   forget(guildId);
   return { ok: true, id: row.id, already: false };

@@ -142,9 +142,13 @@ async function create(interaction, { name, teamSize, maxTeams, judgeRole }) {
   if (clean.length < 2) return say('Название слишком короткое.');
   const channel = interaction.channel;
   if (!channel?.send) return say('В этот канал бот не может написать.');
-  if ((await db.Tournament.count({ where: { guildId: interaction.guild.id, status: { [Op.in]: ['registration', 'checkin', 'running'] } } })) >= MAX_OPEN) return say(`На сервере уже идёт ${MAX_OPEN} турниров — дождитесь, пока какой-то закончится.`);
-  const t = await db.Tournament.create({ guildId: interaction.guild.id, channelId: channel.id, ownerId: interaction.user.id, name: clean,
-    teamSize: Math.max(1, Math.min(10, teamSize || 1)), maxTeams: Math.max(4, Math.min(64, maxTeams || 16)), judgeRoleId: judgeRole || null });
+  const t = await db.inTransaction(async (transaction) => {
+    const where = { guildId: interaction.guild.id, status: { [Op.in]: ['registration', 'checkin', 'running'] } };
+    if ((await db.Tournament.count({ where, transaction })) >= MAX_OPEN) return null;
+    return db.Tournament.create({ guildId: interaction.guild.id, channelId: channel.id, ownerId: interaction.user.id, name: clean,
+      teamSize: Math.max(1, Math.min(10, teamSize || 1)), maxTeams: Math.max(4, Math.min(64, maxTeams || 16)), judgeRoleId: judgeRole || null }, { transaction });
+  });
+  if (!t) return say(`На сервере уже идёт ${MAX_OPEN} турниров — дождитесь, пока какой-то закончится.`);
   const msg = await channel.send(await card(t)).catch((err) => { logger.warn(`Tournament card in ${interaction.guild.id}: ${err.message}`); return null; });
   if (!msg) { await t.destroy(); return say('Не удалось отправить карточку: проверьте права бота в этом канале.'); }
   t.messageId = msg.id;

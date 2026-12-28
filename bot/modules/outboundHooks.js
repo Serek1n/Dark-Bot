@@ -78,10 +78,13 @@ async function create(guildId, ownerId, { name, url, events }, { createdBy = nul
   if (n.length < 2) throw new HookError('Название — от 2 символов.');
   const u = checkUrl(url);
   const ev = cleanEvents(events);
-  const { OutboundHook } = db();
-  if (await OutboundHook.count({ where: { guildId } }) >= await limitFor(ownerId)) throw new HookError(`Исходящих вебхуков — до ${MAX_FREE} на сервер, с Support Pack владельца — до ${MAX_SP}.`);
+  const { OutboundHook, inTransaction } = db();
+  const max = await limitFor(ownerId);
   const secret = crypto.randomBytes(32).toString('base64url');
-  const row = await OutboundHook.create({ guildId, name: n, url: encrypt(u.href), host: u.host, events: JSON.stringify(ev), secret: encrypt(secret), createdBy });
+  const row = await inTransaction(async (transaction) => {
+    if (await OutboundHook.count({ where: { guildId }, transaction }) >= max) throw new HookError(`Исходящих вебхуков — до ${MAX_FREE} на сервер, с Support Pack владельца — до ${MAX_SP}.`);
+    return OutboundHook.create({ guildId, name: n, url: encrypt(u.href), host: u.host, events: JSON.stringify(ev), secret: encrypt(secret), createdBy }, { transaction });
+  });
   forget(guildId);
   return { row, secret };
 }

@@ -121,10 +121,13 @@ async function createPayment(userId, choice, { source = null } = {}) {
   if (!email) throw Object.assign(new PayError('Укажите почту — она нужна для связи по покупке и возврату.'), { needEmail: true });
   if (!enabled()) throw Object.assign(new PayError('Оплата пока недоступна: платёжная система подключается. Попробуйте позже.'), { stub: true });
   if (!siteBase().startsWith('https://')) throw Object.assign(new PayError('Оплата пока недоступна: у сайта нет адреса https.'), { stub: true });
-  const { RubOrder } = db();
-  if ((await RubOrder.count({ where: { userId: String(userId), createdAt: { [Op.gte]: new Date(Date.now() - 3600000) } } })) >= ORDERS_PER_HOUR) throw new PayError('Слишком много заказов за час. Оплатите уже созданный или подождите.');
+  const { RubOrder, inTransaction } = db();
   if (await coins().isFrozen(userId)) throw new PayError('Кошелёк заморожен администрацией платформы.');
-  const order = await RubOrder.create({ userId: String(userId), packageKey: q.packageKey, coins: q.coins, amount: q.amount, email, source: source ? String(source).slice(0, 48) : null });
+  const order = await inTransaction(async (transaction) => {
+    const where = { userId: String(userId), createdAt: { [Op.gte]: new Date(Date.now() - 3600000) } };
+    if ((await RubOrder.count({ where, transaction })) >= ORDERS_PER_HOUR) throw new PayError('Слишком много заказов за час. Оплатите уже созданный или подождите.');
+    return RubOrder.create({ userId: String(userId), packageKey: q.packageKey, coins: q.coins, amount: q.amount, email, source: source ? String(source).slice(0, 48) : null }, { transaction });
+  });
   let data;
   try {
     data = await api('POST', '/v2/transaction/process', {

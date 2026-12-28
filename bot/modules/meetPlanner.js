@@ -140,12 +140,15 @@ async function create(interaction, { title, days, from, to, step, start }) {
   const open = { guildId, status: 'open' };
   const settings = await require('./leveling').getOrCreateSettings(guildId);
   const maxOpen = require('../utils/moduleConfig').read(settings, 'coord').meetMaxOpen || MAX_OPEN_GUILD;
-  if ((await db.MeetPoll.count({ where: open })) >= maxOpen) return say(`На сервере уже идёт ${maxOpen} подборов времени — дождитесь, пока какой-то закончится.`);
-  if ((await db.MeetPoll.count({ where: { ...open, ownerId: interaction.user.id } })) >= MAX_OPEN_USER) return say(`У вас уже идёт ${MAX_OPEN_USER} подбора — закройте один из них.`);
   const zone = zoneFor(settings);
   let slots;
   try { slots = layout({ days, from, to, step, start, zone }); } catch (err) { if (err instanceof MeetError) return say(err.message); throw err; }
-  const p = await db.MeetPoll.create({ guildId, channelId: channel.id, ownerId: interaction.user.id, title: clean, zone, step, slots: JSON.stringify(slots) });
+  const { poll: p, error } = await db.inTransaction(async (transaction) => {
+    if ((await db.MeetPoll.count({ where: open, transaction })) >= maxOpen) return { error: `На сервере уже идёт ${maxOpen} подборов времени — дождитесь, пока какой-то закончится.` };
+    if ((await db.MeetPoll.count({ where: { ...open, ownerId: interaction.user.id }, transaction })) >= MAX_OPEN_USER) return { error: `У вас уже идёт ${MAX_OPEN_USER} подбора — закройте один из них.` };
+    return { poll: await db.MeetPoll.create({ guildId, channelId: channel.id, ownerId: interaction.user.id, title: clean, zone, step, slots: JSON.stringify(slots) }, { transaction }) };
+  });
+  if (error) return say(error);
   const msg = await channel.send(await card(p)).catch((err) => { logger.warn(`Meet card in ${guildId}: ${err.message}`); return null; });
   if (!msg) { await p.destroy(); return say('Не удалось отправить карточку: проверьте права бота в этом канале.'); }
   p.messageId = msg.id; await p.save();

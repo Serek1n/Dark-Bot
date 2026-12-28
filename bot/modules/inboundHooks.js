@@ -155,9 +155,11 @@ function fromForm(body) {
 /** A new hook; returns { hook, url } — the only moment the address is known in full. */
 async function create(guildId, ownerId, values, { createdBy = null, secret = '', replyToken = '' } = {}) {
   const max = await maxFor(ownerId);
-  if ((await db.InboundHook.count({ where: { guildId } })) >= max) throw new Error(`На сервере уже ${max} входящих вебхуков — это предел${max === MAX_FREE ? ` (с Support Pack владельца — ${MAX_SP})` : ''}.`);
   const { slug, token } = tokens();
-  const hook = await db.InboundHook.create({ guildId, ...values, slug, tokenHash: sha256(token), signingSecret: secret ? encrypt(String(secret).slice(0, 200)) : null, replyToken: replyToken ? encrypt(String(replyToken).slice(0, 300)) : null, createdBy });
+  const hook = await db.inTransaction(async (transaction) => {
+    if ((await db.InboundHook.count({ where: { guildId }, transaction })) >= max) throw new Error(`На сервере уже ${max} входящих вебхуков — это предел${max === MAX_FREE ? ` (с Support Pack владельца — ${MAX_SP})` : ''}.`);
+    return db.InboundHook.create({ guildId, ...values, slug, tokenHash: sha256(token), signingSecret: secret ? encrypt(String(secret).slice(0, 200)) : null, replyToken: replyToken ? encrypt(String(replyToken).slice(0, 300)) : null, createdBy }, { transaction });
+  });
   replyThreads = null;
   return { hook, url: urlOf(slug, token) };
 }

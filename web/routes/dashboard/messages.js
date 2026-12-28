@@ -1,7 +1,7 @@
 const express = require('express');
 const { ensureGuildAccess } = require('../../middleware/ensureGuildAccess');
 const { getGuildChannels, botApi } = require('../../discordApi');
-const { SavedMessage, ScheduledMessage } = require('../../../db');
+const { SavedMessage, ScheduledMessage, inTransaction } = require('../../../db');
 const { clampInt, saved } = require('../../utils/common');
 const { rateLimit } = require('../../middleware/rateLimit');
 const { encrypt } = require('../../../db/crypto');
@@ -146,8 +146,10 @@ router.post('/:guildId/messages/saved', toolLimit, ensureGuildAccess, json, asyn
       await row.update({ name, data });
       return res.json({ ok: true, id: row.id });
     }
-    if (await SavedMessage.count({ where: { guildId } }) >= MAX_SAVED) throw new kit.KitError(`Можно сохранить не больше ${MAX_SAVED} сообщений. Удалите ненужные.`);
-    const row = await SavedMessage.create({ guildId, name, data, createdBy: who(req) });
+    const row = await inTransaction(async (transaction) => {
+      if (await SavedMessage.count({ where: { guildId }, transaction }) >= MAX_SAVED) throw new kit.KitError(`Можно сохранить не больше ${MAX_SAVED} сообщений. Удалите ненужные.`);
+      return SavedMessage.create({ guildId, name, data, createdBy: who(req) }, { transaction });
+    });
     res.json({ ok: true, id: row.id });
   } catch (err) { fail(res, err); }
 });
@@ -174,7 +176,6 @@ router.post('/:guildId/messages/schedule', toolLimit, ensureGuildAccess, json, a
     const existing = id ? await ScheduledMessage.findOne({ where: { id, guildId } }) : null;
     if (id && !existing) throw new kit.KitError('Запись не найдена.');
     if (existing && !mayManageSchedule(req, existing)) throw new kit.KitError(webhookRightText, 'forbidden');
-    if (!id && await ScheduledMessage.count({ where: { guildId } }) >= sched.MAX_PER_GUILD) throw new kit.KitError(`Можно запланировать не больше ${sched.MAX_PER_GUILD} сообщений.`);
     const msg = readMessage(req, req.body.message);
     const target = readTarget(req, req.body.target);
     const { rule, timezone } = sched.cleanRule(req.body.rule, req.body.timezone);
@@ -190,7 +191,16 @@ router.post('/:guildId/messages/schedule', toolLimit, ensureGuildAccess, json, a
       name, data: JSON.stringify(msg), target: JSON.stringify({ ...target, url: '' }), webhookUrl,
       rule: JSON.stringify(rule), timezone, nextRunAt: new Date(next), enabled: true, canEveryone: msg.mentions === 'everyone', lastError: null
     };
-    const row = existing ? await existing.update(fields) : await ScheduledMessage.create({ guildId, createdBy: who(req), ...fields });
+    const row = await inTransaction(async (transaction) => {
+      if (existing) {
+        const current = await ScheduledMessage.findOne({ where: { id, guildId }, transaction });
+        if (!current) throw new kit.KitError('Запись не найдена.');
+        if (!mayManageSchedule(req, current)) throw new kit.KitError(webhookRightText, 'forbidden');
+        return current.update(fields, { transaction });
+      }
+      if (await ScheduledMessage.count({ where: { guildId }, transaction }) >= sched.MAX_PER_GUILD) throw new kit.KitError(`Можно запланировать не больше ${sched.MAX_PER_GUILD} сообщений.`);
+      return ScheduledMessage.create({ guildId, createdBy: who(req), ...fields }, { transaction });
+    });
     require('../../../bot/utils/scheduler').poke('messages');
     res.json({ ok: true, id: row.id, nextRunAt: new Date(next).toISOString() });
   } catch (err) { fail(res, err, err?.code === 'forbidden' ? 403 : 400); }

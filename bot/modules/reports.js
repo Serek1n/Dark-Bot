@@ -3,7 +3,7 @@
 // Limits: one report on the same member every 12 hours per person, and a daily limit per person.
 const { Op } = require('sequelize');
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, MessageFlags, PermissionFlagsBits: P } = require('discord.js');
-const { Report } = require('../../db');
+const { Report, inTransaction } = require('../../db');
 const embeds = require('../utils/embeds');
 const { getOrCreateSettings } = require('./leveling');
 const { hierarchyError } = require('../utils/permissions');
@@ -45,20 +45,25 @@ async function fileReport(guild, { reporter, target, category, reason, message }
   if (!settings.reportChannelId) return { ok: false, text: 'Канал для жалоб не настроен. Обратитесь к администрации.' };
   if (target.id === reporter.id) return { ok: false, text: 'Нельзя пожаловаться на себя.' };
   if (target.bot) return { ok: false, text: 'На ботов жалобы не принимаются.' };
-  const since = new Date(Date.now() - SAME_TARGET_MS);
-  if (await Report.count({ where: { guildId: guild.id, reporterId: reporter.id, targetId: target.id, createdAt: { [Op.gte]: since } } })) {
-    return { ok: false, text: 'Вы недавно уже отправили жалобу на этого участника. Модераторы её рассмотрят.' };
-  }
-  const limit = Math.max(1, Number(settings.reportDailyLimit) || 5);
-  if ((await Report.count({ where: { guildId: guild.id, reporterId: reporter.id, createdAt: { [Op.gte]: new Date(Date.now() - 86400_000) } } })) >= limit) {
-    return { ok: false, text: `За сутки можно отправить не больше ${limit} жалоб.` };
-  }
   const channel = guild.channels.cache.get(settings.reportChannelId) || (await guild.channels.fetch(settings.reportChannelId).catch(() => null));
   if (!channel?.send) return { ok: false, text: 'Канал для жалоб недоступен.' };
-  const r = await Report.create({
-    guildId: guild.id, reporterId: reporter.id, targetId: target.id, category: CATEGORIES[category] ? category : 'other',
-    reason: reason ? String(reason).slice(0, 1000) : null, messageUrl: message?.url || null, messageText: message ? String(message.content || '').slice(0, 1000) : null
+  const limit = Math.max(1, Number(settings.reportDailyLimit) || 5);
+  const reserved = await inTransaction(async (transaction) => {
+    const where = { guildId: guild.id, reporterId: reporter.id };
+    const now = Date.now();
+    if (await Report.count({ where: { ...where, targetId: target.id, createdAt: { [Op.gte]: new Date(now - SAME_TARGET_MS) } }, transaction })) {
+      return { text: 'Вы недавно уже отправили жалобу на этого участника. Модераторы её рассмотрят.' };
+    }
+    if ((await Report.count({ where: { ...where, createdAt: { [Op.gte]: new Date(now - 86400_000) } }, transaction })) >= limit) {
+      return { text: `За сутки можно отправить не больше ${limit} жалоб.` };
+    }
+    return { report: await Report.create({
+      ...where, targetId: target.id, category: CATEGORIES[category] ? category : 'other',
+      reason: reason ? String(reason).slice(0, 1000) : null, messageUrl: message?.url || null, messageText: message ? String(message.content || '').slice(0, 1000) : null
+    }, { transaction }) };
   });
+  if (!reserved.report) return { ok: false, text: reserved.text };
+  const r = reserved.report;
   const embed = reportEmbed(r, { targetTag: target.tag || target.username });
   const signals = Object.values(require('./operations').signals(guild.id, message?.id));
   if (signals.length) embed.addFields({ name: 'AutoMod', value: [...new Set(signals)].join('\n').slice(0, 1000) });

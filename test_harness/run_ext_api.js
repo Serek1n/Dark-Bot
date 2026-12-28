@@ -61,7 +61,11 @@ async function until(fn, ms = 3000) { const end = Date.now() + ms; while (Date.n
     assert(!JSON.stringify(row).includes(full.key.slice(16)), 'the secret part is not stored');
     assert.strictEqual(row.keyHash, crypto.createHash('sha256').update(full.key).digest('hex'));
     assert(read.row.expiresAt && new Date(read.row.expiresAt) > new Date());
-    for (let i = 0; i < 3; i++) await keys.create(G, OWNER, { name: `Ключ ${i}`, scopes: ['server.read'], dailyLimit: 10, days: 0 });
+    for (let i = 0; i < 2; i++) await keys.create(G, OWNER, { name: `Ключ ${i}`, scopes: ['server.read'], dailyLimit: 10, days: 0 });
+    const form = { name: 'Ещё ключ', scopes: ['server.read'], dailyLimit: 10, days: 0 };
+    const parallel = await Promise.allSettled([keys.create(G, OWNER, form), keys.create(G, OWNER, form)]);
+    assert.strictEqual(parallel.filter((entry) => entry.status === 'fulfilled').length, 1);
+    assert.strictEqual(await db.ApiKey.count({ where: { guildId: G } }), 5);
     await assert.rejects(keys.create(G, OWNER, { name: 'Шестой', scopes: ['server.read'], dailyLimit: 10, days: 0 }), /до 5.*до 20/);
     hasSp = true;
     const sixth = await keys.create(G, OWNER, { name: 'Шестой', scopes: ['server.read'], dailyLimit: 10, days: 0 });

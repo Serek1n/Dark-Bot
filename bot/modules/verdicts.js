@@ -123,7 +123,7 @@ async function open(guild, settings, { targetId, createdBy, source = 'manual', r
   if (!guild || !targetId) return { ok: false, why: 'bad' };
   if (source === 'manual' && createdBy === targetId) return { ok: false, why: 'self' };
   const cfg = cfgOf(settings);
-  return withLock(`verdict:${guild.id}:${targetId}`, async () => {
+  return withLock(`verdict-open:${guild.id}`, async () => {
     const now = Date.now();
     if (messageId && await Verdict.count({ where: { guildId: guild.id, messageId, status: 'open' } })) return { ok: false, why: 'open' };
     if (source !== 'manual' && await Verdict.count({ where: { guildId: guild.id, targetId, source, createdAt: { [Op.gt]: new Date(now - OPEN_PER_MEMBER_MS) } } })) return { ok: false, why: 'open' };

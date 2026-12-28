@@ -157,7 +157,11 @@ const text = (p) => JSON.stringify(p && p.embeds ? p.embeds.map((e) => (e.toJSON
     let r = await press(U[0], `hq:join:${queue.id}`);
     assert(r.i.modal && r.i.modal.toJSON().custom_id === `hq:form:${queue.id}`, 'the form');
     const form = (u, q) => press(u, `hq:form:${queue.id}`, { fields: { getTextInputValue: () => q } });
-    r = await form(U[0], 'Посмотрите моё резюме'); assert(/перед вами 0/.test(r.t), r.t);
+    const parallel = await Promise.all([form(U[0], 'Посмотрите моё резюме'), form(U[0], 'Вопрос о резюме')]);
+    assert(parallel.filter((entry) => /перед вами 0/.test(entry.t)).length === 1);
+    assert(parallel.filter((entry) => /уже в этой очереди/.test(entry.t)).length === 1);
+    const place = await db.QueueEntry.findOne({ where: { guildId: G, queueId: queue.id, userId: U[0] } });
+    await assert.rejects(() => db.QueueEntry.create({ guildId: G, queueId: queue.id, userId: place.userId }), { name: 'SequelizeUniqueConstraintError' });
     r = await form(U[1], 'Как пройти собеседование'); assert(/перед вами 1/.test(r.t));
     r = await form(U[0], 'Ещё вопрос'); assert(/уже в этой очереди/.test(r.t));
     r = await form(U[2], 'Вопрос'); r = await press(U[2], `hq:leave:${queue.id}`); assert(/вышли/.test(r.t));

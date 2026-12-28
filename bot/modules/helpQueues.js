@@ -74,8 +74,12 @@ async function create(interaction, name, hostRole) {
   if (clean.length < 2) return say('Название слишком короткое.');
   const channel = interaction.channel;
   if (!channel?.send) return say('В этот канал бот не может написать.');
-  if ((await db.HelpQueue.count({ where: { guildId: interaction.guild.id } })) >= 20) return say('На сервере уже 20 очередей — удалите ненужные в веб-панели.');
-  const queue = await db.HelpQueue.create({ guildId: interaction.guild.id, name: clean, channelId: channel.id, hostRoles: JSON.stringify(hostRole ? [hostRole] : []), createdBy: interaction.user.id });
+  const queue = await db.inTransaction(async (transaction) => {
+    const guildId = interaction.guild.id;
+    if ((await db.HelpQueue.count({ where: { guildId }, transaction })) >= 20) return null;
+    return db.HelpQueue.create({ guildId, name: clean, channelId: channel.id, hostRoles: JSON.stringify(hostRole ? [hostRole] : []), createdBy: interaction.user.id }, { transaction });
+  });
+  if (!queue) return say('На сервере уже 20 очередей — удалите ненужные в веб-панели.');
   const msg = await channel.send(await card(queue)).catch((err) => { logger.warn(`Queue card in ${interaction.guild.id}: ${err.message}`); return null; });
   if (!msg) { await queue.destroy(); return say('Не удалось отправить карточку: проверьте права бота в этом канале.'); }
   queue.messageId = msg.id;
@@ -94,10 +98,15 @@ async function join(client, queue, userId, question) {
   if (!queue.open) fail('Очередь закрыта.');
   const text = String(question || '').replace(/\s+/g, ' ').trim().slice(0, 500);
   if (text.length < 3) fail('Напишите вопрос хотя бы в несколько слов.');
-  if (await db.QueueEntry.findOne({ where: { queueId: queue.id, userId, status: { [Op.in]: ['waiting', 'called'] } } })) fail('Вы уже в этой очереди.');
-  const before = await db.QueueEntry.count({ where: { queueId: queue.id, status: 'waiting' } });
-  if (before >= MAX_WAITING) fail('Очередь переполнена — попробуйте позже.');
-  await db.QueueEntry.create({ queueId: queue.id, guildId: queue.guildId, userId, question: text });
+  const before = await db.inTransaction(async (transaction) => {
+    const active = await db.HelpQueue.findByPk(queue.id, { transaction });
+    if (!active?.open) fail('Очередь закрыта.');
+    if (await db.QueueEntry.findOne({ where: { queueId: queue.id, userId, status: { [Op.in]: ['waiting', 'called'] } }, transaction })) fail('Вы уже в этой очереди.');
+    const waiting = await db.QueueEntry.count({ where: { queueId: queue.id, status: 'waiting' }, transaction });
+    if (waiting >= MAX_WAITING) fail('Очередь переполнена — попробуйте позже.');
+    await db.QueueEntry.create({ queueId: queue.id, guildId: queue.guildId, userId, question: text }, { transaction });
+    return waiting;
+  });
   refresh(client, queue);
   return `Вы в очереди, перед вами ${before} чел. Бот вызовет вас, когда подойдёт ваш черёд.`;
 }

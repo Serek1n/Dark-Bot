@@ -95,8 +95,12 @@ async function prepare(guildId) {
 async function add(guildId, raw) {
   const c = clean(raw);
   if (c.error) return c;
-  if (await db().ImageModCustom.count({ where: { guildId } }) >= MAX_PER_GUILD) return { error: `Не больше ${MAX_PER_GUILD} своих категорий.` };
-  const row = await db().ImageModCustom.create({ guildId, name: c.name, prompts: JSON.stringify(c.prompts) });
+  const { ImageModCustom, inTransaction } = db();
+  const row = await inTransaction(async (transaction) => {
+    if (await ImageModCustom.count({ where: { guildId }, transaction }) >= MAX_PER_GUILD) return null;
+    return ImageModCustom.create({ guildId, name: c.name, prompts: JSON.stringify(c.prompts) }, { transaction });
+  });
+  if (!row) return { error: `Не больше ${MAX_PER_GUILD} своих категорий.` };
   forget(guildId);
   await syncSwitch(guildId);
   await prepare(guildId);

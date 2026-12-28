@@ -271,8 +271,12 @@ async function tryRule(rule, ctx) {
   }
   if (rule.actions.delayMin > 0) { // later: the wait is kept in the database
     const { AutomationJob } = require('../../db');
-    if ((await AutomationJob.count({ where: { guildId: ctx.guild.id } })) >= MAX_JOBS) { history.record({ ...base, outcome: 'skipped', reason: 'queuefull' }); return null; }
-    await AutomationJob.create({ guildId: ctx.guild.id, ruleId: rule.id, userId: user.id, channelId, runAt: new Date(Date.now() + rule.actions.delayMin * 60_000) });
+    const guildId = ctx.guild.id;
+    const job = await require('../utils/lock').withLock(`automation-jobs:${guildId}`, async () => {
+      if ((await AutomationJob.count({ where: { guildId } })) >= MAX_JOBS) return null;
+      return AutomationJob.create({ guildId, ruleId: rule.id, userId: user.id, channelId, runAt: new Date(Date.now() + rule.actions.delayMin * 60_000) });
+    });
+    if (!job) { history.record({ ...base, outcome: 'skipped', reason: 'queuefull' }); return null; }
     require('../utils/scheduler').poke('automationJobs');
     history.record({ ...base, outcome: 'delayed', reason: `delay:${rule.actions.delayMin}` });
     return [];

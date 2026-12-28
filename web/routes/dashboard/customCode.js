@@ -88,11 +88,14 @@ router.post('/:guildId/custom-code', ensureGuildAccess, async (req, res) => {
   const guard = await require('../../utils/automationGuard').automationGuard(guildId, req.user.id, true);
   const denied = guard.checkScript(r.row);
   if (denied) return back(denied);
-  const { GuildScript } = db();
-  const row = id ? await GuildScript.findOne({ where: { id, guildId } }) : null;
-  if (!row && (await GuildScript.count({ where: { guildId } })) >= sc().LIMITS.SCRIPTS) return back(`На сервере уже ${sc().LIMITS.SCRIPTS} скриптов — удалите ненужный.`);
-  if (row) await row.update({ ...r.row, updatedBy: req.user.id, lastError: null, lastErrorAt: null });
-  else await GuildScript.create({ guildId, ...r.row, updatedBy: req.user.id });
+  const { GuildScript, inTransaction } = db();
+  const row = await inTransaction(async (transaction) => {
+    const existing = id ? await GuildScript.findOne({ where: { id, guildId }, transaction }) : null;
+    if (existing) return existing.update({ ...r.row, updatedBy: req.user.id, lastError: null, lastErrorAt: null }, { transaction });
+    if ((await GuildScript.count({ where: { guildId }, transaction })) >= sc().LIMITS.SCRIPTS) return null;
+    return GuildScript.create({ guildId, ...r.row, updatedBy: req.user.id }, { transaction });
+  });
+  if (!row) return back(`На сервере уже ${sc().LIMITS.SCRIPTS} скриптов — удалите ненужный.`);
   res.redirect(saved(guildId, PAGE));
 });
 

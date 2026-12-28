@@ -52,17 +52,20 @@ function clean({ name, scopes, dailyLimit, days }) {
 /** A new key. Returns { row, key } — the key is shown once and never again. */
 async function create(guildId, ownerId, form, { createdBy = null, now = new Date() } = {}) {
   const v = clean(form);
-  const { ApiKey } = db();
-  if (await ApiKey.count({ where: { guildId } }) >= await limitFor(guildId, ownerId)) {
-    throw new ApiError(400, 'limit', `Ключей на сервере — до ${MAX_FREE}, с Support Pack владельца — до ${MAX_SP}.`);
-  }
-  const prefix = crypto.randomBytes(6).toString('hex');
-  const key = `dk_${prefix}_${crypto.randomBytes(32).toString('base64url')}`;
-  const row = await ApiKey.create({
-    guildId, name: v.name, prefix, keyHash: sha256(key), scopes: JSON.stringify(v.scopes), dailyLimit: v.dailyLimit,
-    expiresAt: v.days ? new Date(now.getTime() + v.days * 86_400_000) : null, createdBy
+  const { ApiKey, inTransaction } = db();
+  const max = await limitFor(guildId, ownerId);
+  return inTransaction(async (transaction) => {
+    if (await ApiKey.count({ where: { guildId }, transaction }) >= max) {
+      throw new ApiError(400, 'limit', `Ключей на сервере — до ${MAX_FREE}, с Support Pack владельца — до ${MAX_SP}.`);
+    }
+    const prefix = crypto.randomBytes(6).toString('hex');
+    const key = `dk_${prefix}_${crypto.randomBytes(32).toString('base64url')}`;
+    const row = await ApiKey.create({
+      guildId, name: v.name, prefix, keyHash: sha256(key), scopes: JSON.stringify(v.scopes), dailyLimit: v.dailyLimit,
+      expiresAt: v.days ? new Date(now.getTime() + v.days * 86_400_000) : null, createdBy
+    }, { transaction });
+    return { row, key };
   });
-  return { row, key };
 }
 
 /** Name, rights and the daily limit of a key (the key itself does not change). */
@@ -75,11 +78,14 @@ async function update(guildId, id, form) {
 }
 
 async function revoke(guildId, id) {
-  const row = await db().ApiKey.findOne({ where: { guildId, id: Number(id) || 0 } });
-  if (!row) return false;
-  await db().ApiKeyOp.destroy({ where: { keyId: row.id } });
-  await row.destroy();
-  return true;
+  const { ApiKey, ApiKeyOp, inTransaction } = db();
+  return inTransaction(async (transaction) => {
+    const row = await ApiKey.findOne({ where: { guildId, id: Number(id) || 0 }, transaction });
+    if (!row) return false;
+    await ApiKeyOp.destroy({ where: { keyId: row.id }, transaction });
+    await row.destroy({ transaction });
+    return true;
+  });
 }
 
 // ---------------------------------------------------------------- checking a request
@@ -204,16 +210,21 @@ async function moveCoins(key, userId, body = {}, now = new Date()) {
   const amount = Number(body.amount);
   if (!Number.isInteger(amount) || amount === 0 || Math.abs(amount) > MAX_OP) throw new ApiError(400, 'amount', `amount — целое число, не 0, по модулю до ${MAX_OP.toLocaleString('ru-RU')}.`);
   const reason = String(body.reason ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
-  const { ApiKeyOp, inTransaction } = db();
+  const { ApiKey, ApiKeyOp, inTransaction } = db();
   return inTransaction(async (transaction) => {
+    const current = await ApiKey.findOne({ where: { id: key.id, guildId: key.guildId }, transaction });
+    if (!current) throw new ApiError(401, 'bad_key', 'Ключ API неверный или отозван.');
+    if (current.expiresAt && new Date(current.expiresAt) <= now) throw new ApiError(401, 'expired', 'Срок действия ключа API истёк.');
+    current.scopeList = scopesOf(current);
+    need(current, 'economy.write');
     const seen = await ApiKeyOp.findOne({ where: { keyId: key.id, opKey }, transaction });
     if (seen) {
       const first = JSON.parse(seen.response);
       if (first.userId !== String(userId) || first.amount !== amount) throw new ApiError(409, 'idempotency', 'Этот idempotencyKey уже использован для другого участника или суммы.');
       return { ...first, repeated: true };
     }
-    const used = await movedToday(key, now, transaction);
-    if (used + Math.abs(amount) > key.dailyLimit) throw new ApiError(429, 'daily', `Дневной лимит ключа — ${key.dailyLimit.toLocaleString('ru-RU')} монет, сегодня уже ${used.toLocaleString('ru-RU')}.`);
+    const used = await movedToday(current, now, transaction);
+    if (used + Math.abs(amount) > current.dailyLimit) throw new ApiError(429, 'daily', `Дневной лимит ключа — ${current.dailyLimit.toLocaleString('ru-RU')} монет, сегодня уже ${used.toLocaleString('ru-RU')}.`);
     const ledger = require('./econ/ledger');
     const meta = { otherId: `api:${key.id}`, note: `${key.name}${reason ? `: ${reason}` : ''}` };
     const after = amount > 0

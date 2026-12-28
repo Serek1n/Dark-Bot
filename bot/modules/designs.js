@@ -530,9 +530,12 @@ async function submit(authorId, { kind, title, description, price, data }) {
   // a gallery file in a design must be the author's own upload or a picture of Dark's designs (not one from a design they took)
   const M = require('./designMedia');
   for (const u of mediaOf(kind, clean)) if (M.isLocal(u) && !(await M.owns(id, u)) && !(await M.isDark(u))) throw new DesignError('В дизайне можно использовать только свои загруженные файлы или картинки дизайнов Dark.');
-  const waiting = await db().Design.count({ where: { authorId: id, status: 'pending' } });
-  if (waiting >= MAX_PENDING) throw new DesignError(`На проверке уже ${MAX_PENDING} ваших дизайнов — дождитесь решения.`);
-  return db().Design.create({ authorId: id, kind, title: t, description: text(description, 500) || null, price: p, data: JSON.stringify(clean), status: 'pending' });
+  const { Design, inTransaction } = db();
+  return inTransaction(async (transaction) => {
+    const waiting = await Design.count({ where: { authorId: id, status: 'pending' }, transaction });
+    if (waiting >= MAX_PENDING) throw new DesignError(`На проверке уже ${MAX_PENDING} ваших дизайнов — дождитесь решения.`);
+    return Design.create({ authorId: id, kind, title: t, description: text(description, 500) || null, price: p, data: JSON.stringify(clean), status: 'pending' }, { transaction });
+  });
 }
 
 /** The author takes their design out of the gallery (those who have it keep it). */

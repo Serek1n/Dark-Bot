@@ -110,10 +110,13 @@ async function createOrder(userId, packageKey) {
   if (!coins().isWallet(userId) || String(userId).startsWith('g')) throw new ShopError('Неверный пользователь.');
   const p = (await packages())[packageKey];
   if (!p || !p.on) throw new ShopError('Такого пакета нет.');
-  const { DarkCoinOrder } = db();
-  if ((await DarkCoinOrder.count({ where: { userId: String(userId), createdAt: { [Op.gte]: new Date(Date.now() - 3600000) } } })) >= ORDERS_PER_HOUR) throw new ShopError('Слишком много заказов за час. Оплатите уже созданный или подождите.');
+  const { DarkCoinOrder, inTransaction } = db();
   if (await coins().isFrozen(userId)) throw new ShopError('Кошелёк заморожен администрацией платформы.');
-  const order = await DarkCoinOrder.create({ token: crypto.randomBytes(16).toString('hex'), userId: String(userId), packageKey: p.key, coins: p.coins, stars: p.stars });
+  const order = await inTransaction(async (transaction) => {
+    const where = { userId: String(userId), createdAt: { [Op.gte]: new Date(Date.now() - 3600000) } };
+    if ((await DarkCoinOrder.count({ where, transaction })) >= ORDERS_PER_HOUR) throw new ShopError('Слишком много заказов за час. Оплатите уже созданный или подождите.');
+    return DarkCoinOrder.create({ token: crypto.randomBytes(16).toString('hex'), userId: String(userId), packageKey: p.key, coins: p.coins, stars: p.stars }, { transaction });
+  });
   return { order, link: `https://t.me/${await username()}?start=${order.token}` };
 }
 

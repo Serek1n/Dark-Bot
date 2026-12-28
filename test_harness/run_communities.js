@@ -88,8 +88,12 @@ fs.mkdirSync('./data', { recursive: true });
     await cm.vote(c1.id, BUYER, '1.1.1.1');
     await fails(() => cm.vote(c1.id, BUYER, '1.1.1.1'), /уже голосовали/);
     for (let i = 0; i < 9; i++) await cm.vote(c1.id, `30000000000000010${i}`, '2.2.2.2');
-    await cm.vote(c1.id, '300000000000000200', '2.2.2.2');
-    await fails(() => cm.vote(c1.id, '300000000000000201', '2.2.2.2'), /сети/);
+    const results = await Promise.allSettled([
+      cm.vote(c1.id, '300000000000000200', '2.2.2.2'),
+      cm.vote(c1.id, '300000000000000201', '2.2.2.2')
+    ]);
+    assert(results.filter((entry) => entry.status === 'fulfilled').length === 1, 'one vote remains for that network');
+    assert(/сети/.test(results.find((entry) => entry.status === 'rejected')?.reason.message), 'the network limit is applied');
     const row = await db.Community.findByPk(c1.id);
     assert(row.votes === 11, 'votes ' + row.votes);
     assert(await cm.view(c1.id, 'v1') === true && await cm.view(c1.id, 'v1') === false, 'view once');
