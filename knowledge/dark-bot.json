@@ -803,17 +803,18 @@
       "уведомлен youtube",
       "уведомлен twitch",
       "стрим уведомлен",
-      "reddit",
+      "релизы github",
+      "github releases",
       "youtube alert",
       "twitch alert"
     ],
     "ru": {
       "title": "Оповещения о новых публикациях",
-      "body": "В разделе «Оповещения» добавь источник YouTube, Twitch или Reddit, укажи Discord-канал и включи оповещения. Проверь, что бот может писать в назначенный канал. Повторно открой настройки и проверь сохранённый источник, если уведомления не приходят."
+      "body": "Открой «Оповещения» в панели и выбери платформу. Для YouTube нужен ID канала с UC, для Twitch — логин или ссылка на канал, для GitHub — ссылка на публичный репозиторий или имя owner/repo. API-ключ для оповещений не нужен. Выбери Discord-канал, в котором бот может отправлять сообщения. Бот проверяет новые видео, начало стримов и опубликованные GitHub Releases раз в несколько минут."
     },
     "en": {
-      "title": "Alerts for new posts",
-      "body": "Add a YouTube, Twitch, or Reddit source under Alerts, choose a Discord channel, and enable alerts. Check the bot’s channel access and verify the saved source if alerts do not arrive."
+      "title": "Alerts for videos, streams, and releases",
+      "body": "Open Alerts in the dashboard and pick a platform. Enter a YouTube channel ID starting with UC, a Twitch login or channel URL, or a public GitHub repository URL or owner/repo. Alerts work without an API key. Choose a Discord channel where the bot can post. It checks for new videos, live streams, and published GitHub Releases every few minutes."
     },
     "page": "alerts",
     "aliases": [

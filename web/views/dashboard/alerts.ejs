@@ -7,28 +7,30 @@
     <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
       <div class="page-header">
         <%- include('../partials/module-head') %>
-        <h1>Оповещения YouTube / Twitch</h1>
-        <p class="page-intro">Бот сам сообщит в ваш канал Discord, когда на YouTube выйдет новое видео или на Twitch начнётся стрим.</p>
+        <h1>Оповещения</h1>
+        <p class="page-intro">Бот сообщит в ваш канал Discord о новых видео YouTube, начале стримов Twitch и релизах GitHub.</p>
       </div>
 
       <div class="key-status" role="status" aria-label="Подключение платформ">
-        <div class="ks-item on"><span class="ds-dot" aria-hidden="true"></span><div><b>YouTube</b><span>Работает: ключ не нужен</span></div></div>
-        <div class="ks-item <%= twitchReady ? 'on' : 'off' %>"><span class="ds-dot" aria-hidden="true"></span><div><b>Twitch</b><span><%= twitchReady ? 'Подключён' : 'Не подключён: владелец бота должен задать TWITCH_CLIENT_ID и TWITCH_CLIENT_SECRET' %></span></div></div>
+        <% const platformNames = { youtube: 'YouTube', twitch: 'Twitch', github: 'GitHub', reddit: 'Reddit' }; %>
+        <% for (const platform of ['youtube', 'twitch', 'github']) { %>
+          <div class="ks-item on"><span class="ds-dot" aria-hidden="true"></span><div><b><%= platformNames[platform] %></b><span>API-ключ не нужен</span></div></div>
+        <% } %>
       </div>
 
       <section class="card" id="subs">
         <h2>Подписки</h2>
-        <p class="set-help">Бот проверяет новинки раз в несколько минут. Уже вышедшие видео не публикуются — только те, что появятся после добавления подписки.</p>
+        <p class="set-help">При первой проверке бот запоминает текущие видео и релизы. Затем проверяет новинки и начало стримов раз в несколько минут.</p>
         <% if (!alerts.length) { %>
-          <%- include('../partials/empty-state', { icon: 'alerts', text: 'Подписок пока нет. Добавьте канал YouTube или стримера Twitch.', action: { label: 'Добавить подписку', drawer: 'alertAdd' } }) %>
+          <%- include('../partials/empty-state', { icon: 'alerts', text: 'Добавьте канал YouTube, стримера Twitch или публичный репозиторий GitHub.', action: { label: 'Добавить подписку', drawer: 'alertAdd' } }) %>
         <% } else { %>
           <div class="table-toolbar"><button type="button" class="btn tt-add" data-drawer-open="alertAdd" hidden>+ Добавить подписку</button></div>
           <div class="table-scroll"><table data-ft class="data-table">
-            <thead><tr><th>Платформа</th><th>Канал</th><th>Куда пишет</th><th><span class="sr-only">Действия</span></th></tr></thead>
+            <thead><tr><th>Платформа</th><th>Источник</th><th>Куда пишет</th><th><span class="sr-only">Действия</span></th></tr></thead>
             <tbody>
               <% alerts.forEach(a => { const channel = channels.find(c => c.id === a.channelId); %>
                 <tr>
-                  <td class="nowrap"><%= a.platform === 'youtube' ? 'YouTube' : 'Twitch' %><% if (a.platform === 'twitch' && !twitchReady) { %> <span class="gone-inline">· не работает</span><% } %></td>
+                  <td class="nowrap"><%= platformNames[a.platform] || a.platform %></td>
                   <td><%= a.targetName || a.targetId %></td>
                   <td class="nowrap"><% if (channel) { %>#<%= channel.name %><% } else { %><span class="gone-inline">Удалённый канал (ID: <span class="mono"><%= a.channelId %></span>)</span><% } %></td>
                   <td class="row-act">
@@ -49,13 +51,18 @@
           <label for="alPlatform">Платформа</label>
           <select id="alPlatform" name="platform" required>
             <option value="youtube">YouTube</option>
-            <option value="twitch"<%= twitchReady ? '' : ' disabled' %>>Twitch<%= twitchReady ? '' : ' — не подключён' %></option>
+            <option value="twitch">Twitch</option>
+            <option value="github">GitHub</option>
           </select>
         </div>
         <div class="fld">
-          <label for="alTarget">Канал YouTube или логин Twitch</label>
-          <input type="text" id="alTarget" name="targetId" required placeholder="UC… или логин" />
-          <div class="hint">YouTube: ID канала, начинается с UC («О канале» → «Поделиться» → «Копировать идентификатор канала»). Twitch: логин из ссылки twitch.tv/<b>логин</b>.</div>
+          <label for="alTarget">Источник подписки</label>
+          <input type="text" id="alTarget" name="targetId" required maxlength="300" aria-describedby="alTargetHelp" />
+          <div class="hint" id="alTargetHelp">
+            <div>YouTube — ID канала, начинающийся с UC.</div>
+            <div>Twitch — логин или ссылка на канал.</div>
+            <div>GitHub — ссылка на публичный репозиторий или имя в формате <code>owner/repo</code>.</div>
+          </div>
         </div>
         <div class="fld fld-inline">
           <label for="alChannel">Канал Discord для публикации</label>
@@ -67,7 +74,7 @@
         </div>
         <div class="fld">
           <label for="alertMessage">Текст сообщения</label>
-          <input type="text" name="message" id="alertMessage" maxlength="500" placeholder="{name} только что опубликовал(а) новое видео! {url}" />
+          <input type="text" name="message" id="alertMessage" maxlength="500" />
           <div class="hint">Пусто — стандартный текст.</div>
           <%- include('../partials/replacers-help', { target: 'alertMessage' }) %>
         </div>

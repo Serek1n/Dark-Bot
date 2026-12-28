@@ -13,7 +13,7 @@ const FEATURES = [
   { key: 'serverStats', field: 'serverStatsEnabled', title: 'Статистика сервера', desc: 'Участники, приходы и уходы, сообщения и голос по дням; счётчики в названиях каналов; команда /stats', commands: ['stats'], page: 'server-stats' },
   { key: 'customCommands', field: 'customCommandsEnabled', title: 'Свои команды', desc: 'Ответы на сообщения с префиксом, например !правила', commands: [], page: 'custom-commands' },
   { key: 'tempVoice', field: 'tempVoiceEnabled', title: 'Временные голосовые', desc: 'Личные комнаты по входу в специальный канал, кнопки управления ими и команда /voice', commands: ['voice', 'stage', 'space'], page: 'temp-voice' },
-  { key: 'alerts', field: 'alertsEnabled', title: 'Оповещения', desc: 'Уведомления о новых видео YouTube, стримах Twitch и постах Reddit', commands: [], page: 'alerts' },
+  { key: 'alerts', field: 'alertsEnabled', title: 'Оповещения', desc: 'Уведомления о новых видео YouTube, стримах Twitch и релизах GitHub', commands: [], page: 'alerts' },
   { key: 'polls', field: 'pollsEnabled', title: 'Голосования', desc: 'Команда /poll: голосование с вариантами ответа', commands: ['poll'], page: 'polls' },
   { key: 'giveaways', field: 'giveawaysEnabled', title: 'Розыгрыши', desc: 'Команда /giveaway: призы с таймером и случайными победителями; монеты, кристаллы или роль бот выдаёт сам', commands: ['giveaway'], page: 'giveaways' },
   { key: 'tickets', field: 'ticketsEnabled', title: 'Обращения (тикеты)', desc: 'Кнопка создаёт приватный канал с командой сервера: /ticket', commands: ['ticket'], page: 'tickets' },

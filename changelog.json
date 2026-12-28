@@ -1,5 +1,29 @@
 [
  {
+  "bot": "4.40.22",
+  "panel": "4.40.22",
+  "codename": "Basalt",
+  "date": "2026-12-28",
+  "botChanges": [
+   "Оповещения Twitch работают без API-ключа.",
+   "Бот отправляет уведомления о новых релизах GitHub."
+  ],
+  "panelChanges": [
+   "Для GitHub можно указать ссылку или имя публичного репозитория.",
+   "Панель принимает ссылки на каналы Twitch."
+  ],
+  "en": {
+   "botChanges": [
+    "Twitch alerts work without an API key.",
+    "The bot sends alerts for new GitHub releases."
+   ],
+   "panelChanges": [
+    "GitHub subscriptions accept a public repository URL or name.",
+    "The dashboard accepts Twitch channel URLs."
+   ]
+  }
+ },
+ {
   "bot": "4.40.21",
   "panel": "4.40.21",
   "codename": "Basalt",

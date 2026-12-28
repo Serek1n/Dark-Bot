@@ -1,8 +1,10 @@
 const axios = require('axios');
 const cron = require('node-cron');
 const { Alert } = require('../../../db');
+const { t, langOf } = require('../../../i18n');
 const { getOrCreateSettings } = require('../leveling');
 const logger = require('../../utils/logger');
+const { fetchTwitchPage, fetchGitHubReleases } = require('./publicSources');
 
 let twitchToken = null;
 let twitchTokenExpiresAt = 0;
@@ -17,7 +19,7 @@ async function getTwitchToken() {
       client_secret: process.env.TWITCH_CLIENT_SECRET,
       grant_type: 'client_credentials'
     },
-    timeout: 15000 // a hung request would otherwise keep `polling` set and stop every alert until a restart
+    timeout: 10000, maxRedirects: 0
   });
   twitchToken = data.access_token;
   twitchTokenExpiresAt = Date.now() + (data.expires_in - 60) * 1000;
@@ -30,10 +32,6 @@ async function alertChannel(client, alert) {
   return channel && channel.guildId === alert.guildId ? channel : null;
 }
 
-// One request per YouTube channel per round, however many servers follow it. The public feed of the channel is asked
-// first: it costs no API quota (the free 10 000 units a day were enough for only ~34 subscriptions at a 5-minute
-// interval). The API (1 unit) is the fallback when the feed does not answer.
-let ytRound = new Map();
 const unxml = (t) => String(t || '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, '&');
 function parseFeed(xml) {
   const text = String(xml || '');
@@ -63,40 +61,16 @@ async function fetchLatestUpload(channelId) {
   if (!videoId) return null;
   return { videoId, title: item.snippet.title || '', channelTitle: item.snippet.videoOwnerChannelTitle || item.snippet.channelTitle || '' };
 }
-function latestUpload(channelId) {
-  if (!ytRound.has(channelId)) ytRound.set(channelId, fetchLatestUpload(channelId));
-  return ytRound.get(channelId);
-}
-
-async function checkYouTube(alert, client) {
-  // the channel's public feed needs no key; YOUTUBE_API_KEY is only a spare way when the feed does not answer
-
-  // Newest upload via the channel's "uploads" playlist (UC... -> UU...). This costs 1 quota unit
-  // per check, while the search endpoint costs 100 and would burn the free daily quota
-  // (10 000 units) in under two hours at a 5-minute interval.
+async function checkYouTube(alert, client, latest) {
   const channelId = alert.targetId;
-  if (!/^UC[\w-]{20,}$/.test(channelId)) {
-    throw new Error('ID канала YouTube должен начинаться с UC (например, UCxxxxxxxxxxxxxxxxxxxxxx)');
-  }
-  const latest = await latestUpload(channelId);
   if (!latest) return;
   const videoId = latest.videoId;
   if (alert.lastSeenId === videoId) return; // already announced
 
-  const isFirstRun = !alert.lastSeenId;
   const channelTitle = latest.channelTitle || alert.targetName || channelId;
-  alert.lastSeenId = videoId;
-  alert.targetName = channelTitle;
-  await alert.save();
-
-  if (isFirstRun) return; // don't spam-announce old videos on first setup
-
-  const channel = await alertChannel(client, alert);
-  if (!channel) return;
-
   const url = `https://www.youtube.com/watch?v=${videoId}`;
-  const text = require('../../utils/replacers').render(alert.message, { subs: { name: channelTitle, title: latest.title || '', link: url } }, { name: channelTitle, url });
-  channel.send({ content: text, allowedMentions: { parse: [] } }).catch(() => {});
+  if (alert.lastSeenId && !await sendAlert(alert, client, { name: channelTitle, title: latest.title || '', url })) return;
+  await alert.update({ lastSeenId: videoId, targetName: channelTitle });
 }
 
 /**
@@ -111,7 +85,7 @@ async function twitchLive(logins) {
   for (let i = 0; i < list.length; i += 100) {
     const qs = new URLSearchParams(list.slice(i, i + 100).map((l) => ['user_login', l])).toString();
     const { data } = await axios.get(`https://api.twitch.tv/helix/streams?${qs}&first=100`, {
-      headers: { Authorization: `Bearer ${token}`, 'Client-Id': process.env.TWITCH_CLIENT_ID }, timeout: 15000
+      headers: { Authorization: `Bearer ${token}`, 'Client-Id': process.env.TWITCH_CLIENT_ID }, timeout: 10000, maxRedirects: 0
     }).catch((err) => {
       if (err.response?.status === 401) { twitchToken = null; twitchTokenExpiresAt = 0; } // revoked token: get a new one next time
       throw err;
@@ -121,23 +95,52 @@ async function twitchLive(logins) {
   return live;
 }
 
-async function checkTwitch(alert, client, liveMap = null) {
-  const live = liveMap || (await twitchLive([alert.targetId]));
-  if (!live) return;
-  const stream = live.get(String(alert.targetId).toLowerCase());
-  const wasLive = alert.isLive;
-  const isLiveNow = Boolean(stream);
+const DEFAULT_MESSAGES = {
+  youtube: '{name} опубликовал(а) новое видео «{subs.title}»! {url}',
+  twitch: '{name} начал(а) стрим «{subs.title}»! {url}',
+  github: 'Новый релиз {name} · {subs.title}\n{url}'
+};
+const legacyMessage = '{name} только что опубликовал(а) новое видео/начал(а) стрим! {url}';
+const GITHUB_HISTORY_LIMIT = 40;
 
-  if (stream) alert.targetName = stream.user_name;
-  alert.isLive = isLiveNow;
-  await alert.save();
+async function sendAlert(alert, client, { name, title, url }) {
+  const channel = await alertChannel(client, alert);
+  if (!channel?.send) return false;
+  const message = alert.message && alert.message !== legacyMessage ? alert.message
+    : t(DEFAULT_MESSAGES[alert.platform], langOf(alert.guildId, channel.id, channel.parentId));
+  const text = require('../../utils/replacers').render(message, { subs: { name, title, link: url } }, { name, url });
+  if (!text.trim()) return true;
+  await channel.send({ content: text.slice(0, 2000), allowedMentions: { parse: [] } });
+  return true;
+}
 
-  if (!wasLive && isLiveNow) {
-    const channel = await alertChannel(client, alert);
-    if (!channel) return;
-    const url = `https://twitch.tv/${alert.targetId}`;
-    const text = require('../../utils/replacers').render(alert.message, { subs: { name: stream.user_name, title: stream.title || '', link: url } }, { name: stream.user_name, url });
-    channel.send({ content: text, allowedMentions: { parse: [] } }).catch(() => {});
+async function checkTwitch(alert, client, stream) {
+  if (!stream) return;
+  const { name, title, start } = stream;
+  const live = Number.isFinite(start);
+  const eventId = live ? 'twitch:' + start : null;
+  const recent = !alert.createdAt || start >= +new Date(alert.createdAt);
+  // Old subscriptions only tracked the boolean. Adopt the current start date without a duplicate notification.
+  if (live && recent && alert.lastSeenId !== eventId && !(alert.isLive && !alert.lastSeenId)) {
+    if (!await sendAlert(alert, client, { name, title, url: `https://www.twitch.tv/${alert.targetId}` })) return;
+  }
+  if (alert.isLive !== live || live && alert.lastSeenId !== eventId || alert.targetName !== name) {
+    await alert.update({ targetName: name, isLive: live, ...(live ? { lastSeenId: eventId } : {}) });
+  }
+}
+
+async function checkGitHub(alert, client, releases) {
+  if (!releases) return;
+  if (!alert.lastSeenId) {
+    await alert.update({ lastSeenId: JSON.stringify(releases.map((release) => release.id).slice(0, GITHUB_HISTORY_LIMIT)) });
+    return;
+  }
+  // Existing entries can be reordered or deleted. Remember their IDs instead of relying on feed positions.
+  let seen = JSON.parse(alert.lastSeenId);
+  for (const release of releases.filter((entry) => !seen.includes(entry.id)).reverse()) {
+    if (!await sendAlert(alert, client, { name: alert.targetId, title: release.title || release.id.split('/').at(-1), url: release.url })) return;
+    seen = [release.id, ...seen].slice(0, GITHUB_HISTORY_LIMIT);
+    await alert.update({ lastSeenId: JSON.stringify(seen) });
   }
 }
 
@@ -153,21 +156,51 @@ async function pollOnce(client) {
 }
 
 async function pollAll(client) {
-  ytRound = new Map();
-  const all = await Alert.findAll();
-  const alerts = [];
-  for (const a of all) if ((await getOrCreateSettings(a.guildId)).alertsEnabled) alerts.push(a); // switched off in the panel: skipped (catches up when on again)
-  // all Twitch subscriptions of the round in a few requests (100 logins each)
-  const twitch = alerts.filter((a) => a.platform === 'twitch');
-  const liveMap = twitch.length ? await twitchLive(twitch.map((a) => a.targetId)).catch((err) => { logger.error('Twitch check failed:', err.message); return null; }) : null;
-  for (const alert of alerts) {
+  const groups = new Map();
+  const enabled = new Map();
+  for (const alert of await Alert.findAll()) {
+    if (!enabled.has(alert.guildId)) {
+      enabled.set(alert.guildId, (await getOrCreateSettings(alert.guildId)).alertsEnabled);
+    }
+    if (!enabled.get(alert.guildId)) continue;
+    const key = `${alert.platform}:${alert.targetId}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(alert);
+  }
+  const targets = [...groups.values()];
+  const twitch = targets.filter(([a]) => a.platform === 'twitch');
+  const helix = twitch.length ? twitchLive(twitch.map(([a]) => a.targetId)).catch((err) => {
+    logger.warn('Twitch API unavailable:', err.code || err.response?.status || err.name);
+    return null;
+  }) : null;
+  async function checkGroup(group) {
+    const [first] = group;
     try {
-      if (alert.platform === 'youtube') await checkYouTube(alert, client);
-      else if (alert.platform === 'twitch' && liveMap) await checkTwitch(alert, client, liveMap);
+      if (first.platform === 'youtube') {
+        if (!/^UC[\w-]{20,}$/.test(first.targetId)) return;
+        const latest = await fetchLatestUpload(first.targetId);
+        for (const alert of group) await checkAlert(alert, () => checkYouTube(alert, client, latest));
+      } else if (first.platform === 'github') {
+        const releases = await fetchGitHubReleases(first.targetId);
+        for (const alert of group) await checkAlert(alert, () => checkGitHub(alert, client, releases));
+      } else if (first.platform === 'twitch') {
+        const map = await helix;
+        const live = map?.get(first.targetId);
+        const start = Date.parse(live?.started_at);
+        const stream = !map || live && !Number.isFinite(start) ? await fetchTwitchPage(first.targetId)
+          : { name: live?.user_name || first.targetName || first.targetId, title: live?.title || '', start: live ? start : null };
+        for (const alert of group) await checkAlert(alert, () => checkTwitch(alert, client, stream));
+      }
     } catch (err) {
-      logger.error(`Alert check failed for ${alert.platform}/${alert.targetId}:`, err.message);
+      logger.warn(`Alert source unavailable (${first.platform}/${first.targetId}):`, err.code || err.response?.status || err.name);
     }
   }
+  for (let i = 0; i < targets.length; i += 6) await Promise.all(targets.slice(i, i + 6).map(checkGroup));
+}
+
+async function checkAlert(alert, check) {
+  try { await check(); }
+  catch (err) { logger.warn(`Alert check failed for ${alert.platform}/${alert.targetId}:`, err.code || err.response?.status || err.name); }
 }
 
 function startAlertPoller(client) {

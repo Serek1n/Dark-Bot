@@ -70,6 +70,88 @@ const assert = require('assert');
     assert.strictEqual(parseFeed('<html>not a feed</html>'), null);
   });
 
+  await test('Twitch without credentials and GitHub releases: baseline, deduplication and Discord retry', async () => {
+    const axios = require('axios');
+    const { pollOnce } = require('../bot/modules/alerts/poller');
+    const { parseTwitchPage, parseGitHubFeed } = require('../bot/modules/alerts/publicSources');
+    const { getOrCreateSettings } = require('../bot/modules/leveling');
+    await (await getOrCreateSettings(G)).update({ alertsEnabled: true });
+    const twitch = await db.Alert.create({ guildId: G, platform: 'twitch', channelId: 'streams', targetId: 'darkbot' });
+    await db.Alert.create({ guildId: G, platform: 'github', channelId: 'first', targetId: 'dark/bot' });
+    await db.Alert.create({ guildId: G, platform: 'github', channelId: 'second', targetId: 'dark/bot' });
+    await db.Alert.create({ guildId: G, platform: 'github', channelId: 'empty', targetId: 'dark/empty' });
+    const profile = { '@type': 'ProfilePage', mainEntity: { alternateName: 'DarkBot', name: 'Dark' } };
+    const html = (...nodes) => nodes.map((node) => '<script type="application/ld+json">' + JSON.stringify(node) + '</script>').join('');
+    const live = (startDate) => html(profile, { '@type': 'VideoObject', description: 'Live', publication: { '@type': 'BroadcastEvent', isLiveBroadcast: true, startDate } });
+    const entry = (tag, url = 'https://github.com/dark/bot/releases/tag/' + tag) =>
+      '<entry><id>release/' + tag + '</id><title>Release ' + tag + ' &amp; notes</title><link href="' + url + '" /></entry>';
+    const feed = (repo, ...entries) => '<feed><id>tag:github.com,2008:https://github.com/' + repo + '/releases</id>' + entries.join('') + '</feed>';
+    assert.strictEqual(parseTwitchPage('<html>Missing</html>', 'darkbot'), null);
+    assert.strictEqual(parseGitHubFeed(feed('dark/bot', entry('v2', 'https://github.com/other/bot/releases/tag/v2')), 'dark/bot'), null);
+
+    const sent = { streams: [], first: [], second: [], empty: [] };
+    const calls = new Map();
+    const publicPage = 'https://www.twitch.tv/darkbot';
+    const atom = 'https://github.com/dark/bot/releases.atom';
+    const emptyAtom = 'https://github.com/dark/empty/releases.atom';
+    const sources = {
+      [publicPage]: html(profile),
+      [atom]: feed('dark/bot', entry('v2'), entry('v1')),
+      [emptyAtom]: feed('dark/empty')
+    };
+    let rejectSecond = false;
+    const client = { channels: { fetch: async (id) => ({ guildId: G, send: async (payload) => {
+      if (id === 'second' && rejectSecond) throw new Error('Temporary Discord error');
+      assert.deepStrictEqual(payload.allowedMentions.parse, []);
+      sent[id].push(payload.content);
+    } }) } };
+    const get = axios.get;
+    const post = axios.post;
+    const twitchEnv = ['TWITCH_CLIENT_ID', 'TWITCH_CLIENT_SECRET'].map((key) => [key, process.env[key]]);
+    try {
+      for (const [key] of twitchEnv) delete process.env[key];
+      axios.post = async () => { throw new Error('Unexpected API request'); };
+      axios.get = async (url) => {
+        calls.set(url, (calls.get(url) || 0) + 1);
+        assert(Object.hasOwn(sources, url), 'Only known public sources are fetched: ' + url);
+        return { data: sources[url] };
+      };
+      await pollOnce(client);
+      assert(Object.values(sent).every((list) => !list.length), 'first check records the baseline');
+      assert.strictEqual(calls.get(atom), 1, 'one fetch for both subscriptions');
+      const started = new Date(+twitch.createdAt + 1000).toISOString();
+      sources[publicPage] = live(started);
+      sources[atom] = feed('dark/bot', entry('v4'), entry('v3'), entry('v2'), entry('v1'));
+      sources[emptyAtom] = feed('dark/empty', entry('v1', 'https://github.com/dark/empty/releases/tag/v1'));
+      rejectSecond = true;
+      await pollOnce(client);
+      assert.strictEqual(sent.streams.length, 1);
+      assert.strictEqual(sent.empty.length, 1);
+      assert(sent.first[0]?.includes('v3 & notes') && sent.first[1]?.includes('v4 & notes'));
+      assert.strictEqual(sent.second.length, 0);
+      rejectSecond = false;
+      sources[publicPage] = '<html>Unavailable</html>';
+      await pollOnce(client);
+      assert.strictEqual((await twitch.reload()).isLive, true, 'unknown status preserves previous state');
+      assert.deepStrictEqual(sent.second, sent.first, 'missed Discord sends are retried in order');
+      sources[atom] = feed('dark/bot', entry('v1'), entry('v3'), entry('v2'));
+      sources[publicPage] = live(started);
+      await pollOnce(client);
+      assert.strictEqual(sent.streams.length, 1);
+      assert.strictEqual(sent.first.length, 2, 'deleting or reordering releases does not repost old ones');
+      sources[publicPage] = live(new Date(+twitch.createdAt + 2000).toISOString());
+      await pollOnce(client);
+      assert.strictEqual(sent.streams.length, 2, 'a new stream is detected even if no offline poll occurred');
+    } finally {
+      axios.get = get;
+      axios.post = post;
+      for (const [key, value] of twitchEnv) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  });
+
   await test('automod reads edited messages; counting filters do not take an edit for one more message', async () => {
     const events = require('../bot/events/automodEdits');
     assert(Array.isArray(events) && events[0].name === 'messageUpdate');

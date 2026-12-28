@@ -35,6 +35,28 @@ const express = require('express');
       const r = await fetch(base + p); assert(r.status === 200, `${p || '/'} -> ${r.status}: ${(await r.text()).slice(0, 200)}`);
     }
   });
+  await test('alerts accept public Twitch and GitHub subscriptions and list their platforms', async () => {
+    const page = await fetch(base + '/alerts');
+    const html = await page.text();
+    assert(page.status === 200 && html.includes('<option value="twitch">Twitch</option>') &&
+      html.includes('<option value="github">GitHub</option>'), 'both platforms are selectable');
+    const channelId = '123456789012345678';
+    for (const [platform, targetId, target] of [
+      ['twitch', 'https://www.twitch.tv/DarkBot', 'darkbot'],
+      ['github', 'https://github.com/Serek1n/Dark-Bot/releases', 'serek1n/dark-bot'],
+      ['github', 'example/releases', 'example/releases']
+    ]) {
+      const r = await post('/alerts', { platform, targetId, channelId });
+      assert(r.headers.get('location')?.endsWith('?saved=1'), 'subscription saved: ' + r.headers.get('location'));
+      assert(await db.Alert.count({ where: { guildId: '777000000000000001', platform, targetId: target, channelId } }) === 1,
+        'normalized subscription saved to the right server and channel');
+    }
+    const invalid = await post('/alerts', { platform: 'github', targetId: 'https://github.com.example/serek1n/dark-bot', channelId });
+    assert(invalid.headers.get('location')?.endsWith('?invalid=1'), 'rejects a different hostname');
+    const populated = await (await fetch(base + '/alerts')).text();
+    assert(populated.includes('serek1n/dark-bot') && populated.includes('darkbot'), 'saved sources are visible');
+  });
+
   await test('the dashboard mascot provides guides and does not invent an answer outside its knowledge', async () => {
     const html = await (await fetch(base)).text();
     assert(html.includes('id="mascot-dialog"') && html.includes('/mascot/wave.png') && html.includes('/mascot/guide.png'), 'both mascot sprites');
