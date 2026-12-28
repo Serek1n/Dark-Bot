@@ -7,6 +7,8 @@
 // compared in constant time; the key itself is never stored or logged and is shown once.
 const crypto = require('crypto');
 const { Op } = require('sequelize');
+const logger = require('../utils/logger');
+const { registerStopHook } = require('../utils/scheduler');
 const db = () => require('../../db');
 
 class ApiError extends Error {
@@ -27,6 +29,48 @@ const EXPIRY_DAYS = [0, 30, 90, 365]; // 0 — without a term
 const OPS_KEEP_DAYS = 7;
 const FAIL_LIMIT = 20; // wrong keys from one address in FAIL_WINDOW_MS…
 const FAIL_WINDOW_MS = 10 * 60_000; // …close it for the same time
+const USAGE_FLUSH_MS = 5000;
+const pendingUsage = new Map();
+let usageTimer;
+let usageFlush;
+
+function recordUsage(id, count, at) {
+  const earlier = pendingUsage.get(id);
+  pendingUsage.set(id, { count: (earlier?.count || 0) + count, at: earlier?.at > at ? earlier.at : at });
+}
+
+function scheduleUsageFlush() {
+  if (usageTimer || !pendingUsage.size) return;
+  registerStopHook('api-key-usage', flushUsage);
+  usageTimer = setTimeout(() => {
+    flushUsage().catch((err) => logger.warn(`API key usage: ${err.message}`)).finally(scheduleUsageFlush);
+  }, USAGE_FLUSH_MS);
+  usageTimer.unref?.();
+}
+
+async function flushUsage() {
+  clearTimeout(usageTimer);
+  usageTimer = null;
+  while (usageFlush) await usageFlush;
+  if (!pendingUsage.size) return;
+  const batch = [...pendingUsage];
+  pendingUsage.clear();
+  const { ApiKey, sequelize, inTransaction } = db();
+  usageFlush = inTransaction(async (transaction) => {
+    for (const [id, { count, at }] of batch) {
+      const date = sequelize.escape(at);
+      await ApiKey.update({
+        uses: sequelize.literal(`COALESCE(uses, 0) + ${count}`),
+        lastUsedAt: sequelize.literal(`MAX(COALESCE(lastUsedAt, ${date}), ${date})`)
+      }, { where: { id }, transaction });
+    }
+  });
+  try { await usageFlush; }
+  catch (err) {
+    for (const [id, { count, at }] of batch) recordUsage(id, count, at);
+    throw err;
+  } finally { usageFlush = null; }
+}
 
 const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 const scopesOf = (k) => { try { const a = JSON.parse(k.scopes || '[]'); return Array.isArray(a) ? a.filter((s) => SCOPES[s]) : []; } catch { return []; } };
@@ -130,8 +174,8 @@ async function authenticate(header, ip, now = new Date()) {
   const wait = overMinute(row.id, at);
   if (wait) throw Object.assign(new ApiError(429, 'rate', `Больше ${PER_MINUTE} запросов в минуту с одним ключом. Подождите ${wait} с.`), { retryAfter: wait });
   row.scopeList = scopesOf(row);
-  // counted by the database: two requests at once read the same `uses`, and one of them was lost
-  db().ApiKey.update({ lastUsedAt: now, uses: db().sequelize.literal('COALESCE(uses, 0) + 1') }, { where: { id: row.id } }).catch(() => {});
+  recordUsage(row.id, 1, now);
+  scheduleUsageFlush();
   return row;
 }
 function need(row, scope) {
@@ -167,7 +211,7 @@ async function byLink(client, guildId, provider, externalId) {
   if (!guild) throw new ApiError(503, 'offline', 'Бот сейчас не в сети. Попробуйте позже.');
   const started = Date.now();
   const link = await id.findShared(provider, externalId);
-  const inGuild = link ? await guild.members.fetch(link.userId).catch(() => null) : null;
+  const inGuild = link ? guild.members.cache?.get(link.userId) || await guild.members.fetch(link.userId).catch(() => null) : null;
   if (!link || !inGuild) {
     // a linked account costs a request to Discord, an unlinked one does not: without the wait the time of the answer
     // told a key of any server that the account is linked by someone
@@ -243,4 +287,4 @@ async function sweep(now = new Date()) {
 }
 
 module.exports = {
-  byLink, ApiError, SCOPES, MAX_FREE, MAX_SP, PER_MINUTE, MAX_OP, DAILY_MAX, EXPIRY_DAYS, limitFor, clean, create, update, revoke, authenticate, need, guildInfo, member, leaderboard, movedToday, moveCoins, sweep, scopesOf, _reset: () => { fails.clear(); minute.clear(); } };
+  byLink, ApiError, SCOPES, MAX_FREE, MAX_SP, PER_MINUTE, MAX_OP, DAILY_MAX, EXPIRY_DAYS, limitFor, clean, create, update, revoke, authenticate, need, guildInfo, member, leaderboard, movedToday, moveCoins, sweep, scopesOf, flushUsage, _reset: () => { fails.clear(); minute.clear(); } };

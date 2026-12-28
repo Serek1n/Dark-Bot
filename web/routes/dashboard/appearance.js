@@ -3,7 +3,7 @@
 // модерация. The previews are the real cards, drawn by the bot's own code with sample data in the look the form holds now.
 const express = require('express');
 const { ensureGuildAccess } = require('../../middleware/ensureGuildAccess');
-const { getGuild } = require('../../discordApi');
+const { getGuild, botApi } = require('../../discordApi');
 const { saved, getSettings } = require('../../utils/common');
 const { wantsJson } = require('../../middleware/fetchProtocol');
 
@@ -49,7 +49,7 @@ for (const [page, part] of Object.entries(TABS)) {
     if (part === 'community' || part === 'palette') {
       const i18n = require('../../../i18n');
       const payload = require('../../../bot/modules/voiceRoom').panelPayload({ lang: i18n.langOf(guildId), look: ap().read(settings) });
-      const edited = await require('../../../services/panelMessages').editPanel(settings, payload, { channel: 'tempVoicePanelChannelId', message: 'tempVoicePanelMessageId' },
+      const edited = await require('../../../services/panelMessages').editPanel(botApi, settings, payload, { channel: 'tempVoicePanelChannelId', message: 'tempVoicePanelMessageId' },
         (b) => i18n.translatePayload(b, i18n.langOf(guildId))).catch(() => false);
       if (edited && part === 'community') flag = 'lookpanel';
     }

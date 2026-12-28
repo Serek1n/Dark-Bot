@@ -1,6 +1,6 @@
 const express = require('express');
 const { ensureGuildAccess } = require('../../middleware/ensureGuildAccess');
-const { getGuildChannels, getGuild } = require('../../discordApi');
+const { getGuildChannels, getGuild, botApi } = require('../../discordApi');
 const { GuildSettings } = require('../../../db');
 const { snowflake, saved, getSettings } = require('../../utils/common');
 
@@ -73,7 +73,7 @@ router.post('/:guildId/webhooks/panel', webhookLimit, ensureGuildAccess, needWeb
   const payload = require('../../../bot/modules/webhookPanel').panelPayload();
   try {
     const lang = langOf(guildId, channelId, channel.parent_id);
-    await require('../../../services/panelMessages').postPanel(settings, channelId, payload, { channel: 'webhookPanelChannelId', message: 'webhookPanelMessageId' }, (body) => translatePayload(body, lang));
+    await require('../../../services/panelMessages').postPanel(botApi, settings, channelId, payload, { channel: 'webhookPanelChannelId', message: 'webhookPanelMessageId' }, (body) => translatePayload(body, lang));
     res.redirect(saved(guildId, 'webhooks', 'wpanel'));
   } catch (err) {
     res.redirect(webhookPage(guildId, 'whfail', webhooks.explainKey(err) === 'perm' ? 'panelperm' : 'panel'));
@@ -103,7 +103,6 @@ router.post('/:guildId/webhooks/:id/send', webhookLimit, ensureGuildAccess, need
     const hook = (await webhooks.listOwn(guildId, BOT_ID(), settings?.logWebhookId)).find((w) => w.id === req.params.id);
     if (!hook) return res.redirect(saved(guildId, 'webhooks', 'invalid'));
     if (!req.guildAccess?.owner) {
-      const { botApi } = require('../../discordApi');
       const [guild, member, channel] = await Promise.all(['/guilds/' + guildId, '/guilds/' + guildId + '/members/' + req.user.id, '/channels/' + hook.channel_id].map((path) => botApi.get(path).then((r) => r.data)));
       const perms = require('../../utils/channels').permsFromRest(guildId, guild, member, channel);
       const required = (1n << 29n) | (1n << 10n);

@@ -92,6 +92,18 @@ async function until(fn, ms = 3000) { const end = Date.now() + ms; while (Date.n
     r = await call('/nope', read.key); assert.strictEqual(r.status, 404);
   });
 
+  await test('successful requests update key usage in one batch per key', async () => {
+    await keys.flushUsage();
+    const before = (await db.ApiKey.findByPk(full.row.id)).uses;
+    const now = new Date();
+    await Promise.all([0, 1, 2].map(() => keys.authenticate(`Bearer ${full.key}`, 'test-batch', now)));
+    assert.strictEqual((await db.ApiKey.findByPk(full.row.id)).uses, before, 'request path does not write usage');
+    await keys.flushUsage();
+    const row = await db.ApiKey.findByPk(full.row.id);
+    assert.strictEqual(row.uses, before + 3);
+    assert.strictEqual(+row.lastUsedAt, +now);
+  });
+
   await test('keys: none, wrong, forged prefix, cookie only, expired → 401; guessing from one address is stopped', async () => {
     keys._reset();
     await db.ApiKey.destroy({ where: { name: ['Ключ 0', 'Ключ 1', 'Ключ 2'] } });

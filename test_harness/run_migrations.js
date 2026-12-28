@@ -11,6 +11,7 @@ fs.mkdirSync('./data', { recursive: true });
   const files = fs.readdirSync('./db/migrations').filter((f) => /^\d{4}_/.test(f)).map((f) => f.replace(/\.js$/, '')).sort();
   assert.deepStrictEqual(await names(), files, 'every migration is recorded once');
   const cols = async (t) => (await q(`PRAGMA table_info(${t})`)).map((c) => c.name);
+  const guildCols = (await cols('guild_settings')).sort();
   assert((await cols('guild_settings')).includes('voiceSkipMuted'));
 
   // The old release already recorded 0001, 0002 and 0003. Recreate its schema while keeping that history.
@@ -72,6 +73,16 @@ fs.mkdirSync('./data', { recursive: true });
   const before = await q('SELECT * FROM schema_migrations ORDER BY name');
   await db.init();
   assert.deepStrictEqual(await q('SELECT * FROM schema_migrations ORDER BY name'), before);
+
+  const retired = ['betaEnabled', 'reactionRolesEnabled', 'interactiveEnabled'];
+  for (const column of retired) {
+    assert(!guildCols.includes(column), 'fresh install omits ' + column);
+    await q(`ALTER TABLE guild_settings ADD COLUMN "${column}" INTEGER`);
+  }
+  await q("DELETE FROM schema_migrations WHERE name = '0083_retired_settings'");
+  await db.init();
+  assert.deepStrictEqual((await cols('guild_settings')).sort(), guildCols, 'older and fresh installs agree');
+  assert.deepStrictEqual(await names(), files);
   await db.sequelize.close();
   console.log('migrations OK');
   process.exit(0);

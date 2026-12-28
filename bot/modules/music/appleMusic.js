@@ -2,6 +2,7 @@
 // (schema.org data) and let the player find the same songs on YouTube, like it does for Spotify.
 const APPLE_RE = /^https?:\/\/(embed\.)?music\.apple\.com\//i;
 const MAX_TRACKS = 50;
+const { fetchDirect } = require('../../../shared/externalHttp');
 
 const isAppleMusicUrl = (q) => APPLE_RE.test(String(q).trim());
 
@@ -40,9 +41,11 @@ function parseAppleMusicHtml(html, trackId = null) {
 }
 
 async function resolveAppleMusic(url, fetchImpl = fetch) {
-  let trackId = null;
-  try { trackId = new URL(url).searchParams.get('i'); } catch { /* keep null */ }
-  const res = await fetchImpl(url, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; DarkBot)', 'accept-language': 'en' }, signal: AbortSignal.timeout(15000) });
+  const target = new URL(url);
+  if (!isAppleMusicUrl(url)) throw new Error('Укажите ссылку Apple Music.');
+  target.protocol = 'https:';
+  const trackId = target.searchParams.get('i');
+  const res = await fetchDirect(target.href, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; DarkBot)', 'accept-language': 'en' }, signal: AbortSignal.timeout(15000) }, fetchImpl);
   if (!res.ok) throw new Error(`Apple Music ответил ${res.status}`);
   const tracks = parseAppleMusicHtml(await res.text(), trackId);
   if (!tracks.length) throw new Error('Не удалось прочитать список треков по этой ссылке Apple Music.');

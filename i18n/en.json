@@ -1,5 +1,6 @@
 {
  "Войти": "Sign in",
+ "Укажите ссылку Apple Music.": "Enter an Apple Music link.",
  "Пропущено при переполнении очереди:": "Skipped when the queue was full:",
  "После перезапуска событие может прийти повторно. Используйте номер доставки для проверки повторов. При переполнении очереди новые события учитываются в счётчике пропусков.": "An event can arrive again after a restart. Use the delivery ID to detect duplicates. The skipped counter shows events dropped when the queue was full.",
  "Откройте «Здоровье сервера» в панели, чтобы увидеть весь список изменений.": "Open Server Health in the dashboard to see the full list of changes.",

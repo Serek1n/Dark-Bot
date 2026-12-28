@@ -13,6 +13,7 @@ const logger = require('../utils/logger');
 class ShopError extends Error {}
 const db = () => require('../../db');
 const coins = () => require('./darkCoins');
+const { fetchDirect } = require('../../shared/externalHttp');
 let fetchImpl = (...a) => fetch(...a);
 // the token as @BotFather gives it; quotes, spaces and a pasted "bot" prefix are forgiven
 const token = () => String(process.env.TELEGRAM_BOT_TOKEN || '').trim().replace(/^['"]|['"]$/g, '').trim().replace(/^bot(?=\d)/i, '');
@@ -56,10 +57,10 @@ async function setPackages(actorId, values) {
 }
 
 async function api(method, body) {
-  const res = await fetchImpl(`https://api.telegram.org/bot${token()}/${method}`, {
+  const res = await fetchDirect(`https://api.telegram.org/bot${token()}/${method}`, {
     method: 'POST', signal: AbortSignal.timeout(method === 'getUpdates' ? 35000 : 10000),
     headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {})
-  });
+  }, fetchImpl);
   const data = await res.json().catch(() => ({}));
   if (!data.ok) throw new ShopError(`Telegram: ${data.description || res.status}`);
   return data.result;

@@ -1,5 +1,29 @@
 [
  {
+  "bot": "4.40.19",
+  "panel": "4.40.19",
+  "codename": "Basalt",
+  "date": "2026-12-28",
+  "botChanges": [
+   "Бот и панель используют общий клиент Discord.",
+   "Внешние сервисы ограничивают перенаправления, загрузки моделей проверяют размер.",
+   "Миграция удаляет устаревшие поля серверных настроек."
+  ],
+  "panelChanges": [
+   "Статистика запросов по API-ключам записывается пакетами."
+  ],
+  "en": {
+   "botChanges": [
+    "The bot and dashboard share the Discord client.",
+    "External redirects are restricted and model download sizes are checked.",
+    "A migration removes retired server settings columns."
+   ],
+   "panelChanges": [
+    "API key request totals are saved in batches."
+   ]
+  }
+ },
+ {
   "bot": "4.40.18",
   "panel": "4.40.18",
   "codename": "Basalt",

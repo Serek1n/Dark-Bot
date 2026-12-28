@@ -3,9 +3,20 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { Transform } = require('node:stream');
+const { pipeline } = require('node:stream/promises');
 const logger = require('./logger');
 
 const modelsDir = () => process.env.IMAGE_MOD_MODELS_DIR || path.join(__dirname, '..', '..', 'data', 'models');
+const modelCdn = (host) => host === 'huggingface.co' || /^(?:cdn-lfs(?:-[a-z0-9-]+)?\.(?:huggingface\.co|hf\.co)|[a-z0-9-]+\.xethub\.hf\.co)$/.test(host);
+
+function restrictRedirect(source, target) {
+  if (target.protocol !== 'https:' || target.auth) throw new Error('Unexpected model download redirect');
+  const host = String(target.hostname || '').toLowerCase();
+  const port = String(target.port || '443');
+  if (host === source.hostname && port === (source.port || '443')) return;
+  if (!modelCdn(source.hostname) || !modelCdn(host) || port !== '443') throw new Error('Unexpected model download redirect');
+}
 
 /** model: { file, sha256, bytes, url, mirror: () => string|undefined, name } */
 function create(model) {
@@ -24,17 +35,22 @@ function create(model) {
     downloading = (async () => {
       state.download = 'running';
       const axios = require('axios');
-      fs.mkdirSync(modelsDir(), { recursive: true });
       const part = file() + '.part';
       try {
-        const res = await axios.get(model.mirror?.() || model.url, { responseType: 'stream', timeout: 60_000, maxContentLength: model.bytes + 1024, maxRedirects: 5 });
-        const hash = crypto.createHash('sha256'); let size = 0;
-        await new Promise((resolve, reject) => {
-          const out = fs.createWriteStream(part);
-          res.data.on('data', (c) => { size += c.length; hash.update(c); if (size > model.bytes) res.data.destroy(new Error('файл модели больше ожидаемого')); });
-          res.data.on('error', reject); out.on('error', reject); out.on('finish', resolve);
-          res.data.pipe(out);
+        fs.mkdirSync(modelsDir(), { recursive: true });
+        const source = new URL(model.mirror?.() || model.url);
+        const res = await axios.get(source.href, {
+          responseType: 'stream', timeout: 60_000, maxContentLength: model.bytes + 1024, maxRedirects: 5,
+          beforeRedirect: (target) => restrictRedirect(source, target)
         });
+        const hash = crypto.createHash('sha256'); let size = 0;
+        const verifyBytes = new Transform({ transform(chunk, encoding, done) {
+          size += chunk.length;
+          if (size > model.bytes) return done(new Error('файл модели больше ожидаемого'));
+          hash.update(chunk);
+          return done(null, chunk);
+        } });
+        await pipeline(res.data, verifyBytes, fs.createWriteStream(part));
         if (hash.digest('hex') !== model.sha256 || size !== model.bytes) throw new Error('файл модели не совпал с ожидаемым (контрольная сумма)');
         fs.renameSync(part, file());
         state.download = 'done'; state.lastError = null; state.failedAt = 0;

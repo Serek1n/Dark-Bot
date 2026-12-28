@@ -73,7 +73,7 @@ const ejs = require('ejs');
   await test('the payment request follows the docs: v2 process, the shop\'s headers, RUB, return URLs, metadata.user_email', async () => {
     const r = await rub.createPayment(U, { pkg: 's' });
     order = r.order; const c = calls[0]; const b = JSON.parse(c.o.body);
-    assert(c.url === 'https://api.payplatform.cc/v2/transaction/process' && c.o.method === 'POST', c.url);
+    assert(c.url === 'https://api.payplatform.cc/v2/transaction/process' && c.o.method === 'POST' && c.o.redirect === 'error', 'payment request stays on the configured origin');
     assert(c.o.headers['X-MerchantId'] === 'merchant-uuid' && c.o.headers['X-Secret'] === 'secret-key', 'headers');
     assert(b.paymentDetails.amount === 99 && b.paymentDetails.currency === 'RUB' && b.payload === `rub:${order.id}`, JSON.stringify(b));
     assert(b.return === `https://dark.example/wallet?paid=${order.id}` && b.failedUrl === `https://dark.example/wallet?payfail=${order.id}`, 'return urls');

@@ -19,6 +19,7 @@ class PayError extends Error {}
 const db = () => require('../../db');
 const coins = () => require('./darkCoins');
 const { fmtNum } = require('../../shared/time');
+const { fetchDirect } = require('../../shared/externalHttp');
 let fetchImpl = (...a) => fetch(...a);
 
 const MAX_RUB = 10000; // one operation, set by the provider
@@ -96,10 +97,10 @@ async function quote({ pkg }, userId = null) {
 
 const REQUEST_MS = 15_000;
 async function api(method, path, body) {
-  const res = await fetchImpl(`${apiBase()}${path}`, {
+  const res = await fetchDirect(`${apiBase()}${path}`, {
     method, signal: AbortSignal.timeout(REQUEST_MS), headers: { 'content-type': 'application/json', 'X-MerchantId': merchantId(), 'X-Secret': secret() },
     body: body ? JSON.stringify(body) : undefined
-  });
+  }, fetchImpl);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     logger.warn(`Platega ${method} ${path}: ${res.status} ${data?.code || ''} ${data?.message || ''} trace ${data?.traceId || '-'}`);
@@ -307,7 +308,7 @@ async function funnel(days = 30, now = new Date()) {
 async function ping() {
   if (!enabled()) return { ok: false, text: 'Ключи не заданы: впишите PLATEGA_MERCHANT_ID и PLATEGA_SECRET в .env и перезапустите бота.' };
   try {
-    const res = await fetchImpl(`${apiBase()}/transaction/00000000-0000-0000-0000-000000000000`, { method: 'GET', signal: AbortSignal.timeout(REQUEST_MS), headers: { 'X-MerchantId': merchantId(), 'X-Secret': secret() } });
+    const res = await fetchDirect(`${apiBase()}/transaction/00000000-0000-0000-0000-000000000000`, { method: 'GET', signal: AbortSignal.timeout(REQUEST_MS), headers: { 'X-MerchantId': merchantId(), 'X-Secret': secret() } }, fetchImpl);
     if (res.status === 401 || res.status === 403) return { ok: false, text: 'Platega не приняла ключи (401): проверьте PLATEGA_MERCHANT_ID и PLATEGA_SECRET.' };
     if (res.status === 404 || res.ok || res.status === 400) return { ok: true, text: 'Platega отвечает и принимает ключи магазина.' };
     return { ok: false, text: `Platega ответила ${res.status}. Попробуйте позже.` };

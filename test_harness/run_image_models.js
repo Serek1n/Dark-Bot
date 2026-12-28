@@ -40,6 +40,30 @@ const put = (m) => { fs.mkdirSync(modelsDir, { recursive: true }); const fd = fs
   const large = { nsfwModel: 'large' };
   const guildOf = (ownerId) => ({ id: G, ownerId });
 
+  await test('загрузка модели разрешает CDN Hugging Face и проверяет размер потока', async () => {
+    const axios = require('axios');
+    const { Readable } = require('node:stream');
+    const { createHash } = require('node:crypto');
+    const { create } = require('../bot/utils/modelFile');
+    const get = axios.get;
+    const payload = Buffer.from('small test model');
+    const model = { name: 'test model', bytes: payload.length, sha256: createHash('sha256').update(payload).digest('hex'),
+      url: 'https://huggingface.co/example/model', file: 'redirect-test.onnx' };
+    try {
+      axios.get = async (url, opts) => {
+        assert.strictEqual(url, model.url);
+        assert.throws(() => opts.beforeRedirect({ protocol: 'https:', hostname: 'other.example', port: '' }), /Unexpected model download redirect/);
+        opts.beforeRedirect({ protocol: 'https:', hostname: 'cdn-lfs-us-1.hf.co', port: '' });
+        return { data: Readable.from([payload]) };
+      };
+      assert.deepStrictEqual(fs.readFileSync(await create(model).ensure()), payload);
+      axios.get = async () => ({ data: Readable.from([payload, Buffer.from('extra')]) });
+      const tooLarge = create({ ...model, file: 'too-large.onnx' });
+      await assert.rejects(tooLarge.ensure(), /больше ожидаемого/);
+      assert(!fs.existsSync(tooLarge.file() + '.part'), 'partial download removed');
+    } finally { axios.get = get; }
+  });
+
   await test('настройка: по умолчанию обычная модель, мусор — обычная', () => {
     assert.strictEqual(mc.read({}, 'images').nsfwModel, 'base');
     assert.strictEqual(mc.read({ imageModConfig: '{"nsfwModel":"large"}' }, 'images').nsfwModel, 'large');
