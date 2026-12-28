@@ -686,7 +686,7 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
 
   await test('external chat uses the author key in the selected channel and sends only the current request', async () => {
     reset();
-    process.env.DATA_KEY = 'test-chat-provider-key';
+    process.env.DATA_KEY = 'test-chat-provider-key-0123456789';
     const records = require('../bot/utils/records');
     const providers = require('../bot/modules/providers');
     const studio = require('../bot/modules/studio');
