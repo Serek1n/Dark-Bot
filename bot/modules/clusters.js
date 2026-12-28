@@ -108,7 +108,11 @@ async function addNode({ client, clusterId, guildId, userId }) {
     const count = await ClusterNode.count({ where: { clusterId: c.id } });
     const limit = await limitFor(userId, { fresh: true });
     if (count >= limit) throw new ClusterError(limit === LIMIT_SP ? `В кластере уже ${limit} серверов — это наибольший размер.` : `Бесплатно в кластере до ${LIMIT_FREE} серверов, с Support Pack — до ${LIMIT_SP}.`);
-    const node = await ClusterNode.create({ clusterId: c.id, guildId: String(guildId), addedBy: String(userId) });
+    const node = await db().inTransaction(async (transaction) => {
+      await forgetNodeLinks(c, guildId, transaction);
+      return ClusterNode.create({ clusterId: c.id, guildId: String(guildId), addedBy: String(userId) }, { transaction });
+    });
+    await loadLinks();
     require('../utils/domainEvents').emit('cluster.joined', { guildId: String(guildId), clusterId: c.id, name: c.name, hubGuildId: c.hubGuildId, by: String(userId) });
     return node;
   });
@@ -127,8 +131,12 @@ async function removeNode({ client, clusterId, guildId, userId }) {
     if (!node) throw new ClusterError('Этого сервера нет в кластере.');
     const count = await ClusterNode.count({ where: { clusterId: c.id } });
     if (guildId === c.hubGuildId && count > 1) throw new ClusterError('Основной сервер уходит последним: сначала уберите остальные или распустите кластер.');
-    await node.destroy();
-    if (count <= 1) await c.destroy();
+    await db().inTransaction(async (transaction) => {
+      await node.destroy({ transaction });
+      if (count <= 1) await c.destroy({ transaction });
+      else await forgetNodeLinks(c, guildId, transaction);
+    });
+    await loadLinks();
     return { dissolved: count <= 1 };
   });
 }
@@ -144,6 +152,7 @@ async function dissolve({ client, clusterId, userId }) {
       await ClusterNode.destroy({ where: { clusterId: c.id }, transaction: t });
       await c.destroy({ transaction: t });
     });
+    await loadLinks();
     return true;
   });
 }
@@ -289,6 +298,11 @@ async function onModCase(e, client) {
 
 // ---------------------------------------------------------------- linked roles
 const linksOf = (cluster) => { try { const l = JSON.parse(cluster.roleLinks || '[]'); return Array.isArray(l) ? l : []; } catch { return []; } };
+async function forgetNodeLinks(cluster, guildId, transaction) {
+  const links = linksOf(cluster);
+  const kept = links.filter((link) => link?.fromGuild !== String(guildId) && link?.toGuild !== String(guildId));
+  if (kept.length !== links.length) await cluster.update({ roleLinks: JSON.stringify(kept) }, { transaction });
+}
 const bySource = new Map(); // guildId → [{ clusterId, link }]
 const byTarget = new Map();
 /** Reads every cluster's links into memory (at the start and after a change). */
@@ -349,8 +363,12 @@ async function setLinks({ client, clusterId, userId, links }) {
 async function setLinkedRole(client, link, userId, has, clusterId) {
   const g = guildOf(client, link.toGuild);
   if (!g) return null;
-  const c = await db().ServerCluster.findByPk(clusterId).catch(() => null);
+  const { ServerCluster, ClusterNode } = db();
+  const c = await ServerCluster.findByPk(clusterId).catch(() => null);
   if (!c || String(g.ownerId) !== String(c.ownerId) || String(guildOf(client, link.fromGuild)?.ownerId) !== String(c.ownerId)) return null; // owner changed: no sync
+  if (!linksOf(c).some((current) => current?.fromGuild === link.fromGuild && current.fromRole === link.fromRole && current.toGuild === link.toGuild && current.toRole === link.toRole)) return null;
+  const membersInCluster = await ClusterNode.count({ where: { clusterId: c.id, guildId: [link.fromGuild, link.toGuild] } });
+  if (membersInCluster !== 2) return null;
   const member = await g.members.fetch(userId).catch(() => null);
   if (!member) return null;
   const role = g.roles.cache.get(link.toRole);

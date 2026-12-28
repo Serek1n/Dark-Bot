@@ -31,7 +31,7 @@ module.exports = {
     if (action === 'off') {
       const r = await ld.lift(guild, { by: interaction.user.id });
       if (r.notActive) return interaction.editReply({ embeds: [embeds.info('Тревожный режим и так выключен.')] });
-      return interaction.editReply({ embeds: [embeds.success(`Тревожный режим снят. Каналов восстановлено: ${r.restored}.${r.failed.length ? ` Не получилось: ${r.failed.length}.` : ''}`)] });
+      return interaction.editReply({ embeds: [ld.liftResult(r)] });
     }
     const { getOrCreateSettings } = require('../../modules/leveling');
     const settings = await getOrCreateSettings(guild.id);

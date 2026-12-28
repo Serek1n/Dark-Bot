@@ -159,6 +159,7 @@
       <section class="card set-section<%= ldOn ? ' raid-on' : '' %>" id="raid">
         <h2>Тревожный режим</h2>
         <% if (ldOn) { %>
+          <% if (locals.lockdownPartial) { %><p class="hint" role="status">Часть настроек ещё восстанавливается. Бот автоматически повторит попытку.</p><% } %>
           <p class="set-lead raid-state" role="status"><b>🚨 Включён<%= ld.auto ? ' анти-рейдом' : '' %></b> — <%= ld.mode === 'slowmode' ? 'медленный режим в каналах' : 'писать могут только модераторы' %>. Каналов изменено: <%= JSON.parse(ld.channelsJson || '[]').length %>.<%= ld.reason ? ' Причина: ' + ld.reason + '.' : '' %><%= ld.invitesPaused ? ' Приглашения приостановлены.' : '' %><% if (ld.endsAt) { %> Снимется сам: <%= fmtDate(ld.endsAt, 'numYear') %>.<% } %></p>
           <form class="form-stack" method="post" action="<%= g %>/moderation/lockdown" data-no-guard><input type="hidden" name="action" value="off" /><div class="set-actions"><button class="btn" type="submit">Снять lockdown</button></div></form>
         <% } else { %>

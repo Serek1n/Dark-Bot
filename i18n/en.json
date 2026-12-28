@@ -1,4 +1,8 @@
 {
+ "приглашения": "invites",
+ "Тревожный режим снят. Каналов восстановлено: {0}.": "Lockdown lifted. Channels restored: {0}.",
+ "Каналов восстановлено: {0}. Осталось операций: {1}. Бот попробует снова через минуту.\n{2}": "Channels restored: {0}. Operations remaining: {1}. The bot will retry in a minute.\n{2}",
+ "Часть настроек ещё восстанавливается. Бот автоматически повторит попытку.": "Some settings are still being restored. The bot will retry automatically.",
  "Discord не подтвердил права на сервере. Повторите попытку позже.": "Discord could not verify your server permissions. Try again later.",
  "Сегодня для переводов и подарков осталось {0} {1}.": "You can still send {0} {1} in transfers and gifts today.",
  "Подарочные коды можно создавать, когда пробудете на сервере {0} дн. и дорастёте до {1} уровня.": "You can create gift codes after {0} days on the server and reaching level {1}.",

@@ -332,6 +332,7 @@ router.get('/:guildId/moderation-settings', ensureGuildAccess, async (req, res) 
   const snaps = await snapMod.list(guildId).catch(() => []);
   const snapDepth = g ? await snapMod.depthOf(g) : snapMod.FREE_DEPTH;
   res.render('dashboard/moderation-settings', base(req, 'moderation-settings', { guild, settings, channels: textChannels(channels), ready: botReadiness(guildId), cfg, checks, permPresets: require('../../../bot/utils/moduleConfig').PERM_PRESETS, botTop, lockdown, botHere: Boolean(g), snaps, snapDepth,
+    lockdownPartial: req.query.lockdownPartial === '1',
     snapErr: req.query.snap ? String(req.query.snap).slice(0, 20) : null,
     roles: roles.filter((r) => r.name !== '@everyone' && !r.managed).sort((a, b) => b.position - a.position), fixed: req.query.fixed ? String(req.query.fixed).slice(0, 40) : null }));
 });
@@ -365,7 +366,8 @@ router.post('/:guildId/moderation/lockdown', ensureGuildAccess, async (req, res)
   if (!g) return res.redirect(saved(guildId, 'moderation-settings', 'offline'));
   const ld = require('../../../bot/modules/lockdown');
   if (req.body.action === 'off') {
-    await ld.lift(g, { by: req.user?.id || null });
+    const result = await ld.lift(g, { by: req.user?.id || null });
+    if (!result.ok && !result.notActive) return res.redirect(`/dashboard/${guildId}/moderation-settings?lockdownPartial=1#raid`);
     return res.redirect(`/dashboard/${guildId}/moderation-settings?saved=1#raid`);
   }
   const settings = await getSettings(guildId);

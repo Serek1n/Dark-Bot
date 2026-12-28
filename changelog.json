@@ -1,5 +1,27 @@
 [
  {
+  "bot": "4.40.8",
+  "panel": "4.40.8",
+  "codename": "Basalt",
+  "date": "2026-12-28",
+  "botChanges": [
+   "При удалении сервера из кластера удаляются его связи ролей.",
+   "Тревожный режим сохраняет настройки перед изменением и повторяет восстановление."
+  ],
+  "panelChanges": [
+   "Панель сообщает, если восстановление после тревожного режима ещё продолжается."
+  ],
+  "en": {
+   "botChanges": [
+    "Removing a server from a cluster clears its role links.",
+    "Lockdown saves settings before changes and retries unfinished restores."
+   ],
+   "panelChanges": [
+    "The dashboard shows when a lockdown restore is still in progress."
+   ]
+  }
+ },
+ {
   "bot": "4.40.7",
   "panel": "4.40.7",
   "codename": "Basalt",

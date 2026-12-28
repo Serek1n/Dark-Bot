@@ -301,6 +301,19 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     server2.close();
   });
 
+  await test('removing a server clears its role links even if it is added again', async () => {
+    const [oldLink] = cl.linksOf(await db.ServerCluster.findByPk(c2.id));
+    assert(oldLink, 'the link exists before removing the node');
+    await cl.removeNode({ client, clusterId: c2.id, guildId: B, userId: OWNER });
+    assert.deepStrictEqual(cl.linksOf(await db.ServerCluster.findByPk(c2.id)), []);
+    assert(!cl.bySource.has(A) && !cl.byTarget.has(B), 'both role indexes refresh immediately');
+    await cl.addNode({ client, clusterId: c2.id, guildId: B, userId: OWNER });
+    const v = '400000000000000065';
+    const target = person(B, v);
+    await cl.onMemberUpdate(person(A, v, []), person(A, v, [oldLink.fromRole]));
+    assert(!target._set.has(oldLink.toRole));
+  });
+
   console.log(results.join('\n')); console.log(`\nИтого: ${results.length - failed}/${results.length} прошли успешно`);
   process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

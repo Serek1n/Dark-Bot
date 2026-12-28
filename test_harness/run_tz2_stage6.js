@@ -160,6 +160,51 @@ const owOf = (g, id) => { const o = g.channels.cache.get(id).permissionOverwrite
     assert(!(await ld.stateOf(G)).active && g.channels.cache.get('300000000000000022').rateLimitPerUser === 5 && g.channels.cache.get('300000000000000021').rateLimitPerUser === 0, 'lifted by itself');
   });
 
+  await test('lockdown saves each channel before writing to Discord and retains failed restores across restarts', async () => {
+    const first = '300000000000000041'; const second = '300000000000000042';
+    const g = fakeGuild({ channels: [{ id: first }, { id: second }] });
+    const channel = g.channels.cache.get(first);
+    const change = channel.permissionOverwrites.edit.bind(channel.permissionOverwrites);
+    channel.permissionOverwrites.edit = async (...args) => {
+      const state = await ld.stateOf(G);
+      assert(state.active && JSON.parse(state.channelsJson).some((entry) => entry.id === first), 'restoration point must exist before the change');
+      return change(...args);
+    };
+    const start = await ld.start(g, {});
+    assert(start.ok && start.changed === 2, JSON.stringify(start.failed));
+    const restore = channel.permissionOverwrites.delete.bind(channel.permissionOverwrites);
+    channel.permissionOverwrites.delete = async () => { throw new Error('Temporary Discord failure'); };
+    const partial = await ld.lift(g, {});
+    assert(!partial.ok && partial.restored === 1 && partial.failed[0].id === first, JSON.stringify(partial));
+    const saved = await ld.stateOf(G);
+    assert(saved.active && JSON.parse(saved.channelsJson).map((entry) => entry.id).join() === first, saved.channelsJson);
+    channel.permissionOverwrites.delete = restore;
+    await saved.update({ endsAt: new Date(Date.now() - 1000) });
+    await ld.resume({ guilds: { cache: new Map([[G, g]]) } });
+    assert(!(await ld.stateOf(G)).active && owOf(g, first) === 'none' && owOf(g, second) === 'none', 'resumes the remaining restore');
+  });
+
+  await test('lockdown rolls back previous changes if the next restoration point cannot be saved', async () => {
+    const first = '300000000000000043'; const second = '300000000000000044';
+    const g = fakeGuild({ channels: [{ id: first }, { id: second }] });
+    const model = require('../db').GuildLockdownState;
+    const update = model.prototype.update;
+    let failed = false;
+    model.prototype.update = function (values, ...args) {
+      if (values.channelsJson && JSON.parse(values.channelsJson).length === 2) throw new Error('test checkpoint failure');
+      return update.call(this, values, ...args);
+    };
+    try {
+      await ld.start(g, {});
+    } catch (err) {
+      failed = err.message === 'test checkpoint failure';
+    } finally {
+      model.prototype.update = update;
+    }
+    assert(failed && !(await ld.stateOf(G)).active, 'start failed and rollback closed the state');
+    assert(owOf(g, first) === 'none' && owOf(g, second) === 'none', 'previous changes restored and no change attempted without a checkpoint');
+  });
+
   // ---- anti-raid ----
   const ar = require('../bot/modules/antiRaid');
   await test('anti-raid: a flood of joins starts the alarm mode once; off — nothing', async () => {
