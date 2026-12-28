@@ -13,6 +13,9 @@
   </button>
   <div class="pv-body" id="pv-body-<%= key %>" data-pv-scroll hidden>
     <%- host %>
+    <% if (typeof imagePolicy !== 'undefined' && imagePolicy) { %>
+      <p class="hint">Предпросмотр загружает изображения с Discord и из панели. Другие ссылки можно сохранить и отправить.</p>
+    <% } %>
     <div class="pv-limits" data-pv-limits aria-label="Лимиты Discord"></div>
   </div>
 </div>

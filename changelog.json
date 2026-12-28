@@ -1,5 +1,29 @@
 [
  {
+  "bot": "4.40.16",
+  "panel": "4.40.16",
+  "codename": "Basalt",
+  "date": "2026-12-28",
+  "botChanges": [
+   "Серверные плейлисты можно листать в Discord.",
+   "Статистика одиночных игр учитывает фактический выигрыш и проигрыш."
+  ],
+  "panelChanges": [
+   "Настройка форума логов продолжает с уже сохранённых тем после сбоя.",
+   "Предпросмотр сообщений загружает изображения с Discord и из панели."
+  ],
+  "en": {
+   "botChanges": [
+    "Members can page through server playlists in Discord.",
+    "Solo game stats track the actual winnings and losses."
+   ],
+   "panelChanges": [
+    "Log forum setup resumes from the saved topics after a failure.",
+    "Message previews load images from Discord and the dashboard."
+   ]
+  }
+ },
+ {
   "bot": "4.40.15",
   "panel": "4.40.15",
   "codename": "Basalt",

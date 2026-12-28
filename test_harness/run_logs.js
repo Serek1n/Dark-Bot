@@ -122,9 +122,26 @@ WebhookClient.prototype.send = capture;
 
   state.tags = []; state.threads.clear(); state.webhooks.clear();
   await test('route: choosing a forum builds everything and stores it; the page then shows the topics', async () => {
+    const send = hookFake.post;
+    let attempts = 0;
+    hookFake.post = async (...args) => {
+      if (++attempts === 2) throw Object.assign(new Error('temporary Discord failure'), { response: { status: 503 } });
+      return send(...args);
+    };
+    let savedHook;
+    let savedThread;
+    try {
+      const failed = await post({ logForumChannelId: FORUM, ...allOn });
+      assert(failed.headers.get('location').includes('logfail'), 'Discord failed on the second post');
+      const partial = await settings();
+      savedHook = partial.logWebhookId;
+      savedThread = JSON.parse(partial.logThreads)[CATEGORIES[0].key];
+      assert(state.webhooks.has(savedHook) && state.threads.has(savedThread), 'the successful steps were saved');
+    } finally { hookFake.post = send; }
     const r = await post({ logForumChannelId: FORUM, ...allOn });
     assert(r.headers.get('location').includes('logready'), r.headers.get('location'));
     const s = await settings(); const th = JSON.parse(s.logThreads);
+    assert(s.logWebhookId === savedHook && th[CATEGORIES[0].key] === savedThread && state.webhooks.size === 1, 'the retry reuses the saved webhook and topic');
     assert(s.logForumChannelId === FORUM && s.logWebhookId && s.logWebhookToken && Object.keys(th).length === 8 && state.threads.size === 8 && s.logDisabled === '[]', 'stored');
     const html = await (await fetch(base + '/logs')).text();
     assert(html.includes('Изменения сообщений') && html.includes('События среди участников') && html.includes('Пересоздать недостающие темы') && html.includes('logs-forum') && !html.includes('>#general</option>'), 'page');

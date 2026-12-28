@@ -10,6 +10,7 @@ const serverLog = require('../../../bot/modules/serverLog');
 const { baseEmbed } = require('../../../bot/utils/embeds');
 const { rateLimit } = require('../../middleware/rateLimit');
 const { langOf, translatePayload } = require('../../../i18n');
+const { withLock } = require('../../../bot/utils/lock');
 
 const router = express.Router();
 const testLimit = rateLimit({ windowMs: 60_000, max: 6, key: (req) => req.params.guildId });
@@ -74,7 +75,11 @@ async function saveConfig(settings, body, guildId) {
   settings.logIgnoreBots = body.logIgnoreBots === 'on';
 }
 
-router.post('/:guildId/logs', ensureGuildAccess, async (req, res) => {
+router.post('/:guildId/logs', ensureGuildAccess, (req, res, next) => {
+  return withLock(`log-setup:${req.params.guildId}`, () => saveLogs(req, res)).catch(next);
+});
+
+async function saveLogs(req, res) {
   const guildId = req.params.guildId;
   const settings = await getSettings(guildId);
   const back = (flag) => res.redirect(`/dashboard/${guildId}/logs?${flag}=1`);
@@ -113,24 +118,28 @@ router.post('/:guildId/logs', ensureGuildAccess, async (req, res) => {
     return back('lognoforum');
   }
   const sameForum = forumId === settings.logForumChannelId;
-  if (!action && sameForum && settings.logWebhookId && settings.logWebhookToken) {
+  const threads = sameForum ? parseJson(settings.logThreads, {}) : {};
+  if (!action && settings.logWebhookId && settings.logWebhookToken && LOG_KEYS.every((key) => threads[key])) {
     await save();
     return back('saved');
   }
   try {
     require('../../../db/crypto').requireWriteKey();
+    const saveConnection = async (result) => {
+      const previousHook = settings.logWebhookId;
+      settings.logForumChannelId = forumId;
+      settings.logWebhookId = result.webhookId;
+      if (settings.logWebhookToken !== result.webhookToken) settings.logWebhookToken = result.webhookToken;
+      settings.logThreads = JSON.stringify(result.threads);
+      await save();
+      if (previousHook && previousHook !== result.webhookId) await botApi.delete(`/webhooks/${previousHook}`).catch(() => {});
+    };
     const result = await setupLogForum(botApi, forumId, {
       webhookId: sameForum ? settings.logWebhookId : null,
       webhookToken: sameForum ? settings.logWebhookToken : null,
-      threads: sameForum ? parseJson(settings.logThreads, {}) : {}
-    });
-    // Leaving an old forum: its webhook is no longer needed.
-    if (!sameForum && settings.logWebhookId) await botApi.delete(`/webhooks/${settings.logWebhookId}`).catch(() => {});
-    settings.logForumChannelId = forumId;
-    settings.logWebhookId = result.webhookId;
-    settings.logWebhookToken = result.webhookToken;
-    settings.logThreads = JSON.stringify(result.threads);
-    await save();
+      threads
+    }, saveConnection);
+    await saveConnection(result);
     return back(result.created.length ? 'logready' : 'saved');
   } catch (err) {
     logger.warn(`Log forum setup failed (${guildId}, ${forumId}): ${err.code || err.name}`);
@@ -138,6 +147,6 @@ router.post('/:guildId/logs', ensureGuildAccess, async (req, res) => {
     const flags = { DATA_KEY_REQUIRED: 'logkey', notforum: 'lognoforum', perm: 'logperm' };
     return back(flags[err.code] || 'logfail');
   }
-});
+}
 
 module.exports = router;

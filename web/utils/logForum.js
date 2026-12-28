@@ -48,9 +48,10 @@ function asSetupError(err) {
  * @param botApi   axios instance with the bot token
  * @param forumId  id of the forum channel
  * @param saved    { webhookId, webhookToken, threads } from the settings (may be empty)
+ * @param checkpoint  persist the returned webhook and posts after Discord confirms each creation
  * @returns        { webhookId, webhookToken, threads, created }
  */
-async function setupLogForum(botApi, forumId, saved = {}) {
+async function setupLogForum(botApi, forumId, saved = {}, checkpoint = async () => {}) {
   try {
     const { data: forum } = await botApi.get(`/channels/${forumId}`);
     if (forum.type !== FORUM) throw new SetupError('notforum', 'Выбранный канал не является форумом');
@@ -80,16 +81,17 @@ async function setupLogForum(botApi, forumId, saved = {}) {
       if (!ok) webhookId = webhookToken = null;
       else if (avatar.dataUri) await hook.patch(`/webhooks/${webhookId}/${webhookToken}`, { avatar: avatar.dataUri }).catch(() => {}); // old webhooks get the avatar too
     }
+    const oldThreads = saved.threads || {};
     if (!webhookId || !webhookToken) {
       const { data } = await botApi.post(`/channels/${forumId}/webhooks`, { name: 'Dark · Логи', ...(avatar.dataUri ? { avatar: avatar.dataUri } : {}) });
       webhookId = data.id;
       webhookToken = data.token;
+      await checkpoint({ webhookId, webhookToken, threads: oldThreads });
     }
 
     // 3. One post per category; an existing post of this forum is kept (and un-archived).
     const threads = {};
     const created = [];
-    const oldThreads = saved.threads || {};
     for (const c of CATEGORIES) {
       const existing = oldThreads[c.key];
       if (existing) {
@@ -113,6 +115,7 @@ async function setupLogForum(botApi, forumId, saved = {}) {
         allowed_mentions: { parse: [] }
       }, { params: { wait: true } });
       threads[c.key] = data.channel_id;
+      await checkpoint({ webhookId, webhookToken, threads: { ...oldThreads, ...threads } });
       created.push(c.key);
       await pause(400);
     }

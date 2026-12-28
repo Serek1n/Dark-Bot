@@ -251,6 +251,22 @@ const lastSaid = (i) => textOf(i.out.replies.at(-1));
   });
 
   // ---- the command ----
+  await test('solo slash games record the paid amount after tax and the full lost bet', async () => {
+    const crypto = require('node:crypto');
+    const randomInt = crypto.randomInt;
+    const fun = require('../bot/commands/fun/fun');
+    const player = '100000000000000009';
+    await setBalance(player, 200);
+    try {
+      crypto.randomInt = () => 0;
+      await fun.execute(fakeInteraction({ userId: player, options: { sub: 'coinflip', bet: 100, side: 'heads' } }));
+      await fun.execute(fakeInteraction({ userId: player, options: { sub: 'rps', bet: 100, choice: 'scissors' } }));
+      const byGame = (await pvp.statsOf(G, player)).byGame;
+      assert(byGame.find((row) => row.game === 'coinflip')?.netCoins === 81, 'win accounts for the treasury tax');
+      assert(byGame.find((row) => row.game === 'rps')?.netCoins === -100 && await bal(player) === 181, 'loss matches the balance');
+    } finally { crypto.randomInt = randomInt; }
+  });
+
   await test('/rps with an opponent starts a duel; without a move — three buttons; /dice with a bet alone is refused', async () => {
     const fun = require('../bot/commands/fun/fun');
     let i = fakeInteraction({ userId: C, options: { sub: 'rps', opponent: user(B, 'Боб') } });

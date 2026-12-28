@@ -51,10 +51,10 @@ async function ownHooks(guildId) {
   } catch { return []; }
 }
 
-// Previews show pictures from the links typed in the editor: this page alone may load images from any https address.
+// The message editor displays locally hosted images and Discord media.
 function previewImages(req, res, next) {
   const csp = res.get('Content-Security-Policy');
-  if (csp) res.set('Content-Security-Policy', csp.replace(/img-src [^;]*/, "img-src 'self' https: data:"));
+  if (csp) res.set('Content-Security-Policy', csp.replace(/img-src [^;]*/, "img-src 'self' https://cdn.discordapp.com https://media.discordapp.net data:"));
   next();
 }
 

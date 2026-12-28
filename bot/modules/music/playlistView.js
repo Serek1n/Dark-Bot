@@ -55,7 +55,7 @@ const asReference = (payload) => ({ v2: true, flags: 32768, components: payload.
 
 const isPlaylistPage = (interaction) => interaction.isButton?.() && /^(plpage:(prev|next):\d+:\d+|prev_page|next_page)$/.test(String(interaction.customId));
 
-/** ◀ / ▶ on a playlist page: the owner, or anyone while the playlist is shared by a code. */
+/** ◀ / ▶ on a playlist page: the owner, the server's members, or viewers of a shared personal playlist. */
 async function handlePlaylistPage(interaction) {
   const m = /^plpage:(prev|next):(\d+):(\d+)$/.exec(String(interaction.customId));
   const { MessageFlags } = require('discord.js');
@@ -65,10 +65,16 @@ async function handlePlaylistPage(interaction) {
   const { Playlist } = require('../../../db');
   const p = await Playlist.findByPk(Number(m[2]));
   if (!p) return deny('Этого плейлиста больше нет.');
-  if (p.ownerId !== interaction.user.id && !p.shareCode) return deny('Это чужой плейлист, и доступ к нему закрыт.');
-  const rows = await require('./playlists').tracksOf(p.id);
+  const { guildOwner, isGuildOwner, tracksOf } = require('./playlists');
+  const serverPlaylist = isGuildOwner(p.ownerId);
+  const guildId = interaction.guildId || interaction.guild?.id;
+  const canView = serverPlaylist ? Boolean(guildId && p.ownerId === guildOwner(guildId))
+    : p.ownerId === interaction.user.id || Boolean(p.shareCode);
+  if (!canView) return deny('Это чужой плейлист, и доступ к нему закрыт.');
+  const rows = await tracksOf(p.id);
   const page = Number(m[3]) + (m[1] === 'next' ? 1 : -1);
-  const ownerName = p.ownerId === interaction.user.id ? (interaction.user.globalName || interaction.user.username)
+  const ownerName = serverPlaylist ? interaction.guild?.name || 'Сервер'
+    : p.ownerId === interaction.user.id ? (interaction.user.globalName || interaction.user.username)
     : (await interaction.client?.users?.fetch(p.ownerId).catch(() => null))?.username || 'владелец';
   const payload = renderPlaylistPage({ playlist: p, rows, page, ownerName });
   return interaction.update(payload);

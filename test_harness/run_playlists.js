@@ -171,6 +171,19 @@ fs.mkdirSync('./data', { recursive: true });
     assert(c.calls[0][0] === 'update' && /-# 1\/3/.test(textOf(c.calls[0][1])), 'shared: allowed');
     c = click('next_page', '111111111111111111'); assert(view.isPlaylistPage(c)); await view.handlePlaylistPage(c);
     assert(c.calls[0][0] === 'reply', 'a bare token asks to open it again');
+    const guild = { id: '800000000000000001', name: 'Музыка сервера' };
+    const guildOwner = pl.guildOwner(guild.id);
+    const serverList = await pl.create(guildOwner, 'Музыка');
+    await pl.addTracks(guildOwner, serverList.id, Array.from({ length: 7 }, (_, index) => ({ title: `Песня ${index}`, url: `https://youtu.be/g${index}`, source: 'youtube' })));
+    c = click(`plpage:next:${serverList.id}:1`, '222222222222222222');
+    c.guildId = guild.id;
+    c.guild = guild;
+    await view.handlePlaylistPage(c);
+    assert(c.calls[0][0] === 'update' && textOf(c.calls[0][1]).includes(guild.name) && /-# 2\/2/.test(textOf(c.calls[0][1])), 'server member gets page 2');
+    c = click(`plpage:next:${serverList.id}:1`, '222222222222222222');
+    c.guildId = '800000000000000002';
+    await view.handlePlaylistPage(c);
+    assert(c.calls[0][0] === 'reply', 'another server has no access to the playlist');
   });
 
   await test('panel: my playlists — create, add by search, move, remove, rename, share, delete; someone else\'s gives 404', async () => {

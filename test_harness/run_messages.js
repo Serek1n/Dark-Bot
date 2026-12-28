@@ -125,7 +125,7 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     for (const s of ['Вебхуки', 'Конструктор', 'Сохранённые', 'Расписание', 'Цветной текст', 'Информация о вебхуке', 'News · #general', '/js/messages.js', 'name="m-kind" value="v2"']) assert(html.includes(s), s);
     const data = /<script id="msg-data" type="application\/json">([\s\S]*?)<\/script>/.exec(html)[1];
     assert(!data.includes(TOKEN) && JSON.parse(data).page.endsWith('/webhooks'), 'no webhook token in the builder data');
-    assert(/img-src 'self' https: data:/.test(r.headers.get('content-security-policy')), r.headers.get('content-security-policy'));
+    assert(r.headers.get('content-security-policy').includes("img-src 'self' https://cdn.discordapp.com https://media.discordapp.net data:"), r.headers.get('content-security-policy'));
     // the preview is a sub-group of the editor, closed until opened, before the editor (on the left when open)
     const grid = html.slice(html.indexOf('data-pv-grid="builder"'));
     assert(grid.indexOf('data-pv-group="builder"') > -1 && grid.indexOf('data-pv-group="builder"') < grid.indexOf('id="msg-editor"'), 'the preview group comes first');

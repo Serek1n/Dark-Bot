@@ -149,11 +149,16 @@ fs.mkdirSync('./data', { recursive: true });
     } finally { cm.verifyInvite = saved; }
   });
 
-  await test('webhook page: the CSP for previews really opens img-src to https', async () => {
+  await test('webhook page: the CSP limits preview images to the panel and Discord', async () => {
     const csp = "default-src 'self'; img-src 'self' https://cdn.discordapp.com https://i.imgur.com data:; style-src 'self'";
-    const out = csp.replace(/img-src [^;]*/, "img-src 'self' https: data:");
-    assert(out.includes("img-src 'self' https: data:;") && out.includes("style-src 'self'"), out);
-    assert(/csp\.replace\(\/img-src \[\^;\]\*\//.test(fs.readFileSync(require.resolve('../web/routes/dashboard/messages.js'), 'utf8')), 'route uses the pattern');
+    let result;
+    let proceeded = false;
+    const res = {
+      get: () => csp,
+      set: (name, value) => { if (name === 'Content-Security-Policy') result = value; }
+    };
+    require('../web/routes/dashboard/messages').previewImages({}, res, () => { proceeded = true; });
+    assert(proceeded && result === "default-src 'self'; img-src 'self' https://cdn.discordapp.com https://media.discordapp.net data:; style-src 'self'", result);
   });
 
   await test('crypto: an unreadable secret gives null and a warning, never a crash', async () => {

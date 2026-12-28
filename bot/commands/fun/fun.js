@@ -144,12 +144,13 @@ module.exports = {
     if (sub === 'blackjack') return pvp.startBlackjack({ interaction, cfg, settings, bet: bet || 0, look: interaction.guildId ? await appearance.forGuild(interaction.guildId) : null });
     const cur = settings?.currencyName || 'монет';
     const settleLine = async (result) => {
-      if (!bet) return '';
+      if (!bet) return { text: '', net: 0 };
       const r = await bets.settle(interaction.guildId, interaction.user.id, cfg, bet, result, sub);
-      if (!r.ok) return `\n\n💸 Ставка не сыграла: не хватает ${cur} (нужно ${bet}).`;
-      if (result === 'lose') return `\n\n💸 Ставка ${bet} ${cur} проиграна. Баланс: ${r.balance}.`;
-      if (result === 'draw') return `\n\n↩️ Ставка ${bet} ${cur} вернулась.`;
-      return `\n\n💰 Выигрыш: +${r.paid - bet} ${cur}${r.tax ? ` (налог в казну ${r.tax})` : ''}. Баланс: ${r.balance}.`;
+      if (!r.ok) return { text: `\n\n💸 Ставка не сыграла: не хватает ${cur} (нужно ${bet}).`, net: 0 };
+      const net = r.paid - bet;
+      if (result === 'lose') return { text: `\n\n💸 Ставка ${bet} ${cur} проиграна. Баланс: ${r.balance}.`, net };
+      if (result === 'draw') return { text: `\n\n↩️ Ставка ${bet} ${cur} вернулась.`, net };
+      return { text: `\n\n💰 Выигрыш: +${net} ${cur}${r.tax ? ` (налог в казну ${r.tax})` : ''}. Баланс: ${r.balance}.`, net };
     };
     // «Оформление» (bot/modules/appearance.js): a picture of the result, the text, or both; in a frame or plain
     const look = interaction.guildId ? await appearance.forGuild(interaction.guildId) : appearance.read(null);
@@ -184,9 +185,10 @@ module.exports = {
     if (sub === 'coinflip') {
       const heads = crypto.randomInt(2) === 0;
       const side = interaction.options.getString?.('side');
-      let line = `🪙 ${name} подбрасывает монетку: **${heads ? 'Орёл' : 'Решка'}**`;
-      if (bet) line += (await settleLine((side === 'heads') === heads ? 'win' : 'lose'));
-      await pvp.record(interaction.guildId, interaction.user.id, 'coinflip', side ? ((side === 'heads') === heads ? 'win' : 'lose') : null, { net: 0 });
+      const result = side ? ((side === 'heads') === heads ? 'win' : 'lose') : null;
+      const { text, net } = await settleLine(result);
+      const line = `🪙 ${name} подбрасывает монетку: **${heads ? 'Орёл' : 'Решка'}**` + text;
+      await pvp.record(interaction.guildId, interaction.user.id, 'coinflip', result, { net });
       return send(embeds.baseEmbed(accent).setDescription(line), line, { game: 'coinflip', heads });
     }
     if (sub === '8ball') {
@@ -203,8 +205,9 @@ module.exports = {
     const result = judge(player, bot);
     const verdict = { win: 'Вы победили! 🎉', lose: 'Бот победил.', draw: 'Ничья.' }[result];
     const color = result === 'win' ? embeds.COLORS.success : result === 'lose' ? embeds.COLORS.danger : embeds.COLORS.warning;
-    const body = `Вы: ${RPS[player].join(' ')}\nБот: ${RPS[bot].join(' ')}\n\n**${verdict}**${await settleLine(result)}`;
-    await pvp.record(interaction.guildId, interaction.user.id, 'rps', result);
+    const { text, net } = await settleLine(result);
+    const body = `Вы: ${RPS[player].join(' ')}\nБот: ${RPS[bot].join(' ')}\n\n**${verdict}**${text}`;
+    await pvp.record(interaction.guildId, interaction.user.id, 'rps', result, { net });
     return send(embeds.baseEmbed(color).setTitle('Камень, ножницы, бумага').setDescription(body), body, { game: 'rps', you: player, bot, result });
   }
 };
