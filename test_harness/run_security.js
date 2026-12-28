@@ -90,7 +90,7 @@ const express = require('express');
     const original = userGuilds.refreshUserGuilds;
     let list = [{ id: '777000000000000001', permissions: String(0x20) }];
     const mw = require('../web/middleware/ensureGuildAccess');
-    const run = async (guildId, user) => { const out = { status: 200, next: false }; const res = { status: (c) => { out.status = c; return res; }, render: (v, o) => { out.msg = o && o.message; } }; await mw.ensureGuildAccess({ params: { guildId }, user }, res, (e) => { if (e) out.err = String(e.stack).slice(0, 300); else out.next = true; }); return out; };
+    const run = async (guildId, user) => { const out = { status: 200, next: false }; const res = { status: (c) => { out.status = c; return res; }, render: (v, o) => { out.msg = o && o.message; } }; await mw.ensureGuildAccess({ method: 'GET', params: { guildId }, user }, res, (e) => { if (e) out.err = String(e.stack).slice(0, 300); else out.next = true; }); return out; };
     const user = { id: 'U1', guilds: list, guildsAt: Date.now(), guildsOkAt: Date.now(), accessToken: 't' };
     const axios = require('axios'); const realGet = axios.create; // refreshUserGuilds uses its own axios instance: drive it through the saved list instead
     user.guildsAt = Date.now(); // inside the 20 s window the saved list is used

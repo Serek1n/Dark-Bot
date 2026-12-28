@@ -61,7 +61,7 @@ async function ensureGuildAccess(req, res, next) {
     const fresh = await refreshUserGuilds(req, { requireFresh: write });
     if (fresh === null) {
       const message = 'Discord не подтвердил права на сервере. Повторите попытку позже.';
-      if (String(req.get('accept') || '').includes('application/json') || /\/api\//.test(req.originalUrl || '')) {
+      if (String(req.get?.('accept') || '').includes('application/json') || /\/api\//.test(req.originalUrl || '')) {
         return res.status(503).json({ ok: false, error: message });
       }
       return res.status(503).render('error', { message });
