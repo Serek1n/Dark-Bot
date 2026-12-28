@@ -165,7 +165,9 @@
       box.style.setProperty('--qj-right', (r ? Math.max(12, Math.round(window.innerWidth - r.right)) : 12) + 'px');
     }
     window.addEventListener('resize', function () { if (!box.hidden) place(); });
-    function open() { var mm = document.getElementById('modsMenu'); if (mm && !mm.hidden) { var mb = document.querySelector('[data-mods-open]'); if (mb) mb.click(); }
+    function open() {
+      if (window.darkCloseSelect) window.darkCloseSelect();
+      var mm = document.getElementById('modsMenu'); if (mm && !mm.hidden) { var mb = document.querySelector('[data-mods-open]'); if (mb) mb.click(); }
       opener = document.activeElement; shut(true); place(); box.hidden = false; input.value = ''; sel = 0; draw(); input.focus(); document.documentElement.classList.add('qj-open'); requestAnimationFrame(function () { box.classList.add('in'); }); loadSettings(); }
     function close() { if (box.hidden) return; box.classList.remove('in'); box.hidden = true; document.documentElement.classList.remove('qj-open'); shut(false); if (opener && opener.focus && document.contains(opener)) opener.focus(); opener = null; }
     input.addEventListener('input', function () { sel = 0; drawSoon(); });

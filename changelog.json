@@ -1,5 +1,27 @@
 [
  {
+  "bot": "4.40.23",
+  "panel": "4.40.23",
+  "codename": "Basalt",
+  "date": "2026-12-28",
+  "botChanges": [],
+  "panelChanges": [
+   "Выпадающие списки в формах снова реагируют на нажатия.",
+   "Кнопки боковых форм остаются в пределах экрана на телефоне.",
+   "На телефоне поля не увеличивают страницу при вводе.",
+   "В туре и базе знаний появились кнопки добавления шага и статьи."
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "Dropdown options in forms respond to taps and clicks again.",
+    "Drawer buttons stay within the screen on phones.",
+    "Form fields no longer zoom the page while typing on phones.",
+    "The onboarding tour and wiki have buttons to add a step or an article."
+   ]
+  }
+ },
+ {
   "bot": "4.40.22",
   "panel": "4.40.22",
   "codename": "Basalt",

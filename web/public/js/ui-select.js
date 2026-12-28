@@ -232,6 +232,7 @@
   };
   function chIcon(kind) { return '<svg class="ch-ic" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + CH_ICON[kind] + '</svg>'; }
   var openSelect = null, fsCount = 0;
+  window.darkCloseSelect = function () { if (openSelect) openSelect(); };
   function fancySelect(sel) {
     if (sel.dataset.fs || sel.multiple || sel.size > 1 || sel.closest('[data-native], .ms')) return;
     sel.dataset.fs = '1';
@@ -248,10 +249,9 @@
     btn.innerHTML = '<span class="fs-val"></span><svg class="fs-chev" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8l4 4 4-4"/></svg>';
     var val = btn.querySelector('.fs-val'); if (sel.id) val.id = sel.id + '-val';
     wrap.appendChild(btn);
-    // The list lives at the top level of the page (not inside the card) with fixed coordinates: no card below it,
-    // no card that clips its content and no animated block can cover or cut it.
+    // Mount the menu above the form's scroll area, inside its dialog when one owns the field.
     var pop = document.createElement('div'); pop.className = 'fs-pop'; pop.hidden = true;
-    document.body.appendChild(pop);
+    var viewport = window.visualViewport, host = null;
     var listId = 'fs' + (++fsCount) + '-list'; // unique on the page: the options are fs<N>-list-o<k>
     btn.setAttribute('aria-controls', listId);
     var items = [], active = -1, search = null;
@@ -304,7 +304,13 @@
       active = i; var x = items[i];
       // the screen reader follows the marked option while the focus stays on the button (or the search box)
       [btn, search].forEach(function (el) { if (!el) return; if (x && !pop.hidden) el.setAttribute('aria-activedescendant', x.el.id); else el.removeAttribute('aria-activedescendant'); });
-      if (x && scroll !== false && x.el.scrollIntoView) x.el.scrollIntoView({ block: 'nearest' });
+      if (x && scroll !== false) {
+        var list = x.el.parentElement;
+        var itemRect = x.el.getBoundingClientRect(), listRect = list.getBoundingClientRect();
+        // Keep the active item in view without scrolling the surrounding drawer or the page.
+        if (itemRect.top < listRect.top) list.scrollTop += itemRect.top - listRect.top;
+        else if (itemRect.bottom > listRect.bottom) list.scrollTop += itemRect.bottom - listRect.bottom;
+      }
     }
     function filter() {
       var q = search.value.trim().toLowerCase().replace(/ё/g, 'е');
@@ -314,33 +320,56 @@
       var v = visible(); setActive(v.length ? items.indexOf(v[0]) : -1);
     }
     function place() {
-      var r = btn.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight;
-      var below = vh - r.bottom, above = r.top, up = below < 300 && above > below;
-      var width = wrap.classList.contains('fs-inline') ? Math.max(r.width, 220) : Math.max(r.width, 220);
-      width = Math.min(width, vw - 16);
-      var left = Math.max(8, Math.min(r.left, vw - width - 8));
-      pop.style.left = left + 'px'; pop.style.width = width + 'px';
-      if (up) { pop.style.top = 'auto'; pop.style.bottom = (vh - r.top + 6) + 'px'; } else { pop.style.bottom = 'auto'; pop.style.top = (r.bottom + 6) + 'px'; }
-      wrap.classList.toggle('up', up); pop.classList.toggle('up', up);
-      var room = Math.max(140, (up ? above : below) - 24 - (search ? 54 : 0));
-      var list = pop.querySelector('.fs-list'); if (list) list.style.maxHeight = Math.min(280, room) + 'px';
-      // the field went under the top bar or off the screen while scrolling: the list goes with it
-      if (r.bottom < 0 || r.top > vh) close();
+      var r = btn.getBoundingClientRect();
+      var top = viewport ? viewport.offsetTop : 0, left = viewport ? viewport.offsetLeft : 0;
+      var bottom = top + (viewport ? viewport.height : window.innerHeight);
+      var right = left + (viewport ? viewport.width : document.documentElement.clientWidth);
+      if (!btn.getClientRects().length || btn.closest('[inert]') || r.bottom <= top || r.top >= bottom) {
+        close();
+        return false;
+      }
+      var below = bottom - r.bottom, above = r.top - top;
+      var up = below < 300 && above > below;
+      var width = Math.min(Math.max(r.width, 220), right - left - 16);
+      var x = Math.max(left + 8, Math.min(r.left, right - width - 8));
+      var anchor = host && pop.offsetParent;
+      var origin = anchor ? anchor.getBoundingClientRect() : null;
+      pop.style.width = width + 'px';
+      pop.style.left = (origin ? x - origin.left - anchor.clientLeft + anchor.scrollLeft : x) + 'px';
+      var room = Math.max(0, (up ? above : below) - 16 - (search ? search.parentElement.offsetHeight : 0));
+      pop.querySelector('.fs-list').style.maxHeight = Math.min(280, room) + 'px';
+      var y = up ? r.top - 6 - pop.offsetHeight : r.bottom + 6;
+      pop.style.top = (origin ? y - origin.top - anchor.clientTop + anchor.scrollTop : y) + 'px';
+      return true;
     }
-    var follow = function () { if (!pop.hidden) place(); };
+    function follow() { if (!pop.hidden) place(); }
     function open() {
       if (sel.disabled) return;
-      if (openSelect && openSelect !== close) openSelect();
-      build(); pop.hidden = false; place(); wrap.classList.add('open'); btn.setAttribute('aria-expanded', 'true'); openSelect = close;
+      if (openSelect) openSelect();
+      host = btn.closest('[aria-modal="true"], dialog');
+      (host || document.body).appendChild(pop);
+      pop.classList.toggle('fs-in-dialog', Boolean(host));
+      build(); pop.hidden = false;
+      if (!place()) return;
+      if (host) host.addEventListener('transitionend', follow);
+      wrap.classList.add('open'); btn.setAttribute('aria-expanded', 'true'); openSelect = close;
       window.addEventListener('scroll', follow, true); window.addEventListener('resize', follow);
+      if (viewport) { viewport.addEventListener('resize', follow); viewport.addEventListener('scroll', follow); }
       var cur = items.findIndex(function (x) { return x.o.selected; }); setActive(cur);
-      // a touch screen: no jump into the search box, or the on-screen keyboard would cover the list at once
-      if (search && !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)) search.focus();
+      // A touch screen opens the search keyboard only when the user taps the search field.
+      if (search && !window.matchMedia('(pointer: coarse)').matches) search.focus({ preventScroll: true });
     }
-    function close() { pop.hidden = true; btn.removeAttribute('aria-activedescendant'); wrap.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); if (openSelect === close) openSelect = null; window.removeEventListener('scroll', follow, true); window.removeEventListener('resize', follow); }
+    function close() {
+      if (host) { host.removeEventListener('transitionend', follow); host = null; }
+      pop.hidden = true; pop.remove(); btn.removeAttribute('aria-activedescendant');
+      wrap.classList.remove('open'); btn.setAttribute('aria-expanded', 'false');
+      if (openSelect === close) openSelect = null;
+      window.removeEventListener('scroll', follow, true); window.removeEventListener('resize', follow);
+      if (viewport) { viewport.removeEventListener('resize', follow); viewport.removeEventListener('scroll', follow); }
+    }
     function choose(o) {
       var changed = sel.value !== o.value;
-      setValue.call(sel, o.value); label(); close(); btn.focus();
+      setValue.call(sel, o.value); label(); close(); btn.focus({ preventScroll: true });
       if (changed) { sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); }
     }
     function step(d) { var v = visible(); if (!v.length) return; var pos = v.indexOf(items[active]); pos = pos === -1 ? 0 : Math.max(0, Math.min(v.length - 1, pos + d)); setActive(items.indexOf(v[pos])); }
@@ -350,7 +379,7 @@
       else if (e.key === 'Enter' || (e.key === ' ' && e.target === btn)) { e.preventDefault(); if (pop.hidden) open(); else if (items[active]) choose(items[active].o); }
       else if ((e.key === 'Home' || e.key === 'End') && !pop.hidden && (e.target === btn || !search || !search.value)) { e.preventDefault(); var v2 = visible(); if (v2.length) setActive(items.indexOf(v2[e.key === 'Home' ? 0 : v2.length - 1])); }
       else if (e.key === 'Escape' && !pop.hidden) { e.preventDefault(); e.stopPropagation(); close(); btn.focus(); }
-      else if (e.key === 'Tab') close();
+      else if (e.key === 'Tab' && !pop.hidden) { if (e.target === search) btn.focus({ preventScroll: true }); close(); }
       else if (!search && e.key.length === 1 && !pop.hidden) { var ch = e.key.toLowerCase(); var v = visible(); var hit = v.filter(function (x) { return x.el.textContent.trim().toLowerCase().indexOf(ch) === 0; })[0]; if (hit) setActive(items.indexOf(hit)); }
     }
     btn.addEventListener('click', function () { pop.hidden ? open() : close(); });
@@ -376,10 +405,10 @@
   // on every kind of screen: a touch laptop or a tablet keeps the search, the channel icons and the role colours
   // (on a touch screen the options are taller, 30-components.css)
   document.querySelectorAll('.content select, .topbar select, select[data-ai-model-provider], select[data-ai-model-choice]').forEach(fancySelect);
-  window.darkFancySelect = function (root) { (root || document).querySelectorAll('.content select').forEach(fancySelect); };
+  window.darkFancySelect = function (root) { (root || document).querySelectorAll('.content select, .drawer select').forEach(fancySelect); };
   if (window.MutationObserver) {
     new MutationObserver(function (list) {
-      list.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType !== 1) return; if (n.matches && n.matches('input[type=number]')) stepper(n); if (n.querySelectorAll) n.querySelectorAll('input[type=number]').forEach(stepper); bindLabels(n); if (n.matches && n.matches('.pick')) multiPick(n); if (n.querySelectorAll) n.querySelectorAll('.pick').forEach(multiPick); if (n.closest && n.closest('.content')) { if (n.matches('select')) fancySelect(n); if (n.querySelectorAll) n.querySelectorAll('select').forEach(fancySelect); } }); });
+      list.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType !== 1) return; if (n.matches && n.matches('input[type=number]')) stepper(n); if (n.querySelectorAll) n.querySelectorAll('input[type=number]').forEach(stepper); bindLabels(n); if (n.matches && n.matches('.pick')) multiPick(n); if (n.querySelectorAll) n.querySelectorAll('.pick').forEach(multiPick); if (n.closest && n.closest('.content, .drawer')) { if (n.matches('select')) fancySelect(n); if (n.querySelectorAll) n.querySelectorAll('select').forEach(fancySelect); } }); });
     }).observe(document.body, { childList: true, subtree: true });
   }
 })();

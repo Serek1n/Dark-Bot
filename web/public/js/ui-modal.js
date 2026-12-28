@@ -24,6 +24,7 @@
   // inert on everything on the page but the given windows: the siblings of each window and of every block around it,
   // up to <body> (a window may sit inside the page layout, like the side menu); the returned function takes it off again
   function inertOthers(keep) {
+    if (window.darkCloseSelect) window.darkCloseSelect();
     var list = [].concat(keep).filter(Boolean);
     var hidden = [];
     var keeps = function (el) { return list.some(function (k) { return k === el || el.contains(k); }); };
@@ -168,29 +169,35 @@
   if (!forms.length) return;
   var back = document.createElement('div'); back.className = 'drawer-back'; back.hidden = true;
   document.body.appendChild(back);
-  var opened = null, returnTo = null, unInert = null;
+  var opened = null, returnTo = null, unInert = null, hideBackdrop = 0;
   function close() {
     if (!opened) return;
     var d = opened; opened = null;
+    if (window.darkCloseSelect) window.darkCloseSelect();
     if (unInert) { unInert(); unInert = null; }
     d.classList.remove('open'); back.classList.remove('open'); document.body.classList.remove('drawer-on');
-    setTimeout(function () { d.hidden = true; back.hidden = true; }, 200);
-    if (returnTo && returnTo.focus) returnTo.focus();
+    d.inert = true;
+    d.hideTimer = setTimeout(function () { d.hidden = true; d.inert = false; }, 200);
+    hideBackdrop = setTimeout(function () { back.hidden = true; }, 200);
+    if (returnTo && returnTo.focus) returnTo.focus({ preventScroll: true });
   }
   function open(d, from) {
     if (opened) close();
     returnTo = from || document.activeElement;
-    d.hidden = false; back.hidden = false;
-    requestAnimationFrame(function () { d.classList.add('open'); back.classList.add('open'); });
+    clearTimeout(d.hideTimer); clearTimeout(hideBackdrop);
+    d.inert = false; d.hidden = false; back.hidden = false;
+    requestAnimationFrame(function () { if (opened === d) { d.classList.add('open'); back.classList.add('open'); } });
     document.body.classList.add('drawer-on');
     opened = d;
     unInert = window.darkFocus.inertOthers([d, back]);
     setTimeout(function () {
-      var first = window.darkFocus.focusables(d).filter(function (el) { return el.matches('input, select, textarea, .fs-btn'); })[0];
-      (first || d.querySelector('.drawer-close')).focus();
+      if (opened !== d || d.contains(document.activeElement)) return;
+      var first = !window.matchMedia('(pointer: coarse)').matches &&
+        window.darkFocus.focusables(d).filter(function (el) { return el.matches('input, select, textarea, .fs-btn'); })[0];
+      (first || d.querySelector('.drawer-close')).focus({ preventScroll: true });
     }, 60);
   }
-  var byId = {};
+  var byId = Object.create(null);
   forms.forEach(function (f) {
     var d = document.createElement('aside');
     d.className = 'drawer'; d.hidden = true;
@@ -210,7 +217,9 @@
     // a result of the last action, or a link straight to the form (#id): open it right away
     if (keep || (f.id && location.hash === '#' + f.id)) setTimeout(function () { open(d); }, 50);
   });
-  document.querySelectorAll('[data-drawer-open]').forEach(function (b) { b.hidden = false; });
+  document.querySelectorAll('[data-drawer-open]').forEach(function (b) {
+    if (byId[b.getAttribute('data-drawer-open')]) b.hidden = false;
+  });
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-drawer-open]');
     if (!b) return;

@@ -104,6 +104,9 @@
 
       <div class="card set-section">
         <h2>Шаги</h2>
+        <% if (steps.length < 20) { %>
+          <div class="table-toolbar"><button type="button" class="btn tt-add" data-drawer-open="stepAdd" hidden>Новый шаг</button></div>
+        <% } %>
         <% if (!steps.length) { %>
           <div class="empty-block compact"><p>Шагов пока нет. Добавьте первый: например, «Вы прочитали правила?» с ответами «Да» и «Нет».</p></div>
         <% } %>

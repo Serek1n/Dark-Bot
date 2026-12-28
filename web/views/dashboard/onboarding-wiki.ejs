@@ -66,6 +66,9 @@
 
       <div class="card set-section">
         <h2>Статьи</h2>
+        <% if (articles.length < max) { %>
+          <div class="table-toolbar"><button type="button" class="btn tt-add" data-drawer-open="wikiAdd" hidden>Новая статья</button></div>
+        <% } %>
         <% if (!articles.length) { %>
           <div class="empty-block compact"><p>Статей пока нет. Начните с самых частых вопросов: правила, как получить роль, куда писать с проблемой.</p></div>
         <% } else { %>

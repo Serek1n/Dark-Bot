@@ -91,7 +91,7 @@ body:has(.save-bar:not([inert])) .mascot-launch { bottom: calc(var(--save-bar-h,
 @keyframes mascot-rise { from { opacity: 0; transform: translateY(8px); } }
 @media (max-width: 450px) {
   .mascot-launch { padding: 5px; }
-  .mascot-launch-label { position: absolute; clip-path: inset(50%); }
+  .mascot-launch-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .mascot-form input { font-size: var(--fs-16); }
   .mascot-hero .mascot-portrait { width: 84px; height: 84px; }
 }

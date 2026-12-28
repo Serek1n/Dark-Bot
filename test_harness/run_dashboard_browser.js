@@ -14,14 +14,17 @@ const { makeMember, makeChannel, makeGuild } = require('./mock');
 const member = makeMember(U);
 let published = 0;
 const channel = makeChannel(C, { permissionsFor: () => ({ has: () => true }), send: async () => ({ id: String(++published) }) });
+const channels = [channel, ...Array.from({ length: 10 }, (_, i) =>
+  makeChannel('2100000000000000' + String(i).padStart(2, '0'), { name: 'browser-channel-' + i }))];
+const role = { id: '300000000000000001', name: 'Browser role', position: 1 };
 const guild = makeGuild({ id: G, name: 'Browser fixture', owner_id: U, ownerId: U,
-  channels: { cache: new Map([[C, channel]]) }, members: { me: makeMember('bot'), fetch: async () => member } });
+  channels: { cache: new Map(channels.map((c) => [c.id, c])) }, members: { me: makeMember('bot', { rolePosition: 10 }), fetch: async () => member }, roles: { cache: new Map([[role.id, role]]) }, emojis: { cache: new Map() } });
 const stub = (name, exports) => {
   const file = require.resolve('../web/' + name);
   require.cache[file] = { id: file, filename: file, loaded: true, exports };
 };
-stub('discordApi', { getGuild: async () => guild, getGuildChannels: async () => [channel],
-  getGuildRoles: async () => [], getUsers: async () => ({}), getBotGuildIds: async () => new Set([G]), botApi: {} });
+stub('discordApi', { getGuild: async () => guild, getGuildChannels: async () => channels,
+  getGuildRoles: async () => [role], isHidden: () => false, getUsers: async () => ({}), getBotGuildIds: async () => new Set([G]), botApi: {} });
 stub('middleware/ensureAuth', { ensureAuth: (req, res, next) => next() });
 stub('middleware/ensureGuildAccess', { ensureGuildAccess: (req, res, next) => {
   assert.equal(req.params.guildId, G);
@@ -116,6 +119,82 @@ async function main() {
 
     const mobile = await browser.newPage({ viewport: { width: 375, height: 750 }, locale: 'ru', reducedMotion: 'reduce' });
     await mobile.route('https://**/*', (route) => route.abort());
+    const alertPage = await browser.newPage({ viewport: { width: 390, height: 680 }, locale: 'ru', isMobile: true, hasTouch: true });
+    alertPage.setDefaultTimeout(5000);
+    await alertPage.route('https://**/*', (route) => route.abort());
+    await alertPage.goto(base + '/alerts');
+    const openAlert = alertPage.locator('[data-drawer-open="alertAdd"]:visible');
+    await openAlert.tap();
+    const alertDrawer = alertPage.getByRole('dialog', { name: 'Новая подписка' });
+    const picker = alertDrawer.locator('.fs').filter({ has: alertPage.locator('#alPlatform') }).locator('.fs-btn');
+    await picker.tap();
+    const twitchOption = alertPage.locator('.fs-pop:visible').getByRole('option', { name: 'Twitch' });
+    await twitchOption.tap();
+    assert.equal(await alertPage.locator('#alPlatform').inputValue(), 'twitch');
+    await picker.tap();
+    await alertDrawer.getByRole('listbox').getByRole('option', { name: 'GitHub' }).tap();
+    const channelPicker = alertDrawer.locator('.fs').filter({ has: alertPage.locator('#alChannel') }).locator('.fs-btn');
+    await channelPicker.tap();
+    const search = alertDrawer.getByRole('searchbox', { name: 'Поиск в списке' });
+    await search.fill('browser-channel-9');
+    await alertDrawer.getByRole('listbox').getByRole('option', { name: 'browser-channel-9' }).tap();
+    assert.equal(await alertPage.locator('#alChannel').inputValue(), channels.at(-1).id);
+    await channelPicker.tap();
+    await search.fill('general');
+    await alertDrawer.getByRole('listbox').getByRole('option', { name: 'general' }).tap();
+
+    await alertPage.locator('#alTarget').fill('Serek1n/Dark-Bot');
+    await alertDrawer.getByRole('button', { name: 'Добавить', exact: true }).tap();
+    await alertPage.locator('#subs').getByText('serek1n/dark-bot').waitFor();
+    assert.equal(await db.Alert.count({ where: { guildId: G, platform: 'github', targetId: 'serek1n/dark-bot' } }), 1);
+
+    await settings.update({ economyMode: 'preset', economyPreset: 'community' });
+    for (const [page, id] of [
+      ['channel-boosts', 'chAdd'],
+      ['channel-boosts', 'roleAdd'],
+      ['custom-commands', 'ccAdd'],
+      ['economy-treasury', 'goalAdd'],
+      ['level-roles', 'lrAdd'],
+      ['webhooks', 'whAdd'],
+      ['shop', 'shopAdd'],
+      ['onboarding', 'stepAdd'],
+      ['onboarding-wiki', 'wikiAdd']
+    ]) {
+      const response = await alertPage.goto(base + '/' + page);
+      assert.equal(response.status(), 200, page);
+      const opener = alertPage.locator('[data-drawer-open="' + id + '"]:visible').first();
+      const drawer = alertPage.locator('.drawer').filter({ has: alertPage.locator('#' + id) });
+      await opener.tap();
+      await drawer.waitFor();
+      const field = drawer.locator('.fs-btn:visible:enabled').first();
+      if (await field.count()) {
+        await field.tap();
+        const option = drawer.getByRole('listbox').locator('.fs-opt:not(.off)').first();
+        if (await option.count()) {
+          await option.tap();
+          assert.equal(await field.getAttribute('aria-expanded'), 'false', page);
+        }
+      }
+      await drawer.locator('.drawer-close').tap();
+      // Reopen while the closing transition is still running.
+      await opener.tap();
+      await drawer.locator('.drawer-close').tap();
+      await drawer.waitFor({ state: 'hidden' });
+      await opener.tap({ trial: true });
+    }
+
+    await desktop.goto(base + '/alerts');
+    await desktop.locator('[data-drawer-open="alertAdd"]:visible').click();
+    const desktopPicker = desktop.locator('.fs').filter({ has: desktop.locator('#alPlatform') }).locator('.fs-btn');
+    await desktopPicker.press('ArrowDown');
+    await desktopPicker.press('End');
+    await desktopPicker.press('Enter');
+    assert.equal(await desktop.locator('#alPlatform').inputValue(), 'github');
+    await desktopPicker.press('ArrowDown');
+    await desktopPicker.press('Escape');
+    assert.equal(await desktopPicker.getAttribute('aria-expanded'), 'false');
+    assert(await desktop.getByRole('dialog', { name: 'Новая подписка' }).isVisible());
+
     await mobile.goto(base + '/giveaways');
     await mobile.locator('#gw-channel').selectOption(C, { force: true });
     await mobile.locator('#gw-prize').fill('Browser prize');
@@ -134,7 +213,7 @@ async function main() {
     await mobile.getByText('Запланирован', { exact: false }).first().waitFor();
     assert.equal((await db.GuildRecord.findAll({ where: { guildId: G, kind: 'giveaway_plan' } })).filter((row) => row.value.state === 'scheduled').length, 1);
     assert.equal(published, 1);
-    console.log('Browser: settings, contextual Dusk and feedback, mobile giveaway preview, draft, publication, copy and scheduling');
+    console.log('Browser: settings, contextual Dusk and feedback, touch and keyboard activation in drawers, mobile giveaway workflow');
   } finally {
     await browser?.close();
     await new Promise((resolve) => server.close(resolve));

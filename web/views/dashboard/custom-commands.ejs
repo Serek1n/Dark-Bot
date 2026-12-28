@@ -119,7 +119,13 @@
 
       <div class="card" id="ccList">
         <h2>Правила <small class="muted"><%= rules.length %> из <%= max %></small></h2>
-        <div class="table-toolbar"><button type="button" class="btn tt-add" data-drawer-open="ccAdd" hidden>+ Новое правило</button></div>
+        <div class="table-toolbar">
+          <% if (edit) { %>
+            <a class="btn tt-add" href="/dashboard/<%= guild.id %>/custom-commands#ccAdd">+ Новое правило</a>
+          <% } else { %>
+            <button type="button" class="btn tt-add" data-drawer-open="ccAdd" hidden>+ Новое правило</button>
+          <% } %>
+        </div>
         <% if (!rules.length) { %>
           <%- include('../partials/empty-state', { icon: 'customCommands', text: 'Своих команд пока нет. Добавьте первую — например, !правила с текстом правил сервера.', action: { label: '+ Добавить первую команду', drawer: 'ccAdd' } }) %>
         <% } else { %>

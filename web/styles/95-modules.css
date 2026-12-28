@@ -41,6 +41,7 @@
 .page-header:has(.mh-icon) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "crumbs crumbs crumbs" "icon title side" "icon intro side" "tabs tabs tabs" "off off off"; column-gap: 16px; align-items: center; }
 .page-header:has(.mh-icon) > h1 { grid-area: title; margin: 0; }
 .page-header:has(.mh-icon) > .page-intro { grid-area: intro; margin-top: 4px; }
+.page-header:has(.mh-icon) > .hint { grid-column: 1 / -1; }
 .mh-crumbs { grid-area: crumbs; font-size: var(--fs-13); color: var(--fog-dim); margin-bottom: 12px; }
 .mh-crumbs a { color: var(--fog); text-decoration: none; }
 .mh-crumbs a:hover { color: var(--paper); }
