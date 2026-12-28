@@ -8,6 +8,7 @@ process.env.MEDIA_DIR = './data/test_media_communities';
 const path = require('path');
 const stub = (rel, exports) => { const f = require.resolve(path.join('..', 'web', rel)); require.cache[f] = { id: f, filename: f, loaded: true, exports }; };
 stub('middleware/ensureGuildAccess.js', { ensureGuildAccess: (q, s, n) => n() });
+stub('utils/userGuilds.js', { refreshUserGuilds: async (req) => req.freshGuilds });
 stub('discordApi.js', { getBotGuildIds: async () => [], getGuildChannels: async () => [{ id: '810000000000000001', name: 'отзывы', type: 0 }], getGuildRoles: async () => [], getGuild: async (id) => ({ id, name: 'Сервер', icon: null }), getUsers: async (ids) => Object.fromEntries(ids.map((id) => [id, { id, name: 'U' + String(id).slice(-2), avatar: '' }])), botApi: {} });
 const fs = require('fs');
 fs.mkdirSync('./data', { recursive: true });
@@ -206,7 +207,15 @@ fs.rmSync(process.env.MEDIA_DIR, { recursive: true, force: true });
   app.set('view engine', 'ejs'); app.set('views', path.join(__dirname, '..', 'web', 'views'));
   app.use(express.urlencoded({ extended: true }));
   let who = U1;
-  app.use((req, res, next) => { req.user = who ? { id: who, username: 'u' } : null; res.locals.user = req.user; req.isAuthenticated = () => Boolean(who); next(); });
+  let communityManage = true;
+  app.use((req, res, next) => {
+    req.user = who ? { id: who, username: 'u' } : null;
+    req.freshGuilds = who === ADMIN && communityManage
+      ? [...guilds.keys()].map((id) => ({ id, permissions: '8' })) : [];
+    res.locals.user = req.user;
+    req.isAuthenticated = () => Boolean(who);
+    next();
+  });
   app.use(require('../web/middleware/platformQueue'));
   app.use('/communities', require('../web/routes/communities'));
   app.use('/dashboard', require('../web/routes/dashboard'));
@@ -284,6 +293,9 @@ fs.rmSync(process.env.MEDIA_DIR, { recursive: true, force: true });
     who = ADMIN;
     t = await (await fetch(`${base}/communities/${c4.id}`)).text();
     assert(t.includes('Предпросмотр:') && !t.includes('action="/platform/moderate"'), 'admin preview');
+    communityManage = false;
+    try { assert((await fetch(`${base}/communities/${c4.id}`)).status === 404, 'former manager who created the listing loses preview access'); }
+    finally { communityManage = true; }
     assert(!(await (await fetch(`${base}/communities`)).text()).includes('Платформа DARK'), 'no link for others');
     const own = await (await fetch(`${base}/dashboard/${G4}/community`)).text();
     assert(own.includes('отправлена на проверку') && own.includes('Предпросмотр страницы'), 'owner page explains');
