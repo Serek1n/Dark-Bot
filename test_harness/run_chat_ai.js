@@ -931,7 +931,11 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
     getGuild: async (id) => ({ id, name: 'T', icon: null, owner_id: id === G2 ? SP_OWNER : OWNER }),
     getGuildChannels: async (id) => id === G2 ? [{ id: CH3, name: 'другой-сервер', type: 0 }]
       : [{ id: CH, name: 'болталка', type: 0 }, { id: CH2, name: 'тест-&copy;', type: 0 }],
-    getGuildRoles: async () => []
+    getGuildRoles: async () => [],
+    botApi: { get: async (route) => {
+      if (route.endsWith('/roles')) return { data: [] };
+      return { data: { roles: [] } };
+    } }
   });
   require('../web/modules');
   const express = require('express');

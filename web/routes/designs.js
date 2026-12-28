@@ -18,8 +18,10 @@ const q = (obj) => new URLSearchParams(obj).toString();
 // The servers where the person may change the look and the bot is: owner, administrator or «Управление сервером». Members
 // with a role access of the panel put a design from the «Оформление» page of that server instead.
 const ADMIN = 1n << 3n; const MANAGE = 1n << 5n;
+const freshList = Symbol('fresh guild list');
 async function myServers(req) {
-  const list = Array.isArray(req.user?.guilds) ? req.user.guilds : [];
+  const list = await (req[freshList] ||= require('../utils/userGuilds').refreshUserGuilds(req, { requireFresh: true }));
+  if (!list) return [];
   let bot = null; try { bot = await require('../discordApi').getBotGuildIds(); } catch { bot = null; }
   return list.filter((g) => {
     let p = 0n; try { p = BigInt(g.permissions || 0); } catch { p = 0n; }

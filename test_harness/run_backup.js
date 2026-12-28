@@ -52,17 +52,37 @@ const express = require('express');
     assert(!(await B.restore(X)), 'restoring a normal server does nothing');
   });
   await test('purge: only servers gone for more than 14 days are deleted, in every table; recent and present ones stay', async () => {
+    const dropped = await db.Appeal.create({ guildId: X, userId: '1', kind: 'warn', text: 'test' });
+    const kept = await db.Appeal.create({ guildId: Y, userId: '1', kind: 'warn', text: 'test' });
+    await db.AppealNote.bulkCreate([{ appealId: dropped.id, text: 'deleted' }, { appealId: kept.id, text: 'retained' }]);
     await B.markLeft(X); await B.markLeft(Z);
     await db.GuildSettings.update({ leftAt: new Date(Date.now() - 15 * DAY) }, { where: { guildId: X } });
     await db.GuildSettings.update({ leftAt: new Date(Date.now() - 13 * DAY) }, { where: { guildId: Z } });
     const purged = await B.purgeExpired(client([Y]));
     assert(purged.join() === X, 'purged ' + purged);
     assert((await count(X)) === 0 && (await count(Z)) >= 7 && (await count(Y)) >= 7, `X=${await count(X)} Z=${await count(Z)} Y=${await count(Y)}`);
+    assert(!(await db.AppealNote.findOne({ where: { appealId: dropped.id } })), 'a deleted server’s notes are removed');
+    assert(await db.AppealNote.findOne({ where: { appealId: kept.id } }), 'another server’s notes stay');
   });
   await test('a server that is back is never purged, even if marked long ago', async () => {
     await db.GuildSettings.update({ leftAt: new Date(Date.now() - 30 * DAY) }, { where: { guildId: Z } });
     const purged = await B.purgeExpired(client([Y, Z]));
     assert(!purged.length && (await count(Z)) >= 7 && (await left(Z)) === null, 'kept and cleared');
+  });
+  await test('a failed community cleanup retains the server for a retry', async () => {
+    const communities = require('../bot/modules/communities');
+    const remove = communities.remove;
+    await fill(X);
+    const expired = new Date(Date.now() - 15 * DAY);
+    await db.GuildSettings.update({ leftAt: expired }, { where: { guildId: X } });
+    try {
+      communities.remove = async () => { throw new Error('test cleanup failure'); };
+      assert(!(await B.purgeExpired(client([Y, Z]))).includes(X), 'failure is not counted as a purge');
+      assert(+(await left(X)) === +expired && (await count(X)) >= 7, 'data stays available for retry');
+    } finally {
+      communities.remove = remove;
+    }
+    assert((await B.purgeExpired(client([Y, Z]))).includes(X) && (await count(X)) === 0, 'next cleanup succeeds');
   });
   await test('start-up check: a server removed while the bot was offline gets marked; one re-invited meanwhile is restored', async () => {
     const marked = await B.reconcile(client([Y])); // Z is not in the list any more

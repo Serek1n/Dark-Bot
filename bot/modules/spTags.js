@@ -263,7 +263,7 @@ async function approved() {
 /** The community left the catalog: its SP-tags go, the stakes come back as if the owner took them off. */
 async function forget(communityId) {
   const { SpTagLink } = db();
-  for (const l of await SpTagLink.findAll({ where: { communityId }, raw: true })) await remove(communityId, l.tagId).catch(() => {});
+  for (const l of await SpTagLink.findAll({ where: { communityId }, raw: true })) await remove(communityId, l.tagId);
 }
 
 module.exports = {

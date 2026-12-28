@@ -3,6 +3,7 @@
 // works as before; after that the server's data is deleted.
 const { Op } = require('sequelize');
 const { sequelize, GuildSettings, inTransaction } = require('../../db');
+const CHILDREN = require('../../db/guildChildren');
 const logger = require('../utils/logger');
 
 const RETENTION_DAYS = 14;
@@ -71,18 +72,28 @@ async function purgeExpired(client, now = Date.now()) {
     // no longer holds that queue for a long time — experience, voice and the economy of all other servers keep going in between.
     // The server's settings row goes last, so a stop in the middle simply continues next time.
     // the catalog card with what hangs on it by its id (reviews, votes, statistics) and its pictures on disk
-    await require('./communities').remove(guildId, { force: true }).catch((err) => logger.warn(`Server ${guildId}: catalog data not removed: ${err.message}`));
-    const { Giveaway, GiveawayEntry } = sequelize.models;
-    if (Giveaway && GiveawayEntry) {
-      const ids = (await Giveaway.findAll({ where: { guildId }, attributes: ['id'], raw: true })).map((g) => g.id);
-      for (let k = 0; k < ids.length; k += 500) await inPortions(GiveawayEntry, { giveawayId: ids.slice(k, k + 500) });
+    try {
+      await require('./communities').remove(guildId, { force: true });
+      for (const [parent, child, ref] of CHILDREN) {
+        if (client.guilds.cache.has(guildId)) break;
+        const ids = (await sequelize.models[parent].findAll({ where: { guildId }, attributes: ['id'], raw: true })).map((row) => row.id);
+        for (let k = 0; k < ids.length && !client.guilds.cache.has(guildId); k += 500) {
+          await inPortions(sequelize.models[child], { [ref]: ids.slice(k, k + 500) });
+        }
+      }
+      for (const model of Object.values(sequelize.models)) {
+        if (client.guilds.cache.has(guildId)) break;
+        if (model.rawAttributes.guildId && model !== GuildSettings) await inPortions(model, { guildId });
+      }
+      const deleted = await inTransaction((transaction) => client.guilds.cache.has(guildId) ? 0
+        : GuildSettings.destroy({ where: { guildId, leftAt: { [Op.lt]: new Date(now - RETENTION_MS) } }, transaction }));
+      if (deleted) {
+        purged.push(guildId);
+        logger.info(`Server ${guildId}: ${RETENTION_DAYS} days passed since the bot was removed, saved data deleted.`);
+      }
+    } catch (err) {
+      logger.warn(`Server ${guildId}: cleanup incomplete, will retry: ${err.message}`);
     }
-    for (const model of Object.values(sequelize.models)) {
-      if (model.rawAttributes.guildId && model !== GuildSettings) await inPortions(model, { guildId });
-    }
-    await inTransaction((transaction) => GuildSettings.destroy({ where: { guildId }, transaction }));
-    purged.push(guildId);
-    logger.info(`Server ${guildId}: ${RETENTION_DAYS} days passed since the bot was removed, saved data deleted.`);
   }
   return purged;
 }

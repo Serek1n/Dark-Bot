@@ -125,7 +125,7 @@ async function keep(guildId, ref) {
  * older than six hours (a picture uploaded a moment ago may belong to a card that is being filled in). An empty `used`
  * with no `was` (the card removed) deletes all of them.
  */
-async function prune(guildId, used = [], was = null) {
+async function prune(guildId, used = [], was = null, { strict = false } = {}) {
   const dir = path.join(DIR, String(guildId));
   if (!/^\d{15,25}$/.test(String(guildId)) || !fs.existsSync(dir)) return 0;
   const keepNames = new Set(used.filter(isLocal).map((u) => path.basename(fileOf(u))));
@@ -138,7 +138,9 @@ async function prune(guildId, used = [], was = null) {
       const st = await fs.promises.stat(path.join(dir, f)).catch(() => null);
       if (st && Date.now() - st.mtimeMs < 6 * 3600 * 1000) continue;
     }
-    await fs.promises.unlink(path.join(dir, f)).catch(() => {});
+    await fs.promises.unlink(path.join(dir, f)).catch((err) => {
+      if (strict && err.code !== 'ENOENT') throw err;
+    });
     n++;
   }
   return n;

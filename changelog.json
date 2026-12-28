@@ -1,5 +1,29 @@
 [
  {
+  "bot": "4.40.15",
+  "panel": "4.40.15",
+  "codename": "Basalt",
+  "date": "2026-12-28",
+  "botChanges": [
+   "При удалении данных сервера очищаются связанные записи.",
+   "После сбоя очистка сервера продолжится при следующей проверке."
+  ],
+  "panelChanges": [
+   "Доступ к закрытым витринам проверяется по актуальным правам Discord.",
+   "Временный сбой Discord при проверке прав больше не кешируется как отказ."
+  ],
+  "en": {
+   "botChanges": [
+    "Deleting a server’s stored data removes its related records.",
+    "Failed server cleanup is retried at the next check."
+   ],
+   "panelChanges": [
+    "Private galleries check current Discord permissions.",
+    "Temporary Discord lookup failures are no longer cached as access denials."
+   ]
+  }
+ },
+ {
   "bot": "4.40.14",
   "panel": "4.40.14",
   "codename": "Basalt",

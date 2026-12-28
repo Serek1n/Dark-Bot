@@ -39,20 +39,20 @@ router.get('/media/:gid(\\d{15,25})/:file([a-f0-9]{20}\\.webp)', (req, res) => {
 
 // A listing that is not published (waiting for checking, hidden) is still shown to those who decide on it or own it:
 // the platform owners — to moderate it — and the admins of its server, as a preview. Everyone else gets 404.
-function mayPreview(req, c) {
+async function mayPreview(req, c) {
   if (!req.user) return false;
   if (require('../../bot/modules/darkCoins').isPlatformOwner(req.user.id)) return true;
   if (c.status === 'blocked') return false;
-  if (c.ownerId === req.user.id) return true;
   const { hasManageAccess } = require('../utils/common');
-  return (req.user.guilds || []).some((g) => g.id === c.guildId && hasManageAccess(g));
+  const guilds = await require('../utils/userGuilds').refreshUserGuilds(req, { requireFresh: true });
+  return Boolean(guilds?.some((g) => g.id === c.guildId && hasManageAccess(g)));
 }
 
 router.get('/:id(\\d+)', async (req, res) => {
   const c = await cm().one(req.params.id);
-  if (c && cm().adultServer(c.guildId) && !mayPreview(req, c)) return res.status(404).render('error', { message: 'Сообщество не найдено или скрыто.' }); // 18+: not for everybody
-  const preview = Boolean(c && c.status !== 'published' && mayPreview(req, c));
-  if (!c || (c.status !== 'published' && !preview)) return res.status(404).render('error', { message: 'Сообщество не найдено или скрыто.' });
+  const limited = c && (c.status !== 'published' || cm().adultServer(c.guildId));
+  if (!c || (limited && !await mayPreview(req, c))) return res.status(404).render('error', { message: 'Сообщество не найдено или скрыто.' });
+  const preview = c.status !== 'published';
   if (!preview) await cm().view(c.id, visitor(req)).catch(() => {});
   const [reviews, extra, similar, favs] = await Promise.all([cm().reviewsOf(c.id, { page: req.query.rpage, userId: req.user?.id }), cm().liveExtra(c), cm().similar(c), cm().favoriteIds(req.user?.id)]);
   const users = await require('../discordApi').getUsers([...new Set(reviews.items.map((r) => r.userId).concat(reviews.mine ? [reviews.mine.userId] : []))]).catch(() => ({}));

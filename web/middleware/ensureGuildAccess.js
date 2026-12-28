@@ -4,6 +4,13 @@ const { asyncHandler } = require('../utils/asyncHandler');
 
 const { hasManageAccess, getSettings } = require('../utils/common');
 
+function unconfirmed(req, res) {
+  const message = 'Discord не подтвердил права на сервере. Повторите попытку позже.';
+  if (String(req.get?.('accept') || '').includes('application/json') || /\/api\//.test(req.originalUrl || '')) {
+    return res.status(503).json({ ok: false, error: message });
+  }
+  return res.status(503).render('error', { message });
+}
 // What the top menu ("Модули ▾") and the module headers need on every page of a server: which modules are on.
 async function withModules(req, res, next) {
   if (res.locals) {
@@ -59,13 +66,7 @@ async function ensureGuildAccess(req, res, next) {
   } else {
     // Require Discord to confirm guild permissions for every write, including when a session still has an older result.
     const fresh = await refreshUserGuilds(req, { requireFresh: write });
-    if (fresh === null) {
-      const message = 'Discord не подтвердил права на сервере. Повторите попытку позже.';
-      if (String(req.get?.('accept') || '').includes('application/json') || /\/api\//.test(req.originalUrl || '')) {
-        return res.status(503).json({ ok: false, error: message });
-      }
-      return res.status(503).render('error', { message });
-    }
+    if (fresh === null) return unconfirmed(req, res);
     if (isStale(req.user)) {
       return res.status(401).render('error', { message: 'Не удалось подтвердить ваши права на сервере. Выйдите из панели и войдите снова.' });
     }
@@ -81,7 +82,13 @@ async function ensureGuildAccess(req, res, next) {
 
   // who he is on this server: full access, or the scopes given to him and his roles
   const settings = await getSettings(guildId).catch(() => null);
-  const a = await access.resolve(guildId, req.user.id, { guild, settings, verifiedGuild: write && Boolean(guild) });
+  let a;
+  try {
+    a = await access.resolve(guildId, req.user.id, { guild, settings, verifiedGuild: write && Boolean(guild) });
+  } catch (err) {
+    if (err instanceof access.MemberLookupError) return unconfirmed(req, res);
+    throw err;
+  }
   a.userId = req.user.id;
   // Read-only requests may use the saved list during an outage. Prefer newer member information for Manage Server.
   if (!write && guild && a.full && a.reason === 'manage' && Date.now() - (Number(req.user.guildsOkAt) || 0) > 2 * 60 * 1000 && a.member && !a.member.manage && !a.member.admin) {

@@ -186,24 +186,31 @@ const parseScopes = (v) => { try { const a = typeof v === 'string' ? JSON.parse(
 const TTL = 45_000;
 const memberCache = new Map(); // `${guild}:${user}` → { at, member: { roles, owner, admin, manage, top } | null }
 const ADMINISTRATOR = 1n << 3n; const MANAGE_GUILD = 1n << 5n;
+class MemberLookupError extends Error {}
+const absentMember = (err) => Number(err?.rawError?.code ?? err?.response?.data?.code ?? err?.code) === 10007;
 async function memberInfo(guildId, userId, { fresh = false } = {}) {
   const k = `${guildId}:${userId}`;
   const hit = memberCache.get(k);
   if (!fresh && hit && Date.now() - hit.at < TTL) return hit.member;
   let info = null;
   const g = require('../botBridge').getClient?.()?.guilds?.cache?.get(guildId);
-  if (g) {
-    const m = await g.members.fetch(fresh ? { user: userId, force: true } : userId).catch(() => null);
-    if (m) info = { roles: [...m.roles.cache.keys()].filter((r) => r !== guildId), owner: g.ownerId === userId, admin: m.permissions.has('Administrator'), manage: m.permissions.has('ManageGuild'), top: m.roles.highest?.position ?? 0 };
-  } else {
-    try { // the panel without the bot's process: Discord over REST
+  try {
+    if (g) {
+      const m = await g.members.fetch(fresh ? { user: userId, force: true } : userId);
+      if (m) info = { roles: [...m.roles.cache.keys()].filter((r) => r !== guildId), owner: g.ownerId === userId, admin: m.permissions.has('Administrator'), manage: m.permissions.has('ManageGuild'), top: m.roles.highest?.position ?? 0 };
+    } else { // the panel without the bot's process: Discord over REST
       const api = require('../discordApi');
       const { data } = await api.botApi.get(`/guilds/${guildId}/members/${userId}`);
-      const roles = fresh ? (await api.botApi.get(`/guilds/${guildId}/roles`)).data : await api.getGuildRoles(guildId).catch(() => []);
+      const { data: roles } = await api.botApi.get(`/guilds/${guildId}/roles`);
       const byId = new Map(roles.map((r) => [r.id, r]));
       let perms = 0n; for (const id of [guildId, ...data.roles]) { try { perms |= BigInt(byId.get(id)?.permissions || 0); } catch { /* none */ } }
       info = { roles: data.roles, owner: false, admin: Boolean(perms & ADMINISTRATOR), manage: Boolean(perms & MANAGE_GUILD), top: Math.max(0, ...data.roles.map((r) => byId.get(r)?.position || 0)) };
-    } catch { info = null; }
+    }
+  } catch (err) {
+    if (!absentMember(err)) {
+      memberCache.delete(k);
+      throw new MemberLookupError('Discord member lookup unavailable', { cause: err });
+    }
   }
   memberCache.set(k, { at: Date.now(), member: info });
   if (memberCache.size > 5000) memberCache.delete(memberCache.keys().next().value);
@@ -232,7 +239,8 @@ async function resolve(guildId, userId, { guild = null, settings = null, verifie
   let perms = 0n; try { perms = BigInt(guild?.permissions || 0); } catch { perms = 0n; }
   const strict = Boolean(settings?.panelStrict);
   if (guild?.owner || (perms & ADMINISTRATOR)) return { full: true, scopes: new Set(SCOPE_KEYS), reason: guild?.owner ? 'owner' : 'admin' };
-  const member = await memberInfo(guildId, userId);
+  if (verifiedGuild && !strict && (perms & MANAGE_GUILD)) return { full: true, scopes: new Set(SCOPE_KEYS), reason: 'manage' };
+  const member = await memberInfo(guildId, userId, { fresh: verifiedGuild });
   if (!verifiedGuild && member && (member.owner || member.admin)) return { full: true, scopes: new Set(SCOPE_KEYS), member, reason: member.owner ? 'owner' : 'admin' };
   if (!strict && ((perms & MANAGE_GUILD) || (!verifiedGuild && member?.manage))) return { full: true, scopes: new Set(SCOPE_KEYS), member, reason: 'manage' };
   if (!member) return { full: false, scopes: new Set(), member: null, reason: 'none' };
@@ -271,4 +279,4 @@ function mayEdit(access, target) {
   return { ok: true };
 }
 
-module.exports = { canStrict, SCOPES, SCOPE_KEYS, SCOPE_TITLE, PRESETS, ROLE_PRESETS, MATRIX, RULES, scopeFor, rulesForClient, parseScopes, resolve, allows, requireScope, forbidden, mayEdit, memberInfo, forget, forgetGuild, grantedScopes, SNOW };
+module.exports = { canStrict, SCOPES, SCOPE_KEYS, SCOPE_TITLE, PRESETS, ROLE_PRESETS, MATRIX, RULES, scopeFor, rulesForClient, parseScopes, resolve, allows, requireScope, forbidden, mayEdit, memberInfo, MemberLookupError, forget, forgetGuild, grantedScopes, SNOW };

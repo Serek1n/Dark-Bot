@@ -217,9 +217,9 @@ async function setVisible(guildId, visible) {
 async function remove(guildId, { force = false } = {}) {
   const { Community, CommunityVote, CommunityStat, CommunityReport, CommunityReview, CommunityReviewReport, CommunityFavorite, inTransaction } = db();
   const row = await Community.findOne({ where: { guildId: String(guildId) } });
-  if (!row) { if (force) await require('./communityMedia').prune(String(guildId), []).catch(() => {}); return false; }
+  if (!row) { if (force) await require('./communityMedia').prune(String(guildId), [], null, { strict: true }); return false; }
   if (row.status === 'blocked' && !force) throw new CommunityError('Заблокированное сообщество удалить нельзя — напишите модерации платформы.');
-  await require('./spTags').forget(row.id).catch(() => {}); // its SP-tags: the stakes come back as if the owner took them off
+  await require('./spTags').forget(row.id); // its SP-tags: the stakes come back as if the owner took them off
   await inTransaction(async (t) => {
     const reviewIds = (await CommunityReview.findAll({ where: { communityId: row.id }, attributes: ['id'], raw: true, transaction: t })).map((r) => r.id);
     if (reviewIds.length) await CommunityReviewReport.destroy({ where: { reviewId: reviewIds }, transaction: t });
@@ -227,7 +227,8 @@ async function remove(guildId, { force = false } = {}) {
     await require('./communityAds').forget(row.id, t); // its plan of «Обмен рекламой» (the journal of joins stays: payments are settled by it)
     await row.destroy({ transaction: t });
   });
-  await require('./communityMedia').prune(String(guildId), []).catch(() => {});
+  const prune = require('./communityMedia').prune(String(guildId), [], null, { strict: force });
+  if (force) await prune; else await prune.catch(() => {});
   return true;
 }
 

@@ -45,7 +45,13 @@ const member = (id) => {
   const positions = p.roles.map((r) => ROLES.find((x) => x.id === r)?.position || 0);
   return { id, roles: { cache: new Map(p.roles.map((r) => [r, {}])), highest: { position: Math.max(0, ...positions) } }, permissions: { has: (x) => p.perms.includes(x) } };
 };
-const guild = { id: G, ownerId: OWNER, members: { fetch: async (id) => { const m = member(id); if (!m) throw new Error('Unknown Member'); return m; } } };
+let memberUnavailable = false;
+const guild = { id: G, ownerId: OWNER, members: { fetch: async (query) => {
+  if (memberUnavailable) throw new Error('Discord unavailable');
+  const m = member(typeof query === 'string' ? query : query.user);
+  if (!m) throw Object.assign(new Error('Unknown Member'), { code: 10007 });
+  return m;
+} } };
 stub('botBridge.js', { getClient: () => ({ guilds: { cache: new Map([[G, guild]]) }, channels: { fetch: async () => null } }), setClient: () => {}, settingsChanged: () => {} });
 
 (async () => {
@@ -78,6 +84,16 @@ stub('botBridge.js', { getClient: () => ({ guilds: { cache: new Map([[G, guild]]
       discordUnavailable = false;
       people[ADMIN].list.permissions = previous;
     }
+  });
+
+  await test('a Discord member lookup failure is temporary and is not cached as a denial', async () => {
+    as(NOBODY);
+    try {
+      memberUnavailable = true;
+      assert.strictEqual((await get(`/${G}/economy`)).status, 503);
+      memberUnavailable = false;
+      assert.strictEqual((await get(`/${G}/economy`)).status, 403);
+    } finally { memberUnavailable = false; }
   });
 
   await test('every address of the panel that opens a server needs a scope (none is left to «anyone who got in»)', async () => {
