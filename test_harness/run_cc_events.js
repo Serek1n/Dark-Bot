@@ -134,13 +134,16 @@ function fakeClient() {
       const post = (pairs) => fetch(`${base}/custom-commands`, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(pairs).toString() });
       let r = await post([['kind', 'event'], ['eventKey', 'nope'], ['act_reply', 'on'], ['response', 'x']]);
       assert.ok(/invalid=1/.test(r.headers.get('location')));
-      r = await post([['kind', 'event'], ['eventKey', 'ticket.opened'], ['act_reply', 'on'], ['response', 'Привет, №{event.number}'], ['act_thread', 'on']]);
+      r = await post([['kind', 'event'], ['eventKey', 'ticket.opened'], ['act_reply', 'on'], ['response', 'Привет, №{event.number}'], ['act_thread', 'on'], ['cond_channels', '300000000000000001']]);
       assert.ok(/saved=1/.test(r.headers.get('location')), r.headers.get('location'));
       const [row] = await db.CustomCommand.findAll({ where: { guildId: G } });
       const n = cc.normalize(row.get({ plain: true }));
       assert.ok(n.kind === 'event' && n.key === 'ticket.opened' && n.actions.thread === false);
+      assert.deepStrictEqual(JSON.parse(row.conditionsJson).channels, []);
+      assert.deepStrictEqual(cc.normalize({ ...row.get({ plain: true }), conditionsJson: '{"channels":["300000000000000001"]}' }).conditions.channels, []);
       const page = await (await fetch(`${base}/custom-commands`)).text();
       assert.ok(/value="event"/.test(page) && /Открыто обращение/.test(page) && /name="eventKey"/.test(page));
+      assert(page.includes('Эта ветка выполняется сразу.'));
     } finally { server.close(); }
   });
 

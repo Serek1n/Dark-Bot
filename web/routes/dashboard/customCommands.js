@@ -65,7 +65,7 @@ function ruleFromBody(body, prefix) {
   const embed = require('../../utils/embedForm').embedFromBody(body, 'ccEmbed');
   const { hasBody, parseEmbed } = require('../../../bot/utils/messageBuilder');
   const list = (v) => (Array.isArray(v) ? v : v ? [v] : []);
-  const conditions = cc().conditionsOf({ roles: list(body.cond_roles), notRoles: list(body.cond_notRoles), channels: list(body.cond_channels), minBalance: Number(body.cond_minBalance || 0) });
+  const conditions = cc().conditionsOf({ roles: list(body.cond_roles), notRoles: list(body.cond_notRoles), channels: list(body.cond_channels), minBalance: Number(body.cond_minBalance || 0) }, kind);
   const actions = cc().actionsOf({ reply: body.act_reply === 'on' || !('kind' in body), // a form without «kind» (the old one) always replies
     channelId: body.act_channelId, giveRole: body.act_giveRole, takeRole: body.act_takeRole,
     xp: Number(body.act_xp || 0), coins: Number(body.act_coins || 0), thread: body.act_thread === 'on', threadName: body.act_threadName,

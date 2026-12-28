@@ -53,9 +53,10 @@ const parse = (s) => { try { const o = typeof s === 'string' ? JSON.parse(s || '
 const ids = (v, max = 25) => [...new Set((Array.isArray(v) ? v : String(v || '').split(/[\s,]+/)).map(String).filter((x) => SNOW.test(x)))].slice(0, max);
 const int = (v, min, max, def) => { const n = Number(v); return Number.isInteger(n) && n >= min && n <= max ? n : def; };
 
-function conditionsOf(raw) {
+function conditionsOf(raw, kind = 'command') {
   const c = parse(raw);
-  return { roles: ids(c.roles), notRoles: ids(c.notRoles), channels: ids(c.channels, 50), minBalance: int(c.minBalance, 0, 1e12, 0) };
+  const channelRule = kind === 'command' || kind === 'keyword';
+  return { roles: ids(c.roles), notRoles: ids(c.notRoles), channels: channelRule ? ids(c.channels, 50) : [], minBalance: int(c.minBalance, 0, 1e12, 0) };
 }
 function elseOf(raw) {
   const e = parse(raw);
@@ -110,7 +111,7 @@ function normalize(row) {
   return {
     id: row.id, updatedBy: row.updatedBy, kind, trigger: row.trigger, key: keyOf({ ...row, kind }),
     response: row.response || '', embed: row.embed || null,
-    conditions: conditionsOf(row.conditionsJson), actions: actionsOf(row.actionsJson, kind),
+    conditions: conditionsOf(row.conditionsJson, kind), actions: actionsOf(row.actionsJson, kind),
     cooldownSec: int(row.cooldownSec, 0, 86400, 3), enabled: row.enabled === undefined || row.enabled === null ? true : Boolean(Number(row.enabled) || row.enabled === true)
   };
 }

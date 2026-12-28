@@ -59,6 +59,14 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     assert.deepStrictEqual(JSON.parse(v.filter), { path: 'action', values: ['opened', 'closed'] });
     assert.deepStrictEqual(JSON.parse(v.bridge).tags, { open: 'Открыта' });
     assert(v.enabled === true && v.signatureHeader === 'x-signature');
+    assert.throws(() => ih.fromForm({ name: 'Хук', channelId: TEXT, title: 't', buttonUrl: 'plain text' }), /Для кнопки укажите ссылку/);
+    assert.doesNotThrow(() => ih.fromForm({ name: 'Хук', channelId: TEXT, title: 't', buttonUrl: '{{issue.html_url}}' }));
+    const full = ih.build({ template: JSON.stringify({
+      title: 't'.repeat(256), description: 'd'.repeat(3500), footer: 'f'.repeat(200),
+      fields: Array.from({ length: 10 }, () => ({ name: 'n'.repeat(100), value: 'v'.repeat(300) }))
+    }) }, {}).embeds[0];
+    assert(full.title.length + full.description.length + full.footer.text.length +
+      full.fields.reduce((sum, field) => sum + field.name.length + field.value.length, 0) <= 6000);
     assert.strictEqual(ih.fromForm({ name: 'Хук', channelId: TEXT, title: 't', enabled: '' }).enabled, false);
   });
 
@@ -119,6 +127,18 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
       assert.strictEqual(sent.length, before + 2);
     } finally { await ih.remove(G, signed.hook.id); }
     assert.strictEqual(await db.InboundReceipt.count({ where: { hookId: signed.hook.id } }), 0);
+  });
+
+  await test('unsigned webhooks deliver duplicate requests only once', async () => {
+    const { hook, url } = await ih.create(G, OWNER, ih.fromForm({ name: 'Уведомления', channelId: TEXT, title: 'Новость' }));
+    const [slug, token] = urlParts(url);
+    const before = sent.length;
+    try {
+      const receive = () => ih.receive({ slug, token, raw: Buffer.from('{"id":11}'), client });
+      const pair = await Promise.all([receive(), receive()]);
+      assert.deepStrictEqual(pair.map((result) => result.code).sort(), [200, 202]);
+      assert.strictEqual(sent.length, before + 1);
+    } finally { await ih.remove(G, hook.id); }
   });
 
   let gh;

@@ -133,19 +133,30 @@ async function tick() {
   const now = Date.now();
   const due = await ScheduledMessage.findAll({ where: { enabled: true, nextRunAt: { [Op.lte]: new Date(now) } }, order: [['nextRunAt', 'ASC']], limit: 25 });
   for (const entry of due) {
-    // Sent FIRST, the next time saved after: a stop in between sends this one again on start instead of losing it, and the
-    // nonce (one per run) makes Discord drop that second copy if the first one did go out. A failure moves on to the next
-    // time as well — a message that can't be delivered is not retried every minute.
     const runAt = new Date(entry.nextRunAt).getTime();
     const next = nextRun(parse(entry.rule, null), entry.timezone || DEFAULT_TZ, Math.max(now, runAt));
     const advance = { nextRunAt: next ? new Date(next) : null, enabled: Boolean(next), lastRunAt: new Date(now) };
+    const target = parse(entry.target, {});
+    // Execute Webhook and Start Thread do not accept a message nonce. Reserve these runs before sending so a
+    // restart cannot repeat a request whose outcome is unknown.
+    const reserveFirst = target.mode === 'webhook' || (target.threadName && !target.threadId);
+    if (reserveFirst) {
+      const [claimed] = await ScheduledMessage.update({
+        ...advance,
+        lastError: 'Доставка не подтверждена. Проверьте канал.'
+      }, { where: { id: entry.id, enabled: true, nextRunAt: entry.nextRunAt } });
+      if (!claimed) continue;
+    }
+    const saveResult = (fields) => reserveFirst
+      ? ScheduledMessage.update(fields, { where: { id: entry.id, lastRunAt: advance.lastRunAt } })
+      : entry.update({ ...advance, ...fields });
     try {
       await sendEntry(entry, { nonce: `s${entry.id}.${Math.floor(runAt / 1000).toString(36)}`.slice(0, 25) });
-      await entry.update({ ...advance, runs: (entry.runs || 0) + 1, lastError: null });
+      await saveResult({ runs: (entry.runs || 0) + 1, lastError: null });
     } catch (err) {
       const text = kit.errorText(err);
       logger.warn(`Scheduled message ${entry.id} (${entry.guildId}) failed: ${err?.response?.data?.message || err.message}`);
-      await entry.update({ ...advance, lastError: text.slice(0, 250), ...(kit.isGone(err) ? { enabled: false } : {}) }).catch(() => {});
+      await saveResult({ lastError: text.slice(0, 250), ...(kit.isGone(err) ? { enabled: false } : {}) }).catch(() => {});
     }
   }
 }

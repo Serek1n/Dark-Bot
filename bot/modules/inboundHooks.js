@@ -66,6 +66,8 @@ function fill(text, data, headers, max) {
   return cut(out.replace(/\n{3,}/g, '\n\n').trim(), max);
 }
 const httpUrl = (u) => { try { const x = new URL(u); return ['http:', 'https:'].includes(x.protocol) ? x.toString() : null; } catch { return null; } };
+const validUrlTemplate = (value) => /^\{\{\s*[\w$.-]{1,120}\s*\}\}$/.test(value) ||
+  Boolean(httpUrl(value.replace(/\{\{\s*[\w$.-]{1,120}\s*\}\}/g, 'placeholder')));
 
 /** «Название = {{путь}}» lines → [{ name, value }] (up to 10). */
 function parseFields(text) {
@@ -87,9 +89,18 @@ function build(hook, data, headers = {}) {
   const t = parse(hook.template);
   const title = fill(t.title, data, headers, 256);
   const description = fill(t.description, data, headers, 3500);
-  const fields = (Array.isArray(t.fields) ? t.fields : []).map((f) => ({ name: fill(f.name, data, headers, 100) || '—', value: fill(f.value, data, headers, 300) })).filter((f) => f.value).slice(0, 10).map((f) => ({ ...f, inline: f.value.length <= 40 }));
   const content = fill(t.content, data, headers, 1500);
   const footer = fill(t.footer, data, headers, 200);
+  const fields = [];
+  let room = 6000 - title.length - description.length - footer.length;
+  for (const field of Array.isArray(t.fields) ? t.fields.slice(0, 10) : []) {
+    const name = fill(field.name, data, headers, 100) || '—';
+    if (room <= name.length) break;
+    const value = fill(field.value, data, headers, Math.min(300, room - name.length));
+    if (!value) continue;
+    fields.push({ name, value, inline: value.length <= 40 });
+    room -= name.length + value.length;
+  }
   if (!title && !description && !fields.length && !content) return null;
   const embed = { color: /^#?[0-9a-f]{6}$/i.test(String(t.color || '')) ? parseInt(String(t.color).replace('#', ''), 16) : 0x9a93ff };
   if (title) embed.title = title;
@@ -127,9 +138,11 @@ function fromForm(body) {
   if (!channelId) throw new Error('Выберите канал.');
   const template = {
     content: String(body.content || '').slice(0, 1500), title: String(body.title || '').slice(0, 300), description: String(body.description || '').slice(0, 3500),
-    url: String(body.url || '').slice(0, 500), color: /^#?[0-9a-f]{6}$/i.test(String(body.color || '')) ? String(body.color) : '', footer: String(body.footer || '').slice(0, 200),
-    fields: parseFields(body.fields), buttonLabel: String(body.buttonLabel || '').slice(0, 80), buttonUrl: String(body.buttonUrl || '').slice(0, 500)
+    url: String(body.url || '').trim().slice(0, 500), color: /^#?[0-9a-f]{6}$/i.test(String(body.color || '')) ? String(body.color) : '', footer: String(body.footer || '').slice(0, 200),
+    fields: parseFields(body.fields), buttonLabel: String(body.buttonLabel || '').slice(0, 80), buttonUrl: String(body.buttonUrl || '').trim().slice(0, 500)
   };
+  if (template.url && !validUrlTemplate(template.url)) throw new Error('Для заголовка укажите ссылку HTTP(S) или переменную шаблона.');
+  if (template.buttonUrl && !validUrlTemplate(template.buttonUrl)) throw new Error('Для кнопки укажите ссылку HTTP(S) или переменную шаблона.');
   if (!template.title && !template.description && !template.content && !template.fields.length) throw new Error('Заполните хотя бы заголовок, текст или поля сообщения.');
   const filter = String(body.filterPath || '').trim() ? { path: String(body.filterPath).trim().slice(0, 120), values: list(body.filterValues) } : {};
   const bridge = String(body.keyPath || '').trim() ? { keyPath: String(body.keyPath).trim().slice(0, 120), statePath: String(body.statePath || '').trim().slice(0, 120), tags: parseTags(body.tags), close: list(body.close) } : {};
@@ -221,11 +234,11 @@ async function receive({ slug, token, headers = {}, raw = Buffer.alloc(0), clien
     if (isEcho(hook, data, headers)) { await note(hook, 'echo'); return { code: 202, body: { ok: true, delivered: false } }; }
     if (!passes(hook, data, headers)) { await note(hook, 'filtered'); return { code: 202, body: { ok: true, delivered: false } }; }
     if (!client) { await note(hook, 'bot_offline'); return { code: 503, body: { ok: false, error: 'try again later' } }; }
-    const receipt = hook.signingSecret ? await reserve(hook.id, raw, now) : null;
-    if (hook.signingSecret && !receipt) return { code: 202, body: { ok: true, delivered: false, duplicate: true } };
+    const receipt = await reserve(hook.id, raw, now);
+    if (!receipt) return { code: 202, body: { ok: true, delivered: false, duplicate: true } };
     let status;
     try { status = await deliver(client, hook, data, headers); } finally {
-      if (receipt && status !== 'ok') await receipt.destroy();
+      if (status !== 'ok') await receipt.destroy();
     }
     await note(hook, status, status === 'ok');
     return status === 'ok' ? { code: 200, body: { ok: true, delivered: true } } : { code: status === 'empty' ? 422 : 502, body: { ok: false, error: status } };

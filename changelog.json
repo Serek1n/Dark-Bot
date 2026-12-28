@@ -1,5 +1,29 @@
 [
  {
+  "bot": "4.40.12",
+  "panel": "4.40.12",
+  "codename": "Basalt",
+  "date": "2026-12-28",
+  "botChanges": [
+   "Входящие вебхуки отсеивают повторы и соблюдают лимит длины карточки.",
+   "Расписания резервируют отправку через вебхук до запроса к Discord."
+  ],
+  "panelChanges": [
+   "Редактор проверяет ссылки во входящих вебхуках.",
+   "Правила очищают лишние фильтры и объясняют задержку ветки «Иначе»."
+  ],
+  "en": {
+   "botChanges": [
+    "Incoming webhooks deduplicate requests and respect the embed length limit.",
+    "Schedules reserve webhook deliveries before contacting Discord."
+   ],
+   "panelChanges": [
+    "The editor validates incoming webhook links.",
+    "Rules clear unused filters and explain when the Else branch runs."
+   ]
+  }
+ },
+ {
   "bot": "4.40.11",
   "panel": "4.40.11",
   "codename": "Basalt",

@@ -266,6 +266,19 @@ async function test(name, fn) { try { await fn(); results.push(`✅ ${name}`); }
     assert((await form(`/schedule/${row.id}/delete`)).includes('deleted') && !(await db.ScheduledMessage.findByPk(row.id)));
   });
 
+  await test('concurrent scheduler ticks dispatch each webhook slot once', async () => {
+    const row = await db.ScheduledMessage.create({
+      guildId: G, name: 'Reserved', data: JSON.stringify({ content: 'reserved' }), target: JSON.stringify({ mode: 'webhook', webhookId: HOOK }),
+      rule: JSON.stringify({ kind: 'once', dates: ['2020-01-01T10:00'] }), timezone: 'UTC', nextRunAt: new Date(Date.now() - 1000)
+    });
+    const before = calls.length;
+    await Promise.all([sched.tick(), sched.tick()]);
+    assert.strictEqual(calls.slice(before).filter((call) => call[0] === 'hook.post' && call[2].content === 'reserved').length, 1);
+    assert.strictEqual((await row.reload()).runs, 1);
+    assert.strictEqual(row.enabled, false);
+    await row.destroy();
+  });
+
   await test('changing a webhook schedule requires webhook rights, while channel schedules stay editable', async () => {
     const hook = await db.ScheduledMessage.create({ guildId: G, name: 'Webhook schedule', target: '{"mode":"webhook"}' });
     const channel = await db.ScheduledMessage.create({ guildId: G, name: 'Channel schedule', target: '{"mode":"channel"}' });
