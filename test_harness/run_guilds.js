@@ -1,5 +1,6 @@
 // The server picker: fresh list from Discord, current names, token renewal, fallback to the saved list.
 process.env.DATABASE_PATH = './data/test_guilds.sqlite';
+process.env.SESSION_SECRET = 'test-secret-for-guilds-0123456789';
 process.env.DISCORD_CLIENT_ID = 'cid'; process.env.DISCORD_CLIENT_SECRET = 'sec';
 const fs = require('fs'); const path = require('path');
 fs.mkdirSync('./data', { recursive: true });
@@ -41,7 +42,10 @@ const express = require('express');
   await test('an expired token is renewed once and the list still loads', async () => {
     discord.calls.length = 0; discord.tokenOk = false; discord.requireNew = false;
     const n = names(await page());
-    assert(n.length === 4 && discord.calls.some((c) => c[0] === 'REFRESH') && user.accessToken === 'new-token' && user.refreshToken === 'r2', 'refreshed ' + JSON.stringify(discord.calls));
+    const { decrypt, isEncrypted } = require('../db/crypto');
+    assert(n.length === 4 && discord.calls.some((c) => c[0] === 'REFRESH'), 'refreshed guilds');
+    assert(isEncrypted(user.accessToken) && decrypt(user.accessToken) === 'new-token', 'new access token encrypted');
+    assert(isEncrypted(user.refreshToken) && decrypt(user.refreshToken) === 'r2', 'new refresh token encrypted');
   });
   await test('when Discord is unreachable the saved list is used instead of an error', async () => {
     discord.down = true; const html = await page(); discord.down = false;
