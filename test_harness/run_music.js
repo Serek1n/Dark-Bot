@@ -295,9 +295,10 @@ async function main() {
     const guildId = 'g-replaced';
     const old = player.getOrCreateQueue(guildId, vc, fakeTextChannel());
     old.player.stop = () => old.player.emit(AudioPlayerStatus.Idle);
-    player.destroyQueue(guildId);
+    old.stopAndDestroy();
     const current = player.getOrCreateQueue(guildId, vc, fakeTextChannel());
     try {
+      assert.notStrictEqual(current, old);
       await old.playNext();
       assert.strictEqual(old.idleTimer, null);
       assert.strictEqual(player.getQueue(guildId), current);

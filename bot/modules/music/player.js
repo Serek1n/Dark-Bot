@@ -600,7 +600,9 @@ class GuildQueue {
   }
 
   stopAndDestroy(note = 'Воспроизведение остановлено.') {
+    if (this.closed) return;
     this.closed = true;
+    if (getQueue(this.guildId) === this) queues.delete(this.guildId);
     this._clearIdleTimer();
     this._stopProgress();
     this.loop = 'off';
@@ -633,10 +635,7 @@ function getOrCreateQueue(guildId, voiceChannel, textChannel) {
 
 function destroyQueue(guildId, note) {
   const q = queues.get(guildId);
-  if (q) {
-    queues.delete(guildId);
-    q.stopAndDestroy(note);
-  }
+  q?.stopAndDestroy(note);
 }
 
 /**
