@@ -11,13 +11,16 @@ const {
 } = require('discord.js');
 const { Op } = require('sequelize');
 const { put } = require('../utils/bounded');
-const { Ticket } = require('../../db');
+const { Ticket, GuildRecord } = require('../../db');
 const embeds = require('../utils/embeds');
 const logger = require('../utils/logger');
 const { withLock } = require('../utils/lock');
+const records = require('../utils/records');
 const { isEnabled } = require('../utils/features');
 const { getOrCreateSettings } = require('./leveling');
 const mc = require('../utils/moduleConfig');
+const CLEANUP = 'ticket_cleanup';
+const CLEANUP_WINDOW = 24 * 3600_000;
 
 const OPEN = 'ticket:open';
 const CLOSE = 'ticket:close';
@@ -295,12 +298,14 @@ async function closeCore(guild, channel, ticket, { by = null, reason = null, del
 
   const msgs = channel ? await messagesOf(channel) : Object.assign([], { complete: false });
   const title = `Обращение №${pad(ticket.number)}${ticket.category ? ` · ${ticket.category}` : ''}`;
+  let panelSaved = false;
   if (cfg.transcript !== 'off' && msgs.complete) {
     const text = transcriptText(msgs);
-    ticket.transcript = text.slice(0, TRANSCRIPT_MAX); await ticket.save().catch(() => {});
+    ticket.transcript = text.slice(0, TRANSCRIPT_MAX);
+    panelSaved = await ticket.save().then(() => true).catch((err) => { logger.warn(`Ticket ${ticket.id}: transcript not saved: ${err.message}`); return false; });
   }
   const logChannel = settings.ticketLogChannelId ? await guild.channels.fetch(settings.ticketLogChannelId).catch(() => null) : null;
-  let saved = !settings.ticketLogChannelId || cfg.transcript === 'off'; // nowhere (or nothing) to keep: the channel goes as before
+  let saved = cfg.transcript === 'off' || (!settings.ticketLogChannelId && panelSaved);
   if (logChannel && cfg.transcript !== 'off' && msgs.complete) {
     const html = cfg.transcript === 'html';
     const file = new AttachmentBuilder(Buffer.from(html ? transcriptHtml(msgs, title) : transcriptText(msgs) || '(сообщений нет)', 'utf8'), { name: `обращение-${pad(ticket.number)}.${html ? 'html' : 'txt'}` });
@@ -316,12 +321,14 @@ async function closeCore(guild, channel, ticket, { by = null, reason = null, del
   // the author is asked how it went (in DMs: the channel is about to go)
   if (cfg.rating) askRating(guild, ticket).catch(() => {});
   // The conversation could not be read or kept: the channel stays, so nothing is lost; the team deletes it by hand.
-  if (channel && settings.ticketLogChannelId && cfg.transcript !== 'off' && (!msgs.complete || !saved)) {
-    await channel.send({ embeds: [embeds.error('Не удалось сохранить переписку в журнал обращений, поэтому канал не удалён. Сохраните нужное и удалите канал вручную.')] }).catch(() => {});
+  if (channel && !saved) {
+    await channel.send({ embeds: [embeds.error('Не удалось сохранить переписку. Канал сохранён. Сохраните нужное и удалите канал вручную.')] }).catch(() => {});
     return { ok: true, kept: true };
   }
   if (channel) {
-    const remove = () => channel.delete(`${title} закрыто`).catch(() => {});
+    await records.set(guild.id, CLEANUP, ticket.channelId, { ticketId: ticket.id }, new Date(Date.now() + CLEANUP_WINDOW))
+      .catch((err) => logger.warn(`Ticket ${ticket.id}: cleanup not scheduled after restart: ${err.message}`));
+    const remove = () => deleteClosedChannel(channel, ticket, `${title} закрыто`);
     if (delayMs > 0) setTimeout(remove, delayMs).unref?.();
     else await remove();
   }
@@ -498,17 +505,21 @@ function startTicketJobs(client) {
   require('../utils/scheduler').registerStopHook('tickets', () => { clearInterval(timer); clearInterval(slaTimer); timer = null; slaTimer = null; });
 }
 
-/**
- * After a restart: channels of tickets closed earlier are deleted (the delayed deletion lives only in memory and is lost
- * when the bot stops within those seconds).
- */
+async function deleteClosedChannel(channel, ticket, reason) {
+  try { await channel.delete(reason); }
+  catch (err) { if (Number(err.code) !== 10003) return; }
+  await records.remove(ticket.guildId, CLEANUP, ticket.channelId).catch(() => {});
+}
+
+/** After restart, finish only deletions explicitly scheduled after the transcript was handled. */
 async function sweepClosedTickets(client) {
   startTicketJobs(client);
-  const since = new Date(Date.now() - 24 * 3600 * 1000);
-  const closed = await Ticket.findAll({ where: { status: 'closed', closedAt: { [Op.gte]: since } }, limit: 200 }).catch(() => []);
-  for (const t of closed) {
-    const channel = client.guilds.cache.get(t.guildId)?.channels?.cache?.get(t.channelId);
-    if (channel) await channel.delete(`Обращение №${pad(t.number)} закрыто`).catch(() => {});
+  const ready = await GuildRecord.findAll({ where: { kind: CLEANUP, expires: { [Op.gt]: new Date() } }, limit: 200 }).catch(() => []);
+  for (const row of ready) {
+    const channel = client.guilds.cache.get(row.guildId)?.channels?.cache?.get(row.key);
+    if (!channel || !row.value?.ticketId) continue;
+    const t = await Ticket.findOne({ where: { id: row.value.ticketId, guildId: row.guildId, channelId: row.key, status: 'closed' } });
+    if (t) await deleteClosedChannel(channel, t, `Обращение №${pad(t.number)} закрыто`);
   }
 }
 

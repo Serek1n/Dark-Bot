@@ -136,6 +136,21 @@ const text = (p) => JSON.stringify(p && p.embeds ? p.embeds.map((e) => (e.toJSON
     await t.reload(); assert.strictEqual(t.rating, 4, 'rated once');
   });
 
+  await test('restart cleanup keeps a ticket whose transcript could not be saved', async () => {
+    const settings = await setCfg({ transcript: 'txt', rating: false });
+    const unsafe = await world.guild.channels.create({ name: 'unsaved' });
+    const safe = await world.guild.channels.create({ name: 'saved' });
+    const create = (ch, n) => db.Ticket.create({ guildId: G, number: n, channelId: ch.id, userId: 'U1' });
+    const unsaved = await create(unsafe, 880);
+    const saved = await create(safe, 881);
+    unsafe.messages.fetch = async () => { throw new Error('test Discord fetch failure'); };
+    assert((await tickets.closeCore(world.guild, unsafe, unsaved, { settings, delayMs: 3600_000 })).kept);
+    assert(!(await tickets.closeCore(world.guild, safe, saved, { settings, delayMs: 3600_000 })).kept);
+    assert(!unsafe.deleted && !safe.deleted, 'deletions have not run yet');
+    await tickets.sweepClosedTickets(world.client);
+    assert(!unsafe.deleted && safe.deleted, 'only a channel with archived content is deleted on startup');
+  });
+
   await test('auto-close: a warning before the limit, a message withdraws it, then the quiet ticket closes by itself', async () => {
     await setCfg({ autoCloseHours: 10, warnHours: 2, rating: false, transcript: 'txt' });
     const t = await db.Ticket.findOne({ where: { guildId: G, status: 'open' } });

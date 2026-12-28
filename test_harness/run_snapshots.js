@@ -131,6 +131,26 @@ function fakeGuild({ admin = true } = {}) {
     assert.strictEqual(g.made.filter((m) => m[0] === 'channel').length, 2);
   });
 
+  await test('a failed checkpoint stops creation and a retry does not duplicate the role', async () => {
+    await db.GuildStructureSnapshot.destroy({ where: {} }); snaps._reset();
+    const g = fakeGuild(); const { snap } = await snaps.take(g, { reason: 'auto' });
+    g.roles.cache.delete('600000000000000001'); g.roles.cache.delete('600000000000000002');
+    snap.update = async () => { throw new Error('test checkpoint failure'); };
+    let result = await snaps.runStep(g, snap, 'roles'); await result.done;
+    assert.strictEqual(g.made.filter(([type]) => type === 'role').length, 1, 'stops after the unsaved role');
+    assert.strictEqual(snaps.status(G).failed, 1);
+    const create = g.roles.create;
+    g.roles.create = async (option) => {
+      const current = await snaps.get(G, snap.id);
+      assert.strictEqual(Object.keys(JSON.parse(current.restoreMap)).length, 1, 'first role is persisted before creating the next');
+      return create(option);
+    };
+    result = await snaps.runStep(g, await snaps.get(G, snap.id), 'roles'); await result.done;
+    assert.strictEqual(snaps.status(G).done, 1);
+    assert.strictEqual(g.made.filter(([type]) => type === 'role').length, 2);
+    assert.strictEqual(snaps.plan(g, await snaps.get(G, snap.id)).roles.length, 0);
+  });
+
   await test('without Administrator the bot gives only the rights it has; one step at a time', async () => {
     await db.GuildStructureSnapshot.destroy({ where: {} }); snaps._reset();
     const g = fakeGuild({ admin: false }); const { snap } = await snaps.take(g, { reason: 'auto' });

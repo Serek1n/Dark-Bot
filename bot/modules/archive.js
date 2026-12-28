@@ -5,8 +5,11 @@ const records = require('../utils/records');
 const { withLock } = require('../utils/lock');
 const silent = { allowedMentions: { parse: [] } };
 const MAX_COMPONENTS = 10;
+const CLEANUP_BATCH = 200;
+const ORPHAN_GRACE = 30 * 86400_000;
 let client;
-const connect = (bot) => { client = bot; };
+let cleanupCursor = null;
+const connect = (bot) => { client = bot; cleanupCursor = null; };
 const channel = (guildId, id) => client?.guilds.cache.get(guildId)?.channels.cache.get(id);
 function privateChannel(ch) {
   const rules = ch?.permissionOverwrites?.cache;
@@ -75,12 +78,37 @@ async function capture(message, config) {
     });
   } finally { counter.archive_pending--; }
 }
-async function cleanup() {
-  const rows = await GuildRecord.findAll({ where: { kind: 'snapshot', expires: { [Op.lt]: new Date() } }, limit: 200 });
+async function cleanup(now = new Date()) {
+  if (!client || (client.isReady && !client.isReady())) return;
+  const where = { kind: 'snapshot', expires: { [Op.lt]: now } };
+  if (cleanupCursor) where[Op.or] = [
+    { guildId: { [Op.gt]: cleanupCursor.guildId } },
+    { guildId: cleanupCursor.guildId, key: { [Op.gt]: cleanupCursor.key } }
+  ];
+  const rows = await GuildRecord.findAll({ where, order: [['guildId', 'ASC'], ['key', 'ASC']], limit: CLEANUP_BATCH });
+  const last = rows.at(-1);
+  cleanupCursor = rows.length === CLEANUP_BATCH ? { guildId: last.guildId, key: last.key } : null;
+  const checked = new Map();
   for (const row of rows) {
-    const dest = channel(row.guildId, row.value.channel);
-    if (!dest) continue;
-    try { await dest.messages.delete(row.key); } catch (e) { if (e.code !== 10008) continue; }
+    const guild = client.guilds.cache.get(row.guildId);
+    const channelId = row.value?.channel;
+    if (!guild || !channelId) {
+      if (Number(row.expires) <= +now - ORPHAN_GRACE) await row.destroy();
+      continue;
+    }
+    const key = `${row.guildId}:${channelId}`;
+    if (!checked.has(key)) {
+      let dest = guild.channels.cache.get(channelId);
+      if (!dest && guild.channels.fetch) {
+        try { dest = await guild.channels.fetch(channelId); }
+        catch (err) { if (Number(err.code) === 10003) dest = null; }
+      }
+      checked.set(key, dest);
+    }
+    const dest = checked.get(key);
+    if (dest === null) { await row.destroy(); continue; } // Discord has confirmed the channel is gone
+    if (!dest?.messages) continue;
+    try { await dest.messages.delete(row.key); } catch (e) { if (Number(e.code) !== 10008) continue; }
     await row.destroy();
   }
 }

@@ -1,5 +1,29 @@
 [
  {
+  "bot": "4.40.5",
+  "panel": "4.40.5",
+  "codename": "Basalt",
+  "date": "2026-12-28",
+  "botChanges": [
+   "Восстановление записывает новые ID ролей и каналов после каждого объекта.",
+   "После перезапуска удаляются только тикеты с подтверждённым завершением.",
+   "Очистка архива продолжает работу при недоступности отдельных каналов."
+  ],
+  "panelChanges": [
+   "При сбое записи карты восстановления шаг останавливается и сообщает причину."
+  ],
+  "en": {
+   "botChanges": [
+    "Structure restores save new role and channel IDs after each item.",
+    "Startup cleanup removes only tickets whose closure was confirmed.",
+    "Archive cleanup continues when individual channels are unavailable."
+   ],
+   "panelChanges": [
+    "A failed restoration checkpoint stops the step and shows the reason."
+   ]
+  }
+ },
+ {
   "bot": "4.40.4",
   "panel": "4.40.4",
   "codename": "Basalt",

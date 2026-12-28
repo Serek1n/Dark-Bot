@@ -8,6 +8,7 @@
 const crypto = require('crypto');
 const { PermissionFlagsBits: P } = require('discord.js');
 const logger = require('../utils/logger');
+const { put } = require('../utils/bounded');
 
 const FREE_DEPTH = 3;
 const SP_DEPTH = 20;
@@ -21,6 +22,7 @@ const VOICY = new Set([2, 13]);
 
 const db = () => require('../../db');
 const running = new Map(); // guildId -> { snapId, step, total, done, failed, errors, startedAt, finishedAt }
+const pendingMaps = new Map(); // unsaved confirmations after a storage error, retried before creating anything else
 const lastManual = new Map(); // guildId -> time
 
 const big = (v) => { try { return BigInt(v || 0); } catch { return 0n; } };
@@ -107,9 +109,8 @@ function mapOverwrites(guild, map, list) {
 const owKey = (list) => JSON.stringify((list || []).map((o) => [o.id, String(o.allow), String(o.deny)]).sort());
 
 /** What each step would do now. */
-function plan(guild, snap) {
+function plan(guild, snap, map = parse(snap.restoreMap, {})) {
   const data = parse(snap.data, { roles: [], channels: [] });
-  const map = parse(snap.restoreMap, {});
   const roles = data.roles.filter((r) => !r.everyone && !r.managed && !nowId(guild.roles.cache, map, r.id));
   const categories = data.channels.filter((c) => c.type === 4 && !nowId(guild.channels.cache, map, c.id));
   const channels = data.channels.filter((c) => c.type !== 4 && !nowId(guild.channels.cache, map, c.id));
@@ -185,26 +186,44 @@ async function runStep(guild, snap, step, { by = null } = {}) {
   if (!STEPS.includes(step)) return { error: 'step' };
   const cur = running.get(guild.id);
   if (cur && !cur.finishedAt) return { error: 'busy' };
-  const p = plan(guild, snap);
+  const key = `${guild.id}:${snap.id}`;
+  const map = { ...parse(snap.restoreMap, {}), ...pendingMaps.get(key) };
+  const p = plan(guild, snap, map);
   const items = step === 'perms' ? [...p.perms.roles.map((r) => ({ ...r, kind: 'role' })), ...p.perms.channels.map((c) => ({ ...c, kind: 'channel' }))] : p[step];
-  if (!items.length) return { error: 'empty' };
+  if (!items.length && !pendingMaps.has(key)) return { error: 'empty' };
   const todo = items.slice(0, STEP_LIMIT);
   const state = { snapId: snap.id, step, total: todo.length, done: 0, failed: 0, errors: [], startedAt: Date.now(), finishedAt: null };
   running.set(guild.id, state);
-  const map = parse(snap.restoreMap, {});
   const mask = maskFor(guild);
   const reason = `Восстановление из снимка #${snap.id}${by ? ` (${by})` : ''}`.slice(0, 200);
+  async function checkpoint() {
+    try {
+      await snap.update({ restoreMap: JSON.stringify(map) });
+      pendingMaps.delete(key);
+      return true;
+    } catch (err) {
+      put(pendingMaps, key, { ...map }, 500);
+      state.failed++;
+      state.errors.unshift('Не удалось сохранить карту восстановления. Повторите шаг.');
+      logger.warn(`Snapshot ${snap.id}: map not saved: ${err.message}`);
+      return false;
+    }
+  }
   const done = (async () => {
+    if (pendingMaps.has(key) && !(await checkpoint())) return;
     for (const item of todo) {
-      try { await doItem(guild, step, item, map, mask, reason); state.done++; } catch (err) {
+      try { await doItem(guild, step, item, map, mask, reason); } catch (err) {
         state.failed++;
         if (state.errors.length < 10) state.errors.push(`${item.name || item.id}: ${String(err.message || err).slice(0, 120)}`);
+        continue;
       }
+      if (step !== 'perms' && !(await checkpoint())) break;
+      state.done++;
     }
-    await snap.update({ restoreMap: JSON.stringify(map) }).catch((err) => logger.warn(`Snapshot ${snap.id}: map not saved: ${err.message}`));
+  })().finally(() => {
     state.finishedAt = Date.now();
     logger.info(`Server ${guild.id}: restore step ${step} from snapshot ${snap.id}: ${state.done} done, ${state.failed} failed.`);
-  })();
+  });
   return { started: true, total: todo.length, done };
 }
 
@@ -239,6 +258,6 @@ function startStructureSnapshots(client) {
   require('../utils/scheduler').registerStopHook('structureSnapshots', () => { clearTimeout(first); clearInterval(every); });
 }
 
-const _reset = () => { running.clear(); lastManual.clear(); };
+const _reset = () => { running.clear(); pendingMaps.clear(); lastManual.clear(); };
 
 module.exports = { FREE_DEPTH, SP_DEPTH, STEPS, STEP_LIMIT, capture, take, prune, list, get, plan, runStep, status, autoAll, depthOf, startStructureSnapshots, _reset };

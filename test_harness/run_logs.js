@@ -364,6 +364,29 @@ WebhookClient.prototype.send = capture;
     assert(await db.GuildRecord.count({ where: { guildId: archiveGuild.id, kind: 'snapshot' } }) === 3, 'all messages get retention records');
     archive.connect(null);
   });
+  await test('archive cleanup removes confirmed deletions and ages out old orphan records', async () => {
+    const archive = require('../bot/modules/archive');
+    const guildId = 'ARCHIVE_CLEANUP'; const oldGuildId = 'ARCHIVE_LEFT';
+    const now = new Date(); const expired = new Date(+now - 1000);
+    const gone = (code) => Object.assign(new Error('test Discord response'), { code });
+    const removed = [];
+    const guild = { channels: {
+      cache: new Map([['stored', { messages: { delete: async (key) => removed.push(key) } }]]),
+      fetch: async (id) => { throw gone(id === 'deleted' ? 10003 : 50001); }
+    } };
+    await db.GuildRecord.bulkCreate([
+      { guildId, kind: 'snapshot', key: 'a', value: { channel: 'stored' }, expires: expired },
+      { guildId, kind: 'snapshot', key: 'b', value: { channel: 'deleted' }, expires: expired },
+      { guildId, kind: 'snapshot', key: 'c', value: { channel: 'unavailable' }, expires: expired },
+      { guildId: oldGuildId, kind: 'snapshot', key: 'd', value: { channel: 'left' }, expires: new Date(+now - 31 * 86400_000) }
+    ]);
+    archive.connect({ isReady: () => true, guilds: { cache: new Map([[guildId, guild]]) } });
+    try {
+      await archive.cleanup(now);
+      const rows = await db.GuildRecord.findAll({ where: { guildId: [guildId, oldGuildId], kind: 'snapshot' } });
+      assert(removed.join() === 'a' && rows.map((r) => r.key).join() === 'c', 'temporary failure is retained, resolved rows are removed');
+    } finally { archive.connect(null); }
+  });
   await test('log settings share concurrent reads, reload after invalidation and recover from a database error', async () => {
     const findOne = db.GuildSettings.findOne;
     let queries = 0;
