@@ -140,7 +140,8 @@ const web = path.join(__dirname, '..', 'web');
   });
   await test('head loads the theme script before the page is drawn, and the picker pages have a theme button', async () => {
     const head = fs.readFileSync(path.join(web, 'views/partials/head.ejs'), 'utf8');
-    assert(/<script src="\/js\/theme\.js[^"]*"><\/script>/.test(head) && !/defer|async/.test(head.match(/<script[^>]*theme\.js[^>]*>/)[0]), 'script in head');
+    const script = head.match(/<script data-viewer="[^"]*" src="\/js\/theme\.js[^"]*"><\/script>/);
+    assert(script && !/defer|async/.test(script[0]), 'script in head');
     assert(fs.readFileSync(path.join(web, 'views/guilds.ejs'), 'utf8').includes('theme-fab'), 'guilds');
     assert(fs.readFileSync(path.join(web, 'views/login.ejs'), 'utf8').includes('data-theme-toggle'), 'login: the theme button sits in the header');
   });

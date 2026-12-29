@@ -12,6 +12,27 @@ if (typeof window !== 'undefined') window.darkFmt = function (text) {
   function read(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
   function write(key, value) { try { localStorage.setItem(key, value); } catch (e) { /* private window: the choice just is not remembered */ } }
 
+  // The account-scoped choice is read before paint, including on the server picker.
+  var viewer = document.currentScript && document.currentScript.getAttribute('data-viewer');
+  if (viewer && /^\/dashboard(?:\/|$)/.test(location.pathname)) {
+    var layoutKey = 'dark-layout:' + viewer;
+    function applyLayout(value) {
+      var layout = ['classic', 'orbit', 'dusk'].includes(value) ? value : 'dusk';
+      root.setAttribute('data-layout', layout);
+      document.querySelectorAll('[data-layout-choice]').forEach(function (field) { field.value = layout; });
+    }
+    applyLayout(read(layoutKey));
+    document.addEventListener('DOMContentLoaded', function () { applyLayout(root.getAttribute('data-layout')); });
+    document.addEventListener('change', function (event) {
+      if (!event.target.matches('[data-layout-choice]')) return;
+      applyLayout(event.target.value);
+      write(layoutKey, event.target.value);
+    });
+    window.addEventListener('storage', function (event) {
+      if (event.key === layoutKey) applyLayout(event.newValue);
+    });
+  }
+
   function applyTheme(theme) {
     root.setAttribute('data-theme', theme);
     var meta = document.querySelector('meta[name="theme-color"]');

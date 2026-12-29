@@ -1,5 +1,25 @@
 [
  {
+  "bot": "4.40.24",
+  "panel": "4.40.24",
+  "codename": "Basalt",
+  "date": "2026-12-29",
+  "botChanges": [],
+  "panelChanges": [
+   "В панели появились два дизайна — просторный Dusk и компактный Orbit.",
+   "В верхнем меню и на экране выбора сервера можно вернуться к «Классике».",
+   "Браузер запоминает дизайн для каждого аккаунта Discord отдельно от цветовой темы."
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "Choose between two dashboard designs — spacious Dusk and compact Orbit.",
+    "Switch back to Classic in the top bar or on the server selection page.",
+    "Your browser saves the design per Discord account independently of light and dark mode."
+   ]
+  }
+ },
+ {
   "bot": "4.40.23",
   "panel": "4.40.23",
   "codename": "Basalt",

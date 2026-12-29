@@ -108,8 +108,9 @@
           <% } %>
           <% const kpiShown = kpis.filter((k) => !k.key || isOn(k.key)); %>
           <div class="hd-kpis<%= kpiShown.length < 6 ? ' n' + kpiShown.length : '' %>">
-            <% kpiShown.forEach((k) => { %>
-              <% if (k.href) { %><a class="hd-kpi" href="<%= k.href %>"><b><%= k.v %></b><span><%= k.l %></span></a><% } else { %><div class="hd-kpi"><b><%= k.v %></b><span><%= k.l %></span></div><% } %>
+            <% const metricIcons = ['serverStats', 'leveling', 'economy', 'automod', 'moderation', 'modules'];
+               kpiShown.forEach((k) => { const glyph = M.icon(metricIcons[kpis.indexOf(k)], 20); %>
+              <% if (k.href) { %><a class="hd-kpi" href="<%= k.href %>"><i class="metric-icon" aria-hidden="true"><%- glyph %></i><b><%= k.v %></b><span><%= k.l %></span></a><% } else { %><div class="hd-kpi"><i class="metric-icon" aria-hidden="true"><%- glyph %></i><b><%= k.v %></b><span><%= k.l %></span></div><% } %>
             <% }) %>
           </div>
 

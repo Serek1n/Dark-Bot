@@ -68,6 +68,10 @@ async function main() {
     await desktop.route('https://**/*', (route) => route.abort());
     await desktop.goto(base + '/leveling');
     await desktop.locator('#xpCooldownSeconds').fill('37');
+    const layoutPicker = desktop.locator('[data-layout-choice]');
+    assert.equal(await layoutPicker.inputValue(), 'dusk');
+    await layoutPicker.selectOption('orbit');
+    assert.equal(await desktop.locator('#xpCooldownSeconds').inputValue(), '37');
     const saved = desktop.waitForResponse((response) =>
       response.request().method() === 'PATCH' && response.url().includes('/api/settings/leveling.accrual'));
     await desktop.locator('#sbSave').click();
@@ -77,6 +81,13 @@ async function main() {
     const settings = await db.GuildSettings.findByPk(G);
     await settings.update({ logForumChannelId: C, logWebhookId: 'stale-webhook' });
     await desktop.goto(base);
+    assert.equal(await desktop.locator('html').getAttribute('data-layout'), 'orbit');
+    await desktop.locator('.tb-theme').click();
+    await layoutPicker.selectOption('classic');
+    assert.equal(await desktop.locator('html').getAttribute('data-theme'), 'light');
+    await desktop.locator('.tb-theme').click();
+    assert.equal(await desktop.locator('html').getAttribute('data-layout'), 'classic');
+    await layoutPicker.selectOption('dusk');
     assert.equal(await desktop.getByText('Вебхук логов недоступен. Переподключите форум.').count(), 1);
     await desktop.getByRole('button', { name: 'Спросить Даска' }).click();
     const question = desktop.locator('#mascot-question');
@@ -120,9 +131,13 @@ async function main() {
     const mobile = await browser.newPage({ viewport: { width: 375, height: 750 }, locale: 'ru', reducedMotion: 'reduce' });
     await mobile.route('https://**/*', (route) => route.abort());
     const alertPage = await browser.newPage({ viewport: { width: 390, height: 680 }, locale: 'ru', isMobile: true, hasTouch: true });
-    alertPage.setDefaultTimeout(5000);
     await alertPage.route('https://**/*', (route) => route.abort());
     await alertPage.goto(base + '/alerts');
+    const mobilePicker = alertPage.locator('[data-layout-choice]');
+    await mobilePicker.tap({ trial: true });
+    await mobilePicker.selectOption('orbit');
+    assert.equal(await alertPage.locator('html').getAttribute('data-layout'), 'orbit');
+    await mobilePicker.selectOption('dusk');
     const openAlert = alertPage.locator('[data-drawer-open="alertAdd"]:visible');
     await openAlert.tap();
     const alertDrawer = alertPage.getByRole('dialog', { name: 'Новая подписка' });

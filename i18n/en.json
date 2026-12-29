@@ -1,4 +1,6 @@
 {
+ "Дизайн панели": "Panel design",
+ "Классика": "Classic",
  "{name} опубликовал(а) новое видео «{subs.title}»! {url}": "{name} posted a new video, “{subs.title}”! {url}",
  "{name} начал(а) стрим «{subs.title}»! {url}": "{name} went live with “{subs.title}”! {url}",
  "Новый релиз {name} · {subs.title}\n{url}": "New release for {name} · {subs.title}\n{url}",
