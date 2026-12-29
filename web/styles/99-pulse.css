@@ -25,3 +25,6 @@ small.pulse-meta:not(.pulse-bad) { color:var(--fog); }
   table.alert-subscriptions.rt td.row-act::before { display:none; }
   table.alert-subscriptions.rt td.row-act form { display:flex; }
 }
+.pulse-report .pulse-tools a { display:inline-flex; align-items:center; min-height:44px; padding:8px 12px; background:var(--soft); border-radius:var(--r-control); }
+.pulse-report .pulse-tools a:hover { background:var(--ember-tint); }
+.pulse-report summary { cursor:pointer; }

@@ -18,19 +18,35 @@
          const label = p => M.PAGE_LABELS[p] || M.PAGE_TITLES[p] || M.moduleOfPage(p)?.title || p;
          const date = at => new Date(at).toLocaleString(locals.lang === 'en' ? 'en-GB' : 'ru-RU', { timeZone:'UTC' }) + ' UTC';
          const errors = filters.tab === 'errors';
+         const current = pulse.items.filter(x => x.category === 'error' && !x.fixed);
+         const problems = current.filter(x => x.level === 'bad').length;
          const categories = { error:'Ошибки', event:'События', update:'Обновления' };
          const levels = { bad:'Ошибка', warn:'Предупреждение', info:'Информация' };
-         const states = { active:'Активна', fixed:'Устранена', again:'Повторяется' };
+         const states = { open:'Все нерешённые', active:'Активна', fixed:'Устранена', again:'Повторяется' };
          const state = x => x.fixed ? 'fixed' : x.count > 1 ? 'again' : 'active';
          const list = (errors ? pulse.items.filter(x => x.category === 'error') : pulse.feed)
            .filter(x => (!filters.section || filters.section === x.page) && (!filters.level || filters.level === x.level)
-             && (errors ? !filters.state || state(x) === filters.state : !filters.category || filters.category === x.category));
+             && (errors ? !filters.state || (filters.state === 'open' ? !x.fixed : state(x) === filters.state) : !filters.category || filters.category === x.category));
       %>
       <div class="page-header">
         <h1>Пульс сервера</h1>
         <p class="page-intro"><%= pulse.at ? 'Последняя проверка · ' + date(pulse.at) : 'Ожидаем проверку' %></p>
       </div>
       <% if (pulse.stale) { %><p role="status" class="pulse-bad">Данные устарели. Показаны результаты последней успешной проверки.</p><% } %>
+      <% if (pulse.at) { %>
+        <section class="card pulse-report">
+          <h2>Сводка проверки</h2>
+          <div class="pulse-tools">
+            <a href="<%= url %>?tab=errors&amp;state=open&amp;level=bad">Ошибки · <%= problems %></a>
+            <a href="<%= url %>?tab=errors&amp;state=open&amp;level=warn">Предупреждения · <%= current.length - problems %></a>
+            <a href="<%= url %>?tab=errors&amp;state=fixed">Устранено · <%= pulse.items.filter(x => x.fixed).length %></a>
+          </div>
+          <details>
+            <summary>Что проверяет «Пульс»</summary>
+            <p>Права бота, каналы, роли, активные розыгрыши и голосования, настройки ИИ и последние результаты доставки. Проверка не отправляет сообщения и не расходует токены ИИ.</p>
+          </details>
+        </section>
+      <% } %>
       <nav class="pulse-tools">
         <form method="post" action="<%= back %>" data-no-guard>
           <button type="submit" class="btn btn-secondary" name="action" value="refresh">Проверить сейчас</button>
@@ -106,7 +122,7 @@
             <div><a href="<%= link(m.pages[0]) %>"><%= translate(m.title) %></a>
               <% if (last) { %><small class="pulse-meta">Последний успех · <%= date(last) %></small><% } %>
             </div>
-            <% if (failed) { %><a class="pulse-bad" href="<%= url %>?tab=errors&amp;section=<%= failed %>">Требует проверки →</a>
+            <% if (failed) { %><a class="pulse-bad" href="<%= url %>?tab=errors&amp;state=open&amp;section=<%= failed %>">Требует проверки →</a>
             <% } else { %><span><%= !m.on ? 'Выключен' : pulse.stale ? 'Данные устарели' : pulse.at ? 'Ошибок не зарегистрировано' : 'Ожидаем проверку' %></span><% } %>
           </div>
         <% } %>

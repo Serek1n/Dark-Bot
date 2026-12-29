@@ -1,5 +1,29 @@
 [
  {
+  "bot": "4.41.3",
+  "panel": "4.41.3",
+  "codename": "Pulse",
+  "date": "2026-12-29",
+  "botChanges": [
+   "«Пульс» проверяет каналы ИИ, роль поддержки и условия розыгрышей и голосований.",
+   "Даск проверяет текущие настройки форума логов перед ответом."
+  ],
+  "panelChanges": [
+   "Сводка проверки показывает ошибки, предупреждения и устранённые проблемы.",
+   "Из сводки можно перейти к нерешённым проблемам с учётом прав доступа."
+  ],
+  "en": {
+   "botChanges": [
+    "Pulse checks AI channels, the support role and giveaway and poll requirements.",
+    "Dusk checks current log forum settings before answering."
+   ],
+   "panelChanges": [
+    "The check summary shows errors, warnings and resolved issues.",
+    "Open unresolved issues directly from the summary, filtered by your access."
+   ]
+  }
+ },
+ {
   "bot": "4.41.2",
   "panel": "4.41.2",
   "codename": "Pulse",

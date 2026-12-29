@@ -50,6 +50,9 @@ const express = require('express');
     await records.set(id, 'pulse', 'config', { at, items: again });
     const details = await (await fetch(base + '/pulse?tab=errors&section=logs')).text();
     assert(details.includes('История сбоев (2)') && details.includes('Данные устарели'), details.slice(0,200));
+    const { statusOf } = require('../bot/modules/mascotStatus');
+    const status = await statusOf(id, { logsEnabled:true, logForumChannelId:'1' }, 'logs');
+    assert(status.detail.includes('Переподключите форум.'), 'current webhook settings take priority over cached issues');
     await records.set(id, 'pulse', 'config', first);
     assert(!(await pulse.view(id, 'OWNER', { full: false, scopes: ['tickets.manage'] })).items.length, 'restricted');
     const page = await (await fetch(base + '/pulse')).text();
@@ -83,6 +86,43 @@ const express = require('express');
       assert((await manual()).status === 429, 'manual cooldown');
     } finally { bridge.setClient(null); }
     await records.remove(id,'pulse','config');
+  });
+
+  await test('Pulse runs checks together and keeps individual sections private', async () => {
+    const pulse = require('../bot/modules/pulse');
+    const records = require('../bot/utils/records');
+    const guildId = '777000000000000019';
+    const channelId = '123456789012345678';
+    const roleId = '223456789012345678';
+    const guild = { id: guildId, members: { me: { permissions: { has: () => true } } },
+      channels: { cache:new Map() }, roles: { cache:new Map() } };
+    const settings = await db.GuildSettings.create({ guildId, ticketSupportRoleId:roleId, chatAiEnabled:true,
+      chatAiConfig: JSON.stringify({ channels: [{ channelId, mode:'all' }] }),
+      moduleScope: JSON.stringify({ chatAi: { deny:[channelId] } }) });
+    await records.set(guildId, 'studio', 'config', { external:true, channel:channelId, replyMode:'off' });
+    const row = { guildId, channelId, endsAt:new Date(Date.now()+3600000), messageId:'900000000000000001' };
+    const giveaway = await db.Giveaway.create({ ...row, hostId:'1', prize:'test', requiredRoleId:roleId, rewardType:'role', rewardRoleId:roleId });
+    const poll = await db.Poll.create({ ...row, question:'test', rules:JSON.stringify({ roleId }) });
+    const scan = () => pulse.refresh(guild, settings, null, { force:true });
+    const keys = snapshot => new Set(snapshot.items.filter(x => !x.fixed).map(x => x.key));
+    const first = await scan();
+    for (const key of ['chat:mode','chat:channel:'+channelId,'tickets:staff','giveaway:entry:'+giveaway.id,
+      'giveaway:prize:'+giveaway.id,'poll:role:'+poll.id, 'poll:channel:'+channelId, 'giveaway:channel:'+channelId]) {
+      assert(keys(first).has(key), 'missing ' + key);
+    }
+    const limited = await pulse.view(guildId, 'VIEWER', { full:false, scopes:['polls.manage'] }, first);
+    assert(limited.items.length && limited.items.every(x => x.page === 'polls'), 'only the permitted poll data');
+    guild.channels.cache.set(channelId, { id:channelId, permissionsFor:() => ({ has:()=>true }) });
+    guild.roles.cache.set(roleId, { id:roleId, editable:true });
+    const second = keys(await scan());
+    assert(second.has('chat:scope:'+channelId) && !second.has('tickets:staff'), 'channel restrictions and role recovery');
+    settings.moduleScope = '{}';
+    await records.set(guildId, 'studio', 'config', { external:true, channel:channelId, replyMode:'mention' });
+    assert(!(await scan()).items.some(x => !x.fixed && x.category === 'error'), 'all problems resolved');
+    const old = Array.from({ length:250 }, (_,i) => ({ key:'closed'+i, category:'error', fixed:true, at:Date.now() }));
+    const active = { key:'active', category:'error', text:'still failing', last:Date.now(), at:Date.now()-10000, id:'existing', count:1 };
+    const merged = pulse.merge({items:[...old, active]}, [{ key:'active', category:'error', text:active.text }], Date.now());
+    assert(merged.length === 250 && merged.some(x => x.id === active.id), 'preserve active issues when history fills');
   });
 
   await test('GET all pages return 200', async () => {

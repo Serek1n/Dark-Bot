@@ -1,6 +1,6 @@
 // One compact snapshot per guild. Only diagnostics and counters, never credentials or message bodies.
 const records = require('../utils/records');
-const { inTransaction, GuildSettings, Report, Ticket, Alert, Giveaway } = require('../../db');
+const { inTransaction, GuildSettings, Report, Ticket, Alert, Giveaway, Poll } = require('../../db');
 const { Op } = require('sequelize');
 const { randomUUID } = require('node:crypto');
 const logger = require('../utils/logger');
@@ -37,23 +37,30 @@ function merge(previous, findings, at) {
     if (!old.fixed) history[0] = { ...history[0], end: at };
     items.push({ ...old, history, count: history.length, ...(!old.fixed && { fixed: true, at, id: randomUUID() }) });
   }
-  return items.sort((a,b) => b.at - a.at).slice(0, 250);
+  // Resolved incidents must not push still-active issues out of the snapshot.
+  const newest = (a,b) => b.at - a.at;
+  return items.sort((a,b) => Number(Boolean(a.fixed)) - Number(Boolean(b.fixed)) || newest(a,b))
+    .slice(0, 250).sort(newest);
 }
 
 async function collect(guild, settings, health) {
   const id = guild.id;
-  const [report, tickets, reports, giveaways, alerts, deletion] = await Promise.all([
+  const published = { guildId: id, ended: false, endsAt: { [Op.gt]: new Date() }, messageId: { [Op.ne]: null } };
+  const [report, tickets, reports, giveaways, alerts, deletion, polls, profile] = await Promise.all([
     health || require('./health').inspect(guild, settings),
     Ticket.count({ where: { guildId: id, status: 'open' } }),
     Report.count({ where: { guildId: id, status: 'open' } }),
-    Giveaway.count({ where: { guildId: id, ended: false, endsAt: { [Op.gt]: new Date() }, messageId: { [Op.ne]: null } } }),
-    Alert.findAll({ where: { guildId: id } }),
-    records.get(id, 'automod_delivery', 'delete')
+    Giveaway.findAll({ where: published, attributes: ['id','channelId','requiredRoleId','rewardType','rewardRoleId'], raw: true }),
+    settings.alertsEnabled ? Alert.findAll({ where: { guildId: id } }) : [],
+    records.get(id, 'automod_delivery', 'delete'),
+    Poll.findAll({ where: published, attributes: ['id','channelId','rules'], raw: true }),
+    settings.chatAiEnabled ? records.get(id, 'studio') : null
   ]);
   const findings = [];
   const success = {};
   const error = (key, page, text, steps, level = 'bad', event) =>
     findings.push({ key, page, text, steps, level, category: 'error', event });
+  require('./pulseChecks').inspect(guild, settings, { profile, giveaways, polls }, error);
   for (const item of report.items) {
     if (item.key === 'perm:server') {
       for (const [moduleKey, perms] of require('./health').GUILD_PERMS) {
@@ -106,7 +113,7 @@ async function collect(guild, settings, health) {
       if (state?.success) success.alerts = Math.max(success.alerts || 0, state.success);
     }
   }
-  for (const [page, total, text] of [['tickets-list',tickets,'Открытые обращения'],['moderation-reports',reports,'Новые жалобы'],['giveaways',giveaways,'Активные розыгрыши']]) {
+  for (const [page, total, text] of [['tickets-list',tickets,'Открытые обращения'],['moderation-reports',reports,'Новые жалобы'],['giveaways',giveaways.length,'Активные розыгрыши'],['polls',polls.length,'Активные голосования']]) {
     if (total) findings.push({ key: page, page, text, total, event: total, category: 'event', level: 'info' });
   }
   const version = require('../../version.json').panel;
