@@ -12,6 +12,16 @@
 .pulse-tools { margin:16px 0; }
 .pulse-tools select { width:auto; min-width:0; max-width:100%; flex:1 1 160px; }
 .pulse-meta { display:block; margin:4px 0; }
-small.pulse-meta { color:var(--fog); }
+small.pulse-meta:not(.pulse-bad) { color:var(--fog); }
 .pulse-bad { color:var(--danger, var(--ember)); }
-#diagnostics,#deliveries { scroll-margin-top:96px; }
+[id^="subscription-"]:target { background:var(--ember-tint); }
+#diagnostics,#deliveries,[id^="subscription-"] { scroll-margin-top:96px; }
+.alert-subscriptions .alert-source { overflow-wrap:anywhere; }
+@media (max-width:640px) {
+  table.alert-subscriptions.rt td { height:auto; white-space:normal; overflow-wrap:anywhere; }
+  table.alert-subscriptions.rt td.alert-source { display:block; text-align:left; }
+  table.alert-subscriptions.rt td.alert-source::before { display:block; margin-bottom:6px; }
+  table.alert-subscriptions.rt td.row-act { width:100%; flex-wrap:wrap; justify-content:flex-start; }
+  table.alert-subscriptions.rt td.row-act::before { display:none; }
+  table.alert-subscriptions.rt td.row-act form { display:flex; }
+}

@@ -208,6 +208,12 @@ async function main() {
     await alertPage.locator('#subs').getByText('serek1n/dark-bot').waitFor();
     assert.equal(await db.Alert.count({ where: { guildId: G, platform: 'github', targetId: 'serek1n/dark-bot' } }), 1);
 
+    const subscription = alertPage.locator('.alert-subscriptions tbody tr').first();
+    assert(await subscription.evaluate(row => {
+      const bottom = row.getBoundingClientRect().bottom;
+      return [...row.querySelectorAll('button, a')].every(el => el.getBoundingClientRect().bottom <= bottom + 1);
+    }), 'subscription actions stay inside the mobile card');
+
     await settings.update({ economyMode: 'preset', economyPreset: 'community' });
     for (const [page, id] of [
       ['channel-boosts', 'chAdd'],

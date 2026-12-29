@@ -16,9 +16,12 @@ const ALERT_CHANNEL_TYPES = [0, 5];
 router.get('/:guildId/alerts', ensureGuildAccess, async (req, res) => {
   const [guild, channels] = await Promise.all([getGuild(req.params.guildId), getGuildChannels(req.params.guildId)]);
   const alerts = await Alert.findAll({ where: { guildId: req.params.guildId } });
-  const deliveries = await history.recent(guild.id);
-  const statuses = Object.fromEntries(await Promise.all(alerts.map(async a => [a.id, await records.get(guild.id, 'alert_status', String(a.id))])));
-  res.render('dashboard/alerts', { deliveries, statuses, guild, channels, alerts, active: 'alerts' });
+  const [recent, statuses] = await Promise.all([history.recent(guild.id), history.statuses(guild.id, alerts)]);
+  const subscription = alerts.find(a => String(a.id) === req.query.subscription)?.id;
+  const result = ['failed', 'ok'].includes(req.query.result) ? req.query.result : '';
+  const deliveries = recent.filter(d => (!subscription || d.alertId === subscription) &&
+    (!result || Boolean(d.reason) === (result === 'failed')));
+  res.render('dashboard/alerts', { deliveries, statuses, subscription, result, guild, channels, alerts, active: 'alerts' });
 });
 
 router.post('/:guildId/alerts', ensureGuildAccess, async (req, res) => {

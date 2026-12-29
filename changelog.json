@@ -1,5 +1,29 @@
 [
  {
+  "bot": "4.41.2",
+  "panel": "4.41.2",
+  "codename": "Pulse",
+  "date": "2026-12-29",
+  "botChanges": [
+   "«Пульс» отдельно проверяет доступ к каналу, источник и доставку в Discord."
+  ],
+  "panelChanges": [
+   "Тестовое сообщение больше не скрывает ошибку автоматической отправки.",
+   "В журнале доставок можно выбрать подписку и отфильтровать ошибки.",
+   "На телефонах кнопки подписки больше не перекрывают историю доставок."
+  ],
+  "en": {
+   "botChanges": [
+    "Pulse checks channel permissions, source availability and Discord delivery separately."
+   ],
+   "panelChanges": [
+    "A successful test no longer hides a failed automatic delivery.",
+    "Filter the delivery log by subscription and result.",
+    "Subscription buttons no longer overlap the delivery log on phones."
+   ]
+  }
+ },
+ {
   "bot": "4.41.1",
   "panel": "4.41.1",
   "codename": "Pulse",

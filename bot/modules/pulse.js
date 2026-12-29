@@ -1,6 +1,6 @@
 // One compact snapshot per guild. Only diagnostics and counters, never credentials or message bodies.
 const records = require('../utils/records');
-const { inTransaction, GuildSettings, GuildRecord, Report, Ticket, Alert, Giveaway } = require('../../db');
+const { inTransaction, GuildSettings, Report, Ticket, Alert, Giveaway } = require('../../db');
 const { Op } = require('sequelize');
 const { randomUUID } = require('node:crypto');
 const logger = require('../utils/logger');
@@ -89,15 +89,20 @@ async function collect(guild, settings, health) {
     else if (last) error(owner, page, 'Последний запрос к ИИ не прошёл.' + (last.status ? ' HTTP ' + last.status : ''), steps);
   }
   if (settings.alertsEnabled) {
-    const statuses = new Map((alerts.length ? await GuildRecord.findAll({ where: {
-      guildId: id, kind: 'alert_status', expires: { [Op.gt]: new Date() }
-    } }) : []).map(row => [row.key, row.value]));
+    const history = require('./alerts/history');
+    const statuses = await history.statuses(id, alerts);
     for (const a of alerts) {
-      const state = statuses.get(String(a.id));
+      const state = statuses[a.id];
       const channel = guild.channels.cache.get(a.channelId);
-      const prefix = a.platform + ' · ' + a.targetId + ' — ';
-      const reason = !channel ? 'Канал недоступен.' : state?.failure || state?.source;
+      const prefix = a.platform + ' · ' + a.targetId + ' · #' + (channel?.name || a.channelId) + ' — ';
+      const reason = history.channelProblem(channel, guild.members.me) || state?.failure;
       if (reason) error('alert:' + a.id, 'alerts', prefix + reason, 'Проверьте подписку, канал и права бота.');
+      if (state?.source) error('alert-source:' + a.id, 'alerts', prefix + state.source,
+        'Проверьте адрес и доступность источника. Тест в Discord не проверяет источник.', 'warn');
+      if (state?.autoFailure) error('alert-auto:' + a.id, 'alerts', prefix + 'Автоотправка: ' + state.autoFailure,
+        'Проверьте права бота. Статус обновится после следующей автоматической отправки.');
+      if (state?.manualFailure) error('alert-manual:' + a.id, 'alerts', prefix + 'Ручная отправка: ' + state.manualFailure,
+        'Проверьте канал и повторите тест.');
       if (state?.success) success.alerts = Math.max(success.alerts || 0, state.success);
     }
   }

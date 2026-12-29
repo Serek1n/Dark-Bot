@@ -25,17 +25,23 @@
           <%- include('../partials/empty-state', { icon: 'alerts', text: 'Добавьте канал YouTube, стримера Twitch или публичный репозиторий GitHub.', action: { label: 'Добавить подписку', drawer: 'alertAdd' } }) %>
         <% } else { %>
           <div class="table-toolbar"><button type="button" class="btn tt-add" data-drawer-open="alertAdd" hidden>+ Добавить подписку</button></div>
-          <div class="table-scroll"><table data-ft class="data-table">
+          <div class="table-scroll"><table data-ft class="data-table alert-subscriptions">
             <thead><tr><th>Платформа</th><th>Источник</th><th>Куда пишет</th><th><span class="sr-only">Действия</span></th></tr></thead>
             <tbody>
               <% alerts.forEach(a => { const channel = channels.find(c => c.id === a.channelId); %>
-                <tr>
+                <tr id="subscription-<%= a.id %>">
                   <td class="nowrap"><%= platformNames[a.platform] || a.platform %></td>
-                  <td><%= a.targetName || a.targetId %>
+                  <td class="alert-source"><div><%= a.targetName || a.targetId %>
                     <% const status = locals.statuses?.[a.id]; if (status?.checked) { %>
                       <small class="pulse-meta">Проверка · <%= new Date(status.checked).toLocaleString('ru-RU',{timeZone:'UTC'}) %> UTC</small>
                     <% } %>
-                    <small class="pulse-bad"><%= translate(status?.source || status?.failure || '') %></small>
+                    <% if (status?.success) { %>
+                      <small class="pulse-meta">Последняя доставка · <%= new Date(status.success).toLocaleString('ru-RU',{timeZone:'UTC'}) %> UTC</small>
+                    <% } %>
+                    <% for (const [label,reason] of [['Источник',status?.source],['Автоотправка',status?.autoFailure],['Ручная отправка',status?.manualFailure],['Discord',status?.failure]]) { if (reason) { %>
+                      <small class="pulse-meta pulse-bad"><%= label %> · <%= translate(reason) %></small>
+                    <% } } %>
+                    <a class="pulse-meta" href="?subscription=<%= a.id %>#deliveries">История доставок</a></div>
                   </td>
                   <td class="nowrap"><% if (channel) { %>#<%= channel.name %><% } else { %><span class="gone-inline">Удалённый канал (ID: <span class="mono"><%= a.channelId %></span>)</span><% } %></td>
                   <td class="row-act">
@@ -91,9 +97,25 @@
       <section id="deliveries" class="card">
         <h2>История доставок</h2>
         <p>Последние 50 отправок за 30 дней. Если автоматическая доставка не удалась, бот повторит проверку источника.</p>
+        <% const destination = id => '#' + (channels.find(c => c.id === id)?.name || id); %>
+        <form class="pulse-tools" method="get" action="/dashboard/<%= guild.id %>/alerts#deliveries" data-no-guard>
+          <select name="subscription" aria-label="Подписка">
+            <option value="">Все подписки</option>
+            <% for (const a of alerts) { %>
+              <option value="<%= a.id %>" <%= locals.subscription === a.id ? 'selected' : '' %>><%= a.platform %> · <%= a.targetId %> · <%= destination(a.channelId) %></option>
+            <% } %>
+          </select>
+          <select name="result" aria-label="Результат">
+            <option value="">Все результаты</option>
+            <option value="failed" <%= locals.result === 'failed' ? 'selected' : '' %>>Только ошибки</option>
+            <option value="ok" <%= locals.result === 'ok' ? 'selected' : '' %>>Доставлено</option>
+          </select>
+          <button type="submit" class="btn btn-secondary">Показать</button>
+        </form>
+        <% if (!locals.deliveries?.length) { %><p>Нет записей по выбранным условиям.</p><% } %>
         <% for (const d of locals.deliveries || []) { %>
           <div class="pulse-row">
-            <div><strong><%= d.platform %> · <%= d.target %></strong>
+            <div><strong><%= d.platform %> · <%= d.target %> · <%= destination(d.channelId) %></strong>
               <small class="pulse-meta"><%= new Date(d.at).toLocaleString('ru-RU',{timeZone:'UTC'}) %> UTC · <%= ({auto:'Авто',test:'Тест',repeat:'Повтор'})[d.kind] %></small>
               <span class="<%= d.reason ? 'pulse-bad' : '' %>"><%= translate(d.reason || 'Доставлено') %></span>
             </div>

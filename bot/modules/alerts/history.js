@@ -28,13 +28,41 @@ async function deliver(alert, channel, content, kind = 'auto') {
     try { await channel.send({ content, allowedMentions: { parse: [] } }); }
     catch (e) { reason = e.code === 50013 ? 'Нет прав на отправку.' : 'Discord не принял сообщение.'; }
   }
-  await save(alert, { failure: reason, ...(!reason && { success: at }) },
+  // A test proves the channel works, but cannot confirm the last automatic publication.
+  const changes = kind === 'auto'
+    ? { autoFailure: reason, autoAt: at }
+    : { manualFailure: reason, manualAt: at };
+  changes.failure = null; // pre-4.41.2 entries did not record the delivery kind
+  if (!reason) {
+    changes.success = at;
+    changes.manualFailure = null;
+  }
+  await save(alert, changes,
     { at, kind, reason, content: reason ? null : content });
   return !reason;
 }
+async function statuses(guildId, alerts) {
+  if (!alerts.length) return {};
+  const rows = await GuildRecord.findAll({ where: {
+    guildId, kind: 'alert_status', key: alerts.map(a => String(a.id)), expires: { [Op.gt]: new Date() }
+  }, attributes: ['key','value'] });
+  return Object.fromEntries(rows.map(row => [row.key, row.value]));
+}
+
+function channelProblem(channel, me) {
+  if (!channel) return 'Канал недоступен.';
+  if (!me || !channel.permissionsFor) return null;
+  const { PermissionFlagsBits } = require('discord.js');
+  const permissions = channel.permissionsFor(me);
+  if (!permissions) return null;
+  if (!permissions.has(PermissionFlagsBits.ViewChannel)) return 'Нет доступа к просмотру канала.';
+  if (!permissions.has(PermissionFlagsBits.SendMessages)) return 'Нет прав на отправку.';
+  return null;
+}
+
 async function recent(guildId) {
   const rows = await GuildRecord.findAll({ where: { guildId, kind: 'alert_delivery', expires: { [Op.gt]: new Date() } },
     order: [['createdAt','DESC']], limit: 50 });
   return rows.map(({ key, value }) => ({ key, ...value }));
 }
-module.exports = { checked, deliver, recent };
+module.exports = { checked, deliver, recent, statuses, channelProblem };

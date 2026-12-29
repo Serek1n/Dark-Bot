@@ -14,6 +14,7 @@
          const query = new URLSearchParams(filters).toString();
          const back = url + (query ? '?' + query : '');
          const link = p => root + (p === 'overview' ? '' : '/' + p);
+         const subscriptionLink = x => x.page === 'alerts' ? /^alert(?:-source|-auto|-manual)?:(\d+)$/.exec(x.key)?.[1] : null;
          const label = p => M.PAGE_LABELS[p] || M.PAGE_TITLES[p] || M.moduleOfPage(p)?.title || p;
          const date = at => new Date(at).toLocaleString(locals.lang === 'en' ? 'en-GB' : 'ru-RU', { timeZone:'UTC' }) + ' UTC';
          const errors = filters.tab === 'errors';
@@ -70,7 +71,7 @@
                   </ol>
                 </details>
               <% } %>
-              <a class="pulse-meta" href="<%= link(x.page) %>"><%= translate(label(x.page)) %> →</a>
+              <a class="pulse-meta" href="<%= link(x.page) + (subscriptionLink(x) ? '#subscription-' + subscriptionLink(x) : '') %>"><%= translate(label(x.page)) %> →</a>
             </div>
             <% if (x.unread) { %>
               <form method="post" action="<%= back %>" data-no-guard>

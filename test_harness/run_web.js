@@ -131,6 +131,39 @@ const express = require('express');
     assert(populated.includes('serek1n/dark-bot') && populated.includes('darkbot'), 'saved sources are visible');
   });
 
+  await test('Pulse separates alert permissions, source failures and automatic delivery', async () => {
+    const history = require('../bot/modules/alerts/history');
+    const pulse = require('../bot/modules/pulse');
+    const guildId = '777000000000000001';
+    const alert = await db.Alert.findOne({ where: { guildId, platform:'twitch' } });
+    const me = { permissions: { has: () => true } };
+    const channel = { id: alert.channelId, guildId, name:'news', permissionsFor: () => ({ has: () => false }),
+      send: async () => { throw Object.assign(new Error('denied'), { code: 50013 }); } };
+    const guild = { id:guildId, members:{ me }, channels:{ cache:new Map([[channel.id,channel]]) }, roles:{cache:new Map()} };
+    const settings = await S();
+    const scan = async () => (await pulse.refresh(guild, settings, null, { force:true })).items.filter(x => !x.fixed && x.page === 'alerts');
+    await history.checked(alert, false);
+    await history.deliver(alert, channel, 'auto');
+    channel.send = async () => {};
+    await history.deliver(alert, channel, 'test', 'test');
+    const issues = await scan();
+    for (const prefix of ['alert:', 'alert-auto:', 'alert-source:']) {
+      assert(issues.some(x => x.key === prefix + alert.id), 'missing ' + prefix);
+    }
+    assert(!(await history.statuses('other', [alert]))[alert.id], 'guild isolation');
+    const details = await (await fetch(base + '/pulse?tab=errors')).text();
+    assert(details.includes('#subscription-' + alert.id), 'direct subscription link');
+    const html = await (await fetch(base + '/alerts?result=failed&subscription=' + alert.id)).text();
+    const journal = html.split('id="deliveries"')[1];
+    assert(html.includes('Нет данных от источника.') && html.includes('Нет прав на отправку.'), 'concurrent errors');
+    assert(journal.includes('Нет прав на отправку.') && !journal.includes('name="delivery"'), 'failed only');
+    channel.permissionsFor = () => ({ has: () => true });
+    await history.checked(alert, true);
+    assert((await scan()).length === 1, 'source recovered independently');
+    await history.deliver(alert, channel, 'recovered');
+    assert(!(await scan()).length, 'auto recovery');
+  });
+
   await test('the dashboard mascot provides guides and does not invent an answer outside its knowledge', async () => {
     const html = await (await fetch(base)).text();
     assert(html.includes('id="mascot-dialog"') && html.includes('/mascot/wave.png') && html.includes('/mascot/guide.png'), 'both mascot sprites');
