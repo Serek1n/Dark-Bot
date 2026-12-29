@@ -1,5 +1,27 @@
 [
  {
+  "bot": "4.42.0",
+  "panel": "4.42.0",
+  "codename": "Dusk",
+  "date": "2026-12-29",
+  "botChanges": [
+   "«Пульс» пересчитывает сводку после изменения настроек сервера."
+  ],
+  "panelChanges": [
+   "Даск показывает помощь, ссылки на настройки и диагностику открытого раздела.",
+   "Из ошибки можно перейти к нужному розыгрышу или голосованию."
+  ],
+  "en": {
+   "botChanges": [
+    "Pulse refreshes its summary after server settings change."
+   ],
+   "panelChanges": [
+    "Dusk shows help, settings links and diagnostics for the current section.",
+    "Open the relevant giveaway or poll directly from a diagnostic issue."
+   ]
+  }
+ },
+ {
   "bot": "4.41.3",
   "panel": "4.41.3",
   "codename": "Pulse",

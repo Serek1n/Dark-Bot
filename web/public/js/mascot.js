@@ -9,6 +9,7 @@
   const submit = form.querySelector('button');
   const answer = root.querySelector('[data-mascot-answer]');
   const topics = root.querySelector('[data-mascot-topics]');
+  const inspect = root.querySelector('[data-mascot-inspect]');
   let pending = null;
   let previous = null;
 
@@ -23,6 +24,12 @@
   });
   dialog.addEventListener('click', (event) => {
     if (event.target === dialog) dialog.close();
+  });
+
+  answer.addEventListener('click', (event) => {
+    const link = event.target.closest('a[href]');
+    if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if (link.pathname === location.pathname && link.hash.startsWith('#find=')) dialog.close();
   });
 
   function showArticle(article, parent = answer) {
@@ -65,6 +72,31 @@
     parent.append(link);
   }
 
+  function showDiagnostics({ at, stale, total, findings, href }) {
+    const status = document.createElement('p');
+    if (!at) status.textContent = 'Для этого сервера ещё нет результатов проверки.';
+    else if (stale) status.textContent = 'Показаны данные последней проверки.';
+    else if (!total) status.textContent = 'В этом разделе нет зарегистрированных проблем.';
+    if (at) status.append((status.textContent ? ' · ' : '') + new Date(at).toLocaleString(document.documentElement.lang));
+    answer.append(status);
+    if (findings.length) {
+      const list = document.createElement('ul');
+      for (const { text, steps } of findings) {
+        const item = document.createElement('li');
+        item.textContent = [text, steps].filter(Boolean).join(' ');
+        list.append(item);
+      }
+      answer.append(list);
+    }
+    const link = document.createElement('a');
+    link.className = 'mascot-answer-link';
+    link.href = href;
+    link.textContent = 'Открыть раздел в «Пульсе»';
+    answer.append(link);
+  }
+
+  inspect?.addEventListener('click', () => ask({ inspect: 'section' }));
+
   async function ask(fields) {
     if (pending) return;
     const controller = new AbortController();
@@ -96,6 +128,14 @@
         answer.textContent = 'Не нашёл точного ответа. Уточните вопрос или выберите тему.';
       }
       showContext(result.context);
+      for (const { href, label } of result.settingsLinks || []) {
+        const link = document.createElement('a');
+        link.className = 'mascot-answer-link';
+        link.href = href;
+        link.textContent = label;
+        answer.append(link);
+      }
+      if (result.diagnostics) showDiagnostics(result.diagnostics);
       for (const { article, context } of result.sections || []) {
         const section = document.createElement('section');
         section.className = 'mascot-answer-section';
@@ -103,7 +143,7 @@
         showContext(context, section);
         answer.append(section);
       }
-      showTopics(result.topics);
+      if (!result.diagnostics) showTopics(result.topics);
       if (result.canVote) {
         const controls = document.createElement('div');
         controls.className = 'mascot-topics';

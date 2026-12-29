@@ -6,7 +6,7 @@ fs.mkdirSync('./data', { recursive: true });
 const path = require('path');
 const stub = (rel, exports) => { const f = require.resolve(path.join('..', 'web', rel)); require.cache[f] = { id: f, filename: f, loaded: true, exports }; };
 stub('middleware/ensureAuth.js', { ensureAuth: (q, s, n) => n() });
-stub('middleware/ensureGuildAccess.js', { ensureGuildAccess: (q, s, n) => { s.locals.access = { full: true, scopes: [] }; n(); } });
+stub('middleware/ensureGuildAccess.js', { ensureGuildAccess: (q, s, n) => { s.locals.access = { full: q.get('x-test-delegated') !== '1', scopes: ['polls.manage'] }; q.access = s.locals.access; n(); } });
 stub('discordApi.js', {
   getBotGuildIds: async () => [], getGuildChannels: async () => [{ id: '123456789012345678', name: 'chat', type: 0 }],
   getGuildRoles: async () => [{ id: '223456789012345678', name: 'Role' }], getGuild: async (id) => ({ id, name: 'T', icon: null }),
@@ -110,15 +110,30 @@ const express = require('express');
       'giveaway:prize:'+giveaway.id,'poll:role:'+poll.id, 'poll:channel:'+channelId, 'giveaway:channel:'+channelId]) {
       assert(keys(first).has(key), 'missing ' + key);
     }
+    const dashboard = base.replace(/\d+$/, guildId);
+    const issues = await (await fetch(dashboard + '/pulse?tab=errors')).text();
+    assert(issues.includes('/giveaways#giveaway-' + giveaway.id) && issues.includes('/polls#poll-' + poll.id), 'links to affected events');
+    const page = await (await fetch(dashboard + '/polls')).text();
+    assert(page.includes('id="poll-' + poll.id + '"'), 'poll anchor renders');
+    const inspect = (page, delegated) => fetch(dashboard + '/assistant', {
+      method: 'POST', headers: delegated ? { 'x-test-delegated': '1' } : {},
+      body: new URLSearchParams({ inspect: 'section', page })
+    });
+    const section = await (await inspect('polls', true)).json();
+    assert(section.article.page === 'polls' && section.diagnostics.total === 2, 'section guidance lists the recorded poll problems');
+    assert(section.settingsLinks.every(link => link.href.startsWith(dashboard.replace(/^https?:\/\/[^/]+/, '') + '/polls#find=')), 'links stay in the checked section');
+    assert((await inspect('logs', true)).status === 403, 'cannot inspect a restricted section');
     const limited = await pulse.view(guildId, 'VIEWER', { full:false, scopes:['polls.manage'] }, first);
     assert(limited.items.length && limited.items.every(x => x.page === 'polls'), 'only the permitted poll data');
     guild.channels.cache.set(channelId, { id:channelId, permissionsFor:() => ({ has:()=>true }) });
     guild.roles.cache.set(roleId, { id:roleId, editable:true });
     const second = keys(await scan());
     assert(second.has('chat:scope:'+channelId) && !second.has('tickets:staff'), 'channel restrictions and role recovery');
-    settings.moduleScope = '{}';
+    await settings.update({ moduleScope: '{}' });
     await records.set(guildId, 'studio', 'config', { external:true, channel:channelId, replyMode:'mention' });
-    assert(!(await scan()).items.some(x => !x.fixed && x.category === 'error'), 'all problems resolved');
+    const refreshed = await pulse.refresh(guild, settings);
+    assert(!refreshed.items.some(x => !x.fixed && x.category === 'error'), 'new settings invalidate cached findings');
+    assert(refreshed.items.some(x => x.fixed && x.key === 'chat:mode'), 'the previous issue remains in history');
     const old = Array.from({ length:250 }, (_,i) => ({ key:'closed'+i, category:'error', fixed:true, at:Date.now() }));
     const active = { key:'active', category:'error', text:'still failing', last:Date.now(), at:Date.now()-10000, id:'existing', count:1 };
     const merged = pulse.merge({items:[...old, active]}, [{ key:'active', category:'error', text:active.text }], Date.now());

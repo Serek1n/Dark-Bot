@@ -2,14 +2,14 @@ const router = require('express').Router();
 const { rateLimit } = require('../../middleware/rateLimit');
 const { ensureGuildAccess } = require('../../middleware/ensureGuildAccess');
 const { ask, readTopic, validTopic, MAX_QUESTION } = require('../../../bot/modules/mascot');
-const { pages } = require('../../../bot/modules/panelKnowledge');
+const { pages, guide } = require('../../../bot/modules/panelKnowledge');
 const { statusOf } = require('../../../bot/modules/mascotStatus');
 const { getSettings } = require('../../utils/common');
 const { canOpen } = require('../../modules');
 const records = require('../../../bot/utils/records');
 const limit = rateLimit({ windowMs: 60_000, max: 12 });
 
-const readable = (req, page) => Boolean(req.params.guildId && pages().has(page) &&
+const readable = (req, page) => Boolean(req.params.guildId && req.access && pages().has(page) &&
   canOpen({ full: req.access?.full, scopes: [...(req.access?.scopes || [])], reason: req.access?.reason }, page));
 
 async function panelContext(req, article, lang, settings) {
@@ -24,9 +24,32 @@ async function panelContext(req, article, lang, settings) {
 async function answer(req, res) {
   const lang = req.lang === 'en' ? 'en' : 'ru';
   const { guildId } = req.params;
-  const { question, topic, page, vote, previous, previousSetting } = req.body || {};
+  const { question, topic, page, vote, previous, previousSetting, inspect } = req.body || {};
   const area = typeof page === 'string' && readable(req, page) ? page : null;
   const expires = new Date(Date.now() + 30 * 86400000);
+  if (inspect === 'section') {
+    if (!area) return res.sendStatus(403);
+    const access = { ...req.access, scopes: [...(req.access.scopes || [])] };
+    const pulse = await require('../../../bot/modules/pulse').view(guildId, req.user.id, access);
+    const { t } = require('../../../i18n');
+    const findings = pulse.items.filter(item => item.page === area && item.category === 'error' && !item.fixed);
+    return res.json({
+      article: guide(area, lang),
+      topics: [],
+      settingsLinks: [...new Set(pages().get(area).entries.map(entry => entry[lang]))].filter(Boolean).slice(0, 5)
+        .map(label => ({
+          label,
+          href: '/dashboard/' + guildId + (area === 'overview' ? '' : '/' + area) + '#find=' + encodeURIComponent(label)
+        })),
+      diagnostics: {
+        at: pulse.at || null,
+        stale: pulse.stale || !require('../../botBridge').getClient(),
+        total: findings.length,
+        findings: findings.slice(0, 5).map(({ text, steps }) => ({ text: t(text, lang), steps: t(steps || '', lang) })),
+        href: '/dashboard/' + guildId + '/pulse?tab=errors&state=open&section=' + encodeURIComponent(area)
+      }
+    });
+  }
   if (vote !== undefined) {
     if (!guildId || !readTopic(topic) || !['1', '-1'].includes(vote)) return res.sendStatus(400);
     await records.set(guildId, 'wiki_product_vote', `${req.user.id}:${topic}`, { vote: Number(vote) }, expires);

@@ -22,7 +22,7 @@
             <thead><tr><th>Вопрос</th><th>Вариантов</th><th>Как</th><th>Итоги</th><th>Автор</th><th></th></tr></thead>
             <tbody>
               <% rows.forEach((p) => { let n = 0; try { n = JSON.parse(p.options).length; } catch (e) {} const forever = new Date(p.endsAt).getTime() >= NEVER; %>
-                <tr>
+                <tr id="poll-<%= p.id %>">
                   <td><a href="https://discord.com/channels/<%= guild.id %>/<%= p.channelId %>/<%= p.messageId %>" target="_blank" rel="noopener"><%= p.question %></a></td>
                   <td class="num"><%= n %></td>
                   <% let r = {}; try { r = JSON.parse(p.rules || '{}') || {}; } catch (e) {} %>

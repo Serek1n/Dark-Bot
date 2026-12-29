@@ -190,6 +190,7 @@
   }
 
   // 4b) A setting found by the search (#find=…): the page scrolls to it, opens a folded block around it and lights it briefly.
+  window.addEventListener('hashchange', findOnPage);
   function findOnPage() {
     var m = /#find=([^&]+)/.exec(location.hash); if (!m) return;
     var want; try { want = decodeURIComponent(m[1]).toLowerCase().replace(/ё/g, 'е').trim(); } catch (e) { return; }

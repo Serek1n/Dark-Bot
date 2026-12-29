@@ -23,6 +23,10 @@
             <p>Спрашивайте о командах, модулях и настройках панели.</p>
           </div>
         </div>
+        <% const modules = locals.M || global.__darkModules;
+           if (locals.guild && modules && (Object.hasOwn(modules.PAGE_TITLES, locals.active) || modules.moduleOfPage(locals.active))) { %>
+          <div class="mascot-topics"><button type="button" data-mascot-inspect>Помощь по этому разделу</button></div>
+        <% } %>
         <div class="mascot-answer" aria-live="polite" aria-atomic="true" data-mascot-answer hidden></div>
         <div class="mascot-topics" data-mascot-topics>
           <button type="button" data-topic="dark-start">Начало работы</button>

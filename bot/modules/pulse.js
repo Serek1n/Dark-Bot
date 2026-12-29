@@ -53,7 +53,7 @@ async function collect(guild, settings, health) {
     Giveaway.findAll({ where: published, attributes: ['id','channelId','requiredRoleId','rewardType','rewardRoleId'], raw: true }),
     settings.alertsEnabled ? Alert.findAll({ where: { guildId: id } }) : [],
     records.get(id, 'automod_delivery', 'delete'),
-    Poll.findAll({ where: published, attributes: ['id','channelId','rules'], raw: true }),
+    Poll.findAll({ where: { ...published, action: null }, attributes: ['id','channelId','rules'], raw: true }),
     settings.chatAiEnabled ? records.get(id, 'studio') : null
   ]);
   const findings = [];
@@ -123,13 +123,19 @@ async function collect(guild, settings, health) {
 
 async function refresh(guild, settings, health, { force = false } = {}) {
   if (guild?.available === false || !guild?.members?.me || !settings) return null;
-  if (active.has(guild.id)) return active.get(guild.id);
+  const settingsRevision = Number(settings.updatedAt) || 0;
+  let pending = active.get(guild.id);
+  while (pending) {
+    const snapshot = await pending;
+    if (snapshot.settingsRevision >= settingsRevision) return snapshot;
+    pending = active.get(guild.id);
+  }
   const run = (async () => {
     const old = await records.get(guild.id, 'pulse');
-    if (!force && old && Date.now() - old.at < 30000) return old;
+    if (!force && old?.settingsRevision === settingsRevision && Date.now() - old.at < 30000) return old;
     const { findings, success } = await collect(guild, settings, health);
     const at = Date.now();
-    const snapshot = { at, success: { ...old?.success, ...success }, items: merge(old, findings, at) };
+    const snapshot = { at, settingsRevision, success: { ...old?.success, ...success }, items: merge(old, findings, at) };
     await records.set(guild.id, 'pulse', 'config', snapshot, new Date(at + 30 * DAY));
     return snapshot;
   })().finally(() => active.delete(guild.id));

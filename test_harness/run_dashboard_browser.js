@@ -140,6 +140,10 @@ async function main() {
     assert.equal(decodeURIComponent(await settingsLink.getAttribute('href')), `/dashboard/${G}/settings#find=Язык команд`);
     await desktop.keyboard.press('Escape');
     assert.equal(await desktop.locator('#mascot-dialog').isVisible(), false);
+    await desktop.getByRole('button', { name: 'Спросить Даска' }).click();
+    await desktop.getByRole('button', { name: 'Помощь по этому разделу' }).click();
+    await desktop.locator('[data-mascot-answer]').getByRole('link', { name: 'Открыть раздел в «Пульсе»' }).waitFor();
+    await desktop.keyboard.press('Escape');
     const restricted = await desktop.request.post(base + '/assistant', {
       headers: { origin: new URL(base).origin, 'x-fixture-delegated': '1' },
       form: { page: 'logs', question: 'Почему не работают логи?' }
@@ -284,7 +288,7 @@ async function main() {
     assert.equal(await mobile.locator('#gw-prize').inputValue(), 'Browser prize');
     await mobile.locator('#gw-start').fill(new Date(Date.now() + 3600000).toISOString().slice(0, 16));
     await mobile.getByRole('button', { name: 'Запланировать публикацию' }).click();
-    await mobile.getByText('Запланирован', { exact: false }).first().waitFor();
+    await mobile.locator('#giveaway-plans .gw-item').filter({ hasText: 'Запланирован' }).waitFor();
     assert.equal((await db.GuildRecord.findAll({ where: { guildId: G, kind: 'giveaway_plan' } })).filter((row) => row.value.state === 'scheduled').length, 1);
     assert.equal(published, 1);
     console.log('Browser: settings, contextual Dusk and feedback, touch and keyboard activation in drawers, mobile giveaway workflow');

@@ -14,7 +14,22 @@
          const query = new URLSearchParams(filters).toString();
          const back = url + (query ? '?' + query : '');
          const link = p => root + (p === 'overview' ? '' : '/' + p);
-         const subscriptionLink = x => x.page === 'alerts' ? /^alert(?:-source|-auto|-manual)?:(\d+)$/.exec(x.key)?.[1] : null;
+         function issueLink(x) {
+           const base = link(x.page);
+           if (x.page === 'alerts') {
+             const id = /^alert(?:-source|-auto|-manual)?:(\d+)$/.exec(x.key)?.[1];
+             if (id) return base + '#subscription-' + id;
+           }
+           if (x.page === 'giveaways') {
+             const id = /^giveaway:(?:entry|prize):(\d+)$/.exec(x.key)?.[1];
+             if (id) return base + '#giveaway-' + id;
+           }
+           if (x.page === 'polls') {
+             const id = /^poll:(?:rules|role):(\d+)$/.exec(x.key)?.[1];
+             if (id) return base + '#poll-' + id;
+           }
+           return base;
+         }
          const label = p => M.PAGE_LABELS[p] || M.PAGE_TITLES[p] || M.moduleOfPage(p)?.title || p;
          const date = at => new Date(at).toLocaleString(locals.lang === 'en' ? 'en-GB' : 'ru-RU', { timeZone:'UTC' }) + ' UTC';
          const errors = filters.tab === 'errors';
@@ -87,7 +102,7 @@
                   </ol>
                 </details>
               <% } %>
-              <a class="pulse-meta" href="<%= link(x.page) + (subscriptionLink(x) ? '#subscription-' + subscriptionLink(x) : '') %>"><%= translate(label(x.page)) %> →</a>
+              <a class="pulse-meta" href="<%= issueLink(x) %>"><%= translate(label(x.page)) %> →</a>
             </div>
             <% if (x.unread) { %>
               <form method="post" action="<%= back %>" data-no-guard>

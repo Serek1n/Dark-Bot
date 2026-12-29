@@ -1,4 +1,11 @@
 {
+ "Помощь по этому разделу": "Help with this section",
+ "Для этого сервера ещё нет результатов проверки.": "No check results are available for this server yet.",
+ "Показаны данные последней проверки.": "Showing the last available check.",
+ "В этом разделе нет зарегистрированных проблем.": "No issues are recorded for this section.",
+ "Открыть раздел в «Пульсе»": "Open this section in Pulse",
+ "Розыгрыши · #": "Giveaways · #",
+ "Голосования · #": "Polls · #",
  "Активные голосования": "Active polls",
  "Проверьте права роли бота и исключения в настройках канала.": "Check the bot role permissions and channel overrides.",
  "Назначьте существующую роль в настройках модуля.": "Choose an existing role in the module settings.",

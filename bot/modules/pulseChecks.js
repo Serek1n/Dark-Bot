@@ -50,7 +50,7 @@ function inspect(guild, settings, { profile, giveaways, polls }, error) {
   }
   for (const g of giveaways) {
     const label = 'Розыгрыш №' + g.id;
-    channel('giveaway:channel:' + g.channelId, 'giveaways', g.channelId, label, ['ReadMessageHistory', 'EmbedLinks']);
+    channel('giveaway:channel:' + g.channelId, 'giveaways', g.channelId, 'Розыгрыши · #' + (channelCache?.get(g.channelId)?.name || g.channelId), ['ReadMessageHistory', 'EmbedLinks']);
     if (roles && g.requiredRoleId && !roles.has(g.requiredRoleId)) {
       error('giveaway:entry:' + g.id, 'giveaways', label + ' — роль для участия удалена.', 'Проверьте условия участия в розыгрыше.');
     }
@@ -66,7 +66,7 @@ function inspect(guild, settings, { profile, giveaways, polls }, error) {
   }
   for (const p of polls) {
     const label = 'Голосование №' + p.id;
-    channel('poll:channel:' + p.channelId, 'polls', p.channelId, label, ['ReadMessageHistory', 'EmbedLinks']);
+    channel('poll:channel:' + p.channelId, 'polls', p.channelId, 'Голосования · #' + (channelCache?.get(p.channelId)?.name || p.channelId), ['ReadMessageHistory', 'EmbedLinks']);
     let rules;
     try { rules = JSON.parse(p.rules || '{}'); } catch {
       error('poll:rules:' + p.id, 'polls', label + ' — не удалось прочитать правила.', 'Проверьте настройки голосования.');
