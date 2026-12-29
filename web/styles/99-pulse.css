@@ -28,3 +28,32 @@ small.pulse-meta:not(.pulse-bad) { color:var(--fog); }
 .pulse-report .pulse-tools a { display:inline-flex; align-items:center; min-height:44px; padding:8px 12px; background:var(--soft); border-radius:var(--r-control); }
 .pulse-report .pulse-tools a:hover { background:var(--ember-tint); }
 .pulse-report summary { cursor:pointer; }
+.pulse-dialog {
+  box-sizing: border-box;
+  width: min(516px, calc(100% - 24px));
+  max-width: none;
+  max-height: min(70dvh, 560px);
+  margin: 0 auto;
+  inset: clamp(16px, 12dvh, 104px) 0 auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-container);
+  background: var(--panel);
+  color: var(--paper);
+  box-shadow: 0 24px 60px var(--shadow-pop);
+}
+.pulse-dialog[open] { display: flex; flex-direction: column; }
+.pulse-dialog::backdrop { background: transparent; }
+.pulse-dialog-head,.pulse-dialog-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; }
+.pulse-dialog-head { border-bottom: 1px solid var(--hairline); }
+.pulse-dialog-head h2 { margin: 0; font-size: var(--fs-16); }
+.pulse-dialog .qj-close { flex: 0 0 auto; display: grid; place-items: center; min-width: 44px; min-height: 44px; font-size: var(--fs-16); }
+.pulse-dialog-foot { justify-content: flex-end; flex-wrap: wrap; border-top: 1px solid var(--hairline); }
+.pulse-dialog .qj-list { max-height: none; }
+.pulse-notice { align-items: flex-start; overflow-wrap: anywhere; }
+.pulse-notice.is-unread { background: var(--ember-tint); }
+.pulse-notice + .pulse-notice { margin-top: 4px; }
+.pulse-notice-detail,.pulse-dialog-status { color: var(--fog); font-size: var(--fs-13); }
+.pulse-dialog-status { margin: 0; padding: 4px 12px 8px; }
+.pulse-dialog-status:empty { display: none; }

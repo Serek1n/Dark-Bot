@@ -1,0 +1,18 @@
+<div data-pulse-feed data-unread="<%= notifications.unread %>">
+  <% if (!notifications.feed.length) { %>
+    <p class="qj-empty">Пока нет уведомлений.</p>
+  <% } %>
+  <% const tr = locals.__t || (text => text); %>
+  <% for (const item of notifications.feed.slice(0, 20)) { %>
+    <article class="qj-item pulse-notice <%= item.unread ? 'is-unread' : '' %>">
+      <div class="qj-txt">
+        <b><%= tr(item.text) %><% if (item.total != null) { %> · <%= item.total %><% } %></b>
+        <% if (item.steps && !item.fixed) { %><span class="pulse-notice-detail"><%= tr(item.steps) %></span><% } %>
+        <small><%= typeof fmtDate === 'function' ? fmtDate(item.at, 'short') : new Date(item.at).toISOString().slice(0, 16).replace('T', ' ') %></small>
+      </div>
+      <% if (item.unread) { %>
+        <button class="qj-close" type="button" data-pulse-read="<%= item.id %>" aria-label="Отметить прочитанным" title="Отметить прочитанным">✓</button>
+      <% } %>
+    </article>
+  <% } %>
+</div>

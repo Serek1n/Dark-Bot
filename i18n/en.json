@@ -1,4 +1,10 @@
 {
+ "Уведомления": "Notifications",
+ "Открыть «Пульс»": "Open Pulse",
+ "Пока нет уведомлений.": "No notifications yet.",
+ "Отметить прочитанным": "Mark as read",
+ "Загружаем уведомления…": "Loading notifications…",
+ "Не удалось обновить уведомления. Попробуйте ещё раз.": "Could not update notifications. Try again.",
  "Сбои удаления сообщений": "Message deletion failures",
  "Показаны каналы, где за последние семь дней произошёл сбой и бот ещё не подтвердил успешное удаление.": "Channels with a failure in the last seven days and no confirmed successful deletion since.",
  "Discord не принял удаление сообщения.": "Discord rejected the message deletion.",

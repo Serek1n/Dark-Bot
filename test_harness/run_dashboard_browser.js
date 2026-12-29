@@ -265,6 +265,26 @@ async function main() {
     assert.equal(await desktopPicker.getAttribute('aria-expanded'), 'false');
     assert(await desktop.getByRole('dialog', { name: 'Новая подписка' }).isVisible());
 
+    for (const page of [desktop, mobile]) {
+      await page.goto(base + '/leveling');
+      const originalUrl = page.url();
+      const bell = page.locator('[data-pulse-open]');
+      await bell.click();
+      const notifications = page.getByRole('dialog', { name: 'Уведомления' });
+      await notifications.locator('[data-pulse-feed]').waitFor();
+      assert.equal(page.url(), originalUrl, 'bell keeps the current page');
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'notification window fits');
+      if (page === desktop) {
+        const updated = page.waitForResponse(r => r.url().endsWith('/pulse/feed') && r.request().method() === 'POST');
+        await notifications.getByRole('button', { name: 'Прочитать всё' }).click();
+        assert.equal((await updated).status(), 200);
+        await notifications.locator('[data-unread="0"]').waitFor();
+        await bell.locator('[data-pulse-count]').waitFor({ state: 'hidden' });
+      }
+      await page.keyboard.press('Escape');
+      await notifications.waitFor({ state: 'hidden' });
+      assert.equal(await bell.evaluate(el => el === document.activeElement), true);
+    }
     await mobile.goto(base + '/pulse?tab=errors&level=bad');
     await mobile.locator('#diagnostics').waitFor();
     const refreshed = mobile.waitForResponse(r => r.request().method() === 'POST' && r.url().includes('/pulse?'));

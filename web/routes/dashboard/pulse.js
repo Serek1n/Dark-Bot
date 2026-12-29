@@ -32,6 +32,24 @@ router.get('/:guildId/pulse', ensureGuildAccess, async (req, res) => {
   res.render('dashboard/pulse', { guild, settings, active: 'pulse', pulse: data, filters: filtersOf(req.query) });
 });
 
+async function renderFeed(req, res) {
+  const { guildId } = req.params;
+  const { id } = req.user;
+  const access = res.locals.access;
+  let notifications = await pulse.view(guildId, id, access);
+  if (req.method === 'POST') {
+    const { action, id: noticeId } = req.body || {};
+    if (action !== 'all' && action !== 'read') return res.sendStatus(400);
+    if (action === 'read' && !notifications.feed.some(item => item.id === noticeId)) return res.sendStatus(404);
+    await pulse.update(guildId, id, action, { id: noticeId }, notifications.feed);
+    notifications = await pulse.view(guildId, id, access);
+  }
+  res.set('Cache-Control', 'private, no-store');
+  res.render('partials/pulse-feed', { notifications });
+}
+router.get('/:guildId/pulse/feed', ensureGuildAccess, limit, renderFeed);
+router.post('/:guildId/pulse/feed', ensureGuildAccess, limit, renderFeed);
+
 router.post('/:guildId/pulse', ensureGuildAccess, limit, async (req, res) => {
   const id = req.params.guildId;
   const query = new URLSearchParams(filtersOf(req.query)).toString();

@@ -1,5 +1,21 @@
 [
  {
+  "bot": "4.44.1",
+  "panel": "4.44.1",
+  "codename": "Aegis",
+  "date": "2026-12-29",
+  "botChanges": [],
+  "panelChanges": [
+   "Колокольчик открывает уведомления поверх страницы. Прочитанное отмечается сразу."
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "The bell opens notifications over the page and updates the unread count in place."
+   ]
+  }
+ },
+ {
   "bot": "4.44.0",
   "panel": "4.44.0",
   "codename": "Aegis",

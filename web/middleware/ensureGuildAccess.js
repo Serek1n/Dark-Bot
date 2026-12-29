@@ -13,6 +13,7 @@ function unconfirmed(req, res) {
 }
 // What the top menu ("Модули ▾") and the module headers need on every page of a server: which modules are on.
 async function withModules(req, res, next) {
+  if (req.path.endsWith('/pulse/feed')) return next();
   if (res.locals) {
     let settings = null;
     try {
