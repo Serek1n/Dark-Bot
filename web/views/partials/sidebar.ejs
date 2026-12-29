@@ -44,6 +44,7 @@
         <span class="tb-search-text">Поиск</span><kbd class="qj-kbd">Ctrl K</kbd>
       </button>
       <%- include('layout-choice') %>
+      <%- include('mascot') %>
       <%- include('lang-switch', { cls: 'tb-icon tb-lang', labelCls: 'sr-only' }) %>
       <button type="button" class="tb-icon tb-theme" data-theme-toggle aria-label="Сменить тему" title="Сменить тему">
         <svg class="ic-sun" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="3.5"/><path d="M10 2.500v2M10 15.500v2M2.500 10h2M15.500 10h2M4.700 4.700l1.400 1.400M13.900 13.900l1.400 1.400M4.700 15.300l1.400-1.400M13.900 6.100l1.400-1.400"/></svg>
@@ -198,4 +199,3 @@
 <script src="/js/collection-mode.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script>
 <script src="/js/guild-presets.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script>
 <script src="/js/modules.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script>
-<%- include('mascot') %>

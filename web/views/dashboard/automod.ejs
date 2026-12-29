@@ -7,11 +7,11 @@
     <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
       <div class="page-header">
         <%- include('../partials/module-head') %>
-        <p><a class="btn btn-secondary" href="/dashboard/<%= guild.id %>/automod/check">Проверить правила</a></p>
         <h1>Автомодерация</h1>
         <p class="page-intro">Бот проверяет каждое сообщение. Если оно нарушает включённое правило, оно удаляется, а автору при желании выдаётся предупреждение или мут.</p>
       </div>
       <nav class="jump" aria-label="Разделы страницы">
+        <a href="/dashboard/<%= guild.id %>/automod/check">Проверить правила</a>
         <a href="#skip">Исключения</a><a href="#words">Фильтр слов</a><a href="#links">Фильтр ссылок</a><a href="#spam">Спам и флуд</a><a href="#textai">Текст (ИИ)</a><a href="#images">Картинки (ИИ)</a><a href="#custom">Свои категории</a><a href="#action">Наказание</a><a href="#per-rule">Особые наказания</a><a href="#names">Ники</a>
       </nav>
 

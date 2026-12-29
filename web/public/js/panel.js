@@ -440,17 +440,27 @@ document.addEventListener('DOMContentLoaded', function () {
   sync();
 })();
 
-// Module tabs on a narrow screen scroll sideways: bring the open tab into view and show a fade where more tabs hide.
+// Keep the selected group and module visible inside their own horizontal scrollers.
 (function () {
-  var tabs = document.querySelector('.mh-tabs');
-  if (!tabs) return;
-  var on = tabs.querySelector('a.on');
-  if (on && tabs.scrollWidth > tabs.clientWidth) tabs.scrollLeft = Math.max(0, on.offsetLeft - (tabs.clientWidth - on.offsetWidth) / 2);
-  function edges() {
-    tabs.classList.toggle('more-left', tabs.scrollLeft > 4);
-    tabs.classList.toggle('more-right', tabs.scrollLeft + tabs.clientWidth < tabs.scrollWidth - 4);
-  }
-  tabs.addEventListener('scroll', edges, { passive: true });
-  window.addEventListener('resize', edges);
-  edges();
+  document.querySelectorAll('#grpBar, .mh-tabs').forEach(function (tabs) {
+    var on = tabs.querySelector('.is-cur, a.on');
+    function edges() {
+      tabs.classList.toggle('more-left', tabs.scrollLeft > 4);
+      tabs.classList.toggle('more-right', tabs.scrollLeft + tabs.clientWidth < tabs.scrollWidth - 4);
+    }
+    function position() {
+      if (on && tabs.scrollWidth > tabs.clientWidth) {
+        var box = tabs.getBoundingClientRect(), item = on.getBoundingClientRect();
+        tabs.scrollLeft += item.left - box.left - (box.width - item.width) / 2;
+      }
+      edges();
+    }
+    tabs.addEventListener('scroll', edges, { passive: true });
+    if (typeof ResizeObserver !== 'undefined') {
+      var observer = new ResizeObserver(position);
+      observer.observe(tabs);
+      if (on) observer.observe(on);
+    } else window.addEventListener('resize', position);
+    position();
+  });
 })();

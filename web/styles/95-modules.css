@@ -59,8 +59,7 @@
 .mh-off > div { flex: 1; min-width: 0; font-size: var(--fs-13); color: var(--fog); line-height: 1.5; }
 .mh-off b { display: block; color: var(--paper); font-size: var(--fs-14); }
 .mh-off-ico { color: var(--fog); flex-shrink: 0; }
-.page-header:has(.mh-off) ~ * { opacity: .62; transition: opacity .15s ease; }
-.page-header:has(.mh-off) ~ *:hover, .page-header:has(.mh-off) ~ *:focus-within { opacity: 1; }
+/* The off banner communicates status. Settings below remain readable and editable. */
 @media (max-width: 640px) {
   .page-header:has(.mh-icon) { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "crumbs crumbs" "icon title" "intro intro" "side side" "tabs tabs" "off off"; }
   .mh-icon { width: 40px; height: 40px; }

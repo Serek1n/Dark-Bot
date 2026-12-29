@@ -80,3 +80,25 @@ html.tb-docked .tb-actions { margin-left: 0; animation: grp-fade .2s ease backwa
 .mm-system a { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 8px; border-radius: var(--r-control); color: var(--paper); text-decoration: none; font-size: var(--fs-14); }
 .mm-system a:hover { background: var(--panel-raised); }
 .mods-system { max-width: none; }
+
+/* Give the dock its own line on narrow screens instead of squeezing the tabs into a few pixels. */
+@media (max-width: 1023px) {
+  .with-nav .tb-groups { display: none; }
+}
+@media (max-width: 520px) {
+  html.tb-docked .topbar .tb-dock {
+    position: absolute; inset: 100% 0 auto; margin: 0; padding: 4px 10px;
+    background: var(--rail); border-bottom: 1px solid var(--hairline); mask-image: none;
+  }
+  html.tb-docked .topbar .tb-actions { margin-left: auto; }
+  html.tb-docked .tb-dock .dk-tab { min-height: 40px; }
+  .with-nav .topbar .tb-page { display: none; }
+  .with-nav .topbar .tb-guild { padding-inline: 0; margin-right: 0; }
+  html.tb-docked { scroll-padding-top: 50px; }
+}
+@media (max-width: 359px) {
+  .with-nav .topbar .tb-guild { display: none; }
+}
+.grp-bar.more-right { mask-image: linear-gradient(90deg, black calc(100% - 24px), transparent); }
+.grp-bar.more-left { mask-image: linear-gradient(90deg, transparent, black 24px); }
+.grp-bar.more-left.more-right { mask-image: linear-gradient(90deg, transparent, black 24px, black calc(100% - 24px), transparent); }

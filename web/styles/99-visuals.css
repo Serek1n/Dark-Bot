@@ -128,7 +128,6 @@
 [data-layout="dusk"] .grp-bar .grp-tab:is(:hover,.is-cur,[aria-expanded=true]) { color: var(--ember); border-color: var(--ember); box-shadow: none; }
 @media (min-width:1024px) {
   [data-layout="dusk"]:not(.tb-docked) .dusk-brand { display: flex; align-items: center; order: -1; color: var(--paper); font-size: var(--fs-18); font-weight: 800; margin-right: 14px; }
-  [data-layout="dusk"] .dusk-brand::before { content: ''; width: 36px; height: 36px; background: url(/mascot/guide.png) center/contain no-repeat; image-rendering: pixelated; margin-right: 6px; }
   [data-layout="dusk"] .dusk-brand span { color: var(--ember); }
   [data-layout="dusk"].sb-mini .with-nav .nd-group:first-child { grid-template-columns: 1fr; padding: 0; }
   [data-layout="dusk"].sb-mini .with-nav .nd-group:first-child a { min-height: 40px; }

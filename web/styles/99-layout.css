@@ -488,3 +488,14 @@ fieldset.perm-grid { margin: 0; padding: 10px 12px; border: 1px solid var(--hair
 .tiles-hidden-note { grid-column: 1 / -1; justify-self: start; margin: 8px 0 0; padding: 6px 10px; border: 1px dashed var(--hairline); border-radius: var(--r-control); background: none; color: var(--text-secondary); font: inherit; font-size: var(--fs-13); cursor: pointer; }
 .tiles-hidden-note:hover { color: var(--text-primary); border-color: var(--ember); }
 .tiles-show-hidden > .set-row.tile-hidden { opacity: .6; }
+
+/* Headers and adjacent controls must also fit when the desktop rail first opens. */
+.app-layout .page-header h1, .content > h1, .card h2, .set-text, .page-intro {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.set-ctl:has(> .btn) { flex-wrap: wrap; }
+.set-ctl > .btn { flex: 0 0 auto; white-space: normal; overflow-wrap: anywhere; }
+.set-ctl:has(> .btn) > .fs { flex: 1 1 min(100%, 150px); }
+.msg-row .msg-select-inline { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.msg-select-inline > :is(select,.fs) { min-width: 0; max-width: 100%; }

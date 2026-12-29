@@ -98,3 +98,14 @@ body:has(.save-bar:not([inert])) .mascot-launch { bottom: calc(var(--save-bar-h,
 @media (prefers-reduced-motion: reduce) {
   .mascot-help *, .mascot-help *::backdrop { animation: none !important; }
 }
+
+/* On settings pages Dusk belongs to the toolbar, away from form controls. */
+.topbar .mascot-launch {
+  position: static; width: 44px; height: 44px; padding: 0; justify-content: center;
+  background: var(--panel); border-radius: var(--r-control); box-shadow: none;
+}
+.topbar .mascot-launch-label {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+}
+.topbar .mascot-help { flex: none; }
+.topbar .mascot-launch:is(:hover,:focus-visible) { border-color: var(--ember); }

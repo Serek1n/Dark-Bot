@@ -22,7 +22,7 @@
   }
 
   const header = document.querySelector('#main > .page-header');
-  if (!header || filter) return;
+  if (!header || filter || document.querySelector('#main > .jump')) return;
   const sections = Array.from(document.querySelectorAll('#main > .card > h2, #main > form > .card > h2'))
     .filter(h => !h.closest('[hidden], .drawer, dialog') && h.getClientRects().length);
   if (sections.length < 3) return;

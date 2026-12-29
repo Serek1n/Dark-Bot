@@ -1,5 +1,27 @@
 [
  {
+  "bot": "4.40.26",
+  "panel": "4.40.26",
+  "codename": "Basalt",
+  "date": "2026-12-29",
+  "botChanges": [],
+  "panelChanges": [
+   "На страницах сервера Даск переехал в верхнее меню и больше не перекрывает поля.",
+   "Активная группа и вкладка остаются видны при изменении ширины окна.",
+   "Исправлено отображение заголовка автомодерации, упоминаний и кнопки сброса.",
+   "Настройки выключенных модулей сохраняют обычную контрастность."
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "Dusk now sits in the server toolbar so it no longer covers form fields.",
+    "The current group and tab stay in view when you resize the window.",
+    "Fixed the AutoMod heading, mention selector and reset button on narrow screens.",
+    "Settings in disabled modules keep their normal contrast."
+   ]
+  }
+ },
+ {
   "bot": "4.40.25",
   "panel": "4.40.25",
   "codename": "Basalt",

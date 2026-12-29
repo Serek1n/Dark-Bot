@@ -150,6 +150,31 @@ async function main() {
     await mobile.route('https://**/*', (route) => route.abort());
     const alertPage = await browser.newPage({ viewport: { width: 390, height: 680 }, locale: 'ru', isMobile: true, hasTouch: true });
     await alertPage.route('https://**/*', (route) => route.abort());
+    // A wide grid cell can clip text even if the document itself has no horizontal scrollbar.
+    for (const [section, width, selector] of [
+      ['automod', 320, '.page-header h1'],
+      ['messages', 320, '.msg-select-inline'],
+      ['settings', 768, '#resetModule'],
+      ['settings', 1024, '#resetModule']
+    ]) {
+      await alertPage.setViewportSize({ width, height: 740 });
+      await alertPage.goto(base + '/' + section);
+      await alertPage.evaluate(() => document.fonts.ready);
+      const issues = await alertPage.locator(selector).first().evaluate((field) => {
+        const node = field.id === 'resetModule' ? field.closest('.set-ctl').querySelector('button') : field;
+        const root = document.documentElement;
+        const errors = [];
+        if (root.scrollWidth > root.clientWidth + 1) errors.push('horizontal overflow');
+        if (!node.clientWidth || node.scrollWidth > node.clientWidth + 1) errors.push('clipped control');
+        if (node.tagName === 'H1' && node.clientWidth < 180) errors.push('compressed heading');
+        const launcher = document.querySelector('[data-mascot-open]').getBoundingClientRect();
+        if (launcher.bottom > document.querySelector('.topbar').getBoundingClientRect().bottom + 1 ||
+            launcher.right > root.clientWidth) errors.push('assistant outside toolbar');
+        return errors;
+      });
+      assert.deepEqual(issues, [], section + ' at ' + width + 'px: ' + issues.join(', '));
+    }
+    await alertPage.setViewportSize({ width: 390, height: 680 });
     await alertPage.goto(base + '/alerts');
     const mobilePicker = alertPage.locator('[data-layout-choice]');
     await mobilePicker.tap({ trial: true });
