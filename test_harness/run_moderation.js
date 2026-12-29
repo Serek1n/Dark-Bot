@@ -365,7 +365,11 @@ const { makeUser, makeInteraction } = require('./mock');
   // ================= automod =================
   const notices = []; let deleted = 0;
   const msg = (content, uid = 'V1', extra = {}) => ({ content, guild: G, guildId: 'G1', channelId: 'C1', client, author: { id: uid, bot: false, username: 'u' + uid }, member: members.get(uid),
-    delete: async () => { deleted++; }, channel: { send: async (t) => { notices.push(t); return { delete: async () => {} }; } }, ...extra });
+    delete: async () => { deleted++; }, channel: { send: async (payload) => {
+      require('node:assert/strict').deepEqual(payload.allowedMentions, { parse: [], users: [uid] });
+      notices.push(payload?.content || payload);
+      return { delete: async () => {} };
+    } }, ...extra });
   const base = { automodEnabled: true, automodBannedWords: '[]', automodBlockInvites: false, automodAntiSpam: false, automodSpamMessages: 5, automodSpamSeconds: 7 };
   await test('automod rules: mentions, caps, emoji, links with a whitelist, duplicates', async () => {
     const ev = (s, c, uid = 'V1') => automod.evaluateMessage({ ...base, ...s }, msg(c, uid));
@@ -465,6 +469,29 @@ const { makeUser, makeInteraction } = require('./mock');
       logger.warn = warn;
       await setS({ automodAction: 'delete', automodBannedWords: '[]' });
     }
+  });
+  await test('automod deletion problems are isolated by guild and channel and clear only on confirmed deletion', async () => {
+    const delivery = require('../bot/modules/automodDelivery');
+    const records = require('../bot/utils/records');
+    const settings = { ...base, automodAction: 'delete' };
+    const broken = Object.assign(new Error('Missing Permissions'), { code: 50013 });
+    const deny = async () => { throw broken; };
+    await records.set('G1', 'automod_delivery', 'delete', { channelId:'LEGACY', kind:'perm', at:Date.now() }, new Date(Date.now()+300000));
+    await delivery.failed('G2', 'FAIL-A', 'words', 'perm');
+    await automod.handleViolation(settings, msg('x', 'WORD', { channelId:'FAIL-A', delete:deny }), 'слово', 'words');
+    await automod.handleViolation(settings, msg('x', 'WORD', { channelId:'FAIL-B', delete:deny }), 'слово', 'words');
+    await automod.handleViolation(settings, msg('x', 'WORD', {
+      channelId:'FAIL-A', delete:async () => { throw Object.assign(new Error('Unknown Message'), { code:10008 }); }
+    }), 'слово', 'words');
+    const channels = async guildId => (await delivery.outstanding(guildId)).map(row => row.channelId);
+    require('node:assert/strict').deepEqual((await channels('G1')).filter(id => id.startsWith('FAIL')).sort(), ['FAIL-A','FAIL-B']);
+    await automod.handleViolation(settings, msg('x', 'WORD', { channelId:'FAIL-A' }), 'слово', 'words');
+    assert(!(await channels('G1')).includes('FAIL-A') && (await channels('G1')).includes('FAIL-B'), 'only the recovered channel closes');
+    require('node:assert/strict').deepEqual(await channels('G2'), ['FAIL-A']);
+    await automod.handleViolation(settings, msg('x', 'WORD', { channelId:'FAIL-A', delete:deny }), 'слово', 'words');
+    assert((await channels('G1')).includes('FAIL-A'), 'a failure after recovery is recorded immediately');
+    await automod.handleViolation(settings, msg('x', 'WORD', { channelId:'LEGACY' }), 'слово', 'words');
+    assert(!(await channels('G1')).includes('LEGACY'), 'legacy failure clears in its own channel');
   });
   await test('automod action "mute": timeout for the set minutes; if it fails the violation is still recorded', async () => {
     reset(); deleted = 0; notices.length = 0; mk('AM'); await setS({ automodAction: 'mute', automodMuteMinutes: 15 });

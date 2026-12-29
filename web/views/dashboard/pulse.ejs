@@ -16,6 +16,9 @@
          const link = p => root + (p === 'overview' ? '' : '/' + p);
          function issueLink(x) {
            const base = link(x.page);
+           if (x.page === 'automod' && (x.key === 'delete' || x.key.startsWith('automod-delete:'))) {
+             return base + '/check#delete-failures';
+           }
            if (x.page === 'alerts') {
              const id = /^alert(?:-source|-auto|-manual)?:(\d+)$/.exec(x.key)?.[1];
              if (id) return base + '#subscription-' + id;

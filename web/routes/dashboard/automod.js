@@ -60,7 +60,8 @@ async function checkRules(req, res) {
   res.set('Cache-Control', 'no-store');
   return res.render('dashboard/automod-check', {
     guild, settings, active: 'automod', form, result, message, sources, roles, missing,
-    deletion: await require('../../../bot/utils/records').get(guildId, 'automod_delivery', 'delete').catch(() => null),
+    deletions: await require('../../../bot/modules/automodDelivery').outstanding(guildId).catch(() => []),
+    deleteRules: FILTERS,
     matched: FILTERS.find((filter) => filter.key === result?.key),
     permissionNames: require('../../../bot/utils/permissionNames')
   });

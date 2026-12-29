@@ -8,7 +8,7 @@ const { containsProfanity, isZalgo } = require('../utils/profanity');
 const fold = require('../utils/textFold');
 const { containsExtremist } = require('../utils/extremist');
 const { containsPolitics } = require('../utils/politics');
-const { errorKey, isGone } = require('../utils/discordErrors');
+const { errorKey } = require('../utils/discordErrors');
 
 const INVITE_REGEX = /(discord\.gg|discord(app)?\.com\/invite)\/[a-zA-Z0-9-]+/i;
 const URL_REGEX = /(?:https?:\/\/|www\.)([^\s/<>]+)/gi;
@@ -328,7 +328,7 @@ async function logModAction(guildId, userId, moderatorId, action, reason) {
  * the author is only noted, warned (which can escalate by the warning thresholds) or muted.
  */
 const lastLogged = new Map(); // guildId:userId -> when the last case of a deleted message was written
-const lastDeleteError = new Map(); // channelId -> when a deletion failure was last logged
+const lastDeleteError = new Map(); // guildId:channelId -> when a deletion failure was last logged
 const DELETE_ERROR_INTERVAL = 60_000;
 
 async function handleViolation(settings, message, reason, ruleKey = null) {
@@ -337,25 +337,30 @@ async function handleViolation(settings, message, reason, ruleKey = null) {
   require('./operations').signal(message, ruleKey || 'rule', reason);
   if (await require('./operations').observe(guild.id, ruleKey, punishmentFor(settings, ruleKey).action + ' · ' + reason, author.id)) return { deleted: false };
   const botId = message.client.user.id;
+  const delivery = require('./automodDelivery');
+  const channelId = message.channelId || message.channel?.id;
+  const deliveryKey = guild.id + ':' + channelId;
   let deletionFailed = false;
   let deleted = false;
   try {
     await message.delete();
     deleted = true;
   } catch (err) {
-    deletionFailed = !isGone(err);
-    const channelId = message.channelId;
+    const code = err?.rawError?.code ?? err?.response?.data?.code ?? err?.code;
+    deletionFailed = code !== 10008; // Unknown Message: Discord confirms that this message is already gone.
     const failedAt = Date.now();
-    if (deletionFailed && failedAt - (lastDeleteError.get(channelId) || 0) >= DELETE_ERROR_INTERVAL) {
+    if (deletionFailed && channelId && failedAt - (lastDeleteError.get(deliveryKey) || 0) >= DELETE_ERROR_INTERVAL) {
       if (lastDeleteError.size >= 5000) lastDeleteError.clear();
-      lastDeleteError.set(channelId, failedAt);
-      const code = err?.rawError?.code ?? err?.code;
+      lastDeleteError.set(deliveryKey, failedAt);
       const kind = errorKey(err);
-      await require('../utils/records').set(guild.id, 'automod_delivery', 'delete', {
-        channelId, rule: ruleKey, kind, at: failedAt
-      }, new Date(failedAt + 7 * 86400000)).catch(() => {});
+      await delivery.failed(guild.id, channelId, ruleKey, kind, failedAt).catch(() => lastDeleteError.delete(deliveryKey));
       logger.warn(`Automod delete failed: guild=${guild.id} channel=${channelId} message=${message.id} kind=${errorKey(err)} code=${typeof code === 'number' ? code : '-'}`);
     }
+  }
+
+  if (deleted && channelId) {
+    lastDeleteError.delete(deliveryKey);
+    await delivery.recovered(guild.id, channelId).catch(() => {});
   }
 
   const { action, minutes } = punishmentFor(settings, ruleKey);
@@ -395,7 +400,7 @@ async function handleViolation(settings, message, reason, ruleKey = null) {
   const notice = deletionFailed
     ? `⚠️ <@${author.id}>, не удалось удалить сообщение: ${reason}${detail}.`
     : `⚠️ <@${author.id}>, сообщение удалено: ${reason}${detail}.`;
-  const sent = await message.channel.send(notice).catch(() => null);
+  const sent = await message.channel.send({ content: notice, allowedMentions: { parse: [], users: [author.id] } }).catch(() => null);
   const timer = setTimeout(() => sent?.delete?.().catch(() => {}), 7000);
   timer.unref?.();
   return { deleted };

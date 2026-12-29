@@ -273,6 +273,15 @@ async function main() {
     await mobile.waitForURL(base + '/pulse?tab=errors&level=bad', { waitUntil: 'load' });
     await mobile.locator('#diagnostics').waitFor();
     if (await mobile.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw new Error('Pulse mobile overflow');
+    const delivery = require('../bot/modules/automodDelivery');
+    await delivery.failed(G, C, 'words', 'perm');
+    await mobile.goto(base + '/automod/check#delete-failures');
+    const deletionFailures = mobile.locator('#delete-failures');
+    await deletionFailures.getByText('Проверьте права бота в канале.').waitFor();
+    assert(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'automod checks fit on mobile');
+    await delivery.recovered(G, C);
+    await mobile.reload();
+    assert.equal(await deletionFailures.count(), 0, 'successful deletion clears the channel warning');
     await mobile.goto(base + '/giveaways');
     await mobile.locator('#gw-channel').selectOption(C, { force: true });
     await mobile.locator('#gw-prize').fill('Browser prize');

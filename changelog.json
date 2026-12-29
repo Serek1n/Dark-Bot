@@ -1,5 +1,27 @@
 [
  {
+  "bot": "4.44.0",
+  "panel": "4.44.0",
+  "codename": "Aegis",
+  "date": "2026-12-29",
+  "botChanges": [
+   "Автомодерация отслеживает сбои удаления по каналам и отмечает восстановление.",
+   "Уведомления автомодерации могут упомянуть только автора сообщения."
+  ],
+  "panelChanges": [
+   "В проверке правил видны каналы со сбоями удаления и время последнего сбоя."
+  ],
+  "en": {
+   "botChanges": [
+    "Automod tracks deletion failures and recovery separately for each channel.",
+    "Automod notices can only ping the message author."
+   ],
+   "panelChanges": [
+    "Rule checks list the affected channels and when each deletion failed."
+   ]
+  }
+ },
+ {
   "bot": "4.43.0",
   "panel": "4.43.0",
   "codename": "Tempo",

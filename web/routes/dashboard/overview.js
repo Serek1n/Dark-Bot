@@ -117,12 +117,11 @@ router.get('/:guildId', ensureGuildAccess, async (req, res) => {
   if (canOpen('logs') && on('logs') && settings.logForumChannelId && (!settings.logWebhookId || !settings.logWebhookToken)) {
     attention.push({ level: 'warn', icon: 'logs', text: 'Вебхук логов недоступен. Переподключите форум.', href: `${g}/logs#connect` });
   }
-  const records = require('../../../bot/utils/records');
   const live = require('../../botBridge').getClient?.()?.guilds?.cache?.get(where.guildId);
   const [logStatus, deletion, observation, healthReport] = await Promise.all([
     canOpen('logs') && on('logs') && settings.logForumChannelId && settings.logWebhookId && settings.logWebhookToken
       ? require('../../../bot/modules/serverLog').storedDeliveryStatus(where.guildId, settings.logWebhookId, require('../../utils/common').parseJson(settings.logThreads, {})).catch(() => ({})) : {},
-    canOpen('automod') && on('automod') ? records.get(where.guildId, 'automod_delivery', 'delete').catch(() => null) : null,
+    canOpen('automod') && on('automod') ? require('../../../bot/modules/automodDelivery').outstanding(where.guildId).then(rows => rows[0]).catch(() => null) : null,
     require('../../../bot/modules/operations').observationStatus(where.guildId).catch(() => null),
     live ? require('../../../bot/modules/health').inspect(live, settings).catch((err) => { require('../../../bot/utils/logger').warn(`Health check failed: ${err.message}`); return null; }) : null
   ]);

@@ -10,10 +10,19 @@
         <h1>Проверить правила</h1>
         <p class="page-intro">Проверьте текст по сохранённым правилам. Сообщение и наказание не отправляются.</p>
       </div>
-      <% if (locals.deletion) { %>
-      <p class="callout" role="status">Автомодерация не смогла удалить сообщение · <%= fmtDate(deletion.at, 'short') %> ·
-        <%= (sources.find((c) => c.id === deletion.channelId) || {}).name || 'канал удалён' %>.
-        <%= (locals.errorTexts || {})[deletion.kind] || 'Проверьте права бота в канале.' %></p>
+      <% if (locals.deletions?.length) { %>
+        <section class="card" id="delete-failures">
+          <h2>Сбои удаления сообщений</h2>
+          <p>Показаны каналы, где за последние семь дней произошёл сбой и бот ещё не подтвердил успешное удаление.</p>
+          <% for (const failure of deletions) { %>
+            <div class="pulse-row">
+              <div><strong>#<%= sources.find(c => c.id === failure.channelId)?.name || failure.channelId %></strong>
+                <small class="pulse-meta"><%= fmtDate(failure.at, 'short') %><% const rule = locals.deleteRules?.find(r => r.key === failure.rule); if (rule) { %> · <%= (locals.__t || String)(rule.title) %><% } %></small>
+                <%= failure.kind === 'perm' ? 'Проверьте права бота в канале.' : failure.kind === 'nochannel' ? 'Канал недоступен.' : 'Discord не принял удаление сообщения.' %>
+              </div>
+            </div>
+          <% } %>
+        </section>
       <% } %>
       <form class="card form-stack" method="post" data-no-guard data-classic>
         <% if (message) { %><p class="callout" role="alert"><%= message %></p><% } %>

@@ -1,4 +1,7 @@
 {
+ "Сбои удаления сообщений": "Message deletion failures",
+ "Показаны каналы, где за последние семь дней произошёл сбой и бот ещё не подтвердил успешное удаление.": "Channels with a failure in the last seven days and no confirmed successful deletion since.",
+ "Discord не принял удаление сообщения.": "Discord rejected the message deletion.",
  "Статистика API за семь дней": "API activity over seven days",
  "Данные по выбранному поставщику и разделу. Включены проверки подключения. Статистика хранится по дням UTC.": "For the selected provider and section. Connection tests are included. Statistics follow UTC days.",
  "Дата (UTC)": "Date (UTC)",

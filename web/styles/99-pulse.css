@@ -15,7 +15,7 @@
 small.pulse-meta:not(.pulse-bad) { color:var(--fog); }
 .pulse-bad { color:var(--danger, var(--ember)); }
 [id^="subscription-"]:target,.gw-item:target,.data-table tr[id^="poll-"]:target { background:var(--ember-tint); }
-#diagnostics,#deliveries,[id^="subscription-"],.gw-item[id],.data-table tr[id^="poll-"] { scroll-margin-top:96px; }
+#diagnostics,#deliveries,#delete-failures,[id^="subscription-"],.gw-item[id],.data-table tr[id^="poll-"] { scroll-margin-top:96px; }
 .alert-subscriptions .alert-source { overflow-wrap:anywhere; }
 @media (max-width:640px) {
   table.alert-subscriptions.rt td { height:auto; white-space:normal; overflow-wrap:anywhere; }

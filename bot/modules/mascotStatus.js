@@ -38,14 +38,14 @@ async function statusOf(guildId, settings, page, lang = 'ru') {
     return { at: null, detail: t('Этот модуль выключен на сервере.', lang) };
   }
   const snapshot = await records.get(guildId, 'pulse');
-  const issue = snapshot?.items?.find(x => x.page === page && x.category === 'error' && !x.fixed && !['log-hook', 'log-send'].includes(x.key));
+  const issue = snapshot?.items?.find(x => x.page === page && x.category === 'error' && !x.fixed && !['log-hook', 'log-send', 'delete'].includes(x.key) && !x.key.startsWith('automod-delete:'));
   if (issue && Date.now() - snapshot.at < 600000) {
     return { at: issue.last, detail: [issue.text, issue.steps].filter(Boolean).map(s => t(s, lang)).join(' ') };
   }
   let state = null;
   if (logs) state = logs;
   else if (page === 'automod') {
-    const deletion = await records.get(guildId, 'automod_delivery', 'delete');
+    const [deletion] = await require('./automodDelivery').outstanding(guildId);
     if (deletion) state = { at: deletion.at, detail: 'Автомодерация не смогла удалить сообщение' };
   } else if (page === 'chat-ai') {
     const cfg = require('../utils/moduleConfig').read(settings, 'chatai');

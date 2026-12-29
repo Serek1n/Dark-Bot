@@ -46,13 +46,13 @@ function merge(previous, findings, at) {
 async function collect(guild, settings, health) {
   const id = guild.id;
   const published = { guildId: id, ended: false, endsAt: { [Op.gt]: new Date() }, messageId: { [Op.ne]: null } };
-  const [report, tickets, reports, giveaways, alerts, deletion, polls, profile] = await Promise.all([
+  const [report, tickets, reports, giveaways, alerts, deletions, polls, profile] = await Promise.all([
     health || require('./health').inspect(guild, settings),
     Ticket.count({ where: { guildId: id, status: 'open' } }),
     Report.count({ where: { guildId: id, status: 'open' } }),
     Giveaway.findAll({ where: published, attributes: ['id','channelId','requiredRoleId','rewardType','rewardRoleId'], raw: true }),
     settings.alertsEnabled ? Alert.findAll({ where: { guildId: id } }) : [],
-    records.get(id, 'automod_delivery', 'delete'),
+    settings.automodEnabled ? require('./automodDelivery').outstanding(id) : [],
     Poll.findAll({ where: { ...published, action: null }, attributes: ['id','channelId','rules'], raw: true }),
     settings.chatAiEnabled ? records.get(id, 'studio') : null
   ]);
@@ -73,7 +73,12 @@ async function collect(guild, settings, health) {
     }
     error('health:' + item.key + ':' + item.href, item.href || 'overview', item.text, item.steps, item.level);
   }
-  if (settings.automodEnabled !== false && deletion) error('delete', 'automod', 'Не удалось удалить сообщение.', 'Проверьте право управления сообщениями и исключения канала.');
+  for (const deletion of deletions) {
+    const channel = guild.channels?.cache?.get(deletion.channelId);
+    error('automod-delete:' + deletion.channelId, 'automod',
+      'Не удалось удалить сообщение.' + ' #' + (channel?.name || deletion.channelId),
+      'Проверьте право управления сообщениями и исключения канала.');
+  }
   if (settings.logsEnabled && settings.logForumChannelId) {
     if (!settings.logWebhookId || !settings.logWebhookToken) {
       error('log-hook', 'logs', 'Вебхук логов недоступен.', 'Переподключите форум логов.');
