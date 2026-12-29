@@ -19,6 +19,7 @@ router.get('/settings-index.json', (req, res) => {
 });
 
 router.use(require('./mascot'));
+router.use(require('./pulse'));
 
 // Any change an admin makes on a server's pages: the home page's numbers are counted afresh next time.
 router.post('/:guildId/*', (req, res, next) => { require('../../modules').forgetStats(req.params.guildId); next(); });

@@ -1,3 +1,4 @@
+const history = require('./history');
 const axios = require('axios');
 const cron = require('node-cron');
 const { Alert } = require('../../../db');
@@ -105,13 +106,12 @@ const GITHUB_HISTORY_LIMIT = 40;
 
 async function sendAlert(alert, client, { name, title, url }) {
   const channel = await alertChannel(client, alert);
-  if (!channel?.send) return false;
+  if (!channel?.send) return history.deliver(alert, null, '');
   const message = alert.message && alert.message !== legacyMessage ? alert.message
     : t(DEFAULT_MESSAGES[alert.platform], langOf(alert.guildId, channel.id, channel.parentId));
   const text = require('../../utils/replacers').render(message, { subs: { name, title, link: url } }, { name, url });
   if (!text.trim()) return true;
-  await channel.send({ content: text.slice(0, 2000), allowedMentions: { parse: [] } });
-  return true;
+  return history.deliver(alert, channel, text.slice(0, 2000));
 }
 
 async function checkTwitch(alert, client, stream) {
@@ -179,28 +179,29 @@ async function pollAll(client) {
       if (first.platform === 'youtube') {
         if (!/^UC[\w-]{20,}$/.test(first.targetId)) return;
         const latest = await fetchLatestUpload(first.targetId);
-        for (const alert of group) await checkAlert(alert, () => checkYouTube(alert, client, latest));
+        for (const alert of group) await checkAlert(alert, latest, () => checkYouTube(alert, client, latest));
       } else if (first.platform === 'github') {
         const releases = await fetchGitHubReleases(first.targetId);
-        for (const alert of group) await checkAlert(alert, () => checkGitHub(alert, client, releases));
+        for (const alert of group) await checkAlert(alert, releases, () => checkGitHub(alert, client, releases));
       } else if (first.platform === 'twitch') {
         const map = await helix;
         const live = map?.get(first.targetId);
         const start = Date.parse(live?.started_at);
         const stream = !map || live && !Number.isFinite(start) ? await fetchTwitchPage(first.targetId)
           : { name: live?.user_name || first.targetName || first.targetId, title: live?.title || '', start: live ? start : null };
-        for (const alert of group) await checkAlert(alert, () => checkTwitch(alert, client, stream));
+        for (const alert of group) await checkAlert(alert, stream, () => checkTwitch(alert, client, stream));
       }
     } catch (err) {
+      for (const alert of group) await history.checked(alert, false);
       logger.warn(`Alert source unavailable (${first.platform}/${first.targetId}):`, err.code || err.response?.status || err.name);
     }
   }
   for (let i = 0; i < targets.length; i += 6) await Promise.all(targets.slice(i, i + 6).map(checkGroup));
 }
 
-async function checkAlert(alert, check) {
-  try { await check(); }
-  catch (err) { logger.warn(`Alert check failed for ${alert.platform}/${alert.targetId}:`, err.code || err.response?.status || err.name); }
+async function checkAlert(alert, data, check) {
+  try { await check(); await history.checked(alert, Boolean(data)); }
+  catch (err) { await history.checked(alert, false); logger.warn(`Alert check failed for ${alert.platform}/${alert.targetId}:`, err.code || err.response?.status || err.name); }
 }
 
 function startAlertPoller(client) {

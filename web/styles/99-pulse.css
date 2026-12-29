@@ -1,0 +1,17 @@
+.pulse-strip,.pulse-bell,.pulse-summary,.pulse-row,.pulse-tools { display:flex; align-items:center; gap:12px; }
+.pulse-strip .grp-bar { min-width:0; flex:1; }
+.pulse-bell,.pulse-summary { border:1px solid var(--hairline); border-radius:var(--r-container); background:var(--panel); color:var(--paper); }
+.pulse-bell { min-width:46px; min-height:46px; justify-content:center; padding:0 10px; gap:6px; }
+.pulse-bell b { color:var(--ember); }
+.pulse-summary,.pulse-row,.pulse-tools { flex-wrap:wrap; overflow-wrap:anywhere; }
+.pulse-summary,.pulse-row { justify-content:space-between; padding:16px 0; }
+.pulse-summary { padding:16px; margin-bottom:16px; }
+.pulse-summary:hover,.pulse-bell:hover { background:var(--panel-raised); }
+.pulse-row { border-top:1px solid var(--hairline); }
+.pulse-row > div { flex:1 1 240px; min-width:0; }
+.pulse-tools { margin:16px 0; }
+.pulse-tools select { width:auto; min-width:0; max-width:100%; flex:1 1 160px; }
+.pulse-meta { display:block; margin:4px 0; }
+small.pulse-meta { color:var(--fog); }
+.pulse-bad { color:var(--danger, var(--ember)); }
+#diagnostics,#deliveries { scroll-margin-top:96px; }

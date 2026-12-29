@@ -12,7 +12,7 @@
       </div>
 
       <div class="key-status" role="status" aria-label="Подключение платформ">
-        <% const platformNames = { youtube: 'YouTube', twitch: 'Twitch', github: 'GitHub', reddit: 'Reddit' }; %>
+        <% const translate = locals.__t || (text => text); const platformNames = { youtube: 'YouTube', twitch: 'Twitch', github: 'GitHub', reddit: 'Reddit' }; %>
         <% for (const platform of ['youtube', 'twitch', 'github']) { %>
           <div class="ks-item on"><span class="ds-dot" aria-hidden="true"></span><div><b><%= platformNames[platform] %></b><span>API-ключ не нужен</span></div></div>
         <% } %>
@@ -31,9 +31,17 @@
               <% alerts.forEach(a => { const channel = channels.find(c => c.id === a.channelId); %>
                 <tr>
                   <td class="nowrap"><%= platformNames[a.platform] || a.platform %></td>
-                  <td><%= a.targetName || a.targetId %></td>
+                  <td><%= a.targetName || a.targetId %>
+                    <% const status = locals.statuses?.[a.id]; if (status?.checked) { %>
+                      <small class="pulse-meta">Проверка · <%= new Date(status.checked).toLocaleString('ru-RU',{timeZone:'UTC'}) %> UTC</small>
+                    <% } %>
+                    <small class="pulse-bad"><%= translate(status?.source || status?.failure || '') %></small>
+                  </td>
                   <td class="nowrap"><% if (channel) { %>#<%= channel.name %><% } else { %><span class="gone-inline">Удалённый канал (ID: <span class="mono"><%= a.channelId %></span>)</span><% } %></td>
                   <td class="row-act">
+                    <form method="post" action="/dashboard/<%= guild.id %>/alerts/send/<%= a.id %>" data-no-guard data-confirm="Отправить тестовое сообщение в Discord?">
+                      <button class="btn" type="submit">Тест</button>
+                    </form>
                     <form class="form-stack" method="post" action="/dashboard/<%= guild.id %>/alerts/delete/<%= a.id %>" data-confirm="Удалить подписку на «<%= a.targetName || a.targetId %>»?" data-confirm-ok="Удалить">
                       <button class="btn btn-danger btn-sm" type="submit">Удалить</button>
                     </form>
@@ -80,6 +88,24 @@
         </div>
         <button class="btn" type="submit">Добавить</button>
       </form>
+      <section id="deliveries" class="card">
+        <h2>История доставок</h2>
+        <p>Последние 50 отправок за 30 дней. Если автоматическая доставка не удалась, бот повторит проверку источника.</p>
+        <% for (const d of locals.deliveries || []) { %>
+          <div class="pulse-row">
+            <div><strong><%= d.platform %> · <%= d.target %></strong>
+              <small class="pulse-meta"><%= new Date(d.at).toLocaleString('ru-RU',{timeZone:'UTC'}) %> UTC · <%= ({auto:'Авто',test:'Тест',repeat:'Повтор'})[d.kind] %></small>
+              <span class="<%= d.reason ? 'pulse-bad' : '' %>"><%= translate(d.reason || 'Доставлено') %></span>
+            </div>
+            <% if (d.content && alerts.some(a => a.id === d.alertId)) { %>
+              <form method="post" action="/dashboard/<%= guild.id %>/alerts/send/<%= d.alertId %>" data-no-guard data-confirm="Повторно отправить сообщение в Discord?">
+                <input type="hidden" name="delivery" value="<%= d.key %>">
+                <button type="submit" class="btn">Отправить повторно</button>
+              </form>
+            <% } %>
+          </div>
+        <% } %>
+      </section>
     </main>
   </div>
 </body>

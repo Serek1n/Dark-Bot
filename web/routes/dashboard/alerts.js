@@ -7,13 +7,18 @@ const { snowflake, saved } = require('../../utils/common');
 
 const { channelGuard, noPerm } = require('../../utils/channels');
 const router = express.Router();
+const history = require('../../../bot/modules/alerts/history');
+const records = require('../../../bot/utils/records');
+const { rateLimit } = require('../../middleware/rateLimit');
 const MAX_ALERTS = 25;
 const ALERT_CHANNEL_TYPES = [0, 5];
 
 router.get('/:guildId/alerts', ensureGuildAccess, async (req, res) => {
   const [guild, channels] = await Promise.all([getGuild(req.params.guildId), getGuildChannels(req.params.guildId)]);
   const alerts = await Alert.findAll({ where: { guildId: req.params.guildId } });
-  res.render('dashboard/alerts', { guild, channels, alerts, active: 'alerts' });
+  const deliveries = await history.recent(guild.id);
+  const statuses = Object.fromEntries(await Promise.all(alerts.map(async a => [a.id, await records.get(guild.id, 'alert_status', String(a.id))])));
+  res.render('dashboard/alerts', { deliveries, statuses, guild, channels, alerts, active: 'alerts' });
 });
 
 router.post('/:guildId/alerts', ensureGuildAccess, async (req, res) => {
@@ -48,6 +53,25 @@ router.post('/:guildId/alerts', ensureGuildAccess, async (req, res) => {
 router.post('/:guildId/alerts/delete/:id', ensureGuildAccess, async (req, res) => {
   await Alert.destroy({ where: { id: req.params.id, guildId: req.params.guildId } });
   res.redirect(saved(req.params.guildId, 'alerts', 'deleted'));
+});
+
+router.post('/:guildId/alerts/send/:id', ensureGuildAccess, rateLimit({ windowMs: 60000, max: 5 }), async (req, res) => {
+  const { guildId, id } = req.params;
+  const alert = await Alert.findOne({ where: { guildId, id } });
+  if (!alert || !['youtube','github','twitch'].includes(alert.platform)) return res.sendStatus(404);
+  if (!(await require('../../utils/common').getSettings(guildId)).alertsEnabled) return res.status(409).render('error', { message: 'Этот модуль выключен на сервере.' });
+  const client = require('../../botBridge').getClient();
+  if (!client?.channels?.fetch) return res.sendStatus(503);
+  let content = '[Тест] ' + alert.platform + ' · ' + alert.targetId;
+  if (req.body.delivery) {
+    const entry = typeof req.body.delivery === 'string' && await records.get(guildId, 'alert_delivery', req.body.delivery);
+    if (!entry?.content || entry.alertId !== alert.id || entry.channelId !== alert.channelId ||
+        entry.target !== alert.targetId || entry.platform !== alert.platform) return res.sendStatus(404);
+    content = entry.content;
+  }
+  const channel = await client.channels.fetch(alert.channelId).catch(() => null);
+  await history.deliver(alert, channel, content, req.body.delivery ? 'repeat' : 'test');
+  res.redirect('/dashboard/' + guildId + '/alerts?delivery=' + Date.now() + '#deliveries');
 });
 
 module.exports = router;

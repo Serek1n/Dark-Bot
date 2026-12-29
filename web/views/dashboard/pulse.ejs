@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: guild.name + ' — Пульс' }) %></head>
+<body>
+  <div class="app-layout with-nav">
+    <%- include('../partials/sidebar') %>
+    <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
+      <% const M = locals.M || global.__darkModules;
+         const translate = locals.__t || (text => text);
+         const groups = (locals.mods || M.forViewer(M.moduleState(settings),locals.access)).groups;
+         const modules = groups.flatMap(g => g.modules);
+         const root = '/dashboard/' + guild.id;
+         const url = root + '/pulse';
+         const link = p => root + (p === 'overview' ? '' : '/' + p);
+         const label = p => M.PAGE_LABELS[p] || M.PAGE_TITLES[p] || M.moduleOfPage(p)?.title || p;
+         const date = at => new Date(at).toLocaleString(locals.lang === 'en' ? 'en-GB' : 'ru-RU', { timeZone:'UTC' }) + ' UTC';
+         const errors = filters.tab === 'errors';
+         const categories = { error:'Ошибки', event:'События', update:'Обновления' };
+         const levels = { bad:'Ошибка', warn:'Предупреждение', info:'Информация' };
+         const states = { active:'Активна', fixed:'Устранена', again:'Повторяется' };
+         const state = x => x.fixed ? 'fixed' : x.count > 1 ? 'again' : 'active';
+         const list = (errors ? pulse.items.filter(x => x.category === 'error') : pulse.feed)
+           .filter(x => (!filters.section || filters.section === x.page) && (!filters.level || filters.level === x.level)
+             && (errors ? !filters.state || state(x) === filters.state : !filters.category || filters.category === x.category));
+      %>
+      <div class="page-header">
+        <h1>Пульс сервера</h1>
+        <p class="page-intro"><%= pulse.at ? 'Последняя проверка · ' + date(pulse.at) : 'Ожидаем проверку' %></p>
+      </div>
+      <nav class="pulse-tools">
+        <a class="btn <%= errors ? 'btn-secondary' : '' %>" href="<%= url %>">Уведомления (<%= pulse.unread %>)</a>
+        <a class="btn <%= errors ? '' : 'btn-secondary' %>" href="<%= url %>?tab=errors">Ошибки за 30 дней</a>
+        <a href="#diagnostics">Диагностика</a>
+      </nav>
+      <section class="card">
+        <form class="pulse-tools" method="get" action="<%= url %>" data-no-guard>
+          <% if (errors) { %><input type="hidden" name="tab" value="errors"><% } %>
+          <% for (const [field, title, opts] of [
+            errors ? ['state','Все статусы',states] : ['category','Все категории',categories],
+            ['level','Любая важность',levels],
+            ['section','Все разделы',Object.fromEntries(pulse.items.map(x => [x.page,label(x.page)]))]
+          ]) { %>
+            <select name="<%= field %>" aria-label="<%= title %>">
+              <option value=""><%= title %></option>
+              <% for (const [v,name] of Object.entries(opts)) { %><option value="<%= v %>" <%= filters[field] === v ? 'selected' : '' %>><%= name %></option><% } %>
+            </select>
+          <% } %>
+          <button type="submit" class="btn btn-secondary">Показать</button>
+        </form>
+        <% if (!list.length) { %><p>Нет записей по выбранным условиям.</p><% } %>
+        <% for (const x of list) { %>
+          <article class="pulse-row">
+            <div>
+              <small class="pulse-meta"><%= date(x.at) %> · <%= x.category === 'error' ? states[state(x)] : categories[x.category] %></small>
+              <strong class="<%= x.fixed || x.level === 'info' ? '' : 'pulse-bad' %>"><%= translate(x.text) %> <%= x.total ?? '' %></strong>
+              <% if (!x.fixed && x.steps) { %><p><%= translate(x.steps) %></p><% } %>
+              <a class="pulse-meta" href="<%= link(x.page) %>"><%= translate(label(x.page)) %> →</a>
+            </div>
+            <% if (x.unread) { %>
+              <form method="post" action="<%= url %>" data-no-guard>
+                <input type="hidden" name="id" value="<%= x.id %>">
+                <button class="btn btn-sm" name="action" value="read" type="submit">Прочитано</button>
+              </form>
+            <% } %>
+          </article>
+        <% } %>
+        <% if (!errors) { %>
+          <form method="post" class="pulse-tools" action="<%= url %>" data-no-guard>
+            <button type="submit" class="btn btn-secondary" name="action" value="all">Прочитать всё</button>
+            <button type="submit" class="btn btn-secondary" name="action" value="clear">Очистить ленту</button>
+          </form>
+          <details>
+            <summary>Мои уведомления</summary>
+            <form method="post" class="pulse-tools" action="<%= url %>" data-no-guard>
+              <% for (const [key,name] of Object.entries(categories)) { %>
+                <label><input type="checkbox" name="<%= key %>" <%= pulse.prefs.muted?.includes(key) ? '' : 'checked' %>> <%= name %></label>
+              <% } %>
+              <button type="submit" class="btn" name="action" value="prefs">Сохранить</button>
+            </form>
+          </details>
+        <% } %>
+      </section>
+      <section class="card" id="diagnostics">
+        <h2>Диагностика модулей</h2>
+        <% for (const m of modules) {
+          const failed = m.pages.find(p => pulse.flags.has(p));
+          const last = Math.max(0,...m.pages.map(p => pulse.success[p] || 0)); %>
+          <div class="pulse-row">
+            <div><a href="<%= link(m.pages[0]) %>"><%= translate(m.title) %></a>
+              <% if (last) { %><small class="pulse-meta">Последний успех · <%= date(last) %></small><% } %>
+            </div>
+            <% if (failed) { %><a class="pulse-bad" href="<%= url %>?tab=errors&amp;section=<%= failed %>">Требует проверки →</a>
+            <% } else { %><span><%= !m.on ? 'Выключен' : pulse.at ? 'Ошибок не зарегистрировано' : 'Ожидаем проверку' %></span><% } %>
+          </div>
+        <% } %>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

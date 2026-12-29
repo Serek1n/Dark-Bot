@@ -162,7 +162,7 @@
 </div>
 
 <%# the groups of modules: a strip at the top of the page, as wide as the page; scrolled down, it moves into the top bar %>
-<div class="grp-wrap <%= M.layoutOf(active) %>"><%- include('dusk-notice') %><nav class="grp-bar" id="grpBar" aria-label="Группы модулей"><%- include('group-tabs', { mods, curGroup, variant: 'bar' }) %></nav></div>
+<div class="grp-wrap <%= M.layoutOf(active) %>"><%- include('dusk-notice') %><div class="pulse-strip"><a href="/dashboard/<%= gid %>/pulse" class="pulse-bell" aria-label="Уведомления (<%= locals.pulse?.unread || 0 %>)" title="Пульс"><%- M.icon('alerts', 19) %><% if (locals.pulse?.unread) { %><b><%= locals.pulse.unread %></b><% } %></a><nav class="grp-bar" id="grpBar" aria-label="Группы модулей"><%- include('group-tabs', { mods, curGroup, variant: 'bar' }) %></nav></div></div>
 <div class="grp-pop" id="grpPop" role="menu" hidden>
   <% [...mods.groups, mods.system].forEach((g) => { %>
     <div class="gp-list" data-grp-list="<%= g.id %>" hidden>

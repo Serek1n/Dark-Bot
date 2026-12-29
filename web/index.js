@@ -164,6 +164,10 @@ app.use((req, res, next) => {
 // ?theme=off on any page — a theme that hides something can always be removed.
 app.use(async (req, res, next) => {
   res.locals.panelCss = '';
+  if (req.user?.id && req.method === 'GET' && req.path.startsWith('/dashboard')) {
+    const saved = await require('../bot/utils/records').get('0', 'pulse_layout', req.user.id).catch(() => null);
+    res.locals.syncedLayout = saved?.layout || '';
+  }
   const custom = !/^\/(designs|me)(\/|$)/.test(req.path) && req.query.theme !== 'off';
   if (req.user && (req.method === 'GET' || req.method === 'HEAD')) res.locals.panelCss = await require('../bot/modules/designs').panelCssOf(req.user.id, { custom }).catch(() => '');
   // settings as tiles in the theme: «Изменить плитки» on the settings pages, with the person's own order (js/tiles.js)

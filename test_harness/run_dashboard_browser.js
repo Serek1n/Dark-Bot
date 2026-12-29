@@ -255,6 +255,9 @@ async function main() {
     assert.equal(await desktopPicker.getAttribute('aria-expanded'), 'false');
     assert(await desktop.getByRole('dialog', { name: 'Новая подписка' }).isVisible());
 
+    await mobile.goto(base + '/pulse');
+    await mobile.locator('#diagnostics').waitFor();
+    if (await mobile.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw new Error('Pulse mobile overflow');
     await mobile.goto(base + '/giveaways');
     await mobile.locator('#gw-channel').selectOption(C, { force: true });
     await mobile.locator('#gw-prize').fill('Browser prize');

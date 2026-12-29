@@ -1,5 +1,29 @@
 [
  {
+  "bot": "4.41.0",
+  "panel": "4.41.0",
+  "codename": "Pulse",
+  "date": "2026-12-29",
+  "botChanges": [
+   "Бот проверяет права, каналы, роли и запросы к ИИ. Даск подсказывает, что исправить."
+  ],
+  "panelChanges": [
+   "В «Пульсе» появились личные уведомления, диагностика модулей и история ошибок за 30 дней.",
+   "YouTube, Twitch и GitHub получили тестовую отправку, журнал доставок и повтор сообщений.",
+   "Выбор оформления Classic или Dusk сохраняется в аккаунте."
+  ],
+  "en": {
+   "botChanges": [
+    "The bot checks permissions, channels, roles and AI requests. Dusk suggests fixes."
+   ],
+   "panelChanges": [
+    "Pulse adds personal notifications, module diagnostics and a 30-day issue history.",
+    "Test, review and resend Discord alerts for YouTube, Twitch and GitHub.",
+    "Your Classic or Dusk layout is saved to your account."
+   ]
+  }
+ },
+ {
   "bot": "4.40.26",
   "panel": "4.40.26",
   "codename": "Basalt",

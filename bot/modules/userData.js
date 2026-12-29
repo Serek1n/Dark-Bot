@@ -89,7 +89,7 @@ async function exportData(userId) {
 async function erase(userId, client = null) {
   const id = String(userId); const done = {};
   const { inTransaction, sequelize } = db();
-  await db().GuildRecord.destroy({ where: { kind: 'provider', key: id } });
+  await db().GuildRecord.destroy({ where: { kind: ['provider', 'pulse_user', 'pulse_layout'], key: id } });
   if (/^\d+$/.test(id)) await db().GuildRecord.destroy({ where: { kind: 'provider_usage', key: { [Op.startsWith]: `${id}:` } } });
   if (/^\d+$/.test(id)) {
     const votes = await db().GuildRecord.destroy({ where: productVoteWhere(id) });

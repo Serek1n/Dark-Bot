@@ -100,7 +100,7 @@ const assert = require('assert');
       [emptyAtom]: feed('dark/empty')
     };
     let rejectSecond = false;
-    const client = { channels: { fetch: async (id) => ({ guildId: G, send: async (payload) => {
+    const client = { channels: { fetch: async (id) => ({ id, guildId: G, send: async (payload) => {
       if (id === 'second' && rejectSecond) throw new Error('Temporary Discord error');
       assert.deepStrictEqual(payload.allowedMentions.parse, []);
       sent[id].push(payload.content);

@@ -29,6 +29,11 @@ async function logStatus(guildId, settings) {
 async function statusOf(guildId, settings, page, lang = 'ru') {
   const entry = require('./panelKnowledge').pages().get(page);
   if (!entry || !settings) return { detail: '', at: null };
+  const snapshot = await records.get(guildId, 'pulse');
+  const issue = snapshot?.items?.find(x => x.page === page && x.category === 'error' && !x.fixed);
+  if (issue && Date.now() - snapshot.at < 600000) {
+    return { at: issue.last, detail: [issue.text, issue.steps].filter(Boolean).map(s => t(s, lang)).join(' ') };
+  }
   let state = null;
   if (page === 'logs') state = await logStatus(guildId, settings);
   else if (entry.module && !isEnabled(settings, entry.module)) state = { detail: 'Этот модуль выключен на сервере.' };

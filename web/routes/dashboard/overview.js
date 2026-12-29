@@ -126,6 +126,11 @@ router.get('/:guildId', ensureGuildAccess, async (req, res) => {
     require('../../../bot/modules/operations').observationStatus(where.guildId).catch(() => null),
     live ? require('../../../bot/modules/health').inspect(live, settings).catch((err) => { require('../../../bot/utils/logger').warn(`Health check failed: ${err.message}`); return null; }) : null
   ]);
+  if (req.user?.id && access) {
+    const pulse = require('../../../bot/modules/pulse');
+    const snapshot = await pulse.refresh(live, settings, healthReport).catch(() => null);
+    res.locals.pulse = await pulse.view(where.guildId, req.user.id, access, snapshot).catch(() => null);
+  }
   const deliveries = Object.values(logStatus);
   const logSuccessAt = Math.max(0, ...deliveries.map((entry) => entry.lastSuccess || 0));
   const recentLogFailure = deliveries.filter((entry) => !entry.ok).sort((a, b) => b.at - a.at)[0];

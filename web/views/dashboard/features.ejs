@@ -39,7 +39,7 @@
             <div class="mods-row<%= m.on ? ' is-on' : ' is-off' %>" data-mod-row="<%= m.key %>">
               <span class="mh-icon<%= m.on ? ' is-on' : '' %>"><%- M.icon(m.key, 18) %></span>
               <div class="mods-main">
-                <div class="mods-title"><%= m.title %><% if (m.depends.length) { %> <span class="mods-dep">нужна «<%= m.depends.map((d) => (mods.list.find((x) => x.key === d) || {}).title).join('», «') %>»</span><% } %></div>
+                <div class="mods-title"><%= m.title %><% if (m.pages.some(p => locals.pulse?.flags?.has(p))) { %> <small class="pulse-bad">Требует проверки</small><% } %><% if (m.depends.length) { %> <span class="mods-dep">нужна «<%= m.depends.map((d) => (mods.list.find((x) => x.key === d) || {}).title).join('», «') %>»</span><% } %></div>
                 <div class="mods-desc"><%= m.desc %></div>
                 <% if (cmds.length) { %><div class="mods-cmds"><% cmds.forEach((c) => { %><code>/<%= c %></code><% }) %></div><% } %>
                 <% (m.parts || []).forEach((sec) => { %>
@@ -61,7 +61,7 @@
         <% mods.system.modules.forEach((m) => { %>
           <div class="mods-row is-on">
             <span class="mh-icon is-on"><%- M.icon(m.key, 18) %></span>
-            <div class="mods-main"><div class="mods-title"><%= m.title %></div><div class="mods-desc"><%= m.desc %></div></div>
+            <div class="mods-main"><div class="mods-title"><%= m.title %><% if (m.pages.some(p => locals.pulse?.flags?.has(p))) { %> <small class="pulse-bad">Требует проверки</small><% } %></div><div class="mods-desc"><%= m.desc %></div></div>
             <a class="mods-open" href="/dashboard/<%= guild.id %>/<%= m.page %>">Открыть ›</a>
           </div>
         <% }) %>

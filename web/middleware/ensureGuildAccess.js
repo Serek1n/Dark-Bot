@@ -25,6 +25,11 @@ async function withModules(req, res, next) {
     if (req.method === 'GET') {
       try {
         const api = require('../discordApi');
+        const id = req.params.guildId;
+        if (req.user?.id && !req.path.endsWith('/pulse')) {
+          const pulse = require('../../bot/modules/pulse');
+          if (!req.path.endsWith(id)) res.locals.pulse = await pulse.view(id, req.user.id, res.locals.access).catch(() => null);
+        }
         const [ch, ro] = await Promise.all([api.getGuildChannels(req.params.guildId).catch(() => null), api.getGuildRoles(req.params.guildId).catch(() => null)]);
         res.locals.entities = { channels: (ch || []).map((c) => ({ id: c.id, n: c.name, t: c.type, p: c.parent_id || null, o: c.position || 0 })), roles: (ro || []).map((r) => ({ id: r.id, c: r.color || 0 })) };
         // saved channels and roles the lists must keep: the gone ones, or — when Discord did not answer — all of them

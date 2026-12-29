@@ -6,7 +6,7 @@ fs.mkdirSync('./data', { recursive: true });
 const path = require('path');
 const stub = (rel, exports) => { const f = require.resolve(path.join('..', 'web', rel)); require.cache[f] = { id: f, filename: f, loaded: true, exports }; };
 stub('middleware/ensureAuth.js', { ensureAuth: (q, s, n) => n() });
-stub('middleware/ensureGuildAccess.js', { ensureGuildAccess: (q, s, n) => n() });
+stub('middleware/ensureGuildAccess.js', { ensureGuildAccess: (q, s, n) => { s.locals.access = { full: true, scopes: [] }; n(); } });
 stub('discordApi.js', {
   getBotGuildIds: async () => [], getGuildChannels: async () => [{ id: '123456789012345678', name: 'chat', type: 0 }],
   getGuildRoles: async () => [{ id: '223456789012345678', name: 'Role' }], getGuild: async (id) => ({ id, name: 'T', icon: null }),
@@ -29,6 +29,41 @@ const express = require('express');
   const assert = (c, m) => { if (!c) throw new Error(m); };
   const post = (p, body) => fetch(base + p, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body).toString() });
   const S = () => db.GuildSettings.findOne({ where: { guildId: '777000000000000001' } });
+
+  await test('Pulse scopes, lifecycle, personal feed and layout', async () => {
+    const pulse = require('../bot/modules/pulse');
+    const records = require('../bot/utils/records');
+    const id = '777000000000000001';
+    const at = Date.now() - 500;
+    const finding = { key: 'logs', category: 'error', page: 'logs', level: 'bad', text: 'LOG_CHECK' };
+    const first = { at, items: pulse.merge(null, [finding, finding], at) };
+    const second = pulse.merge(first, [finding], at + 1);
+    assert(second.length === 1 && second[0].id === first.items[0].id, 'stable id');
+    const fixed = pulse.merge(first, [], at + 2);
+    assert(fixed[0].fixed && pulse.merge({ items: fixed }, [finding], at + 3)[0].count === 2, 'recurrence');
+    await records.set(id, 'pulse', 'config', first);
+    assert(!(await pulse.view(id, 'OWNER', { full: false, scopes: ['tickets.manage'] })).items.length, 'restricted');
+    const page = await (await fetch(base + '/pulse')).text();
+    assert(page.includes('LOG_CHECK'), page.slice(0, 400));
+    await post('/pulse', { action: 'read', id: second[0].id });
+    const read = user => pulse.view(id, user, { full: true });
+    assert(!(await read('OWNER')).unread && (await read('OTHER')).unread === 1, 'personal read');
+    await post('/pulse', { action:'prefs', event:'on' });
+    assert(!(await read('OWNER')).feed.length, 'mute');
+    await post('/pulse', { action:'prefs', error:'on' });
+    await post('/pulse', { action:'clear' });
+    assert(!(await read('OWNER')).feed.length && (await read('OWNER')).items.length, 'clear preserves history');
+    assert((await post('/../layout', { layout:'dusk' })).status === 204, 'layout');
+    assert((await post('/../layout', { layout:'orbit' })).status === 400, 'invalid layout');
+    assert((await records.get('0','pulse_layout','OWNER')).layout === 'dusk', 'account layout');
+    await records.remove(id,'pulse','config');
+    const settings = await require('../web/utils/common').getSettings(id);
+    const guild = { id, members: { me: { permissions: { has: () => false } } }, channels:{ cache:new Map() }, roles:{ cache:new Map() } };
+    const snapshot = await pulse.refresh(guild, settings);
+    assert(snapshot.items.some(x => x.key === 'release') && snapshot.items.some(x => x.key.startsWith('permission:')), 'live diagnostic');
+    assert((await pulse.refresh(guild,settings)).at === snapshot.at, 'cache');
+    await records.remove(id,'pulse','config');
+  });
 
   await test('GET all pages return 200', async () => {
     for (const p of ['', '/leveling', '/economy', '/level-roles', '/shop']) {
@@ -54,6 +89,25 @@ const express = require('express');
     const invalid = await post('/alerts', { platform: 'github', targetId: 'https://github.com.example/serek1n/dark-bot', channelId });
     assert(invalid.headers.get('location')?.endsWith('?invalid=1'), 'rejects a different hostname');
     const populated = await (await fetch(base + '/alerts')).text();
+    const bridge = require('../web/botBridge');
+    const history = require('../bot/modules/alerts/history');
+    const guildId = '777000000000000001';
+    const alert = await db.Alert.findOne({ where: { guildId, platform:'twitch' } });
+    const sent = [];
+    const channel = { id: channelId, guildId, send: msg => sent.push(msg) };
+    bridge.setClient({ channels: { fetch: async () => channel } });
+    try {
+      const path = '/alerts/send/' + alert.id;
+      await post(path, { content: 'ignored' });
+      const [d] = await history.recent(guildId);
+      assert(d?.kind === 'test' && sent[0].content.includes('darkbot') && !sent[0].allowedMentions.parse.length, 'safe test');
+      await post(path, { delivery:d.key });
+      assert(sent.length === 2 && sent[1].content === sent[0].content, 'repeat');
+      channel.guildId = 'other';
+      await post(path, {});
+      assert(sent.length === 2 && (await history.recent(guildId))[0].reason, 'wrong guild blocked');
+      assert((await post(path, { delivery:'unknown' })).status === 404, 'unknown history');
+    } finally { bridge.setClient(null); }
     assert(populated.includes('serek1n/dark-bot') && populated.includes('darkbot'), 'saved sources are visible');
   });
 

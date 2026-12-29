@@ -29,13 +29,22 @@ if (typeof window !== 'undefined') window.darkFmt = function (text) {
       root.setAttribute('data-layout', layout);
       document.querySelectorAll('[data-layout-choice]').forEach(function (field) { field.value = layout; });
     }
-    applyLayout(read(layoutKey));
+    var meta = document.querySelector?.('meta[name="dark-layout"]');
+    var pending = Promise.resolve();
+    function saveLayout(value) {
+      write(layoutKey, value);
+      if (meta) pending = pending.then(function () {
+        return fetch('/dashboard/layout', { method: 'POST', keepalive: true,
+          body: new URLSearchParams({ layout: value }) });
+      }).catch(function () { /* Keep the browser preference when offline. */ });
+    }
+    applyLayout(meta?.content || read(layoutKey));
     document.addEventListener('click', function (event) {
       var button = event.target.closest && event.target.closest('[data-dusk-try], [data-dusk-close]');
       if (!button) return;
       dismissNotice();
       if (button.hasAttribute('data-dusk-try')) {
-        write(layoutKey, 'dusk');
+        saveLayout('dusk');
         applyLayout('dusk');
       }
       document.querySelector('[data-layout-choice]')?.focus({ preventScroll: true });
@@ -45,7 +54,7 @@ if (typeof window !== 'undefined') window.darkFmt = function (text) {
       if (!event.target.matches('[data-layout-choice]')) return;
       dismissNotice();
       applyLayout(event.target.value);
-      write(layoutKey, event.target.value);
+      saveLayout(event.target.value);
     });
     window.addEventListener('storage', function (event) {
       if (event.key === noticeKey && event.newValue === '1') { dismissed = true; root.removeAttribute('data-dusk-notice'); }

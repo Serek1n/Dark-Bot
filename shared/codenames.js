@@ -3,6 +3,7 @@
 // Each: key (as written in changelog.json), Russian name, and what kind of release it suits — in Russian and English.
 
 const CODENAMES = [
+  ['Pulse', 'Пульс', 'диагностика и уведомления', 'diagnostics and notifications'],
   ['Syzygy', 'Сизигия', 'бот, панель и скрипты сходятся в одну систему', 'the bot, the panel and scripts come together as one system'],
   ['Umbra', 'Умбра', 'тихое защитное обновление: анти-рейд и модерация', 'a quiet protective update: anti-raid and moderation'],
   ['Penumbra', 'Полутень', 'тихое защитное обновление: анти-рейд и модерация', 'a quiet protective update: anti-raid and moderation'],

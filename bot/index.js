@@ -61,6 +61,7 @@ async function main() {
   await client.login(process.env.DISCORD_TOKEN);
 
   startAlertPoller(client);
+  require('./modules/pulse').start(client);
 
   // The web panel runs in this same process (instant settings, shared cache); WEB_ENABLED=false keeps it off.
   if (String(process.env.WEB_ENABLED || 'true').toLowerCase() !== 'false') {
