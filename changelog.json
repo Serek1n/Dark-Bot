@@ -1,5 +1,27 @@
 [
  {
+  "bot": "4.40.25",
+  "panel": "4.40.25",
+  "codename": "Basalt",
+  "date": "2026-12-29",
+  "botChanges": [],
+  "panelChanges": [
+   "При первом входе открывается «Классика» с предложением попробовать Dusk.",
+   "В Dusk обновили главную, меню, формы, списки и выбор сервера.",
+   "Добавили поиск по модулям и серверам, быстрые переходы и навигацию по настройкам.",
+   "Убрали Orbit. Для него теперь открывается «Классика»."
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "The dashboard starts in Classic with an invitation to try Dusk.",
+    "Dusk now has a redesigned overview, menu, forms, lists and server picker.",
+    "Search modules and servers, jump to key pages and navigate long settings forms.",
+    "Removed Orbit. Accounts that used it now open in Classic."
+   ]
+  }
+ },
+ {
   "bot": "4.40.24",
   "panel": "4.40.24",
   "codename": "Basalt",

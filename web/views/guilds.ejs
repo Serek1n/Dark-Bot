@@ -5,11 +5,18 @@
   <%- include("partials/theme-fab") %>
   <div class="guild-picker z-1">
     <%- include('partials/layout-choice') %>
+    <%- include('partials/dusk-notice') %>
     <h1>Выберите сервер</h1>
     <p class="subtitle">Серверы, где вы управляете сервером или где владелец открыл вам доступ к панели.</p>
     <% if (locals.platformQueue) { %><p class="picker-platform"><%- include('partials/platform-link', { cls: 'btn btn-secondary' }) %></p><% } %>
     <% if (!guilds.length) { %>
       <%- include('partials/empty-state', { text: 'Нет серверов, где вы управляете сервером или где вам открыли доступ к панели.', compact: true }) %>
+    <% } %>
+    <% if (guilds.length > 3) { %>
+      <div class="dusk-filter">
+        <input type="search" data-server-filter aria-label="Поиск по серверам" placeholder="Поиск по серверам" />
+        <span role="status" data-module-count></span>
+      </div>
     <% } %>
     <div class="guild-list">
       <% guilds.forEach(g => { %>
@@ -31,5 +38,6 @@
     <% if (locals.sys) { %><p class="picker-version" title="<%= sysLine %>">Бот v<%= sys.bot %> · Панель v<%= sys.panel %></p><% } %>
   </div>
 <%- include('partials/mascot') %>
+  <script src="/js/dusk.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script>
 </body>
 </html>

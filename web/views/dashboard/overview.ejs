@@ -92,6 +92,15 @@
         const attOpen = att.filter((a) => a.infoOnly || openHref(a.href));
         const liveOpen = live.filter((x) => openHref(x.href));
       %>
+          <% const quick = ['giveaways','alerts','automod','chatAi','logs','leveling','economy','tickets']
+            .map(key => mods.list.find(m => m.key === key && m.page && m.on && openHref(g + '/' + m.page) && M.pageVisible(m.page, locals.settings)))
+            .filter(Boolean).slice(0, 4); %>
+          <% if (quick.length) { %>
+          <nav class="dusk-quick" aria-label="Быстрый доступ">
+            <% quick.forEach(m => { %><a href="<%= g %>/<%= m.page %>"><%- M.icon(m.key, 19) %><span><%= m.title %></span><i aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 13 13 3M4 3h9v9"/></svg></i></a><% }) %>
+          </nav>
+          <% } %>
+          <div class="dusk-summary">
           <% if (attOpen.length || locals.logSuccessAt) { const att = attOpen; %>
           <div class="hd-attn" role="status">
             <% if (att.length) { %><span class="hd-attn-title">Требует внимания <span class="hp-attn-n"><%= att.length %></span></span><% } %>
@@ -123,6 +132,7 @@
           </div>
           <% } %>
 
+          </div>
           <% if (locals.access && locals.access.full && locals.setupProfiles && !settings.setupProfile) { const WP = setupProfiles; %>
           <section class="card su-card" aria-labelledby="su-title">
             <h2 id="su-title">Быстрая настройка за 2 минуты</h2>

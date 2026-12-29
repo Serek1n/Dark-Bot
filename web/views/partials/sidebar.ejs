@@ -37,6 +37,7 @@
       <% if (seeHome) { %><a href="/dashboard/<%= gid %>/changelog" class="tb-group<%= active === 'changelog' ? ' is-on' : '' %>"<%- active === 'changelog' ? ' aria-current="page"' : '' %>>Обновления</a><% } %>
       <a href="/communities" class="tb-group">Сообщества</a>
     </nav>
+    <span class="dusk-brand" aria-hidden="true">Dark<span>Bot</span></span>
     <div class="tb-actions">
       <button type="button" class="tb-search" data-quick-jump aria-label="Найти раздел или настройку" title="Найти раздел или настройку (Ctrl+K)">
         <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="8.8" cy="8.8" r="5.3"/><path d="M12.8 12.8L16.5 16.5"/></svg>
@@ -160,7 +161,7 @@
 </div>
 
 <%# the groups of modules: a strip at the top of the page, as wide as the page; scrolled down, it moves into the top bar %>
-<div class="grp-wrap <%= M.layoutOf(active) %>"><nav class="grp-bar" id="grpBar" aria-label="Группы модулей"><%- include('group-tabs', { mods, curGroup, variant: 'bar' }) %></nav></div>
+<div class="grp-wrap <%= M.layoutOf(active) %>"><%- include('dusk-notice') %><nav class="grp-bar" id="grpBar" aria-label="Группы модулей"><%- include('group-tabs', { mods, curGroup, variant: 'bar' }) %></nav></div>
 <div class="grp-pop" id="grpPop" role="menu" hidden>
   <% [...mods.groups, mods.system].forEach((g) => { %>
     <div class="gp-list" data-grp-list="<%= g.id %>" hidden>
@@ -192,6 +193,7 @@
     <button type="button" class="btn" id="sbSave">Сохранить изменения</button>
   </span>
 </div>
+<script src="/js/dusk.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script>
 <script src="/js/panel.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script>
 <script src="/js/collection-mode.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script>
 <script src="/js/guild-presets.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script>

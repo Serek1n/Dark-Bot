@@ -26,6 +26,10 @@
         }
         const cols = [mods.groups.filter((g, i) => best & (1 << i)), mods.groups.filter((g, i) => !(best & (1 << i)))];
       %>
+      <div class="dusk-filter">
+        <input type="search" data-module-filter aria-label="Поиск по модулям" placeholder="Поиск по модулям" />
+        <span role="status" data-module-count></span>
+      </div>
       <div class="mods-cols">
       <% cols.forEach((col) => { %><div class="mods-col">
       <% col.forEach((g) => { %>

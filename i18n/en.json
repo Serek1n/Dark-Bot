@@ -1,4 +1,11 @@
 {
+ "У панели новый дизайн — Dusk": "Meet Dusk, the new dashboard design",
+ "Попробуйте новую навигацию и поиск по модулям. Вернуться к «Классике» можно в верхнем меню.": "Try the new navigation and module search. Switch back to Classic in the top bar at any time.",
+ "Попробовать Dusk": "Try Dusk",
+ "Быстрый доступ": "Quick access",
+ "Поиск по модулям": "Search modules",
+ "Поиск по серверам": "Search servers",
+ "На этой странице": "On this page",
  "Дизайн панели": "Panel design",
  "Классика": "Classic",
  "{name} опубликовал(а) новое видео «{subs.title}»! {url}": "{name} posted a new video, “{subs.title}”! {url}",
