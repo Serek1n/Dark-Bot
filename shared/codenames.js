@@ -3,6 +3,7 @@
 // Each: key (as written in changelog.json), Russian name, and what kind of release it suits — in Russian and English.
 
 const CODENAMES = [
+  ['Tempo', 'Темп', 'оптимизация ИИ и статистика API', 'AI optimization and API statistics'],
   ['Dusk', 'Даск', 'интерактивная помощь по панели', 'interactive dashboard help'],
   ['Pulse', 'Пульс', 'диагностика и уведомления', 'diagnostics and notifications'],
   ['Syzygy', 'Сизигия', 'бот, панель и скрипты сходятся в одну систему', 'the bot, the panel and scripts come together as one system'],

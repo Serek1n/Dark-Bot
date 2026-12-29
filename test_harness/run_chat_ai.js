@@ -978,6 +978,9 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
       const chatBucket = `${day}:chat`;
       const chatBudgetBefore = await records.get(G, 'token_budget', chatBucket) || 0;
       const keyBudgetBefore = await records.get(G, 'token_budget', `${day}:guild`) || 0;
+      const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+      await records.set(G, 'provider_usage', `guild:deepseek:${yesterday}`, { tokens: 11, reported: 1, unreported: 0 });
+      await records.set('other', 'provider_usage', `guild:deepseek:${yesterday}`, { tokens: 98, reported: 1, unreported: 0 });
       const deepseek = { ...config, provider: 'deepseek', model: 'deepseek-v4-flash' };
       await providers.configure(G, 'guild', { ...deepseek, model: 'DeepSeek' });
       await textProvider.configure(G, config, channels);
@@ -1029,6 +1032,15 @@ async function drained(chat) { for (let i = 0; i < 200 && !chat._idle(); i++) aw
       }
       const after = await providers.diagnostics(G, 'guild', await records.get(G, 'provider', 'guild'));
       assert(!after.last.ok && after.last.status === 429);
+      assert.strictEqual(after.history.length, 7);
+      assert.strictEqual(after.history[0].data.attempts, 3);
+      assert.strictEqual(after.history[0].data.failed, 1);
+      assert(Number.isSafeInteger(after.history[0].data.durationMs) && after.history[0].data.durationMs >= 0);
+      assert.deepStrictEqual(after.history[1], { day: yesterday, data: { tokens: 11, reported: 1, unreported: 0 } });
+      assert.strictEqual(after.history[2].data, null);
+      const stats = await (await fetch(base + '/chat-ai', { headers: { 'accept-language': 'en' } })).text();
+      assert(stats.includes('API activity over seven days') && stats.includes(yesterday));
+      assert(!stats.includes('private provider error'));
       assert.strictEqual(after.used, keyBudgetBefore + 94);
       assert.deepStrictEqual(after.usage, { tokens: 94, reported: 2, unreported: 0 });
     } finally {

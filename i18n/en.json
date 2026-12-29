@@ -1,4 +1,12 @@
 {
+ "Статистика API за семь дней": "API activity over seven days",
+ "Данные по выбранному поставщику и разделу. Включены проверки подключения. Статистика хранится по дням UTC.": "For the selected provider and section. Connection tests are included. Statistics follow UTC days.",
+ "Дата (UTC)": "Date (UTC)",
+ "Токены по данным API": "Tokens reported by the API",
+ "Ответы без данных о токенах": "Responses without token data",
+ "Измеренные попытки": "Measured attempts",
+ "С ошибкой": "Failed",
+ "Среднее время (мс)": "Average time (ms)",
  "Помощь по этому разделу": "Help with this section",
  "Для этого сервера ещё нет результатов проверки.": "No check results are available for this server yet.",
  "Показаны данные последней проверки.": "Showing the last available check.",

@@ -91,7 +91,7 @@ async function collect(guild, settings, health) {
     const steps = 'Проверьте ключ, модель и лимит. Запустите проверку подключения.';
     try { providers.savedProvider(cfg, owner); }
     catch { error(owner, page, 'Настройки API недействительны.', steps); continue; }
-    const { last } = await providers.diagnostics(id, owner, cfg);
+    const last = providers.lastStatus(id, owner, cfg);
     if (last?.ok) success[page] = last.at;
     else if (last) error(owner, page, 'Последний запрос к ИИ не прошёл.' + (last.status ? ' HTTP ' + last.status : ''), steps);
   }

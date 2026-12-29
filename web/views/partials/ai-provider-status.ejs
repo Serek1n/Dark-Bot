@@ -21,6 +21,28 @@
   </div>
   <p class="hint">Счётчик токенов учитывает ответы выбранного поставщика для этого раздела на этом сервере.</p>
   <% if (!keyState.requestLimit) { %><p class="hint">Бот резервирует токены перед запросом. По ответу API резерв заменяется фактическим расходом. Без данных API резерв остаётся в лимите.</p><% } %>
+  <% if (testUrl && keyState.history?.length) { %>
+    <details class="ai-usage-history">
+      <summary>Статистика API за семь дней</summary>
+      <p class="hint">Данные по выбранному поставщику и разделу. Включены проверки подключения. Статистика хранится по дням UTC.</p>
+      <div class="table-wrap" role="region" aria-label="Статистика API за семь дней" tabindex="0">
+        <table class="data-table">
+          <thead><tr><th scope="col">Дата (UTC)</th><th scope="col">Токены по данным API</th><th scope="col">Ответы без данных о токенах</th><th scope="col">Измеренные попытки</th><th scope="col">С ошибкой</th><th scope="col">Среднее время (мс)</th></tr></thead>
+          <tbody>
+            <% for (const { day, data } of keyState.history) { %>
+              <tr><th scope="row"><time datetime="<%= day %>"><%= day %></time></th>
+                <td><%= data?.reported ? fmtNum(data.tokens) : '—' %></td>
+                <td><%= data ? fmtNum(data.unreported) : '—' %></td>
+                <td><%= data?.attempts ? fmtNum(data.attempts) : '—' %></td>
+                <td><%= data?.attempts ? fmtNum(data.failed) : '—' %></td>
+                <td><%= data?.attempts ? fmtNum(Math.round(data.durationMs / data.attempts)) : '—' %></td>
+              </tr>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
+    </details>
+  <% } %>
   <% if (testUrl && keyState.readable) { %>
     <form method="post" class="form-stack" action="<%= testUrl %>" data-no-guard>
       <p class="hint">Проверка отправит тестовые данные поставщику и учтётся в лимите ключа.</p>

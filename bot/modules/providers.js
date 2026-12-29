@@ -1,11 +1,14 @@
 const records = require('../utils/records');
 const crypto = require('../../db/crypto');
-const { inTransaction } = require('../../db');
+const { Op } = require('sequelize');
+const { GuildRecord, inTransaction } = require('../../db');
 const { counters } = require('./operations');
 const logger = require('../utils/logger');
 const monitored = new Set(['guild', 'moderation', 'imageModeration']);
 const lastRequest = new Map();
 const usageKey = (owner, provider, day) => `${owner}:${provider}:${day}`;
+const DAY_MS = 86400000;
+const HISTORY_DAYS = 7;
 const statusKey = (guildId, owner) => guildId + ':' + owner;
 class ProviderError extends Error {
   constructor(code, providerStatus = null) {
@@ -67,18 +70,26 @@ function formState(cfg, { images = false } = {}) {
     budget: cfg?.budget || 10000
   };
 }
-async function diagnostics(guildId, owner, cfg) {
-  const day = new Date().toISOString().slice(0, 10);
-  const [budgetUsed, usage] = cfg ? await Promise.all([
-    records.get(guildId, owner === 'imageModeration' ? 'budget' : 'token_budget', `${day}:${owner}`),
-    records.get(guildId, 'provider_usage', usageKey(owner, cfg.provider, day))
-  ]) : [];
+function lastStatus(guildId, owner, cfg) {
   const last = lastRequest.get(statusKey(guildId, owner));
-  return {
-    used: Number(budgetUsed) || 0,
-    usage,
-    last: last && cfg && last.provider === cfg.provider && last.model === cfg.model ? last : null
-  };
+  return last && cfg && last.provider === cfg.provider && last.model === cfg.model ? last : null;
+}
+
+async function diagnostics(guildId, owner, cfg) {
+  const last = lastStatus(guildId, owner, cfg);
+  if (!cfg) return { used: 0, last, history: [] };
+  const now = new Date();
+  const dates = Array.from({ length: HISTORY_DAYS }, (_, index) => new Date(+now - index * DAY_MS).toISOString().slice(0, 10));
+  const keys = dates.map(day => usageKey(owner, cfg.provider, day));
+  const [budgetUsed, rows] = await Promise.all([
+    records.get(guildId, owner === 'imageModeration' ? 'budget' : 'token_budget', `${dates[0]}:${owner}`),
+    GuildRecord.findAll({ where: { guildId, kind: 'provider_usage', key: keys, [Op.or]: [{ expires: null }, { expires: { [Op.gt]: now } }] }, attributes: ['key', 'value'] })
+  ]);
+  const byKey = new Map(rows.map(row => [row.key, row.value]));
+  const today = byKey.get(keys[0]);
+  const usage = today ? { tokens: today.tokens, reported: today.reported, unreported: today.unreported } : null;
+  const history = dates.map((day, index) => ({ day, data: byKey.get(keys[index]) || null }));
+  return { used: Number(budgetUsed) || 0, usage, last, history };
 }
 const forgetStatus = (guildId, owner) => lastRequest.delete(statusKey(guildId, owner));
 async function reserveBudget(guildId, bucket, cost, budget, transaction) {
@@ -98,16 +109,24 @@ async function reserveTokens(guildId, limits, cost, transaction) {
   }
   return { day, cost, buckets };
 }
+function needsSettlement(reservation, tokens) {
+  return reservation && tokens !== null && tokens !== reservation.cost;
+}
+
+async function applySettlement(guildId, reservation, tokens, transaction) {
+  if (!needsSettlement(reservation, tokens)) return;
+  const expires = new Date(Date.now() + 2 * DAY_MS);
+  for (const bucket of reservation.buckets) {
+    const used = await records.get(guildId, 'token_budget', bucket, transaction);
+    if (used === null) continue;
+    await records.set(guildId, 'token_budget', bucket, used - reservation.cost + tokens, expires, transaction);
+  }
+}
+
 async function settleTokens(guildId, reservation, tokens) {
-  if (!reservation || tokens === null || tokens === reservation.cost) return;
+  if (!needsSettlement(reservation, tokens)) return;
   try {
-    await inTransaction(async (t) => {
-      for (const bucket of reservation.buckets) {
-        const used = await records.get(guildId, 'token_budget', bucket, t);
-        if (used === null) continue;
-        await records.set(guildId, 'token_budget', bucket, used - reservation.cost + tokens, new Date(Date.now() + 172800000), t);
-      }
-    });
+    await inTransaction(transaction => applySettlement(guildId, reservation, tokens, transaction));
   } catch {
     logger.warn('Could not settle AI token reservation');
   }
@@ -176,45 +195,57 @@ async function send(cfg, messages, maxTokens, { deadline, signal, onPartial } = 
   };
 }
 
-async function recordUsage(guildId, cfg, day, tokens) {
-  counters.provider_tokens_total += tokens ?? 0;
-  if (cfg.owner === 'host') return;
-  const key = usageKey(cfg.owner, cfg.provider, day);
-  await inTransaction(async (t) => {
-    if (!monitored.has(cfg.owner) && !await records.get(guildId, 'provider', cfg.owner, t)) return;
+async function recordAttempt(guildId, cfg, day, attempt, reservation) {
+  const { response, duration, ok, status } = attempt;
+  const tokens = response ? response.tokens : status >= 400 && status < 500 && status !== 408 ? 0 : null;
+  counters.provider_tokens_total += response?.tokens ?? 0;
+  const shared = monitored.has(cfg.owner);
+  const saveUsage = shared || (response && cfg.owner !== 'host');
+  if (!saveUsage && !needsSettlement(reservation, tokens)) return;
+
+  await inTransaction(async t => {
+    await applySettlement(guildId, reservation, tokens, t);
+    if (!saveUsage || (!shared && !await records.get(guildId, 'provider', cfg.owner, t))) return;
+    const key = usageKey(cfg.owner, cfg.provider, day);
     const usage = await records.get(guildId, 'provider_usage', key, t) || { tokens: 0, reported: 0, unreported: 0 };
-    if (tokens === null) usage.unreported++;
-    else {
-      usage.tokens += tokens;
+    if (response?.tokens != null) {
+      usage.tokens += response.tokens;
       usage.reported++;
+    } else if (response) usage.unreported++;
+    if (shared) {
+      usage.attempts = (usage.attempts || 0) + 1;
+      usage.failed = (usage.failed || 0) + Number(!ok);
+      usage.durationMs = (usage.durationMs || 0) + duration;
     }
-    await records.set(guildId, 'provider_usage', key, usage, new Date(Date.now() + 172800000), t);
+    const expires = new Date(Date.parse(day + 'T00:00:00Z') + (shared ? HISTORY_DAYS : 2) * DAY_MS);
+    await records.set(guildId, 'provider_usage', key, usage, expires, t);
   });
 }
 
 async function trackedSend(guildId, cfg, messages, maxTokens, validate, reservation, options) {
   const day = reservation?.day ?? new Date().toISOString().slice(0, 10);
-  const record = (ok, status = null) => {
-    if (!monitored.has(cfg.owner)) return;
-    const key = statusKey(guildId, cfg.owner);
-    lastRequest.delete(key);
-    lastRequest.set(key, { provider: cfg.provider, model: cfg.model, at: Date.now(), ok, status });
-    if (lastRequest.size > 1500) lastRequest.delete(lastRequest.keys().next().value);
-  };
+  const start = performance.now();
+  let response;
+  let ok = false;
+  let status = null;
   try {
-    const result = await send(cfg, messages, maxTokens, options).catch(async (err) => {
-      const status = err?.providerStatus;
-      if (status >= 400 && status < 500 && status !== 408) await settleTokens(guildId, reservation, 0);
-      throw err;
-    });
-    await settleTokens(guildId, reservation, result.tokens);
-    await recordUsage(guildId, cfg, day, result.tokens).catch(() => logger.warn('Could not save AI provider usage'));
-    const output = validate(result);
-    record(true);
+    response = await send(cfg, messages, maxTokens, options);
+    const output = validate(response);
+    ok = true;
     return output;
   } catch (err) {
-    record(false, Number.isInteger(err?.providerStatus) ? err.providerStatus : null);
+    status = Number.isInteger(err?.providerStatus) ? err.providerStatus : null;
     throw err;
+  } finally {
+    const duration = Math.round(performance.now() - start);
+    if (monitored.has(cfg.owner)) {
+      const key = statusKey(guildId, cfg.owner);
+      lastRequest.delete(key);
+      lastRequest.set(key, { provider: cfg.provider, model: cfg.model, at: Date.now(), ok, status });
+      if (lastRequest.size > 1500) lastRequest.delete(lastRequest.keys().next().value);
+    }
+    await recordAttempt(guildId, cfg, day, { response, duration, ok, status }, reservation)
+      .catch(() => logger.warn('Could not save AI usage and settlement'));
   }
 }
 function moderationScores(text, keys) {
@@ -228,4 +259,4 @@ function moderationScores(text, keys) {
   }
   return scores;
 }
-module.exports = { ProviderError, configure, credentials, formState, diagnostics, forgetStatus, moderationScores, reserveBudget, reserveTokens, settleTokens, resolve, savedProvider, send, trackedSend, urls };
+module.exports = { ProviderError, configure, credentials, formState, diagnostics, lastStatus, forgetStatus, moderationScores, reserveBudget, reserveTokens, settleTokens, resolve, savedProvider, send, trackedSend, urls };

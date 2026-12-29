@@ -45,7 +45,7 @@ async function serverHint(slug, message, settings, lang) {
       if (externalModeFor(profile, cfg, profile.channel, message.channel.parentId) === 'off') hint = 'Внешний ИИ в этом канале настроен молчать.';
       else if (!key) hint = 'Серверный ключ ИИ не подключён. Участники могут использовать личные ключи.';
       else {
-        const { last } = await require('./providers').diagnostics(guildId, 'guild', key);
+        const last = require('./providers').lastStatus(guildId, 'guild', key);
         if (last?.ok === false && Number.isInteger(last.status)) return t(`Последний запрос через серверный ключ завершился с кодом HTTP ${last.status}.`, lang);
         if (last?.ok === true) hint = 'Последний запрос через серверный ключ получил ответ.';
       }
