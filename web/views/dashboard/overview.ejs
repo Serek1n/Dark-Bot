@@ -27,7 +27,7 @@
       <% if (locals.pulse) { %>
         <a class="pulse-summary" href="/dashboard/<%= guild.id %>/pulse">
           <strong>Пульс сервера</strong>
-          <span class="<%= pulse.flags.size ? 'pulse-bad' : '' %>"><%= pulse.at ? (pulse.flags.size ? 'Требуют проверки разделы: ' + pulse.flags.size : 'Нет активных ошибок') : 'Ожидаем проверку' %> →</span>
+          <span class="<%= pulse.stale || pulse.flags.size ? 'pulse-bad' : '' %>"><%= pulse.stale ? 'Данные устарели' : pulse.at ? (pulse.flags.size ? 'Требуют проверки разделы: ' + pulse.flags.size : 'Нет активных ошибок') : 'Ожидаем проверку' %> →</span>
         </a>
       <% } %>
       <%- include('../partials/platform-giveaways', { M }) %>

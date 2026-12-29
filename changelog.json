@@ -1,5 +1,27 @@
 [
  {
+  "bot": "4.41.1",
+  "panel": "4.41.1",
+  "codename": "Pulse",
+  "date": "2026-12-29",
+  "botChanges": [
+   "«Пульс» запоминает начало и устранение каждого повторного сбоя."
+  ],
+  "panelChanges": [
+   "Диагностику можно обновить вручную. Панель предупреждает об устаревших данных.",
+   "Фильтры ленты сохраняются после действий с уведомлениями."
+  ],
+  "en": {
+   "botChanges": [
+    "Pulse tracks when each recurring issue started and ended."
+   ],
+   "panelChanges": [
+    "Refresh diagnostics manually and see a warning when results are stale.",
+    "Notification filters stay in place after feed actions."
+   ]
+  }
+ },
+ {
   "bot": "4.41.0",
   "panel": "4.41.0",
   "codename": "Pulse",

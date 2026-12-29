@@ -11,6 +11,8 @@
          const modules = groups.flatMap(g => g.modules);
          const root = '/dashboard/' + guild.id;
          const url = root + '/pulse';
+         const query = new URLSearchParams(filters).toString();
+         const back = url + (query ? '?' + query : '');
          const link = p => root + (p === 'overview' ? '' : '/' + p);
          const label = p => M.PAGE_LABELS[p] || M.PAGE_TITLES[p] || M.moduleOfPage(p)?.title || p;
          const date = at => new Date(at).toLocaleString(locals.lang === 'en' ? 'en-GB' : 'ru-RU', { timeZone:'UTC' }) + ' UTC';
@@ -27,7 +29,11 @@
         <h1>Пульс сервера</h1>
         <p class="page-intro"><%= pulse.at ? 'Последняя проверка · ' + date(pulse.at) : 'Ожидаем проверку' %></p>
       </div>
+      <% if (pulse.stale) { %><p role="status" class="pulse-bad">Данные устарели. Показаны результаты последней успешной проверки.</p><% } %>
       <nav class="pulse-tools">
+        <form method="post" action="<%= back %>" data-no-guard>
+          <button type="submit" class="btn btn-secondary" name="action" value="refresh">Проверить сейчас</button>
+        </form>
         <a class="btn <%= errors ? 'btn-secondary' : '' %>" href="<%= url %>">Уведомления (<%= pulse.unread %>)</a>
         <a class="btn <%= errors ? '' : 'btn-secondary' %>" href="<%= url %>?tab=errors">Ошибки за 30 дней</a>
         <a href="#diagnostics">Диагностика</a>
@@ -54,10 +60,20 @@
               <small class="pulse-meta"><%= date(x.at) %> · <%= x.category === 'error' ? states[state(x)] : categories[x.category] %></small>
               <strong class="<%= x.fixed || x.level === 'info' ? '' : 'pulse-bad' %>"><%= translate(x.text) %> <%= x.total ?? '' %></strong>
               <% if (!x.fixed && x.steps) { %><p><%= translate(x.steps) %></p><% } %>
+              <% if (errors && x.history?.length) { %>
+                <details>
+                  <summary>История сбоев (<%= x.history.length %>)</summary>
+                  <ol>
+                    <% for (const entry of x.history) { %>
+                      <li><%= entry.start ? date(entry.start) : 'Начало неизвестно' %> → <%= entry.end ? date(entry.end) : 'Ещё не устранено' %></li>
+                    <% } %>
+                  </ol>
+                </details>
+              <% } %>
               <a class="pulse-meta" href="<%= link(x.page) %>"><%= translate(label(x.page)) %> →</a>
             </div>
             <% if (x.unread) { %>
-              <form method="post" action="<%= url %>" data-no-guard>
+              <form method="post" action="<%= back %>" data-no-guard>
                 <input type="hidden" name="id" value="<%= x.id %>">
                 <button class="btn btn-sm" name="action" value="read" type="submit">Прочитано</button>
               </form>
@@ -65,13 +81,13 @@
           </article>
         <% } %>
         <% if (!errors) { %>
-          <form method="post" class="pulse-tools" action="<%= url %>" data-no-guard>
+          <form method="post" class="pulse-tools" action="<%= back %>" data-no-guard>
             <button type="submit" class="btn btn-secondary" name="action" value="all">Прочитать всё</button>
             <button type="submit" class="btn btn-secondary" name="action" value="clear">Очистить ленту</button>
           </form>
           <details>
             <summary>Мои уведомления</summary>
-            <form method="post" class="pulse-tools" action="<%= url %>" data-no-guard>
+            <form method="post" class="pulse-tools" action="<%= back %>" data-no-guard>
               <% for (const [key,name] of Object.entries(categories)) { %>
                 <label><input type="checkbox" name="<%= key %>" <%= pulse.prefs.muted?.includes(key) ? '' : 'checked' %>> <%= name %></label>
               <% } %>
@@ -90,7 +106,7 @@
               <% if (last) { %><small class="pulse-meta">Последний успех · <%= date(last) %></small><% } %>
             </div>
             <% if (failed) { %><a class="pulse-bad" href="<%= url %>?tab=errors&amp;section=<%= failed %>">Требует проверки →</a>
-            <% } else { %><span><%= !m.on ? 'Выключен' : pulse.at ? 'Ошибок не зарегистрировано' : 'Ожидаем проверку' %></span><% } %>
+            <% } else { %><span><%= !m.on ? 'Выключен' : pulse.stale ? 'Данные устарели' : pulse.at ? 'Ошибок не зарегистрировано' : 'Ожидаем проверку' %></span><% } %>
           </div>
         <% } %>
       </section>

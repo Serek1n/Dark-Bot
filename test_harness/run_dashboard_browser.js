@@ -255,7 +255,12 @@ async function main() {
     assert.equal(await desktopPicker.getAttribute('aria-expanded'), 'false');
     assert(await desktop.getByRole('dialog', { name: 'Новая подписка' }).isVisible());
 
-    await mobile.goto(base + '/pulse');
+    await mobile.goto(base + '/pulse?tab=errors&level=bad');
+    await mobile.locator('#diagnostics').waitFor();
+    const refreshed = mobile.waitForResponse(r => r.request().method() === 'POST' && r.url().includes('/pulse?'));
+    await mobile.locator('button[value="refresh"]').click();
+    assert.equal((await refreshed).status(), 200);
+    await mobile.waitForURL(base + '/pulse?tab=errors&level=bad', { waitUntil: 'load' });
     await mobile.locator('#diagnostics').waitFor();
     if (await mobile.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw new Error('Pulse mobile overflow');
     await mobile.goto(base + '/giveaways');

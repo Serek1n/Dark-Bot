@@ -1,4 +1,11 @@
 {
+ "Не удалось обновить диагностику. Проверьте подключение бота.": "Could not refresh diagnostics. Check the bot connection.",
+ "Данные устарели": "Data is stale",
+ "Данные устарели. Показаны результаты последней успешной проверки.": "Data is stale. Showing the last successful check.",
+ "Проверить сейчас": "Check now",
+ "История сбоев (⟦0⟧)": "Incident history (⟦0⟧)",
+ "Начало неизвестно": "Unknown start time",
+ "Ещё не устранено": "Still active",
  "Нет данных от источника.": "No data from the source.",
  "Канал недоступен.": "Channel unavailable.",
  "Нет прав на отправку.": "Missing permission to send messages.",

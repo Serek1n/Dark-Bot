@@ -7,6 +7,13 @@ const logger = require('../utils/logger');
 const DAY = 86400000;
 const active = new Map();
 
+// Compact intervals for a single incident key. Legacy resolved entries only have an end time.
+function intervals(old, at) {
+  if (!old) return [];
+  const history = old.history || [old.fixed ? { end: old.at } : { start: old.at }];
+  return history.filter(x => !x.end || x.end > at - 30 * DAY).slice(0, 30);
+}
+
 function merge(previous, findings, at) {
   const prior = new Map((previous?.items || []).filter(x => (x.fixed ? x.at : x.last) > at - 30 * DAY).map(x => [x.key, x]));
   const items = [];
@@ -14,14 +21,21 @@ function merge(previous, findings, at) {
     const old = prior.get(key);
     prior.delete(key);
     const changed = !old || old.fixed || old.text !== finding.text || old.event !== finding.event;
-    items.push({ ...finding, at: changed ? at : old.at, last: at,
-      count: changed ? (old?.count || 0) + 1 : old.count,
+    const episodes = {};
+    if (finding.category === 'error') {
+      const history = intervals(old, at);
+      if (!old || old.fixed) history.unshift({ start: at });
+      episodes.history = history.slice(0, 30);
+    }
+    items.push({ ...finding, ...episodes, at: changed ? at : old.at, last: at,
+      count: episodes.history ? episodes.history.length : changed ? (old?.count || 0) + 1 : old.count,
       id: changed ? randomUUID() : old.id });
   }
   for (const old of prior.values()) {
     if (old.category !== 'error') continue;
-    if (old.fixed && old.at <= at - 30 * DAY) continue;
-    items.push(old.fixed ? old : { ...old, fixed: true, at, id: randomUUID() });
+    const history = intervals(old, at);
+    if (!old.fixed) history[0] = { ...history[0], end: at };
+    items.push({ ...old, history, count: history.length, ...(!old.fixed && { fixed: true, at, id: randomUUID() }) });
   }
   return items.sort((a,b) => b.at - a.at).slice(0, 250);
 }
@@ -95,12 +109,12 @@ async function collect(guild, settings, health) {
   return { findings, success };
 }
 
-async function refresh(guild, settings, health) {
+async function refresh(guild, settings, health, { force = false } = {}) {
   if (guild?.available === false || !guild?.members?.me || !settings) return null;
   if (active.has(guild.id)) return active.get(guild.id);
   const run = (async () => {
     const old = await records.get(guild.id, 'pulse');
-    if (old && Date.now() - old.at < 30000) return old;
+    if (!force && old && Date.now() - old.at < 30000) return old;
     const { findings, success } = await collect(guild, settings, health);
     const at = Date.now();
     const snapshot = { at, success: { ...old?.success, ...success }, items: merge(old, findings, at) };
@@ -116,12 +130,16 @@ function visible(snapshot, prefs, canOpen) {
   const flags = new Set(items.filter(x => x.category === 'error' && !x.fixed).map(x => x.page));
   const feed = items.filter(x => x.at > (prefs.clear || 0) && !prefs.muted?.includes(x.category))
     .map(x => ({ ...x, unread: x.at > (prefs.read || 0) && !prefs.seen?.includes(x.id) }));
-  return { items, flags, feed, unread: feed.filter(x => x.unread).length, prefs, at: snapshot?.at,
+  const stale = Boolean(snapshot && Date.now() - snapshot.at > 10 * 60000);
+  return { items, flags, feed, stale, unread: feed.filter(x => x.unread).length, prefs, at: snapshot?.at,
     success: Object.fromEntries(Object.entries(snapshot?.success || {}).filter(([page]) => canOpen(page))) };
 }
 async function view(id, user, access, snapshot) {
   const [data, prefs] = await Promise.all([snapshot || records.get(id, 'pulse'), records.get(id, 'pulse_user', user)]);
-  return visible(data, prefs || {}, page => Boolean(access) && require('../../web/modules').canOpen(access, page));
+  const result = visible(data, prefs || {}, page => Boolean(access) && require('../../web/modules').canOpen(access, page));
+  // A requested live inspection failed. Even a recent snapshot now needs a warning.
+  if (snapshot === null && data) result.stale = true;
+  return result;
 }
 async function update(id, user, action, body, feed) {
   await inTransaction(async t => {
