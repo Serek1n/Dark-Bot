@@ -1,5 +1,21 @@
 [
  {
+  "bot": "4.44.2",
+  "panel": "4.44.2",
+  "codename": "Aegis",
+  "date": "2026-12-30",
+  "botChanges": [],
+  "panelChanges": [
+   "Уведомления открываются под колокольчиком в шапке. Добавлен фильтр непрочитанных."
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "Notifications open under the bell in the header and can be filtered to unread."
+   ]
+  }
+ },
+ {
   "bot": "4.44.1",
   "panel": "4.44.1",
   "codename": "Aegis",

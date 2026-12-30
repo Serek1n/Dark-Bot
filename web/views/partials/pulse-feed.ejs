@@ -1,17 +1,26 @@
+<% const tr = locals.__t || (text => text);
+   const M = locals.M || global.__darkModules;
+   const categories = { error: ['Ошибки', 'automod'], update: ['Обновления', 'changelog'], event: ['События', 'events'] };
+   const rows = notifications.feed.filter(item => !unreadOnly || item.unread).slice(0, 20); %>
 <div data-pulse-feed data-unread="<%= notifications.unread %>">
-  <% if (!notifications.feed.length) { %>
-    <p class="qj-empty">Пока нет уведомлений.</p>
+  <% if (!rows.length) { %>
+    <div class="pulse-inbox-empty">
+      <span class="pulse-notice-icon" aria-hidden="true"><%- M.icon('alerts', 18) %></span>
+      <p><%= unreadOnly ? 'Нет непрочитанных уведомлений.' : 'Пока нет уведомлений.' %></p>
+    </div>
   <% } %>
-  <% const tr = locals.__t || (text => text); %>
-  <% for (const item of notifications.feed.slice(0, 20)) { %>
-    <article class="qj-item pulse-notice <%= item.unread ? 'is-unread' : '' %>">
-      <div class="qj-txt">
-        <b><%= tr(item.text) %><% if (item.total != null) { %> · <%= item.total %><% } %></b>
+  <% for (const item of rows) {
+       const [category, icon] = categories[item.category] || categories.event;
+       const href = '/dashboard/' + guildId + (item.page === 'overview' ? '' : '/' + encodeURIComponent(item.page)); %>
+    <article class="pulse-notice pulse-notice-<%= item.category %> <%= item.unread ? 'is-unread' : '' %>">
+      <span class="pulse-notice-icon" aria-hidden="true"><%- M.icon(icon, 17) %></span>
+      <div class="pulse-notice-content">
+        <small><%= tr(category) %> · <%= typeof fmtDate === 'function' ? fmtDate(item.at, 'short') : new Date(item.at).toISOString().slice(0, 16).replace('T', ' ') %></small>
+        <a href="<%= href %>"><%= tr(item.text) %><% if (item.total != null) { %> · <%= item.total %><% } %></a>
         <% if (item.steps && !item.fixed) { %><span class="pulse-notice-detail"><%= tr(item.steps) %></span><% } %>
-        <small><%= typeof fmtDate === 'function' ? fmtDate(item.at, 'short') : new Date(item.at).toISOString().slice(0, 16).replace('T', ' ') %></small>
       </div>
       <% if (item.unread) { %>
-        <button class="qj-close" type="button" data-pulse-read="<%= item.id %>" aria-label="Отметить прочитанным" title="Отметить прочитанным">✓</button>
+        <button class="pulse-icon-button pulse-read-one" type="button" data-pulse-read="<%= item.id %>" aria-label="Отметить прочитанным" title="Отметить прочитанным">✓</button>
       <% } %>
     </article>
   <% } %>

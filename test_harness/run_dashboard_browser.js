@@ -268,22 +268,38 @@ async function main() {
     for (const page of [desktop, mobile]) {
       await page.goto(base + '/leveling');
       const originalUrl = page.url();
-      const bell = page.locator('[data-pulse-open]');
+      const bell = page.locator('.topbar [data-pulse-open]');
       await bell.click();
       const notifications = page.getByRole('dialog', { name: 'Уведомления' });
       await notifications.locator('[data-pulse-feed]').waitFor();
       assert.equal(page.url(), originalUrl, 'bell keeps the current page');
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'notification window fits');
+      const bellBox = await bell.boundingBox();
+      const panelBox = await notifications.boundingBox();
+      assert(panelBox.y >= bellBox.y + bellBox.height && panelBox.y - bellBox.y - bellBox.height <= 12, 'notifications sit directly below the header');
       if (page === desktop) {
-        const updated = page.waitForResponse(r => r.url().endsWith('/pulse/feed') && r.request().method() === 'POST');
+        assert(Math.abs(panelBox.x + panelBox.width - bellBox.x - bellBox.width) <= 2, 'aligned to the bell on desktop');
+        const unread = notifications.getByRole('button', { name: 'Непрочитанные' });
+        await unread.click();
+        await page.waitForFunction(() => document.querySelector('[data-pulse-filter="unread"]').getAttribute('aria-pressed') === 'true');
+        const updated = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/pulse/feed') && r.request().method() === 'POST');
         await notifications.getByRole('button', { name: 'Прочитать всё' }).click();
         assert.equal((await updated).status(), 200);
         await notifications.locator('[data-unread="0"]').waitFor();
+        await notifications.getByText('Нет непрочитанных уведомлений.').waitFor();
         await bell.locator('[data-pulse-count]').waitFor({ state: 'hidden' });
       }
       await page.keyboard.press('Escape');
       await notifications.waitFor({ state: 'hidden' });
       assert.equal(await bell.evaluate(el => el === document.activeElement), true);
+      await bell.click();
+      await notifications.waitFor();
+      await bell.click();
+      await notifications.waitFor({ state: 'hidden' });
+      await bell.click();
+      await notifications.waitFor();
+      await page.mouse.click(10, 200);
+      await notifications.waitFor({ state: 'hidden' });
     }
     await mobile.goto(base + '/pulse?tab=errors&level=bad');
     await mobile.locator('#diagnostics').waitFor();

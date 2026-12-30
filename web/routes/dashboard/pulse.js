@@ -45,7 +45,8 @@ async function renderFeed(req, res) {
     notifications = await pulse.view(guildId, id, access);
   }
   res.set('Cache-Control', 'private, no-store');
-  res.render('partials/pulse-feed', { notifications });
+  const unreadOnly = req.query.view === 'unread';
+  res.render('partials/pulse-feed', { notifications, guildId, unreadOnly });
 }
 router.get('/:guildId/pulse/feed', ensureGuildAccess, limit, renderFeed);
 router.post('/:guildId/pulse/feed', ensureGuildAccess, limit, renderFeed);

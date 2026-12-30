@@ -43,6 +43,7 @@
         <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="8.8" cy="8.8" r="5.3"/><path d="M12.8 12.8L16.5 16.5"/></svg>
         <span class="tb-search-text">Поиск</span><kbd class="qj-kbd">Ctrl K</kbd>
       </button>
+      <button type="button" popovertarget="pulse-notifications" data-pulse-url="/dashboard/<%= gid %>/pulse" class="tb-icon pulse-bell" data-pulse-open aria-label="Уведомления" title="Уведомления"><%- M.icon('alerts', 19) %><b data-pulse-count aria-live="polite"<%= locals.pulse?.unread ? '' : ' hidden' %>><%= (locals.pulse?.unread || 0) > 99 ? '99+' : locals.pulse?.unread || 0 %></b></button>
       <%- include('layout-choice') %>
       <%- include('mascot') %>
       <%- include('lang-switch', { cls: 'tb-icon tb-lang', labelCls: 'sr-only' }) %>
@@ -162,7 +163,7 @@
 </div>
 
 <%# the groups of modules: a strip at the top of the page, as wide as the page; scrolled down, it moves into the top bar %>
-<div class="grp-wrap <%= M.layoutOf(active) %>"><%- include('dusk-notice') %><div class="pulse-strip"><a href="/dashboard/<%= gid %>/pulse" class="pulse-bell" data-pulse-open aria-label="Уведомления" title="Уведомления"><%- M.icon('alerts', 19) %><b data-pulse-count aria-live="polite"<%= locals.pulse?.unread ? '' : ' hidden' %>><%= locals.pulse?.unread || 0 %></b></a><nav class="grp-bar" id="grpBar" aria-label="Группы модулей"><%- include('group-tabs', { mods, curGroup, variant: 'bar' }) %></nav></div></div>
+<div class="grp-wrap <%= M.layoutOf(active) %>"><%- include('dusk-notice') %><nav class="grp-bar" id="grpBar" aria-label="Группы модулей"><%- include('group-tabs', { mods, curGroup, variant: 'bar' }) %></nav></div>
 <%- include('pulse-dialog') %>
 <div class="grp-pop" id="grpPop" role="menu" hidden>
   <% [...mods.groups, mods.system].forEach((g) => { %>

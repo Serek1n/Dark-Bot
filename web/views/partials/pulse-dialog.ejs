@@ -1,13 +1,19 @@
-<dialog id="pulse-notifications" class="pulse-dialog" aria-labelledby="pulse-notifications-title">
+<div id="pulse-notifications" class="pulse-dialog" popover="auto" role="dialog" aria-labelledby="pulse-notifications-title">
   <header class="pulse-dialog-head">
     <h2 id="pulse-notifications-title">Уведомления</h2>
-    <button class="qj-close" type="button" aria-label="Закрыть" data-pulse-close autofocus>×</button>
+    <button class="pulse-icon-button" type="button" aria-label="Закрыть" data-pulse-close>×</button>
   </header>
-  <div class="qj-list" data-pulse-list tabindex="0" aria-label="Уведомления"></div>
+  <div class="pulse-dialog-controls">
+    <div class="pulse-filter" role="group" aria-label="Фильтр уведомлений">
+      <button type="button" data-pulse-filter="all" aria-pressed="true" autofocus>Все</button>
+      <button type="button" data-pulse-filter="unread" aria-pressed="false">Непрочитанные</button>
+    </div>
+    <button type="button" class="pulse-read-all" data-pulse-all disabled>Прочитать всё</button>
+  </div>
+  <div class="pulse-inbox" data-pulse-list tabindex="0" aria-label="Уведомления"></div>
   <p class="pulse-dialog-status" role="status" data-pulse-status></p>
   <footer class="pulse-dialog-foot">
-    <button type="button" class="btn btn-secondary btn-sm" data-pulse-all disabled>Прочитать всё</button>
-    <a class="btn btn-secondary btn-sm" href="/dashboard/<%= guild.id %>/pulse">Открыть «Пульс»</a>
+    <a href="/dashboard/<%= guild.id %>/pulse">Вся история в «Пульсе» <span aria-hidden="true">→</span></a>
   </footer>
-</dialog>
+</div>
 <script src="/js/pulse-notifications.js?v=<%= locals.assetV || '' %>" defer></script>

@@ -1,12 +1,9 @@
-.pulse-strip,.pulse-bell,.pulse-summary,.pulse-row,.pulse-tools { display:flex; align-items:center; gap:12px; }
-.pulse-strip .grp-bar { min-width:0; flex:1; }
-.pulse-bell,.pulse-summary { border:1px solid var(--hairline); border-radius:var(--r-container); background:var(--panel); color:var(--paper); }
-.pulse-bell { min-width:46px; min-height:46px; justify-content:center; padding:0 10px; gap:6px; }
-.pulse-bell b { color:var(--ember); }
+.pulse-summary,.pulse-row,.pulse-tools { display:flex; align-items:center; gap:12px; }
+.pulse-summary { border:1px solid var(--hairline); border-radius:var(--r-container); background:var(--panel); color:var(--paper); }
 .pulse-summary,.pulse-row,.pulse-tools { flex-wrap:wrap; overflow-wrap:anywhere; }
 .pulse-summary,.pulse-row { justify-content:space-between; padding:16px 0; }
 .pulse-summary { padding:16px; margin-bottom:16px; }
-.pulse-summary:hover,.pulse-bell:hover { background:var(--panel-raised); }
+.pulse-summary:hover { background:var(--panel-raised); }
 .pulse-row { border-top:1px solid var(--hairline); }
 .pulse-row > div { flex:1 1 240px; min-width:0; }
 .pulse-tools { margin:16px 0; }
@@ -28,32 +25,67 @@ small.pulse-meta:not(.pulse-bad) { color:var(--fog); }
 .pulse-report .pulse-tools a { display:inline-flex; align-items:center; min-height:44px; padding:8px 12px; background:var(--soft); border-radius:var(--r-control); }
 .pulse-report .pulse-tools a:hover { background:var(--ember-tint); }
 .pulse-report summary { cursor:pointer; }
+.pulse-bell { position: relative; flex-shrink: 0; }
+.pulse-bell[aria-expanded="true"] { color: var(--ember); border-color: var(--ember); }
+.pulse-bell b {
+  position: absolute; top: -4px; right: -4px; min-width: 17px; padding: 1px 3px;
+  border-radius: var(--r-pill); background: var(--ember); color: var(--on-ember);
+  font-size: var(--fs-11); line-height: 15px; text-align: center;
+}
 .pulse-dialog {
   box-sizing: border-box;
-  width: min(516px, calc(100% - 24px));
-  max-width: none;
-  max-height: min(70dvh, 560px);
-  margin: 0 auto;
-  inset: clamp(16px, 12dvh, 104px) 0 auto;
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--hairline);
-  border-radius: var(--r-container);
-  background: var(--panel);
-  color: var(--paper);
-  box-shadow: 0 24px 60px var(--shadow-pop);
+  position: fixed; inset: var(--pulse-top, 66px) auto auto var(--pulse-left, 12px);
+  width: min(436px, calc(100% - 24px));
+  max-width: none; max-height: min(580px, calc(100dvh - var(--pulse-top, 66px) - 12px));
+  margin: 0; padding: 0; overflow: hidden;
+  border: 1px solid var(--hairline); border-radius: var(--r-modal);
+  background: var(--panel); color: var(--paper); box-shadow: 0 24px 60px var(--shadow-pop);
 }
-.pulse-dialog[open] { display: flex; flex-direction: column; }
-.pulse-dialog::backdrop { background: transparent; }
-.pulse-dialog-head,.pulse-dialog-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; }
-.pulse-dialog-head { border-bottom: 1px solid var(--hairline); }
-.pulse-dialog-head h2 { margin: 0; font-size: var(--fs-16); }
-.pulse-dialog .qj-close { flex: 0 0 auto; display: grid; place-items: center; min-width: 44px; min-height: 44px; font-size: var(--fs-16); }
-.pulse-dialog-foot { justify-content: flex-end; flex-wrap: wrap; border-top: 1px solid var(--hairline); }
-.pulse-dialog .qj-list { max-height: none; }
-.pulse-notice { align-items: flex-start; overflow-wrap: anywhere; }
-.pulse-notice.is-unread { background: var(--ember-tint); }
-.pulse-notice + .pulse-notice { margin-top: 4px; }
-.pulse-notice-detail,.pulse-dialog-status { color: var(--fog); font-size: var(--fs-13); }
-.pulse-dialog-status { margin: 0; padding: 4px 12px 8px; }
+.pulse-dialog:popover-open { display: flex; flex-direction: column; }
+.pulse-dialog-head,.pulse-dialog-controls,.pulse-dialog-foot {
+  display: flex; align-items: center; justify-content: space-between;
+  flex: none; gap: 8px; padding: 10px 14px;
+}
+.pulse-dialog-head { padding-bottom: 4px; }
+.pulse-dialog-head h2 { margin: 0; font-size: var(--fs-17, var(--fs-16)); }
+.pulse-dialog-controls { flex-wrap: wrap; border-bottom: 1px solid var(--hairline); }
+.pulse-filter { display: flex; gap: 3px; padding: 3px; border-radius: var(--r-control); background: var(--soft); }
+.pulse-filter button,.pulse-icon-button,.pulse-read-all {
+  border: 0; background: transparent; color: var(--fog);
+  border-radius: var(--r-control); font: inherit; font-size: var(--fs-13);
+  cursor: pointer; min-height: 36px; padding: 4px 8px;
+}
+.pulse-filter button[aria-pressed="true"],.pulse-icon-button:hover,.pulse-read-all:hover:not(:disabled) {
+  background: var(--ember-tint); color: var(--paper);
+}
+.pulse-read-all { color: var(--ember); }
+.pulse-read-all:disabled { opacity: .6; cursor: default; }
+.pulse-icon-button { min-width: 36px; flex: none; }
+.pulse-inbox { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.pulse-notice {
+  display: flex; gap: 11px; align-items: flex-start; padding: 12px 14px;
+  overflow-wrap: anywhere;
+}
+.pulse-notice + .pulse-notice { border-top: 1px solid var(--hairline-soft); }
+.pulse-notice.is-unread { box-shadow: inset 3px 0 var(--ember); background: var(--ember-tint); }
+.pulse-notice-icon {
+  display: grid; place-items: center; border-radius: var(--r-control); color: var(--ember);
+  background: var(--soft); flex: 0 0 32px; width: 32px; height: 32px;
+}
+.pulse-notice-error .pulse-notice-icon { color: var(--danger, var(--ember)); }
+.pulse-notice-content { display: grid; gap: 3px; flex: 1; min-width: 0; }
+.pulse-notice-content a { color: var(--paper); font-size: var(--fs-14); font-weight: 600; }
+.pulse-notice-content a:hover { text-decoration: underline; }
+.pulse-notice-content small,.pulse-notice-detail,.pulse-dialog-status { color: var(--fog); font-size: var(--fs-12); }
+.pulse-inbox-empty { display: grid; justify-items: center; padding: 26px 12px; text-align: center; color: var(--fog); }
+.pulse-inbox-empty p { margin: 8px 0 0; }
+.pulse-dialog-status { margin: 0; padding: 8px 14px; }
 .pulse-dialog-status:empty { display: none; }
+.pulse-dialog-foot { border-top: 1px solid var(--hairline); justify-content: center; }
+.pulse-dialog-foot a { display: block; padding: 5px 0; color: var(--ember); font-size: var(--fs-13); }
+@media (max-width: 380px) {
+  .topbar .tb-actions :is(.tb-icon,.tb-search,.layout-choice,.mascot-launch,.tb-user > summary) {
+    width: 36px; height: 36px; flex-basis: 36px;
+  }
+  .topbar .tb-actions .layout-mark { left: 9px; }
+}
