@@ -23,7 +23,7 @@
     <button type="button" class="tb-icon tb-burger" data-menu-open aria-label="Все разделы" aria-controls="navDrawer" aria-expanded="false">
       <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M3.5 6h13M3.5 10h13M3.5 14h13"/></svg>
     </button>
-    <a href="/dashboard" class="tb-guild" title="Все серверы">
+    <a href="/dashboard" class="tb-guild" title="Все серверы" aria-label="Все серверы">
       <% if (guild.icon) { %><img src="https://cdn.discordapp.com/icons/<%= gid %>/<%= guild.icon %>.png" alt="" class="guild-icon" data-initial="<%= initial %>" />
       <% } else { %><span class="guild-icon guild-initial" aria-hidden="true"><%= initial %></span><% } %>
       <span class="tb-guild-name"><%= guild.name %></span>
@@ -98,7 +98,7 @@
   <div class="nd-backdrop" data-menu-close></div>
   <aside class="nd-panel" role="dialog" aria-modal="true" aria-label="Все разделы">
     <div class="nd-head">
-      <a href="/dashboard" class="tb-guild" title="Все серверы">
+      <a href="/dashboard" class="tb-guild" title="Все серверы" aria-label="Все серверы">
         <% if (guild.icon) { %><img src="https://cdn.discordapp.com/icons/<%= gid %>/<%= guild.icon %>.png" alt="" class="guild-icon" data-initial="<%= initial %>" />
         <% } else { %><span class="guild-icon guild-initial" aria-hidden="true"><%= initial %></span><% } %>
         <span class="tb-guild-name"><%= guild.name %></span>

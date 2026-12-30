@@ -302,6 +302,27 @@ async function main() {
       await page.mouse.click(10, 200);
       await notifications.waitFor({ state: 'hidden' });
     }
+    const toolbarPage = await browser.newPage({ viewport: { width: 390, height: 750 }, locale: 'ru', hasTouch: true, isMobile: true });
+    await toolbarPage.route('https://**/*', route => route.abort());
+    await toolbarPage.goto(base + '/leveling');
+    for (const width of [390, 320]) {
+      await toolbarPage.setViewportSize({ width, height: 750 });
+      for (const style of ['classic', 'dusk']) {
+        await toolbarPage.locator('.topbar [data-layout-choice]').selectOption(style, { force: true });
+        const layout = await toolbarPage.locator('.topbar').evaluate(top => {
+          const controls = [...top.querySelectorAll('.tb-burger, .tb-guild, .tb-search, .pulse-bell, .layout-choice, .mascot-launch, .tb-theme, .tb-user > summary')];
+          const boxes = controls.map(control => control.getBoundingClientRect()).filter(box => box.width);
+          return {
+            widths: boxes.map(box => box.width),
+            fits: boxes.every((box, index) => box.left >= 0 && box.right <= innerWidth &&
+              (index === 0 || box.left > boxes[index - 1].right)),
+            sameShape: getComputedStyle(top.querySelector('.tb-search')).borderRadius === getComputedStyle(top.querySelector('.pulse-bell')).borderRadius
+          };
+        });
+        assert(layout.fits && layout.sameShape && layout.widths.every(size => size === 40), 'toolbar controls fit without touching');
+      }
+    }
+    await toolbarPage.close();
     const pickerPage = await browser.newPage({ viewport: { width: 320, height: 750 }, locale: 'ru', hasTouch: true, isMobile: true });
     await pickerPage.route('https://**/*', route => route.abort());
     await pickerPage.goto(new URL('/dashboard', base).href);

@@ -252,3 +252,26 @@
   [data-layout="dusk"] .set-row { padding-block: 14px; }
   [data-layout="dusk"] .guild-picker { padding: 0 16px; }
 }
+
+/* Keep the server badge and toolbar actions in separate, non-shrinking slots on phones. */
+@media (max-width: 430px) {
+  .with-nav .topbar .tb-row { gap: 5px; padding-inline: 8px; }
+  .with-nav .topbar .tb-guild { display: grid; place-items: center; padding: 0; margin: 0; }
+  .with-nav .topbar .tb-guild-name { display: none; }
+  .with-nav .topbar .tb-actions { gap: 5px; flex: none; }
+  .with-nav .topbar :is(.tb-icon, .tb-guild, .tb-search, .layout-choice, .mascot-launch, .tb-user > summary) {
+    box-sizing: border-box;
+    width: 40px; height: 40px; min-height: 40px; flex: 0 0 40px;
+  }
+  .with-nav .topbar :is(.tb-icon, .tb-search, .layout-choice, .mascot-launch) {
+    border-radius: var(--r-control);
+  }
+  .with-nav .topbar .layout-mark { left: 12px; }
+  .with-nav .topbar .mascot-launch .mascot-portrait { width: 32px; height: 32px; }
+  .with-nav .topbar .pulse-bell b { top: -3px; right: -2px; }
+}
+@media (max-width: 370px) {
+  .with-nav .topbar .tb-guild { display: none; }
+  .with-nav .topbar .tb-row { padding-inline: 5px; gap: 4px; }
+  .with-nav .topbar .tb-actions { gap: 4px; }
+}

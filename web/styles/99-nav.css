@@ -96,9 +96,6 @@ html.tb-docked .tb-actions { margin-left: 0; animation: grp-fade .2s ease backwa
   .with-nav .topbar .tb-guild { padding-inline: 0; margin-right: 0; }
   html.tb-docked { scroll-padding-top: 50px; }
 }
-@media (max-width: 359px) {
-  .with-nav .topbar .tb-guild { display: none; }
-}
 .grp-bar.more-right { mask-image: linear-gradient(90deg, black calc(100% - 24px), transparent); }
 .grp-bar.more-left { mask-image: linear-gradient(90deg, transparent, black 24px); }
 .grp-bar.more-left.more-right { mask-image: linear-gradient(90deg, transparent, black 24px, black calc(100% - 24px), transparent); }

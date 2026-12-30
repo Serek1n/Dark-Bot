@@ -83,9 +83,3 @@ small.pulse-meta:not(.pulse-bad) { color:var(--fog); }
 .pulse-dialog-status:empty { display: none; }
 .pulse-dialog-foot { border-top: 1px solid var(--hairline); justify-content: center; }
 .pulse-dialog-foot a { display: block; padding: 5px 0; color: var(--ember); font-size: var(--fs-13); }
-@media (max-width: 380px) {
-  .topbar .tb-actions :is(.tb-icon,.tb-search,.layout-choice,.mascot-launch,.tb-user > summary) {
-    width: 36px; height: 36px; flex-basis: 36px;
-  }
-  .topbar .tb-actions .layout-mark { left: 9px; }
-}

@@ -1,5 +1,21 @@
 [
  {
+  "bot": "4.44.4",
+  "panel": "4.44.4",
+  "codename": "Aegis",
+  "date": "2026-12-30",
+  "botChanges": [],
+  "panelChanges": [
+   "Кнопки в мобильной шапке сервера выровнены и больше не прижимаются друг к другу."
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "The mobile server header aligns controls and keeps space between them."
+   ]
+  }
+ },
+ {
   "bot": "4.44.3",
   "panel": "4.44.3",
   "codename": "Aegis",
