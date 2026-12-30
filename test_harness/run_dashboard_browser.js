@@ -23,7 +23,8 @@ const stub = (name, exports) => {
   const file = require.resolve('../web/' + name);
   require.cache[file] = { id: file, filename: file, loaded: true, exports };
 };
-stub('discordApi', { getGuild: async () => guild, getGuildChannels: async () => channels,
+stub('utils/userGuilds', { refreshUserGuilds: async () => [{ id: G, name: guild.name, owner: true, permissions: '8' }], isStale: () => false });
+stub('discordApi', { getBotGuilds: async () => new Map([[G, guild]]), getGuild: async () => guild, getGuildChannels: async () => channels,
   getGuildRoles: async () => [role], isHidden: () => false, getUsers: async () => ({}), getBotGuildIds: async () => new Set([G]), botApi: {} });
 stub('middleware/ensureAuth', { ensureAuth: (req, res, next) => next() });
 stub('middleware/ensureGuildAccess', { ensureGuildAccess: (req, res, next) => {
@@ -301,6 +302,28 @@ async function main() {
       await page.mouse.click(10, 200);
       await notifications.waitFor({ state: 'hidden' });
     }
+    const pickerPage = await browser.newPage({ viewport: { width: 320, height: 750 }, locale: 'ru', hasTouch: true, isMobile: true });
+    await pickerPage.route('https://**/*', route => route.abort());
+    await pickerPage.goto(new URL('/dashboard', base).href);
+    const pickerTools = pickerPage.locator('.picker-tools');
+    const design = pickerTools.locator('[data-layout-choice]');
+    for (const style of ['classic', 'dusk']) {
+      await design.selectOption(style);
+      await pickerPage.locator('html[data-layout="' + style + '"]').waitFor();
+      const bounds = await Promise.all(['select', '.lang-fab', '.theme-fab'].map(selector => pickerTools.locator(selector).boundingBox()));
+      assert(bounds.every(rect => rect && rect.x >= 0 && rect.x + rect.width <= 320), 'server picker controls fit the viewport');
+      for (let i = 0; i < bounds.length; i++) for (let j = i + 1; j < bounds.length; j++) {
+        const a = bounds[i], b = bounds[j];
+        assert(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y,
+          'server picker controls do not overlap');
+      }
+      assert(bounds.every(rect => Math.abs(rect.y - bounds[0].y) <= 1), 'controls stay in one row at 320px');
+      const title = await pickerPage.locator('.guild-picker h1').boundingBox();
+      assert(title.y >= Math.max(...bounds.map(rect => rect.y + rect.height)), 'title is below the toolbar');
+    }
+    await pickerTools.getByRole('button', { name: 'Сменить тему' }).click();
+    assert.equal(await pickerPage.locator('html').getAttribute('data-theme'), 'light');
+    await pickerPage.close();
     await mobile.goto(base + '/pulse?tab=errors&level=bad');
     await mobile.locator('#diagnostics').waitFor();
     const refreshed = mobile.waitForResponse(r => r.request().method() === 'POST' && r.url().includes('/pulse?'));

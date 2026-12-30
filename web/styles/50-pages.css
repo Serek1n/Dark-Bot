@@ -180,8 +180,7 @@ tbody tr:hover { background: var(--soft); }
 /* phones: the corner buttons scroll away with the page and the first screen starts under them, so they never cover the logo */
 @media (max-width: 640px) {
   .fab-row { position: absolute; }
-  .guild-picker { padding-top: 76px; }
-  .guild-picker { margin-top: 0; }
+  .guild-picker { margin: 16px auto 40px; padding-inline: 16px; }
 }
 
 /* Language, theme (and «Платформа DARK» for its owners) on the pages without the top bar: partials/page-tools.ejs.

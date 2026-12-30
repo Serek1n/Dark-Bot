@@ -1,5 +1,21 @@
 [
  {
+  "bot": "4.44.3",
+  "panel": "4.44.3",
+  "codename": "Aegis",
+  "date": "2026-12-30",
+  "botChanges": [],
+  "panelChanges": [
+   "Переключатели дизайна, языка и темы больше не перекрываются на выборе сервера."
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "The layout, language and theme controls fit together on the server picker."
+   ]
+  }
+ },
+ {
   "bot": "4.44.2",
   "panel": "4.44.2",
   "codename": "Aegis",

@@ -10,7 +10,22 @@
   background: linear-gradient(currentColor 0 0) left/35% 100% no-repeat,
     linear-gradient(currentColor 0 0) right top/52% 43% no-repeat,
     linear-gradient(currentColor 0 0) right bottom/52% 43% no-repeat; }
-.guild-picker > .layout-choice { margin-bottom: 20px; }
+.guild-picker > .picker-tools {
+  position: static;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.picker-tools .layout-choice { margin-right: auto; }
+@media (max-width: 480px) {
+  .picker-tools :is(.lang-fab, .theme-fab, select[data-layout-choice]) { min-height: 44px; }
+  .picker-tools .theme-fab { width: 44px; justify-content: center; padding: 0; }
+  .picker-tools .theme-fab :is(.t-to-light, .t-to-dark) { display: none; }
+}
+@media (max-width: 360px) {
+  .picker-tools .lang-fab { width: 44px; justify-content: center; padding: 0; }
+  .picker-tools .lang-fab > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 .metric-icon { display: none; }
 @media (max-width: 760px) {
   .tb-actions .layout-choice { width: 44px; height: 44px; justify-content: center; background: var(--panel); border: 1px solid var(--hairline); border-radius: var(--r-control); }
