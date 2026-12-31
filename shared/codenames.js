@@ -3,6 +3,7 @@
 // Each: key (as written in changelog.json), Russian name, and what kind of release it suits — in Russian and English.
 
 const CODENAMES = [
+  ['Almanac', 'Альманах', 'календарь и розыгрыши', 'calendar and giveaways'],
   ['Beacon', 'Маяк', 'новые источники оповещений', 'new alert sources'],
   ['Aegis', 'Эгида', 'модерация и защита сервера', 'moderation and server safety'],
   ['Tempo', 'Темп', 'оптимизация ИИ и статистика API', 'AI optimization and API statistics'],

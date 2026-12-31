@@ -141,6 +141,7 @@ const RULES = [
   R(ANY, /^\/(webhooks-outbound|api-keys)(\/|$)/, []),
   R(ANY, /^\/messages(\/|$)/, 'messages.send'),
   // events of the community
+  R(READ, /^\/calendar$/, ['giveaways.manage', 'polls.manage', 'groups.manage']),
   R(ANY, /^\/giveaways(\/|$)/, 'giveaways.manage'),
   R(ANY, /^\/groups(-tournaments|-meet)?(\/|$)/, 'groups.manage'),
   R(ANY, /^\/polls(\/|$)/, 'polls.manage'),

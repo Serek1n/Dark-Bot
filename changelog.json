@@ -1,5 +1,23 @@
 [
  {
+  "bot": "4.46.0",
+  "panel": "4.46.0",
+  "codename": "Almanac",
+  "date": "2026-12-31",
+  "botChanges": [],
+  "panelChanges": [
+   "Календарь объединяет публикации розыгрышей, сроки голосований и встречи.",
+   "В календаре есть выбор месяца, фильтр и переходы к мероприятиям."
+  ],
+  "en": {
+   "botChanges": [],
+   "panelChanges": [
+    "The calendar brings together giveaway publications, poll deadlines and meetups.",
+    "Browse months, filter the calendar and open the relevant events."
+   ]
+  }
+ },
+ {
   "bot": "4.45.0",
   "panel": "4.45.0",
   "codename": "Beacon",

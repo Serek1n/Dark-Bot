@@ -188,7 +188,7 @@ const MODULES = LAYOUT.map((m) => {
 const BY_KEY = new Map(MODULES.map((m) => [m.key, m]));
 
 // Pages that are not a module's: what to show in their header instead.
-const PAGE_TITLES = { pulse: 'Пульс', overview: 'Главная', features: 'Модули', changelog: 'Обновления' };
+const PAGE_TITLES = { calendar: 'Календарь', pulse: 'Пульс', overview: 'Главная', features: 'Модули', changelog: 'Обновления' };
 // The tabs of a module with several pages (its header shows them; the search finds each).
 const PAGE_LABELS = { webhooks: 'Отправка', 'webhooks-inbound': 'Входящие', 'webhooks-outbound': 'Исходящие', 'api-keys': 'API-ключи', 'leveling-kudos': 'Благодарности', onboarding: 'Тур новичка', 'onboarding-wiki': 'База знаний', groups: 'Сбор и очереди', 'groups-tournaments': 'Турниры', 'groups-meet': 'Встречи и задачи', 'custom-commands': 'Правила', 'custom-code': 'Код', leveling: 'Начисление', 'leveling-rewards': 'Награды и роли', 'channel-boosts': 'Множители', 'leveling-notify': 'Уведомления и топ', leaderboard: 'Лидерборд', 'leveling-data': 'Данные и участники', welcome: 'Сообщения', 'welcome-rejoin': 'Автороль и возврат', 'welcome-links': 'Привязанные аккаунты',
   moderation: 'Обзор', 'moderation-punishments': 'Наказания', 'moderation-warnings': 'Предупреждения', 'moderation-auto': 'Автонаказания', 'moderation-verdicts': 'Вердикты',
@@ -210,7 +210,7 @@ const pageVisible = (page, settings) => !PAGE_LATER.has(page) && (!PAGE_NEEDS[pa
 // The grid of each page (99-layout.css): .layout-form — settings as rows in a reading-width column (the default);
 // .layout-wide — tables, journals, lists, catalogs and charts across the width; .layout-split-custom — a builder with
 // its preview beside it (the messages builder turns to it itself while its preview is open, see js/ui-forms.js).
-const WIDE_PAGES = new Set(['overview', 'features', 'changelog', 'leaderboard', 'leveling-data', 'channel-boosts', 'achievements', 'achievements-catalog',
+const WIDE_PAGES = new Set(['overview', 'features', 'calendar', 'changelog', 'leaderboard', 'leveling-data', 'channel-boosts', 'achievements', 'achievements-catalog',
   'achievements-members', 'alerts', 'community', 'custom-commands', 'custom-code', 'economy-deals', 'economy-journal', 'logs', 'moderation', 'moderation-punishments',
   'moderation-warnings', 'moderation-verdicts', 'moderation-log', 'tickets-list', 'music', 'server-stats', 'server-stats-depth', 'server-stats-staff', 'server-stats-channels', 'shop', 'temp-voice', 'temp-voice-stats', 'temp-voice-spaces', 'temp-voice-sessions', 'giveaways', 'polls', 'appearance', 'appearance-cards', 'appearance-panel', 'appearance-members', 'audit']);
 const SPLIT_PAGES = new Set([]);

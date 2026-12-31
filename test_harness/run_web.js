@@ -6,7 +6,7 @@ fs.mkdirSync('./data', { recursive: true });
 const path = require('path');
 const stub = (rel, exports) => { const f = require.resolve(path.join('..', 'web', rel)); require.cache[f] = { id: f, filename: f, loaded: true, exports }; };
 stub('middleware/ensureAuth.js', { ensureAuth: (q, s, n) => n() });
-stub('middleware/ensureGuildAccess.js', { ensureGuildAccess: (q, s, n) => { s.locals.access = { full: q.get('x-test-delegated') !== '1', scopes: ['polls.manage'] }; q.access = s.locals.access; n(); } });
+stub('middleware/ensureGuildAccess.js', { ensureGuildAccess: (q, s, n) => { s.locals.access = { full: q.get('x-test-delegated') !== '1', scopes: ['polls.manage'] }; q.access = s.locals.access; if (q.path.endsWith('/calendar')) q.guildAccess = { manageable: s.locals.access.full }; n(); } });
 stub('discordApi.js', {
   getBotGuildIds: async () => [], getGuildChannels: async () => [{ id: '123456789012345678', name: 'chat', type: 0 }],
   getGuildRoles: async () => [{ id: '223456789012345678', name: 'Role' }], getGuild: async (id) => ({ id, name: 'T', icon: null }),
@@ -150,6 +150,33 @@ const express = require('express');
     const active = { key:'active', category:'error', text:'still failing', last:Date.now(), at:Date.now()-10000, id:'existing', count:1 };
     const merged = pulse.merge({items:[...old, active]}, [{ key:'active', category:'error', text:active.text }], Date.now());
     assert(merged.length === 250 && merged.some(x => x.id === active.id), 'preserve active issues when history fills');
+  });
+
+  await test('calendar groups local dates and follows the permissions of each source', async () => {
+    const guildId = '777000000000000092';
+    const calendarBase = base.replace(/\d+$/, guildId);
+    const settings = await require('../web/utils/common').getSettings(guildId);
+    await settings.update({ timezone: 'Europe/Moscow' });
+    const row = { guildId, channelId:'123456789012345678', messageId:'900000000000000018', endsAt: new Date('2027-01-31T22:30:00Z') };
+    await db.Giveaway.create({ ...row, hostId:'1', prize:'Calendar prize' });
+    await db.Poll.create({ ...row, question:'Calendar poll' });
+    await db.MeetPoll.create({ guildId, channelId:row.channelId, ownerId:'1', title:'Calendar meeting', zone:'UTC',
+      chosen:+row.endsAt, status:'chosen' });
+    await require('../bot/utils/records').set(guildId, 'giveaway_plan', 'test-calendar', {
+      state:'scheduled', at:+row.endsAt, form:{ prize:'Calendar plan' }
+    });
+    const get = async (month, query = '', delegated = false) => (await fetch(calendarBase + '/calendar?month=' + month + query, {
+      headers: delegated ? { 'x-test-delegated': '1' } : {}
+    })).text();
+    const feb = await get('2027-02');
+    assert(feb.includes('Calendar prize') && feb.includes('Calendar poll') && feb.includes('Calendar meeting') && feb.includes('Calendar plan'), 'all permitted sources');
+    assert(feb.includes('id="calendar-2027-02-01"'), '22:30 UTC is next day in Moscow');
+    assert(!(await get('2027-01')).includes('Calendar poll'), 'previous local month excludes event');
+    const filtered = await get('2027-02', '&type=meeting');
+    assert(filtered.includes('Calendar meeting') && !filtered.includes('Calendar poll'), 'category filter');
+    const limited = await get('2027-02', '&type=giveaway', true);
+    assert(limited.includes('Calendar poll') && !limited.includes('Calendar prize') && !limited.includes('Calendar meeting') &&
+      !limited.includes('Calendar plan'), 'delegated viewer sees only permitted event data');
   });
 
   await test('GET all pages return 200', async () => {

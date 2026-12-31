@@ -119,6 +119,7 @@
         <% if (seeHome) { %><a href="/dashboard/<%= gid %>" class="<%= active === 'overview' ? 'active' : '' %>" title="Главная — сводка по серверу"><%- M.icon('home', 17) %><span class="nl"><b>Главная</b><small>Сводка по серверу</small></span></a><% } %>
         <% if (seeMods) { %><a href="/dashboard/<%= gid %>/features" class="<%= active === 'features' ? 'active' : '' %>" title="Модули — что включено на сервере"><%- M.icon('modules', 17) %><span class="nl"><b>Модули</b><small>Что включено на сервере</small></span></a><% } %>
         <% if (seeHome) { %><a href="/dashboard/<%= gid %>/changelog" class="<%= active === 'changelog' ? 'active' : '' %>" title="Обновления — что нового в боте и панели"><%- M.icon('changelog', 17) %><span class="nl"><b>Обновления</b><small>Что нового в боте и панели</small></span></a><% } %>
+        <% if (M.canOpen(acc, 'calendar')) { %><a href="/dashboard/<%= gid %>/calendar" class="<%= active === 'calendar' ? 'active' : '' %>" title="Календарь"><%- M.icon('events', 17) %><span class="nl"><b>Календарь</b><small>Розыгрыши и встречи</small></span></a><% } %>
         <a href="/communities" title="Сообщества — публичный каталог серверов"><%- M.icon('listing', 17) %><span class="nl"><b>Сообщества</b><small>Публичный каталог серверов</small></span></a>
         <a href="/designs" title="Дизайны — готовое оформление бота и темы панели"><%- M.icon('appearance', 17) %><span class="nl"><b>Дизайны</b><small>Готовое оформление и темы панели</small></span></a>
       </div>

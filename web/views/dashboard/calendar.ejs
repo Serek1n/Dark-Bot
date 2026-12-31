@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><%- include('../partials/head', { title: guild.name + ' — Календарь' }) %></head>
+<body>
+  <div class="app-layout with-nav">
+    <%- include('../partials/sidebar') %>
+    <main class="content <%= (locals.M || global.__darkModules).layoutOf(locals.active) %>" id="main" tabindex="-1">
+      <% const base = '/dashboard/' + guild.id + '/calendar';
+         const url = value => base + '?month=' + value + (type ? '&type=' + type : '');
+         const lang = locals.lang === 'en' ? 'en-GB' : 'ru-RU';
+         const dayNames = new Intl.DateTimeFormat(lang, { weekday:'short', timeZone:'UTC' });
+         const formatMonth = new Intl.DateTimeFormat(lang, { month:'long', year:'numeric', timeZone:'UTC' });
+         const translate = locals.__t || (text => text); %>
+      <div class="page-header">
+        <h1>Календарь</h1>
+        <p class="page-intro">Розыгрыши, голосования и встречи · <%= zone %></p>
+      </div>
+      <section class="card calendar-month" aria-labelledby="calendar-month">
+        <div class="calendar-controls">
+          <div class="calendar-navigation">
+            <% if (previous) { %><a class="btn btn-secondary btn-sm" aria-label="Предыдущий месяц" href="<%= url(previous) %>">‹</a><% } %>
+            <h2 id="calendar-month"><%= formatMonth.format(start) %></h2>
+            <% if (following) { %><a class="btn btn-secondary btn-sm" aria-label="Следующий месяц" href="<%= url(following) %>">›</a><% } %>
+          </div>
+          <a class="btn btn-secondary btn-sm" href="<%= url(today.slice(0,7)) %>">Текущий месяц</a>
+        </div>
+        <% if (enabled.length > 1) { %>
+          <nav class="calendar-filters" aria-label="Тип мероприятия">
+            <a class="btn btn-secondary btn-sm" href="<%= base %>?month=<%= month %>" <%= type ? '' : 'aria-current=true' %>>Все</a>
+            <% for (const key of enabled) { %>
+              <a class="btn btn-secondary btn-sm" href="<%= base %>?month=<%= month %>&amp;type=<%= key %>" <%= type === key ? 'aria-current=true' : '' %>><%= translate(types[key]) %></a>
+            <% } %>
+          </nav>
+        <% } %>
+        <div class="calendar-grid">
+          <% for (let i = 0; i < 7; i++) { %><small class="calendar-weekday"><%= dayNames.format(new Date(Date.UTC(2026,0,i+5))) %></small><% } %>
+          <% for (let i = 0; i < offset; i++) { %><span aria-hidden="true"></span><% } %>
+          <% for (let i = 1; i <= days; i++) {
+               const date = month + '-' + String(i).padStart(2, '0'); %>
+            <% if (counts[date]) { %>
+              <a class="calendar-day has-events" href="#calendar-<%= date %>" <%= date === today ? 'aria-current=date' : '' %>><time datetime="<%= date %>"><%= i %></time><small><%= counts[date] %></small></a>
+            <% } else { %>
+              <time class="calendar-day" datetime="<%= date %>" <%= date === today ? 'aria-current=date' : '' %>><%= i %></time>
+            <% } %>
+          <% } %>
+        </div>
+      </section>
+      <% if (truncated) { %><p class="callout">За этот месяц показана только часть мероприятий.</p><% } %>
+      <% if (!entries.length) { %><p class="card">В этом месяце нет мероприятий по выбранным условиям.</p><% } %>
+      <% for (const [day, items] of entries) { %>
+        <section id="calendar-<%= day %>" class="card calendar-agenda">
+          <h2><%= fmtDate(items[0].at, 'dayMonth', zone) %></h2>
+          <% for (const item of items) { %>
+            <div class="calendar-entry">
+              <time datetime="<%= new Date(item.at).toISOString() %>"><%= fmtDate(item.at, 'time', zone) %></time>
+              <div><small><%= translate(item.label) %></small><a href="<%= item.href %>"><%= item.title || translate(item.label) %></a></div>
+            </div>
+          <% } %>
+        </section>
+      <% } %>
+    </main>
+  </div>
+</body>
+</html>

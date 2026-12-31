@@ -8,6 +8,7 @@
       <div class="page-header">
         <%- include('../partials/module-head') %>
         <h1>Розыгрыши</h1>
+        <a class="btn btn-secondary btn-sm" href="/dashboard/<%= guild.id %>/calendar?type=giveaway">Календарь розыгрышей</a>
         <p class="page-intro">Публикуйте розыгрыши в Discord, следите за участниками и управляйте результатами.</p>
       </div>
       <% if (!botOnline) { %><div class="callout">Бот сейчас не в сети: завершить или перевыбрать розыгрыш можно, когда он запустится.</div><% } %>

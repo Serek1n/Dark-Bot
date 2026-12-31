@@ -327,6 +327,12 @@ async function main() {
         assert(layout.fits && layout.sameShape && layout.widths.every(size => size === 40), 'toolbar controls fit without touching');
       }
     }
+    await toolbarPage.goto(base + '/calendar?month=2026-12');
+    await toolbarPage.getByRole('heading', { name: 'Календарь', exact: true }).waitFor();
+    assert.equal(await toolbarPage.locator('.calendar-day').count(), 31);
+    assert(await toolbarPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'calendar fits at 320px');
+    await toolbarPage.getByRole('link', { name: 'Следующий месяц' }).click();
+    await toolbarPage.waitForURL('**/calendar?month=2027-01');
     await toolbarPage.close();
     const pickerPage = await browser.newPage({ viewport: { width: 320, height: 750 }, locale: 'ru', hasTouch: true, isMobile: true });
     await pickerPage.route('https://**/*', route => route.abort());
