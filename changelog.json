@@ -1,5 +1,25 @@
 [
  {
+  "bot": "4.45.0",
+  "panel": "4.45.0",
+  "codename": "Beacon",
+  "date": "2026-12-31",
+  "botChanges": [
+   "Бот отправляет в Discord новости игр Steam и новые посты сообществ Reddit."
+  ],
+  "panelChanges": [
+   "Steam и Reddit доступны в подписках, проверке доставки и журнале оповещений."
+  ],
+  "en": {
+   "botChanges": [
+    "The bot posts Steam game news and new Reddit posts to Discord."
+   ],
+   "panelChanges": [
+    "Steam and Reddit are available in subscriptions, tests and delivery history."
+   ]
+  }
+ },
+ {
   "bot": "4.44.4",
   "panel": "4.44.4",
   "codename": "Aegis",

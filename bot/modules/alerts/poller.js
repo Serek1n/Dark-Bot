@@ -5,7 +5,7 @@ const { Alert } = require('../../../db');
 const { t, langOf } = require('../../../i18n');
 const { getOrCreateSettings } = require('../leveling');
 const logger = require('../../utils/logger');
-const { fetchTwitchPage, fetchGitHubReleases } = require('./publicSources');
+const { fetchTwitchPage, fetchGitHubReleases, fetchRedditPosts, fetchSteamNews } = require('./publicSources');
 
 let twitchToken = null;
 let twitchTokenExpiresAt = 0;
@@ -99,10 +99,13 @@ async function twitchLive(logins) {
 const DEFAULT_MESSAGES = {
   youtube: '{name} опубликовал(а) новое видео «{subs.title}»! {url}',
   twitch: '{name} начал(а) стрим «{subs.title}»! {url}',
-  github: 'Новый релиз {name} · {subs.title}\n{url}'
+  github: 'Новый релиз {name} · {subs.title}\n{url}',
+  reddit: 'Новый пост в {name} · {subs.title}\n{url}',
+  steam: 'Новости Steam · {subs.title}\n{url}'
 };
 const legacyMessage = '{name} только что опубликовал(а) новое видео/начал(а) стрим! {url}';
-const GITHUB_HISTORY_LIMIT = 40;
+const FEEDS = { github: fetchGitHubReleases, reddit: fetchRedditPosts, steam: fetchSteamNews };
+const FEED_HISTORY_LIMIT = 60;
 
 async function sendAlert(alert, client, { name, title, url }) {
   const channel = await alertChannel(client, alert);
@@ -129,17 +132,19 @@ async function checkTwitch(alert, client, stream) {
   }
 }
 
-async function checkGitHub(alert, client, releases) {
+async function checkFeed(alert, client, releases) {
   if (!releases) return;
-  if (!alert.lastSeenId) {
-    await alert.update({ lastSeenId: JSON.stringify(releases.map((release) => release.id).slice(0, GITHUB_HISTORY_LIMIT)) });
+  let seen;
+  try { seen = JSON.parse(alert.lastSeenId); } catch { /* start from the current feed when the checkpoint is unreadable */ }
+  if (!Array.isArray(seen)) {
+    await alert.update({ lastSeenId: JSON.stringify(releases.map(entry => entry.id).slice(0, FEED_HISTORY_LIMIT)) });
     return;
   }
-  // Existing entries can be reordered or deleted. Remember their IDs instead of relying on feed positions.
-  let seen = JSON.parse(alert.lastSeenId);
+  const name = alert.platform === 'reddit' ? 'r/' + alert.targetId : alert.targetId;
+  // Feed entries may be reordered. Remember their IDs rather than relying on feed positions.
   for (const release of releases.filter((entry) => !seen.includes(entry.id)).reverse()) {
-    if (!await sendAlert(alert, client, { name: alert.targetId, title: release.title || release.id.split('/').at(-1), url: release.url })) return;
-    seen = [release.id, ...seen].slice(0, GITHUB_HISTORY_LIMIT);
+    if (!await sendAlert(alert, client, { name, title: release.title || release.id.split('/').at(-1), url: release.url })) return;
+    seen = [release.id, ...seen].slice(0, FEED_HISTORY_LIMIT);
     await alert.update({ lastSeenId: JSON.stringify(seen) });
   }
 }
@@ -180,9 +185,9 @@ async function pollAll(client) {
         if (!/^UC[\w-]{20,}$/.test(first.targetId)) return;
         const latest = await fetchLatestUpload(first.targetId);
         for (const alert of group) await checkAlert(alert, latest, () => checkYouTube(alert, client, latest));
-      } else if (first.platform === 'github') {
-        const releases = await fetchGitHubReleases(first.targetId);
-        for (const alert of group) await checkAlert(alert, releases, () => checkGitHub(alert, client, releases));
+      } else if (Object.hasOwn(FEEDS, first.platform)) {
+        const entries = await FEEDS[first.platform](first.targetId);
+        for (const alert of group) await checkAlert(alert, entries, () => checkFeed(alert, client, entries));
       } else if (first.platform === 'twitch') {
         const map = await helix;
         const live = map?.get(first.targetId);

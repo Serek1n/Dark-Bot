@@ -70,7 +70,7 @@ const assert = require('assert');
     assert.strictEqual(parseFeed('<html>not a feed</html>'), null);
   });
 
-  await test('Twitch without credentials and GitHub releases: baseline, deduplication and Discord retry', async () => {
+  await test('public Twitch, GitHub, Steam and Reddit alerts: baseline, deduplication and Discord retry', async () => {
     const axios = require('axios');
     const { pollOnce } = require('../bot/modules/alerts/poller');
     const { parseTwitchPage, parseGitHubFeed } = require('../bot/modules/alerts/publicSources');
@@ -80,6 +80,8 @@ const assert = require('assert');
     await db.Alert.create({ guildId: G, platform: 'github', channelId: 'first', targetId: 'dark/bot' });
     await db.Alert.create({ guildId: G, platform: 'github', channelId: 'second', targetId: 'dark/bot' });
     await db.Alert.create({ guildId: G, platform: 'github', channelId: 'empty', targetId: 'dark/empty' });
+    await db.Alert.create({ guildId: G, platform: 'steam', channelId: 'steam', targetId: '730' });
+    await db.Alert.create({ guildId: G, platform: 'reddit', channelId: 'reddit', targetId: 'steam' });
     const profile = { '@type': 'ProfilePage', mainEntity: { alternateName: 'DarkBot', name: 'Dark' } };
     const html = (...nodes) => nodes.map((node) => '<script type="application/ld+json">' + JSON.stringify(node) + '</script>').join('');
     const live = (startDate) => html(profile, { '@type': 'VideoObject', description: 'Live', publication: { '@type': 'BroadcastEvent', isLiveBroadcast: true, startDate } });
@@ -89,7 +91,12 @@ const assert = require('assert');
     assert.strictEqual(parseTwitchPage('<html>Missing</html>', 'darkbot'), null);
     assert.strictEqual(parseGitHubFeed(feed('dark/bot', entry('v2', 'https://github.com/other/bot/releases/tag/v2')), 'dark/bot'), null);
 
-    const sent = { streams: [], first: [], second: [], empty: [] };
+    const sent = { streams: [], first: [], second: [], empty: [], steam: [], reddit: [] };
+    const redditUrl = 'https://www.reddit.com/r/steam/new/.rss';
+    const steamUrl = 'https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/';
+    const steam = (...ids) => ({ appnews: { appid: 730, newsitems: ids.map(gid => ({ gid, title: 'Update ' + gid })) } });
+    const reddit = (...ids) => '<feed xmlns="http://www.w3.org/2005/Atom">' + ids.map(id =>
+      '<entry><title>Post ' + id + '</title><link href="https://www.reddit.com/r/Steam/comments/' + id + '/"/></entry>').join('') + '</feed>';
     const calls = new Map();
     const publicPage = 'https://www.twitch.tv/darkbot';
     const atom = 'https://github.com/dark/bot/releases.atom';
@@ -97,9 +104,10 @@ const assert = require('assert');
     const sources = {
       [publicPage]: html(profile),
       [atom]: feed('dark/bot', entry('v2'), entry('v1')),
-      [emptyAtom]: feed('dark/empty')
+      [emptyAtom]: feed('dark/empty'), [steamUrl]: steam('123'), [redditUrl]: reddit('abc1')
     };
     let rejectSecond = false;
+    let redditThrottled = false;
     const client = { channels: { fetch: async (id) => ({ id, guildId: G, send: async (payload) => {
       if (id === 'second' && rejectSecond) throw new Error('Temporary Discord error');
       assert.deepStrictEqual(payload.allowedMentions.parse, []);
@@ -111,9 +119,14 @@ const assert = require('assert');
     try {
       for (const [key] of twitchEnv) delete process.env[key];
       axios.post = async () => { throw new Error('Unexpected API request'); };
-      axios.get = async (url) => {
+      axios.get = async (url, opts) => {
+        if (url === steamUrl || url === redditUrl) assert.strictEqual(opts.maxRedirects, 0);
+        if (url === steamUrl) assert.strictEqual(opts.params.appid, '730');
         calls.set(url, (calls.get(url) || 0) + 1);
         assert(Object.hasOwn(sources, url), 'Only known public sources are fetched: ' + url);
+        if (url === redditUrl && redditThrottled) {
+          throw Object.assign(new Error('Rate limited'), { response: { status: 429, headers: { 'retry-after': '600' } } });
+        }
         return { data: sources[url] };
       };
       await pollOnce(client);
@@ -123,9 +136,15 @@ const assert = require('assert');
       sources[publicPage] = live(started);
       sources[atom] = feed('dark/bot', entry('v4'), entry('v3'), entry('v2'), entry('v1'));
       sources[emptyAtom] = feed('dark/empty', entry('v1', 'https://github.com/dark/empty/releases/tag/v1'));
+      sources[steamUrl] = steam('124', '123');
+      sources[redditUrl] = reddit('abc2', 'abc1');
       rejectSecond = true;
       await pollOnce(client);
       assert.strictEqual(sent.streams.length, 1);
+      assert.strictEqual(sent.steam.length, 1);
+      assert(sent.steam[0].includes('https://store.steampowered.com/news/app/730/view/124'));
+      assert.strictEqual(sent.reddit.length, 1);
+      assert(sent.reddit[0].includes('https://www.reddit.com/r/Steam/comments/abc2/'));
       assert.strictEqual(sent.empty.length, 1);
       assert(sent.first[0]?.includes('v3 & notes') && sent.first[1]?.includes('v4 & notes'));
       assert.strictEqual(sent.second.length, 0);
@@ -142,6 +161,13 @@ const assert = require('assert');
       sources[publicPage] = live(new Date(+twitch.createdAt + 2000).toISOString());
       await pollOnce(client);
       assert.strictEqual(sent.streams.length, 2, 'a new stream is detected even if no offline poll occurred');
+      assert.strictEqual(sent.steam.length, 1, 'Steam entries are not reposted');
+      assert.strictEqual(sent.reddit.length, 1, 'Reddit entries are not reposted');
+      redditThrottled = true;
+      await pollOnce(client);
+      const redditRequests = calls.get(redditUrl);
+      await pollOnce(client);
+      assert.strictEqual(calls.get(redditUrl), redditRequests, 'Reddit is not queried during cooldown');
     } finally {
       axios.get = get;
       axios.post = post;

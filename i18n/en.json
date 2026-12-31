@@ -1,4 +1,11 @@
 {
+ "Новый пост в {name} · {subs.title}\n{url}": "New post in {name} · {subs.title}\n{url}",
+ "Новости Steam · {subs.title}\n{url}": "Steam news · {subs.title}\n{url}",
+ "Бот сообщит в ваш канал Discord о новых видео YouTube, стримах Twitch, релизах GitHub, новостях Steam и постах Reddit.": "The bot posts new YouTube videos, Twitch streams, GitHub releases, Steam news and Reddit posts to your Discord channel.",
+ "При первой проверке бот запоминает записи, которые уже есть в лентах. Дальше он проверяет новинки и начало стримов раз в несколько минут.": "The first check records entries already in each feed. The bot then checks for new entries and streams every few minutes.",
+ "Добавьте источник, чтобы получать обновления в Discord.": "Add a source to receive updates in Discord.",
+ "Steam — ID игры или ссылка на её страницу в магазине.": "Steam — game ID or a link to its store page.",
+ "Reddit — имя сообщества или ссылка на него.": "Reddit — community name or a link to it.",
  "Фильтр уведомлений": "Notification filter",
  "Непрочитанные": "Unread",
  "Вся история в «Пульсе» ⟦0⟧→": "Full history in Pulse ⟦0⟧→",

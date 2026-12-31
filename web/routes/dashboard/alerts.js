@@ -61,7 +61,7 @@ router.post('/:guildId/alerts/delete/:id', ensureGuildAccess, async (req, res) =
 router.post('/:guildId/alerts/send/:id', ensureGuildAccess, rateLimit({ windowMs: 60000, max: 5 }), async (req, res) => {
   const { guildId, id } = req.params;
   const alert = await Alert.findOne({ where: { guildId, id } });
-  if (!alert || !['youtube','github','twitch'].includes(alert.platform)) return res.sendStatus(404);
+  if (!alert || !['youtube','github','twitch','reddit','steam'].includes(alert.platform)) return res.sendStatus(404);
   if (!(await require('../../utils/common').getSettings(guildId)).alertsEnabled) return res.status(409).render('error', { message: 'Этот модуль выключен на сервере.' });
   const client = require('../../botBridge').getClient();
   if (!client?.channels?.fetch) return res.sendStatus(503);

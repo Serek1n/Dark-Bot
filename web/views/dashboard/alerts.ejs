@@ -8,21 +8,21 @@
       <div class="page-header">
         <%- include('../partials/module-head') %>
         <h1>Оповещения</h1>
-        <p class="page-intro">Бот сообщит в ваш канал Discord о новых видео YouTube, начале стримов Twitch и релизах GitHub.</p>
+        <p class="page-intro">Бот сообщит в ваш канал Discord о новых видео YouTube, стримах Twitch, релизах GitHub, новостях Steam и постах Reddit.</p>
       </div>
 
       <div class="key-status" role="status" aria-label="Подключение платформ">
-        <% const translate = locals.__t || (text => text); const platformNames = { youtube: 'YouTube', twitch: 'Twitch', github: 'GitHub', reddit: 'Reddit' }; %>
-        <% for (const platform of ['youtube', 'twitch', 'github']) { %>
+        <% const translate = locals.__t || (text => text); const platformNames = { youtube: 'YouTube', twitch: 'Twitch', github: 'GitHub', reddit: 'Reddit', steam: 'Steam' }; %>
+        <% for (const platform of ['youtube', 'twitch', 'github', 'steam', 'reddit']) { %>
           <div class="ks-item on"><span class="ds-dot" aria-hidden="true"></span><div><b><%= platformNames[platform] %></b><span>API-ключ не нужен</span></div></div>
         <% } %>
       </div>
 
       <section class="card" id="subs">
         <h2>Подписки</h2>
-        <p class="set-help">При первой проверке бот запоминает текущие видео и релизы. Затем проверяет новинки и начало стримов раз в несколько минут.</p>
+        <p class="set-help">При первой проверке бот запоминает записи, которые уже есть в лентах. Дальше он проверяет новинки и начало стримов раз в несколько минут.</p>
         <% if (!alerts.length) { %>
-          <%- include('../partials/empty-state', { icon: 'alerts', text: 'Добавьте канал YouTube, стримера Twitch или публичный репозиторий GitHub.', action: { label: 'Добавить подписку', drawer: 'alertAdd' } }) %>
+          <%- include('../partials/empty-state', { icon: 'alerts', text: 'Добавьте источник, чтобы получать обновления в Discord.', action: { label: 'Добавить подписку', drawer: 'alertAdd' } }) %>
         <% } else { %>
           <div class="table-toolbar"><button type="button" class="btn tt-add" data-drawer-open="alertAdd" hidden>+ Добавить подписку</button></div>
           <div class="table-scroll"><table data-ft class="data-table alert-subscriptions">
@@ -67,6 +67,8 @@
             <option value="youtube">YouTube</option>
             <option value="twitch">Twitch</option>
             <option value="github">GitHub</option>
+            <option value="steam">Steam</option>
+            <option value="reddit">Reddit</option>
           </select>
         </div>
         <div class="fld">
@@ -76,6 +78,8 @@
             <div>YouTube — ID канала, начинающийся с UC.</div>
             <div>Twitch — логин или ссылка на канал.</div>
             <div>GitHub — ссылка на публичный репозиторий или имя в формате <code>owner/repo</code>.</div>
+            <div>Steam — ID игры или ссылка на её страницу в магазине.</div>
+            <div>Reddit — имя сообщества или ссылка на него.</div>
           </div>
         </div>
         <div class="fld fld-inline">

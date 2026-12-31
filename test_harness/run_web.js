@@ -157,16 +157,20 @@ const express = require('express');
       const r = await fetch(base + p); assert(r.status === 200, `${p || '/'} -> ${r.status}: ${(await r.text()).slice(0, 200)}`);
     }
   });
-  await test('alerts accept public Twitch and GitHub subscriptions and list their platforms', async () => {
+  await test('alerts accept Twitch, GitHub, Steam and Reddit subscriptions', async () => {
     const page = await fetch(base + '/alerts');
     const html = await page.text();
     assert(page.status === 200 && html.includes('<option value="twitch">Twitch</option>') &&
-      html.includes('<option value="github">GitHub</option>'), 'both platforms are selectable');
+      html.includes('<option value="github">GitHub</option>') &&
+      html.includes('<option value="steam">Steam</option>') &&
+      html.includes('<option value="reddit">Reddit</option>'), 'all platforms are selectable');
     const channelId = '123456789012345678';
     for (const [platform, targetId, target] of [
       ['twitch', 'https://www.twitch.tv/DarkBot', 'darkbot'],
       ['github', 'https://github.com/Serek1n/Dark-Bot/releases', 'serek1n/dark-bot'],
-      ['github', 'example/releases', 'example/releases']
+      ['github', 'example/releases', 'example/releases'],
+      ['steam', 'https://store.steampowered.com/app/730/CounterStrike_2/', '730'],
+      ['reddit', 'https://www.reddit.com/r/Steam/', 'steam']
     ]) {
       const r = await post('/alerts', { platform, targetId, channelId });
       assert(r.headers.get('location')?.endsWith('?saved=1'), 'subscription saved: ' + r.headers.get('location'));

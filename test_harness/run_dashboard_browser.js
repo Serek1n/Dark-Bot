@@ -260,7 +260,12 @@ async function main() {
     await desktopPicker.press('ArrowDown');
     await desktopPicker.press('End');
     await desktopPicker.press('Enter');
-    assert.equal(await desktop.locator('#alPlatform').inputValue(), 'github');
+    assert.equal(await desktop.locator('#alPlatform').inputValue(), 'reddit');
+    await desktopPicker.press('ArrowDown');
+    await desktopPicker.press('End');
+    await desktopPicker.press('ArrowUp');
+    await desktopPicker.press('Enter');
+    assert.equal(await desktop.locator('#alPlatform').inputValue(), 'steam');
     await desktopPicker.press('ArrowDown');
     await desktopPicker.press('Escape');
     assert.equal(await desktopPicker.getAttribute('aria-expanded'), 'false');
