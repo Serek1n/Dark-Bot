@@ -1,8 +1,10 @@
 ---
 plan_id: PLAN-2026-DARK
 title: DARK-BOT — проверка безопасности API-ключей и исходящих вебхуков
-doc_role: security-review
-modifications: [analytics]
+doc_role: spec-collisions
+doc_mode: analysis
+granularity: detailed
+maturity: frozen
 version: 1.0.0
 last_reviewed: 2026-12-17
 ---

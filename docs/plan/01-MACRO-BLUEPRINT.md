@@ -1,13 +1,15 @@
 ---
 plan_id: PLAN-2026-DARK
 title: DARK-BOT — укрупнённый контур развития платформы (после 4.4.0)
-doc_role: macro-outlines
-modifications: [pure-project, general-outlines, draft]
+doc_role: macro-blueprint
+doc_mode: execution
+granularity: macro
+maturity: draft
 version: 0.2.0
 last_reviewed: 2026-12-16
 ---
 
-# Укрупнённый контур развития DARK-BOT `[PURE-PROJECT | GENERAL-OUTLINES | DRAFT]`
+# Укрупнённый контур развития DARK-BOT
 
 Документ сводит в единую последовательность этапов и необратимых ворот два черновых направления развития после версии `4.4.0` «Lagrange» (черновики писались по `4.2.0` «Umbra» и сверены с кодом `4.4.0`): серверную платформу (`04-DRAFT-BACKEND-PLATFORM.md`) и прикладные интерактивные системы (`05-DRAFT-INTERACTIVE-SUITE.md`).
 

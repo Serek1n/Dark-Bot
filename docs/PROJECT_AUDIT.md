@@ -1,3 +1,13 @@
+---
+doc_id: DARK-AUDIT-2026-12-10
+title: "Аудит DARK-BOT"
+doc_role: verification
+product_class: DOM-SOFT
+lifecycle_state: ARCHIVED
+revision: "2026-12-10"
+owner: Dark-Bot
+---
+
 # Аудит DARK-BOT
 
 Исторический снимок от 10 декабря 2026 года. Версии и размеры проекта ниже относятся к этому снимку.

@@ -1,3 +1,13 @@
+---
+doc_id: DARK-REL-4.30.0
+title: "Dark 4.30.0 «Monolith»"
+doc_role: product-passport
+product_class: DOM-SOFT
+lifecycle_state: ARCHIVED
+revision: "4.30.0"
+owner: Dark-Bot
+---
+
 # Dark 4.30.0 «Monolith»
 
 Бот и панель обновляются вместе. База сравнения — [4.29.5 Rift](https://github.com/Serek1n/Dark-Bot/tree/20556f4). [Исходная карта](ROADMAP-4.29.5.md) описывает целевой объём. В таблице ниже перечислены фактически доступные сценарии и открытые задачи.

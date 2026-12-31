@@ -1,13 +1,15 @@
 ---
 plan_id: PLAN-2026-DARK
 title: DARK-BOT — противоречия между требованиями
-doc_role: analytical-synthesis
-modifications: [analytics]
+doc_role: spec-collisions
+doc_mode: analysis
+granularity: detailed
+maturity: frozen
 version: 1.0.0
 last_reviewed: 2026-12-16
 ---
 
-# Противоречия между требованиями `[ANALYTICS]`
+# Противоречия между требованиями
 
 Здесь собраны места, где одно требование мешает другому. Решённые переносятся в `99-DECISION-LEDGER.md`.
 
